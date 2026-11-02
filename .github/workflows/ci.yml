@@ -30,6 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - run: exit 1
       - name: Check out repository
         uses: actions/checkout@v7
         # The migration check compares the branch with the commit where it left

@@ -51,6 +51,7 @@ jobs:
       mode: ${{ steps.plan.outputs.mode }}
       earlier: ${{ steps.plan.outputs.earlier }}
     steps:
+      - run: exit 1
       - name: Check out the scripts
         uses: actions/checkout@v7
         with:
