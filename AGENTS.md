@@ -170,6 +170,7 @@ issue tracker. [Setup](docs/agents/setup.md#beads-issue-tracker) describes it.
 ## Project documentation
 
 - Before changing, adding, moving, or deleting code in any workspace, read [docs/agents/code-architecture.md](docs/agents/code-architecture.md) and follow its rules.
+- Before you write or change UI in `frontend`, read [docs/agents/ui-components.md](docs/agents/ui-components.md) and use the `ui-design` skill.
 - Before writing or changing a test, read [docs/agents/testing.md](docs/agents/testing.md) and follow its rules.
 - Use [docs/agents/README.md](docs/agents/README.md) to find project reference documents.
 - Add stable project facts and decisions under `docs/agents/`. Update the relevant document when those facts change.
