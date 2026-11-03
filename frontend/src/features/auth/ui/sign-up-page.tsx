@@ -1,5 +1,12 @@
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import { Link, Navigate } from "react-router";
+import { Button } from "../../core/ui/components/button.js";
+import { Card } from "../../core/ui/components/card.js";
+import { Form, FormActions } from "../../core/ui/components/form.js";
+import { TextInput } from "../../core/ui/components/field.js";
+import { Loading } from "../../core/ui/components/loading.js";
+import { PageHeader } from "../../core/ui/components/page-header.js";
+import { Notice, Text } from "../../core/ui/components/text.js";
 import { useAuth } from "./auth-context.js";
 
 /** The page where a visitor makes an account. It works only in open sign-up mode. */
@@ -12,108 +19,97 @@ export function SignUpPage() {
     state.loadSignUpStatusState === "pristine" ||
     state.loadSignUpStatusState === "running"
   ) {
-    return <output>Checking if sign-up is open…</output>;
+    return <Loading label="Checking if sign-up is open…" />;
   }
   if (state.loadSignUpStatusState === "error") {
     return (
-      <section className="login-panel">
-        <h1>Unable to check if sign-up is open</h1>
-        <p role="alert">{state.loadSignUpStatusError}</p>
-        <button onClick={() => void logic.loadSignUpStatus()}>Try again</button>
-      </section>
+      <div className="login-panel">
+        <Card stack>
+          <PageHeader title="Unable to check if sign-up is open" />
+          <Notice
+            tone="error"
+            actions={
+              <Button onClick={() => void logic.loadSignUpStatus()}>
+                Try again
+              </Button>
+            }
+          >
+            {state.loadSignUpStatusError}
+          </Notice>
+        </Card>
+      </div>
     );
   }
   if (!state.isSignUpOpen) {
     return (
-      <section className="login-panel">
-        <h1>Sign-up is closed</h1>
-        <p>You cannot make an account here.</p>
-        <Link to="/login">Sign in</Link>
-      </section>
+      <div className="login-panel">
+        <Card stack>
+          <PageHeader title="Sign-up is closed" />
+          <Text>You cannot make an account here.</Text>
+          <Text>
+            <Link to="/login">Sign in</Link>
+          </Text>
+        </Card>
+      </div>
     );
   }
 
   const signingUp = state.signUpState === "running";
   return (
-    <section className="login-panel">
-      <h1>Create your {APP_NAME} account</h1>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void logic.signUp();
-        }}
-      >
-        <label htmlFor="sign-up-name">Name</label>
-        <input
-          id="sign-up-name"
-          name="name"
-          aria-invalid={state.signUpFieldErrors?.name ? true : undefined}
-          aria-describedby={
-            state.signUpFieldErrors?.name ? "sign-up-name-error" : undefined
-          }
-          autoComplete="name"
-          required
-          value={state.signUpName}
-          onChange={(event) => logic.setSignUpName(event.target.value)}
-          disabled={signingUp}
-        />
-        {state.signUpFieldErrors?.name && (
-          <p id="sign-up-name-error" role="alert">
-            {state.signUpFieldErrors.name}
-          </p>
-        )}
-        <label htmlFor="sign-up-email">Email</label>
-        <input
-          id="sign-up-email"
-          name="email"
-          aria-invalid={state.signUpFieldErrors?.email ? true : undefined}
-          aria-describedby={
-            state.signUpFieldErrors?.email ? "sign-up-email-error" : undefined
-          }
-          type="email"
-          autoComplete="username"
-          required
-          value={state.email}
-          onChange={(event) => logic.setEmail(event.target.value)}
-          disabled={signingUp}
-        />
-        {state.signUpFieldErrors?.email && (
-          <p id="sign-up-email-error" role="alert">
-            {state.signUpFieldErrors.email}
-          </p>
-        )}
-        <label htmlFor="sign-up-password">Password</label>
-        <input
-          id="sign-up-password"
-          name="password"
-          aria-invalid={state.signUpFieldErrors?.password ? true : undefined}
-          aria-describedby={
-            state.signUpFieldErrors?.password
-              ? "sign-up-password-error"
-              : undefined
-          }
-          type="password"
-          autoComplete="new-password"
-          required
-          value={state.password}
-          onChange={(event) => logic.setPassword(event.target.value)}
-          disabled={signingUp}
-        />
-        {state.signUpFieldErrors?.password && (
-          <p id="sign-up-password-error" role="alert">
-            {state.signUpFieldErrors.password}
-          </p>
-        )}
-        {state.signUpError && !state.signUpFieldErrors && (
-          <p role="alert">{state.signUpError}</p>
-        )}
-        <button type="submit" disabled={signingUp}>
-          {signingUp ? "Creating your account…" : "Create account"}
-        </button>
-      </form>
-      <p>
-        Do you have an account? <Link to="/login">Sign in</Link>
-      </p>
-    </section>
+    <div className="login-panel">
+      <Card stack>
+        <PageHeader title={`Create your ${APP_NAME} account`} />
+        <Form
+          label="Create your account"
+          onSubmit={() => {
+            void logic.signUp();
+          }}
+        >
+          <TextInput
+            label="Name"
+            name="name"
+            autoComplete="name"
+            required
+            value={state.signUpName}
+            onChange={(name) => logic.setSignUpName(name)}
+            error={state.signUpFieldErrors?.name}
+            disabled={signingUp}
+          />
+          <TextInput
+            label="Email"
+            name="email"
+            type="email"
+            autoComplete="username"
+            required
+            value={state.email}
+            onChange={(email) => logic.setEmail(email)}
+            error={state.signUpFieldErrors?.email}
+            disabled={signingUp}
+          />
+          <TextInput
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            required
+            value={state.password}
+            onChange={(password) => logic.setPassword(password)}
+            error={state.signUpFieldErrors?.password}
+            disabled={signingUp}
+          />
+          {state.signUpError && !state.signUpFieldErrors && (
+            <Notice tone="error">{state.signUpError}</Notice>
+          )}
+          <FormActions
+            submitLabel="Create account"
+            busyLabel="Creating your account…"
+            busy={signingUp}
+          />
+        </Form>
+        <Text>
+          Do you have an account? <Link to="/login">Sign in</Link>
+        </Text>
+      </Card>
+    </div>
   );
 }

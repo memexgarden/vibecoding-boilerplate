@@ -1,23 +1,27 @@
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import { useMemo } from "react";
-import {
-  Link,
-  Navigate,
-  NavLink,
-  Outlet,
-  Route,
-  Routes,
-  useLocation,
-} from "react-router";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router";
 import { NoteEditPage } from "../../notes/ui/note-edit-page.js";
+import { ComponentLibraryPage } from "../../component-library/ui/component-library-page.js";
 import { NotesPage } from "../../notes/ui/notes-page.js";
 import { AuthProvider, useAuth } from "../../auth/ui/auth-context.js";
 import { SessionGate } from "../../auth/ui/session-gate.js";
 import { LoginPage } from "../../auth/ui/login-page.js";
 import { SignUpPage } from "../../auth/ui/sign-up-page.js";
+import { AppLayout } from "./components/app-layout.js";
+import { LinkButton } from "./components/button.js";
+import { Page } from "./components/layout.js";
+import { PageHeader } from "./components/page-header.js";
+import type { NavTabItem } from "./components/tabs.js";
+import { Notice } from "./components/text.js";
 import { ErrorBoundary } from "./error-boundary.js";
 import { PageErrorFallback } from "./error-fallbacks.js";
 import type { ProtectedPageContext } from "./signed-in-user.js";
+
+const NAV: readonly NavTabItem[] = [
+  { to: "/notes", label: "Notes", icon: "notes" },
+  { to: "/components", label: "Components", icon: "components" },
+];
 
 function ProtectedLayout() {
   const { logic, state } = useAuth();
@@ -28,32 +32,23 @@ function ProtectedLayout() {
     [state.userId, logic.events],
   );
   return (
-    <>
-      <header>
-        <Link className="brand" to="/">
-          {APP_NAME}
-        </Link>
-        <nav aria-label="Main navigation">
-          <NavLink to="/notes">Notes</NavLink>
-        </nav>
-        <div className="session-actions">
-          <span>{state.userName}</span>
-          <button
-            disabled={state.signOutState === "running"}
-            onClick={() => void logic.signOut()}
-          >
-            Sign out
-          </button>
-        </div>
-      </header>
-      {state.signOutError && <p role="alert">{state.signOutError}</p>}
-      <main>
-        {/* A page that fails leaves the header usable. Navigation clears the failure. */}
-        <ErrorBoundary resetKey={location.key} Fallback={PageErrorFallback}>
-          <Outlet context={pageContext} />
-        </ErrorBoundary>
-      </main>
-    </>
+    <AppLayout
+      home="/"
+      brand={APP_NAME}
+      navLabel="Main navigation"
+      nav={NAV}
+      userName={state.userName}
+      signingOut={state.signOutState === "running"}
+      onSignOut={() => void logic.signOut()}
+      notice={
+        state.signOutError && <Notice tone="error">{state.signOutError}</Notice>
+      }
+    >
+      {/* A page that fails leaves the header usable. Navigation clears the failure. */}
+      <ErrorBoundary resetKey={location.key} Fallback={PageErrorFallback}>
+        <Outlet context={pageContext} />
+      </ErrorBoundary>
+    </AppLayout>
   );
 }
 
@@ -71,13 +66,18 @@ export function AppRoutes() {
               <Route path="/" element={<Navigate to="/notes" replace />} />
               <Route path="/notes" element={<NotesPage />} />
               <Route path="/notes/:noteId" element={<NoteEditPage />} />
+              <Route path="/components" element={<ComponentLibraryPage />} />
               <Route
                 path="*"
                 element={
-                  <section>
-                    <h1>Page not found</h1>
-                    <Link to="/notes">Go to your notes</Link>
-                  </section>
+                  <Page>
+                    <PageHeader
+                      title="Page not found"
+                      actions={
+                        <LinkButton to="/notes">Go to your notes</LinkButton>
+                      }
+                    />
+                  </Page>
                 }
               />
             </Route>
