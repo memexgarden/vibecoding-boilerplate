@@ -1,5 +1,5 @@
 import type { InferRequestType, InferResponseType } from "hono/client";
-import { describe, expectTypeOf, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 import type { BackendApi } from "./api-client.js";
 
 type GetNote = BackendApi["notes"][":noteId"]["$get"];
@@ -32,4 +32,8 @@ describe("typed API client", () => {
       };
     }>();
   });
+});
+
+it("fails on purpose for the CI skip test", () => {
+  expect(1).toBe(2);
 });
