@@ -359,6 +359,26 @@ entry to the choice, the reason, and any rule that follows from it.
   push after that. The "Template-owned files" check still runs for a draft.
   It takes seconds, and when a push to a draft changes an approved file from
   the template, the check must remove the approval at that push.
+- **A pull request skips the tests when the same files passed before.** The
+  key is a hash of each file of the checkout without the Markdown files. A
+  run that passes saves an empty marker with that key in the GitHub cache,
+  and the next run of the pull request looks for it. When the marker is
+  there, the four test jobs, the coverage job, and the browser job skip. The
+  checks job still runs, because it checks the format of Markdown files. A
+  change of one character in a code file, also in a comment, makes a new
+  key, so that change gets the full run. A comment can change what a check
+  does, for example `@ts-expect-error` or a `v8 ignore` comment for coverage.
+  A list of paths that the tests read would skip a run after a change to a
+  file that someone forgot to put in the list. The full key has no such list,
+  only the one exclusion, and no test, build, or live start reads a Markdown
+  file. A pull request also finds the markers of `main`, so a pull request
+  that changes only Markdown files skips the tests from its first run. A push
+  to `main` runs every job. A second attempt of a run does not look for a
+  marker, so that "Re-run all jobs" runs every job. From 16 October to 4
+  November 2026, 20 of 130 CI runs of Shadow's pull requests had files that
+  had passed before. In Shadow, the skipped jobs are 19 of the 22 billed
+  minutes of a run. The cost is the new plan job: one billed minute for each
+  run, and about 15 seconds more before the tests start.
 - **A script takes template changes, and a Swamp workflow runs the script.**
   An agent that followed a skill did this work before, and no two runs were
   the same. `scripts/sync-template.mjs` now has each step and each rule, and
