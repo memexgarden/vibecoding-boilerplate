@@ -7,6 +7,9 @@ name: Start project
 #
 # It runs only for the files that the script reads or changes. Add a file to
 # both lists below when the script gets a change for it.
+#
+# As in ci.yml, the variable CI_RUNNER chooses the runners, and the job gets
+# no secret.
 on:
   push:
     branches: [main]
@@ -48,7 +51,7 @@ concurrency:
 jobs:
   start-project:
     name: Start a project and check it
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - name: Check out repository
