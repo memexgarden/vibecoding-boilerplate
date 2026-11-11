@@ -13,7 +13,8 @@
 //   pnpm run template:sync verify <install|check|browser|live-start>
 //       Run one check. It does nothing when the project took no commit.
 //   pnpm run template:sync finish
-//       Commit the lockfile and the new template version.
+//       Compare the template-owned files with the template, then commit the
+//       lockfile and the new template version. It stops at a difference.
 //
 // Each command reads the state from Git and from `template-version.json`, so
 // a command that stopped can run again. The `sync-template` workflow runs
@@ -74,7 +75,8 @@ const USAGE = `Usage: pnpm run template:sync <command>
   skip <commit> <reason>    Leave one new commit out of the project.
   own <path> <reason>       Take a path over from the template, in a terminal.
   verify <${Object.keys(CHECKS).join("|")}>
-  finish                    Commit the lockfile and the template version.`;
+  finish                    Check the owned files, then commit the lockfile and
+                            the template version.`;
 
 /** The output of a Git command that must succeed. */
 const read = (...args) => git({ root, args }).stdout;
@@ -896,6 +898,47 @@ function verify(name) {
   }
 }
 
+/**
+ * The template-owned files that differ from the template at the commit that
+ * the sync reached. `apply` takes commits one by one, and the template merged
+ * them in another order, so a file can end the sync with a text that no
+ * conflict showed. The list is the project's `templateOwned`. `leftOut` is the
+ * rule that `apply` uses, so a path in `ownPaths`, a file that only the
+ * template needs, and a file of a removed example are not in the result.
+ */
+function differingOwnedFiles({ plan }) {
+  const owned =
+    JSON.parse(read("show", `HEAD:${PATHS_FILE}`)).templateOwned ?? [];
+  // With no path after `--`, `git diff` compares every file.
+  if (owned.length === 0) {
+    return [];
+  }
+  // HEAD is the old side of the diff, so `A` is a file that only the template
+  // has. `--no-renames` gives a moved file as a `D` and an `A`, which the
+  // messages below need.
+  const problems = {
+    A: "the project does not have it",
+    D: "the template does not have it",
+  };
+  const fields = list(
+    "diff",
+    "--name-status",
+    "--no-renames",
+    "HEAD",
+    plan.tip,
+    "--",
+    ...owned,
+  );
+  const differing = [];
+  for (let index = 0; index < fields.length; index += 2) {
+    const [status, file] = fields.slice(index, index + 2);
+    if (!plan.leftOut(file)) {
+      differing.push({ file, problem: problems[status] ?? "the file differs" });
+    }
+  }
+  return differing;
+}
+
 async function finish() {
   const plan = loadPlan({ fetch: false });
   requireApplied({ plan, command: "finish" });
@@ -905,6 +948,26 @@ async function finish() {
   if (other.length > 0) {
     fail(
       `Commit these changes, or discard them, before \`finish\`:\n  ${other.join("\n  ")}`,
+    );
+  }
+  // A difference stops `finish`, as an unfinished `apply` and a change with no
+  // commit do. A person who finds it after the push, as issue 96 reports, has
+  // a project with a wrong file in its history. A person who accepts a
+  // difference has a way to say so: `own` for the path, which the check then
+  // leaves out. A warning would pass in the workflow, where no person reads it.
+  const differing =
+    plan.tip === plan.version.commit ? [] : differingOwnedFiles({ plan });
+  if (differing.length > 0) {
+    fail(
+      `These template-owned files are not the same as the template at ${short(plan.tip)}:\n` +
+        differing
+          .map(({ file, problem }) => `  ${file} (${problem})`)
+          .join("\n") +
+        `\n\nThe cause can be the order of the template's merges, or a commit that the project skipped. ` +
+        `\`git diff ${short(plan.tip)} -- <path>\` shows a difference. ` +
+        `To take the template's file, run \`git checkout ${short(plan.tip)} -- <path>\` ` +
+        `(\`git rm <path>\` for a file that the template does not have), commit it, and run \`finish\` again. ` +
+        `To keep the project's file, ask the person to run \`pnpm run template:sync own <path> "<reason>"\`.`,
     );
   }
   if (changed.includes(LOCKFILE)) {

@@ -140,7 +140,9 @@ Use the `sync-template` skill, in the project. It runs the `sync-template`
 workflow, which cherry-picks each new template commit, runs each check, and
 records the new template version in `template-version.json`.
 [`scripts/sync-template.mjs`](../../scripts/sync-template.mjs) has the
-rules, and its header describes each command.
+rules, and its header describes each command. Before `finish` commits, it
+compares each `templateOwned` file of the project with the template, and it
+stops at a difference.
 
 A sync reads the `main` branch of the template, and uses cherry-picks only.
 The [decisions](decisions.md#tooling) give the reason.
