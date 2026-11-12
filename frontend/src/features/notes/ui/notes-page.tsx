@@ -79,7 +79,7 @@ export function NotesPage() {
       )}
 
       {state.notes.length > 0 && (
-        <Card padding="none">
+        <Card>
           <List label="Your notes">
             {state.notes.map((note) => (
               <ListItem
