@@ -1,14 +1,5 @@
 @import "./theme.css";
 
-@layer base {
-  body {
-    margin: 0;
-    font-family: var(--font-sans);
-    color: var(--foreground);
-    background: var(--background);
-  }
-}
-
 @layer components {
   .login-panel {
     width: 100%;

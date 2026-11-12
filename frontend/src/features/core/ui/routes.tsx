@@ -91,7 +91,7 @@ function NotesNavigation() {
 export function AppRoutes() {
   return (
     <AuthProvider>
-      <div className="app-shell">
+      <div>
         <Routes>
           <Route
             path="/login"
