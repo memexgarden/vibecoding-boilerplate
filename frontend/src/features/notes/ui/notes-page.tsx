@@ -8,10 +8,14 @@ import {
 import { useLogic } from "../../core/logic/use-logic.js";
 import { Button } from "../../core/ui/shadcn/button.js";
 import { Card, List, ListItem } from "../../core/ui/components/card.js";
-import { Form, FormActions } from "../../core/ui/components/form.js";
+import { Field, FieldGroup } from "../../core/ui/shadcn/field.js";
+import { Spinner } from "../../core/ui/shadcn/spinner.js";
 import { Page } from "../../core/ui/components/layout.js";
 import { Loading } from "../../core/ui/components/loading.js";
-import { PageHeader } from "../../core/ui/components/page-header.js";
+import {
+  PageHeader,
+  SectionHeader,
+} from "../../core/ui/components/page-header.js";
 import { EmptyState, Notice, Text } from "../../core/ui/components/text.js";
 import { NoteFormFields } from "./note-form-fields.js";
 import { NotesLogic } from "./notes-logic.js";
@@ -41,26 +45,37 @@ export function NotesPage() {
       <PageHeader title="Notes" />
 
       <Card stack>
-        <Form
-          title="Add a note"
-          onSubmit={() => {
+        <form
+          aria-labelledby="add-note-heading"
+          onSubmit={(event) => {
+            event.preventDefault();
             void logic.create();
           }}
         >
-          <NoteFormFields
-            draft={logic.plugins.draft}
-            fieldErrors={state.createFieldErrors}
-            disabled={creating}
-          />
-          {state.createError && !state.createFieldErrors && (
-            <Notice tone="error">{state.createError}</Notice>
-          )}
-          <FormActions
-            submitLabel="Add note"
-            busyLabel="Adding…"
-            busy={creating}
-          />
-        </Form>
+          <FieldGroup>
+            <div id="add-note-heading">
+              <SectionHeader title="Add a note" />
+            </div>
+            <NoteFormFields
+              draft={logic.plugins.draft}
+              fieldErrors={state.createFieldErrors}
+              disabled={creating}
+            />
+            {state.createError && !state.createFieldErrors && (
+              <Notice tone="error">{state.createError}</Notice>
+            )}
+            <Field orientation="horizontal">
+              <Button
+                type="submit"
+                aria-busy={creating || undefined}
+                disabled={creating}
+              >
+                {creating && <Spinner aria-hidden="true" />}
+                {creating ? "Adding…" : "Add note"}
+              </Button>
+            </Field>
+          </FieldGroup>
+        </form>
       </Card>
 
       {loading && <Loading label="Loading your notes…" />}

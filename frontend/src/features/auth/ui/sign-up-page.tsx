@@ -2,8 +2,14 @@ import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import { Link, Navigate } from "react-router";
 import { Button } from "../../core/ui/shadcn/button.js";
 import { Card } from "../../core/ui/components/card.js";
-import { Form, FormActions } from "../../core/ui/components/form.js";
-import { TextInput } from "../../core/ui/components/field.js";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "../../core/ui/shadcn/field.js";
+import { Input } from "../../core/ui/shadcn/input.js";
+import { Spinner } from "../../core/ui/shadcn/spinner.js";
 import { Loading } from "../../core/ui/components/loading.js";
 import { PageHeader } from "../../core/ui/components/page-header.js";
 import { Notice, Text } from "../../core/ui/components/text.js";
@@ -62,53 +68,94 @@ export function SignUpPage() {
     <div className="login-panel">
       <Card stack>
         <PageHeader title={`Create your ${APP_NAME} account`} />
-        <Form
-          label="Create your account"
-          onSubmit={() => {
+        <form
+          aria-label="Create your account"
+          onSubmit={(event) => {
+            event.preventDefault();
             void logic.signUp();
           }}
         >
-          <TextInput
-            label="Name"
-            name="name"
-            autoComplete="name"
-            required
-            value={state.signUpName}
-            onChange={(name) => logic.setSignUpName(name)}
-            error={state.signUpFieldErrors?.name}
-            disabled={signingUp}
-          />
-          <TextInput
-            label="Email"
-            name="email"
-            type="email"
-            autoComplete="username"
-            required
-            value={state.email}
-            onChange={(email) => logic.setEmail(email)}
-            error={state.signUpFieldErrors?.email}
-            disabled={signingUp}
-          />
-          <TextInput
-            label="Password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            required
-            value={state.password}
-            onChange={(password) => logic.setPassword(password)}
-            error={state.signUpFieldErrors?.password}
-            disabled={signingUp}
-          />
-          {state.signUpError && !state.signUpFieldErrors && (
-            <Notice tone="error">{state.signUpError}</Notice>
-          )}
-          <FormActions
-            submitLabel="Create account"
-            busyLabel="Creating your account…"
-            busy={signingUp}
-          />
-        </Form>
+          <FieldGroup>
+            <Field data-invalid={Boolean(state.signUpFieldErrors?.name)}>
+              <FieldLabel htmlFor="sign-up-name">Name</FieldLabel>
+              <Input
+                id="sign-up-name"
+                name="name"
+                autoComplete="name"
+                required
+                value={state.signUpName}
+                onChange={(event) => logic.setSignUpName(event.target.value)}
+                aria-invalid={Boolean(state.signUpFieldErrors?.name)}
+                aria-describedby={
+                  state.signUpFieldErrors?.name
+                    ? "sign-up-name-error"
+                    : undefined
+                }
+                disabled={signingUp}
+              />
+              <FieldError id="sign-up-name-error">
+                {state.signUpFieldErrors?.name}
+              </FieldError>
+            </Field>
+            <Field data-invalid={Boolean(state.signUpFieldErrors?.email)}>
+              <FieldLabel htmlFor="sign-up-email">Email</FieldLabel>
+              <Input
+                id="sign-up-email"
+                name="email"
+                type="email"
+                autoComplete="username"
+                required
+                value={state.email}
+                onChange={(event) => logic.setEmail(event.target.value)}
+                aria-invalid={Boolean(state.signUpFieldErrors?.email)}
+                aria-describedby={
+                  state.signUpFieldErrors?.email
+                    ? "sign-up-email-error"
+                    : undefined
+                }
+                disabled={signingUp}
+              />
+              <FieldError id="sign-up-email-error">
+                {state.signUpFieldErrors?.email}
+              </FieldError>
+            </Field>
+            <Field data-invalid={Boolean(state.signUpFieldErrors?.password)}>
+              <FieldLabel htmlFor="sign-up-password">Password</FieldLabel>
+              <Input
+                id="sign-up-password"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                required
+                value={state.password}
+                onChange={(event) => logic.setPassword(event.target.value)}
+                aria-invalid={Boolean(state.signUpFieldErrors?.password)}
+                aria-describedby={
+                  state.signUpFieldErrors?.password
+                    ? "sign-up-password-error"
+                    : undefined
+                }
+                disabled={signingUp}
+              />
+              <FieldError id="sign-up-password-error">
+                {state.signUpFieldErrors?.password}
+              </FieldError>
+            </Field>
+            {state.signUpError && !state.signUpFieldErrors && (
+              <Notice tone="error">{state.signUpError}</Notice>
+            )}
+            <Field orientation="horizontal">
+              <Button
+                type="submit"
+                aria-busy={signingUp || undefined}
+                disabled={signingUp}
+              >
+                {signingUp && <Spinner aria-hidden="true" />}
+                {signingUp ? "Creating your account…" : "Create account"}
+              </Button>
+            </Field>
+          </FieldGroup>
+        </form>
         <Text>
           Do you have an account? <Link to="/login">Sign in</Link>
         </Text>

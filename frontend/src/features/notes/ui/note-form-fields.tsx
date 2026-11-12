@@ -1,6 +1,9 @@
 import type { TaskFieldErrors } from "@app/common/features/core/logic/logic";
+import { useId } from "react";
 import { useLogicInstance } from "../../core/logic/use-logic.js";
-import { TextArea, TextInput } from "../../core/ui/components/field.js";
+import { Field, FieldError, FieldLabel } from "../../core/ui/shadcn/field.js";
+import { Input } from "../../core/ui/shadcn/input.js";
+import { Textarea } from "../../core/ui/shadcn/textarea.js";
 import { Notice } from "../../core/ui/components/text.js";
 import type { NoteDraftPlugin } from "./note-draft-plugin.js";
 
@@ -17,25 +20,45 @@ export function NoteFormFields({
   disabled,
 }: NoteFormFieldsProps) {
   const state = useLogicInstance(draft);
+  const fieldId = useId();
 
   return (
     <>
       {state.isRestored && <Notice>Your unsaved text is back.</Notice>}
-      <TextInput
-        label="Title"
-        required
-        value={state.title}
-        onChange={(title) => draft.setTitle(title)}
-        error={fieldErrors?.title}
-        disabled={disabled}
-      />
-      <TextArea
-        label="Note"
-        value={state.body}
-        onChange={(body) => draft.setBody(body)}
-        error={fieldErrors?.body}
-        disabled={disabled}
-      />
+      <Field data-invalid={Boolean(fieldErrors?.title)}>
+        <FieldLabel htmlFor={`${fieldId}-title`}>Title</FieldLabel>
+        <Input
+          id={`${fieldId}-title`}
+          required
+          value={state.title}
+          onChange={(event) => draft.setTitle(event.target.value)}
+          aria-invalid={Boolean(fieldErrors?.title)}
+          aria-describedby={
+            fieldErrors?.title ? `${fieldId}-title-error` : undefined
+          }
+          disabled={disabled}
+        />
+        <FieldError id={`${fieldId}-title-error`}>
+          {fieldErrors?.title}
+        </FieldError>
+      </Field>
+      <Field data-invalid={Boolean(fieldErrors?.body)}>
+        <FieldLabel htmlFor={`${fieldId}-body`}>Note</FieldLabel>
+        <Textarea
+          id={`${fieldId}-body`}
+          rows={3}
+          value={state.body}
+          onChange={(event) => draft.setBody(event.target.value)}
+          aria-invalid={Boolean(fieldErrors?.body)}
+          aria-describedby={
+            fieldErrors?.body ? `${fieldId}-body-error` : undefined
+          }
+          disabled={disabled}
+        />
+        <FieldError id={`${fieldId}-body-error`}>
+          {fieldErrors?.body}
+        </FieldError>
+      </Field>
     </>
   );
 }

@@ -9,7 +9,8 @@ import { useLogic } from "../../core/logic/use-logic.js";
 import { Card } from "../../core/ui/components/card.js";
 import { Link } from "react-router";
 import { Button } from "../../core/ui/shadcn/button.js";
-import { Form, FormActions } from "../../core/ui/components/form.js";
+import { Field, FieldGroup } from "../../core/ui/shadcn/field.js";
+import { Spinner } from "../../core/ui/shadcn/spinner.js";
 import { Page } from "../../core/ui/components/layout.js";
 import { Loading } from "../../core/ui/components/loading.js";
 import { PageHeader } from "../../core/ui/components/page-header.js";
@@ -70,27 +71,42 @@ export function NoteEditPage() {
     <Page>
       <PageHeader title="Edit note" />
       <Card>
-        <Form
-          label="Edit note"
-          onSubmit={() => {
+        <form
+          aria-label="Edit note"
+          onSubmit={(event) => {
+            event.preventDefault();
             void logic.save();
           }}
         >
-          <NoteFormFields
-            draft={logic.plugins.draft}
-            fieldErrors={state.saveFieldErrors}
-            disabled={saving}
-          />
-          {state.saveError && !state.saveFieldErrors && (
-            <Notice tone="error">{state.saveError}</Notice>
-          )}
-          <FormActions
-            submitLabel="Save"
-            busyLabel="Saving…"
-            busy={saving}
-            onCancel={() => logic.cancel()}
-          />
-        </Form>
+          <FieldGroup>
+            <NoteFormFields
+              draft={logic.plugins.draft}
+              fieldErrors={state.saveFieldErrors}
+              disabled={saving}
+            />
+            {state.saveError && !state.saveFieldErrors && (
+              <Notice tone="error">{state.saveError}</Notice>
+            )}
+            <Field orientation="horizontal">
+              <Button
+                type="submit"
+                aria-busy={saving || undefined}
+                disabled={saving}
+              >
+                {saving && <Spinner aria-hidden="true" />}
+                {saving ? "Saving…" : "Save"}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => logic.cancel()}
+                disabled={saving}
+              >
+                Cancel
+              </Button>
+            </Field>
+          </FieldGroup>
+        </form>
       </Card>
     </Page>
   );

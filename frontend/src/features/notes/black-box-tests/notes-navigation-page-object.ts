@@ -12,4 +12,20 @@ export class NotesNavigationPageObject {
       .getByRole("navigation", { name: "Main navigation", exact: true })
       .getByRole("link", { name: "Notes", exact: true });
   }
+
+  get heading(): Locator {
+    return this.page.getByRole("heading", {
+      name: "Notes",
+      level: 1,
+      exact: true,
+    });
+  }
+
+  get formHeading(): Locator {
+    return this.page.getByRole("heading", {
+      name: "Add a note",
+      level: 2,
+      exact: true,
+    });
+  }
 }
