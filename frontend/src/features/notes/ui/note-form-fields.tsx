@@ -1,5 +1,7 @@
 import type { TaskFieldErrors } from "@app/common/features/core/logic/logic";
 import { useLogicInstance } from "../../core/logic/use-logic.js";
+import { TextArea, TextInput } from "../../core/ui/components/field.js";
+import { Notice } from "../../core/ui/components/text.js";
 import type { NoteDraftPlugin } from "./note-draft-plugin.js";
 
 interface NoteFormFieldsProps {
@@ -18,37 +20,22 @@ export function NoteFormFields({
 
   return (
     <>
-      {state.isRestored && <p>Your unsaved text is back.</p>}
-      <label htmlFor="note-title">Title</label>
-      <input
-        id="note-title"
-        aria-invalid={fieldErrors?.title ? true : undefined}
-        aria-describedby={fieldErrors?.title ? "note-title-error" : undefined}
+      {state.isRestored && <Notice>Your unsaved text is back.</Notice>}
+      <TextInput
+        label="Title"
         required
         value={state.title}
-        onChange={(event) => draft.setTitle(event.target.value)}
+        onChange={(title) => draft.setTitle(title)}
+        error={fieldErrors?.title}
         disabled={disabled}
       />
-      {fieldErrors?.title && (
-        <p id="note-title-error" role="alert">
-          {fieldErrors.title}
-        </p>
-      )}
-      <label htmlFor="note-body">Note</label>
-      <textarea
-        id="note-body"
-        aria-invalid={fieldErrors?.body ? true : undefined}
-        aria-describedby={fieldErrors?.body ? "note-body-error" : undefined}
-        rows={3}
+      <TextArea
+        label="Note"
         value={state.body}
-        onChange={(event) => draft.setBody(event.target.value)}
+        onChange={(body) => draft.setBody(body)}
+        error={fieldErrors?.body}
         disabled={disabled}
       />
-      {fieldErrors?.body && (
-        <p id="note-body-error" role="alert">
-          {fieldErrors.body}
-        </p>
-      )}
     </>
   );
 }
