@@ -8,6 +8,7 @@ import {
   Route,
   Routes,
   useLocation,
+  useMatch,
 } from "react-router";
 import { NoteEditPage } from "../../notes/ui/note-edit-page.js";
 import { ComponentLibraryPage } from "../../component-library/ui/component-library-page.js";
@@ -29,6 +30,7 @@ import type { ProtectedPageContext } from "./signed-in-user.js";
 function ProtectedLayout() {
   const { logic, state } = useAuth();
   const location = useLocation();
+  const notesMatch = useMatch({ path: "/notes", end: false });
   // The session gate renders this layout only for a signed-in user.
   const pageContext = useMemo<ProtectedPageContext>(
     () => ({ user: { id: state.userId ?? "" }, authEvents: logic.events }),
@@ -40,10 +42,7 @@ function ProtectedLayout() {
       brand={APP_NAME}
       navLabel="Main navigation"
       nav={
-        <Tabs
-          orientation="vertical"
-          value={location.pathname.startsWith("/notes") ? "/notes" : null}
-        >
+        <Tabs orientation="vertical" value={notesMatch ? "/notes" : null}>
           <TabsList role="presentation" className="w-full">
             <TabsTrigger
               value="/notes"

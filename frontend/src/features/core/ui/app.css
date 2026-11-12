@@ -5,7 +5,7 @@
     margin: 0;
     background: var(--color-background);
   }
-  a {
+  a:not([data-slot="button"]) {
     color: var(--color-link);
   }
   h1 {
