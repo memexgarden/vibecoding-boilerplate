@@ -53,7 +53,6 @@ file from the template, so a later sync has no conflict in those files.
      two imports. Give the start path and the link of the "Page not found"
      section the page that the person named. With no such page, `/` shows an
      `h1` with `APP_NAME`, and the link goes to `/`.
-   - In `ui/app.css`, remove the `.note-form` and `.note-list` rules.
 5. Run `pnpm run check`. It names code that only the example used. In the
    template these are:
    - `transaction` in `compose-app.ts`, and `BackendTransactionProps`.
