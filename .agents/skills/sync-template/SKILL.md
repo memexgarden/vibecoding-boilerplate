@@ -1,12 +1,13 @@
 ---
 name: sync-template
-description: Bring later changes from the template repository into a project that started from it. Use when asked to update a project from the template or boilerplate, to take the template's dependency updates, or to pull one template fix into the project.
+description: Bring later changes from the template repository into a project that started from it, and report a gap of the template. Use when asked to update a project from the template or boilerplate, to take the template's dependency updates, to pull one template fix into the project, or to report a change that the template needs.
 ---
 
 # Take changes from the template
 
-A project shares its history with the template. `template-version.json` names
-the template and the last template commit that the project has.
+`template-version.json` names the template and the last template commit that
+the project has. A sync starts from that record, so a project needs no history
+in common with the template.
 
 `scripts/sync-template.mjs` takes the new template commits, so each sync has
 the same steps and the same result. One step needs your judgment. That step
@@ -32,7 +33,8 @@ is a conflict that no rule of the script resolves.
    ```
 3. Read the plan that the first step prints. It lists each new template
    commit, and what happens to it:
-   - `take`: the script cherry-picks it.
+   - `take`: the script cherry-picks it. A line under the commit names each
+     file that the project does not get from it.
    - `have`: the project has the change already.
    - `leave out`: it changes only files that the project is without.
    - `skipped`: a person left it out, and the version file has the reason.
@@ -41,6 +43,12 @@ is a conflict that no rule of the script resolves.
    or run `pnpm run template:sync apply` again.
 5. When a check fails, correct the code and commit the correction. Then retry
    the failed step.
+   `finish` is also a check. It compares each file in `templateOwned` with the
+   template, and it stops at a difference. Read the files that it names. A
+   file of the project must be the same as the template's file, so run
+   `git checkout <commit> -- <path>` with the commit that `finish` prints,
+   commit the result, and run `finish` again. When the project must keep its
+   file, ask the person to take the path over with `own`.
 6. Show the person the new commits. Push only when the person asks for it.
 
 ## Resolve a conflict
@@ -59,24 +67,72 @@ what the template changed, and its message gives the reason.
   ```sh
   pnpm run template:sync skip <commit> "<reason>"
   ```
+- When the project replaced or deleted the file, and must not get any later
+  change to it, ask the person to take the path over. Only a person at a
+  terminal can run this command. Then run `apply` again:
+  ```sh
+  pnpm run template:sync own <path> "<reason>"
+  ```
+
+## Report a gap of the template
+
+A gap is a change that the template needs and that a project cannot make, such
+as an edit of a file in `templateOwned`, or a sync that stops at the same place
+each time. A local workaround hides a gap from each other project, so report
+it. First describe it to the person. When the person agrees, open an issue in
+the template repository. `template-version.json` has its URL and the template
+commit of the project:
+
+```sh
+gh issue create --repo <template URL> --title "<the gap>" --body-file <file>
+```
+
+In the body, give:
+
+- The template commit, and the path of each file.
+- What the project needed, and what stopped it.
+- What the project did in place of the change.
+- The change that you propose.
+
+The template can have other readers than the project. Do not put the name of
+the project, its data, or a secret in the issue.
 
 ## The rules of the script
 
 - It takes the commits oldest first, with the author and the date of each
   one. The message of the new commit names its source, as `git cherry-pick -x`
   does.
+- After a commit that changes the script, it starts again, so the commits
+  after that one follow the new rules.
 - It leaves out each change to a file that the project is without. Such a
   file is one that only the template needs, or a file of the notes example
   after the project removed the example. `scripts/template-paths.json` has
   the lists.
+- It leaves out each change to a path in `ownPaths` of
+  `template-version.json`. The project took that path over from the template.
 - It never takes the template's `README.md`.
+- It never takes a change to `.beads/`. The template and each project have
+  issues of their own there.
+- It gives the project a new `projectOwned` file one time, when the project
+  does not have a file at that path. The project then owns the file, and the
+  script leaves out later template changes to it. A `projectOwned` file that
+  the project deleted stays deleted.
 - It merges a `package.json` by its keys. A template update of one dependency
   and a dependency that the project added then do not conflict. A conflict
   remains only when both sides changed one key to different values.
+- It keeps a dependency out of a project that removed it, also when the
+  template updates that dependency, and it prints the name.
 - It keeps the project's `pnpm-lock.yaml` when the template's change does not
   apply to it, and `verify install` brings it up to date. The project then does not
   get the template's updates of indirect dependencies.
 - It writes the list of migrations again when a commit adds a migration.
+- `finish` stops when a file in `templateOwned` is not the same as the
+  template at the commit that the sync reached. A file that the project does
+  not have is a difference. It skips a path in `ownPaths`, and a file that
+  `apply` leaves out, such as a file of the removed example.
+- `finish` names each file that stopped `apply` in the message of its commit.
+  `git log --grep="^- Conflict at"` lists the stops of past syncs. A file that
+  appears often is a reason to report a gap to the template.
 
 ## Gotchas
 
@@ -94,7 +150,11 @@ what the template changed, and its message gives the reason.
 - A Better Auth update can change its tables. Compare `AuthTables` in
   `backend/src/features/auth/storage/types.ts` with the new schema. The
   `verify live-start` step starts the server on a real database.
+- A project's own text in `docs/agents/decisions.md`, `docs/agents/setup.md`,
+  or `docs/agents/README.md` conflicts in a sync. Those files come from the
+  template. In a separate commit, move that text to `docs/agents/project/`.
 - To undo a sync before you push it, use the `git reset` command that `apply`
   prints.
-- Do not push to the template's remote from a project. A change for the
-  template goes to the template repository as its own commit.
+- Do not push a branch of the project to the template's remote. A change for
+  the template is a commit of its own, on a branch that starts from the
+  template's `main`.

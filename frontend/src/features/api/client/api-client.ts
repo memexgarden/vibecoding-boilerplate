@@ -5,7 +5,8 @@ const NO_CONNECTION =
   "No connection. Check your internet connection and try again.";
 
 export interface ApiClientProps {
-  baseUrl?: string;
+  /** An absolute URL. `$url()` of the client fails on a relative one. */
+  baseUrl: string;
   fetch?: typeof globalThis.fetch;
   onSessionRejected?: () => void;
 }
@@ -15,10 +16,13 @@ export interface ApiClientProps {
  * come from the Hono routes.
  */
 export function createApiClient({
-  baseUrl = "",
+  baseUrl,
   fetch,
   onSessionRejected,
-}: ApiClientProps = {}) {
+}: ApiClientProps) {
+  if (!URL.canParse(baseUrl)) {
+    throw new Error(`The API base URL is not absolute: "${baseUrl}"`);
+  }
   const transport = fetch ?? globalThis.fetch.bind(globalThis);
   const authenticatedFetch: typeof globalThis.fetch = async (input, init) => {
     let response: Response;
@@ -31,7 +35,7 @@ export function createApiClient({
       }
       throw error;
     }
-    if (response.status === 401) {
+    if (await isSessionRejected(response)) {
       onSessionRejected?.();
     }
     return response;
@@ -90,12 +94,7 @@ function isApiRequestIssue(value: unknown): value is ApiRequestIssue {
   );
 }
 
-/** Common transport error handling, rather than a wrapper per feature. */
-export async function requireApiSuccess(response: Response): Promise<void> {
-  if (response.ok) {
-    return;
-  }
-
+async function readApiError(response: Response) {
   let code: string | undefined;
   let message = `Request failed with status ${response.status}`;
   let issues: ApiRequestIssue[] | undefined;
@@ -118,5 +117,28 @@ export async function requireApiSuccess(response: Response): Promise<void> {
   } catch {
     // A non-JSON error still has its HTTP status.
   }
-  throw new ApiRequestError({ status: response.status, code, message, issues });
+  return { code, message, issues };
+}
+
+/**
+ * Only the backend's own refusal ends a session. A proxy in front of the
+ * backend can also answer 401, and that says nothing about the session.
+ */
+async function isSessionRejected(response: Response): Promise<boolean> {
+  if (response.status !== 401) {
+    return false;
+  }
+  const { code } = await readApiError(response.clone());
+  return code === "UNAUTHENTICATED";
+}
+
+/** Common transport error handling, rather than a wrapper per feature. */
+export async function requireApiSuccess(response: Response): Promise<void> {
+  if (response.ok) {
+    return;
+  }
+  throw new ApiRequestError({
+    status: response.status,
+    ...(await readApiError(response)),
+  });
 }

@@ -5,8 +5,9 @@ description: Start a new project from the template repository, keeping its Git h
 
 # Start a project from the template
 
-A project is a clone of the template with a second remote. It keeps the
-template's history, and with that history it can take later template changes.
+A project is a clone of the template with a second remote. It records its
+template commit in `template-version.json`, and a sync takes later template
+changes from that commit.
 Read `docs/agents/template.md` first.
 
 `scripts/start-project.mjs` makes every change, so each project starts in the
@@ -59,7 +60,7 @@ runs.
    it. The third is to set the maintainers and the label of the
    "Template-owned files" check, with the commands in `docs/agents/setup.md`.
    The fourth, after the push, is to turn on the issue tracker, as "Turn on
-   beads in a new project" in `docs/agents/setup.md` describes.
+   beads in a new project" in `docs/agents/beads.md` describes.
 
 ## What the script does
 

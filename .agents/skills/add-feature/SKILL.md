@@ -7,9 +7,9 @@ description: Add a new feature to the application, with its table, backend Stora
 
 A feature has its own directory in each workspace that it needs:
 `backend/src/features/<feature>/` and `frontend/src/features/<feature>/`. The
-`notes` feature is the model for every step. Read
-`docs/agents/code-architecture.md` and `docs/agents/testing.md` before you
-start. This skill is the order of work and the list of files that every
+model feature is the model for every step, and `docs/agents/README.md` says
+where to find it. Read `docs/agents/code-architecture.md` and
+`docs/agents/testing.md` before you start. This skill is the order of work and the list of files that every
 feature must be added to.
 
 ## Workflow
@@ -19,7 +19,7 @@ feature must be added to.
 2. Create the table, if the feature stores data.
    - Run `pnpm run db:migration:create create-<table>`.
    - Write the `create table` statement with the three standard columns, and
-     the `updated_at` trigger. Copy both from `code-architecture.md` (Database
+     the `updated_at` trigger. Copy both from `database.md` (Database
      schema). The migration has the snake_case names of the database, and the
      table type has the camelCase names.
    - Declare the table type in `backend/src/features/<feature>/storage/types.ts`.
@@ -29,7 +29,7 @@ feature must be added to.
 3. Write the backend Storage class in `storage/<feature>-storage.ts`. Limit
    each query to the records that the user can read.
 4. Write the backend Logic class in `logic/<feature>-logic.ts`. An operation
-   with several writes runs them in `this.deps.transaction()`.
+   with several writes runs them as `database.md` (Transactions) says.
 5. Write the routes in `handlers/<feature>-handlers.ts`. Validate each input
    with `validator()`.
 6. Add the feature to the backend composition. All three are necessary:
@@ -37,7 +37,9 @@ feature must be added to.
    - `backend/src/features/core/compose-app.ts`: `createStorage`, and the
      `logic` object.
    - `backend/src/features/core/server/http-app.ts`: the route, in
-     `createBusinessHttpApp` so that it is behind the session gate.
+     `createBusinessHttpApp` so that it is behind the session gate. For a
+     route with no session, read
+     [route classes](../../../docs/agents/recipes/route-classes.md) first.
 7. Run `pnpm --filter backend... run build`. The frontend takes the API types
    from the build.
 8. Write the UI Logic class in `frontend/src/features/<feature>/ui/`, and its

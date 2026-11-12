@@ -7,6 +7,9 @@ name: Start project
 #
 # It runs only for the files that the script reads or changes. Add a file to
 # both lists below when the script gets a change for it.
+#
+# As in ci.yml, the variable CI_RUNNER chooses the runners, and the job gets
+# no secret.
 on:
   push:
     branches: [main]
@@ -20,8 +23,8 @@ on:
       - .env.example
       - README.md
       - common/src/features/core/utils/app-name.ts
-      - docs/agents/README.md
       - frontend/src/features/core/tests/browser/built-app.spec.ts
+      - frontend/src/features/core/tests/browser/built-app-visit.ts
       - frontend/src/features/core/black-box-tests/black-box-test.ts
   pull_request:
     paths:
@@ -34,8 +37,8 @@ on:
       - .env.example
       - README.md
       - common/src/features/core/utils/app-name.ts
-      - docs/agents/README.md
       - frontend/src/features/core/tests/browser/built-app.spec.ts
+      - frontend/src/features/core/tests/browser/built-app-visit.ts
       - frontend/src/features/core/black-box-tests/black-box-test.ts
 
 permissions:
@@ -48,7 +51,7 @@ concurrency:
 jobs:
   start-project:
     name: Start a project and check it
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - name: Check out repository
@@ -60,7 +63,7 @@ jobs:
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 12.16.1
+          version: 12.18.0
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

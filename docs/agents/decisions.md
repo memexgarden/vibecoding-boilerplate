@@ -1,22 +1,42 @@
 # Decisions
 
-Choices specific to this project, with their reasons.
+The choices of the template, with their reasons. In a project made from the
+template, this file comes from the template, and the project's own choices are
+in `docs/agents/project/decisions.md`.
+
 Add an entry when a choice has a reason that the code cannot show. Keep each
 entry to the choice, the reason, and any rule that follows from it.
 
+"The first project" below is the first application that started from the
+template. Some reasons come from what happened in it.
+
 ## Backend
 
-- **Hono for HTTP routing.** Chosen for its small API and its support for Node,
-  Deno, and other runtimes (avoids runtime lock-in). Register routes by chaining, because the typed client derives its endpoint types from the chained result.
+- **Hono for HTTP routing.** Chosen for its small API, and because the same
+  routes run on Node, Deno, Workers, and other runtimes. That covers the routes
+  only. A host also needs a root of its own, and [hosting](hosting.md) says what
+  that root must do. Register routes by chaining, because the typed client derives its endpoint types from the chained result.
 - **Zod 4 with `@hono/zod-validator` for request validation.** Schemas check the
   shape of input and supply its TypeScript types. Hono by itself does not come with
   request validation.
-- **Node through `@hono/node-server`.** Node is the current runtime. A Deno entry
-  point could use `Deno.serve` later, for example.
+- **Node through `@hono/node-server`.** Node is the default host, as a
+  long-lived process. Another host has its own entry file and its own root.
 - **PostgreSQL through Kysely, with PGlite in tests.** Each test app gets its
   own in-memory PostgreSQL database, so tests run real queries without a
   database server and cannot affect each other. Kysely chosen for ease of
   switching between real vs in-memory Postgres, without changing interfacing code (Storage classes).
+- **One database engine for each project, chosen at the start.** Kysely gives
+  portable queries, and not a portable database. Transactions, SQL dialects,
+  migrations, and test databases differ between engines. So the template has
+  no engine layer and no portable SQL, and each migration is in the dialect of
+  the one engine. A layer would cost each project on PostgreSQL, and it would
+  still leak: D1 has no interactive transaction, so `transaction()` has no
+  equal there. A project on D1 sends lists of statements, and that reaches its
+  Logic code, so a project cannot change engines later without a redesign. A
+  project on another engine changes `core/database/`, the `transaction`
+  function in `compose-app.ts`, and the test database in `core/tests/index.ts`,
+  and gives `BetterAuthService` its `databaseType`. PostgreSQL stays the
+  default, and a default project sets none of this.
 - **Schema migrations are TypeScript files that run plain SQL, in one
   directory.** The schema history is one sequence for the whole database, so
   the files are in `core/database/migrations/` and not in each feature. A
@@ -33,6 +53,19 @@ entry to the choice, the reason, and any rule that follows from it.
   run time would also find the compiled file of a migration that was renamed
   or deleted, because `tsc` leaves old output in place. The create script
   writes `migrations.ts` from the directory instead.
+- **The list gives each migration its name.** A name from `import.meta.url`
+  fails in a bundle. Wrangler leaves that value undefined, so `new URL()` throws
+  when the module loads and the Worker does not start. A bundler that merges
+  the files gives each migration the same URL. The create script takes each name
+  from the file name, so a name still equals its file. A merged migration keeps
+  its `file: import.meta.url` line, because the migration check refuses a change
+  to a migration that a deployed database ran. `defineMigration` ignores it.
+- **A server does not load the migrations.** The operator commands and the test
+  root import the list and give it to `MigrationLogic`, and nothing that
+  `server/start.ts` imports reads it. So a server cannot run a migration, and a
+  bundle of the server has no migration SQL. The Logic and Storage classes stay
+  in the App, because they are small and they hold no SQL of a migration. Only
+  the list has to stay out.
 - **Migrations only go forward.** There is no `down`. To undo a change, write a
   new migration.
 - **The database uses snake_case, and TypeScript uses camelCase.** PostgreSQL
@@ -62,8 +95,6 @@ entry to the choice, the reason, and any rule that follows from it.
   to several tables of one feature and a write across features, and one
   operation never has two transactions. A Storage method cannot start one: a
   Storage instance inside a transaction cannot open a second.
-- **The `activity` feature shows a write across two features.** Each change to
-  a note and its activity record are one transaction in `NotesLogic`.
 - **One function writes the validation messages that users see.** Zod's own
   messages are for developers. A message on each rule in each schema would be
   easy to forget. `userMessage` gives every kind of rule a sentence instead,
@@ -80,9 +111,12 @@ entry to the choice, the reason, and any rule that follows from it.
   frontend has a type-only import from `backend/api`. Writing the contract by
   hand in `common` would remove that exception. Reconsider it when a second
   client or server needs the API, or when responses need runtime validation.
-- **All business routes sit under `/api` behind one authentication gate.** Only
-  the session routes are outside it. Add new routes inside the gated app, so a
-  route cannot be exposed by omission.
+- **All business routes sit under `/api` behind one authentication gate.** Add
+  new routes inside the gated app. A route outside the gate is a deliberate
+  choice, and it needs a line in `PUBLIC_ROUTES` in `backend-http.test.ts`. That
+  test sends a request with no session to each route, so a route cannot be
+  exposed by omission. [Route classes](recipes/route-classes.md) has the rules
+  for a public route and for a route that a token opens.
 - **Two health routes sit outside `/api` and need no session.** `GET /health`
   answers when the process runs. `GET /health/ready` also queries the database
   and answers 503 when it does not respond. A host uses the first to restart a
@@ -92,7 +126,9 @@ entry to the choice, the reason, and any rule that follows from it.
 - **Every response has security headers, and request bodies have a size
   limit.** Hono's `secureHeaders` sets its defaults on every response. The
   limit is 100 kB, set in `http-app.ts`, and a larger body gets
-  `PAYLOAD_TOO_LARGE`. A route that takes uploads needs its own limit. A
+  `PAYLOAD_TOO_LARGE`. A route that takes more sets its own limit with
+  `routeBodyLimit`. That limit runs after the session gate, so a higher limit
+  on one route does not let a caller without a session send a large body. A
   content security policy for the page belongs to whatever serves the page,
   which is not decided yet.
 - **Logging uses no library.** The logger is a Core Service with three
@@ -172,9 +208,9 @@ entry to the choice, the reason, and any rule that follows from it.
   method. Accounts and sessions are ordinary Better Auth records in both
   modes.
 - **Each feature decides which records a user can read.** The account mode
-  decides who can sign in, and nothing more. `NotesStorage` limits each query
-  to the signed-in user, which is the model for records that are private to
-  one user.
+  decides who can sign in, and nothing more. The Storage class of the model
+  feature limits each query to the signed-in user, which is the model for
+  records that are private to one user.
 - **The server is the access boundary.** Frontend route guards only improve the
   experience; they are not a security control.
 - **Requests that change state must come from a trusted origin.** CORS allows
@@ -198,19 +234,6 @@ entry to the choice, the reason, and any rule that follows from it.
 - **React Router in declarative mode.** Chosen for familiar component routes in
   a small single-page app. Live rendering uses `BrowserRouter` and tests use
   `MemoryRouter`. Framework mode and server rendering are not needed.
-- **The notes example keeps unsaved text in `localStorage`.** `NoteDraftPlugin`
-  holds the fields of a note form, and the create form and the edit form each
-  own an instance. Each user and each form has a separate entry, so one user
-  does not get another user's draft on a shared browser.
-- **Sign-out removes that text, and a session that expires does not.**
-  `AuthLogic` sends a `signedOut` event, and the `NoteDraftPlugin` of the open
-  page removes each draft of that user. A user who signs out on a shared
-  browser then leaves no text there. A session that the backend ends sends no
-  event, so the text is there after the next sign-in. This is also the example
-  of one Logic that reacts to another through an event. Only a Logic on the
-  open page hears the event. That is sufficient here, because each page behind
-  the session gate has a note form. A project with other pages must listen in
-  a Logic that lives as long as the session.
 - **The error boundary is our own class component.** It is about 50 lines, so
   a package is not necessary. Its fallback offers "Try again", which mounts the
   failed part again from a new start. It does not reload the page, because
@@ -222,6 +245,11 @@ entry to the choice, the reason, and any rule that follows from it.
   test that replaces parts of the path can pass while the real path is broken,
   so almost every test runs the whole path and replaces nothing on it. The rules
   are in [testing](testing.md).
+- **A test on a second host is the same test type.** A Durable Object cannot
+  run in the Node fixture, so a project with one needs another runtime for
+  those tests. The test has the same form there, so the two test types stay
+  two, and the backend still has no test runner of its own. The template has
+  no second host, because a default project has no use for one.
 - **Full-application tests run in one process.** One fixture creates an isolated
   backend, its HTTP app, and a frontend app. Frontend requests call the HTTP app
   directly with standard `Request` objects: no network and no listening socket,
@@ -273,8 +301,11 @@ entry to the choice, the reason, and any rule that follows from it.
 - **A few build checks cover what the other tests cannot.** No other test
   loads the build output, the route table, or `main.tsx`, so an update to
   React Router or Vite could pass the check and still break the app.
-  Playwright opens the built frontend and makes one visit: sign in, add a
-  note, reload, change page, see both error boundaries, sign out.
+  Playwright opens the built frontend and makes one visit: sign in, reload,
+  change page, see an error boundary, sign out. That file uses no page of a
+  feature, because a project removes the example, and each project would then
+  rewrite it. The pages of the example have a visit of their own in a second
+  file, which leaves with the example.
 - **Black box tests check stable workflows through the built app.** Agents
   write and refactor much of the code, and the UI Logic tests know the Logic
   state and the tables, so a refactor changes those tests too. A black box test
@@ -300,15 +331,7 @@ entry to the choice, the reason, and any rule that follows from it.
   test file, because it has one job: start the built backend against a real
   PostgreSQL and see it answer, lose its database connections, and stop. Its
   first run found that a failed connection in the pool stopped the server.
-- **CI installs the test browser without its system packages, and without a
-  cache.** On the GitHub runner, `--with-deps` took 21 of the step's 26
-  seconds and added only fonts, which no test needs. The download takes 4
-  seconds, and a cache of that size takes as long to restore.
-- **CI has no step that sets up Node, and no dependency cache.** pnpm
-  downloads the pinned Node by itself, so a setup step downloaded Node a
-  second time and took about 10 seconds. That step also kept the dependency
-  cache. The cache gave nothing: a run with a cache hit and a run that
-  downloaded each package took the same time.
+- **The choices of how CI installs the browser and Node are in [CI](ci.md).**
 - **In a browser test, the frontend and the backend have different origins.**
   The page then calls the API across origins, which also tests the CORS
   settings, the trusted origin check, the cookie across origins, and the base
@@ -331,7 +354,7 @@ entry to the choice, the reason, and any rule that follows from it.
 - **Development uses an embedded PostgreSQL from the `embedded-postgres`
   package.** It needs no setup on a new machine, its version is pinned in
   `package.json`, and its data is in the checkout, so each Git worktree has
-  its own database. Docker is not used, because it is slow on the team's Macs.
+  its own data. Docker is not used, because it is slow on the team's Macs.
   PGlite is not used, because the tests already run on it, and development is
   the only place where the `pg` driver runs before production. The costs: all
   releases of the package are marked beta, its binaries come from a
@@ -342,30 +365,7 @@ entry to the choice, the reason, and any rule that follows from it.
   step is a `check:<name>` script, or `test:app` for the tests. Every step
   runs to the end even when one fails, and the output ends with a list of the
   steps that failed.
-- **CI runs its jobs at the same time: the checks, four jobs of tests, and
-  the browser tests with the live start.** With one job, a run took the sum of
-  the three. In four pairs of runs on one commit, three jobs in place of one
-  made the wait go from about 93 seconds to about 69. The tests then run in
-  four jobs, because the runner of a private repository has one core with two
-  threads. Vitest runs one worker there, and a second worker made Shadow's
-  538 tests only 4% faster, because one worker already uses most of both
-  threads. Shadow's tests took 5 minutes 48 seconds in one job, and 3 minutes
-  19 seconds in three. Vitest splits the files into shards by a hash of each
-  path, which put Shadow's two largest files in one shard. Each test takes
-  about the same time, so `vite.config.ts` splits the files by size instead.
-  A shard has only part of the coverage, so it does not check the thresholds.
-  The "Test coverage" job waits for the four test jobs, merges their results,
-  and checks them. The cost is more billed minutes, because each job repeats
-  the setup and GitHub rounds each job up to a full minute: a run of the
-  template takes 7 in place of 4, and a run of Shadow 15 in place of 10. In
-  October 2026 the organization used more minutes than its free plan has,
-  and paid $2.53 for the rest.
-- **CI skips a draft pull request.** Its author still changes a draft, and a
-  run for each push used billed minutes for results that nobody needed yet.
-  The jobs run when the author marks the pull request as ready, and for each
-  push after that. The "Template-owned files" check still runs for a draft.
-  It takes seconds, and when a push to a draft changes an approved file from
-  the template, the check must remove the approval at that push.
+- **The choices of how CI runs its jobs are in [CI](ci.md).**
 - **A script takes template changes, and a Swamp workflow runs the script.**
   An agent that followed a skill did this work before, and no two runs were
   the same. `scripts/sync-template.mjs` now has each step and each rule, and
@@ -380,23 +380,62 @@ entry to the choice, the reason, and any rule that follows from it.
   for agents and for the architecture are then different in each project.
   The list has `.oxlintrc.json` also, because it turns each lint rule on and
   sets its options, and an agent can turn off an architecture rule there. It
-  also has the shared files of the test fixture. Shadow changed its copies of
-  them for its own features, so each template change to them conflicted in a
+  also has the shared files of the test fixture. The first project changed its
+  copies of them for its own features, so each template change to them conflicted in a
   sync. A project now changes its test app in `core/tests/index.ts`, gives a
   test its inputs through `backendOptions`, and lists its PGlite extensions in
-  `core/database/pglite-extensions.ts`, which it owns. In
+  `core/database/pglite-extensions.ts`, which it owns. The same
+  `core/tests/index.ts` holds the test database and the test sign-in, so a
+  project on another engine or sign-in method keeps the owned fixture. In
   Claude Code the hook asks the person. In Codex it refuses the edit, because
   Codex does not support "ask" yet. Codex reports such a hook as failed and
   makes the edit. The hook does not see a file that a shell command writes,
   so it stops a mistake and does not lock the files.
+- **A project keeps its own rules in `docs/agents/project/rules.md`, and the
+  template has no such file.** `AGENTS.md` comes from the template, so a rule
+  for each task had no place in a project. One bare line in `AGENTS.md` loads
+  the file in both agents. The line has no backticks, because Claude Code does
+  not expand an import in a code span. A file that the template shipped would
+  reach each project once, and then the project owns it.
+  With no file, an absent file is the normal case, and both agents ignore it.
+  `AGENTS.override.md` is not an option, because Codex reads it in place of
+  `AGENTS.md`.
+- **`decisions.md`, `setup.md`, and `docs/agents/README.md` come from the
+  template, and a project's text goes in `docs/agents/project/`.** In 164
+  template commits, these three files took 77 file changes, and the first
+  project edited the same files, so a change could conflict in each sync.
+  Prettier also padded each table row when a project changed one cell. With no
+  project text in them, a template change has nothing to conflict with. A project that already wrote in them makes one commit that
+  moves the text. `start-project` also stopped changing `docs/agents/README.md`.
+  A row names a file that only the template has, in plain text, so the document
+  is true in both places.
+- **A project reverses a template decision only in a list that a person
+  approves.** Before this list, a project that had a good reason to differ had
+  no allowed text. An edit of an owned file conflicts at the next sync, and a
+  project file that says that it wins breaks the `override` review rule.
+  `docs/agents/project/reversals.md` is the one exception to that rule, so the
+  reversal stays visible, with its reason and its approver. The list is for one
+  rule at a time. A project on another stack replaces a whole document. The file
+  is in `personOnly`, so the hook and the CI check guard it as they guard an
+  owned file. The agent review also reports each entry, but the review does not
+  run in a project with no secrets, so it cannot be the only guard.
+- **A project adds to the lint rules in `lint.project.json`, at the root.** Each
+  project with a worker or a shared feature edited `.oxlintrc.json` before. The
+  file is outside `lint/`, because the hook and the CI check treat each file in
+  that directory as owned. It has no `vendors` key, because a stricter rule needs
+  no help from the template: a second oxlint run does it. So each key loosens a
+  rule, and `personOnly` makes each change a person's decision. A shared feature
+  of a project imports only the template's shared features. Other features import
+  it, so an import back can start a cycle, and a list of all features cannot turn
+  off the boundary rule.
 - **A CI check finds each change to those files in a pull request, and a
   maintainer approves it with a label.** The check sees what the hook does
   not, such as a file that a shell command wrote. Its trigger is
   `pull_request_target`, so it runs as it is on `main`, and an agent cannot
   make it pass with an edit of the workflow in the pull request. The
   maintainers are in a repository variable, which a pull request cannot
-  change. A check for admin permission does not work, because in Shadow, the
-  first project, each collaborator is an admin. The approval is a label and
+  change. A check for admin permission does not work, because in the first project,
+  each collaborator is an admin. The approval is a label and
   not a review, because a review event runs the workflow file of the pull
   request, which the pull request can change. A new label starts the check
   again, so the person does not have to. GitHub's code owners
@@ -407,8 +446,19 @@ entry to the choice, the reason, and any rule that follows from it.
   has each change that came in from `main`. A sync almost always changes
   those files, so the label would go each time a contributor brings `main`
   into the branch.
-- **A hook tells the agent when its branch is behind `main`.** In Shadow, the
-  first project, a contributor's branch started from the `main` of the day
+- **A project takes over a template path with one list in its version file.**
+  `ownPaths` in `template-version.json` is the one list that the sync, the
+  hook, and the CI check read, so a path that a project replaced or deleted
+  stops no sync. A project cannot use `templateOwned` for this, because a sync
+  reads the lists from the template. Separate lists for a deleted and a
+  replaced path add nothing, because a sync treats both in the same way. An
+  entry ends each template update to its path, so it is for a replaced path,
+  and not for a small edit that a cherry-pick can merge. The `own` command needs
+  a terminal, because the hook does not see a shell command. The list cannot
+  name a check that keeps a project on the template, so a fix to such a check
+  reaches each project.
+- **A hook tells the agent when its branch is behind `main`.** In the first
+  project, a contributor's branch started from the `main` of the day
   before. Its pull request then listed a bug as open that `main` had fixed an
   hour before the branch's first commit. `AGENTS.md` asks for a fetch before
   each new branch, and the hook checks the branch at the start of each
@@ -431,17 +481,37 @@ entry to the choice, the reason, and any rule that follows from it.
   differs from the files. The tests still pass, because each one starts from a
   new database. The hash is of the SQL that the migration sends to a driver
   that sends nothing, so a new compiler or formatter does not change it.
+- **The rules for the database are in a file of their own.** `database.md`
+  holds the transaction and schema rules, and `code-architecture.md` names no
+  database. A rule that is false on another stack is otherwise false text in a
+  file that a project cannot change. With one file, a project on another
+  database replaces that file, and the other documents stay true for it. The
+  cost for the default stack is one more file to read for database work.
 - **`hasDeployedDatabase` decides if a merged migration can change.** Before
   the first deploy, such a change costs only a new development database, and
   the history stays short. After it, the change never reaches the deployed
   database. The value is in a file that the check reads. When nobody sets it
   at the first deploy, the hash still stops the migration of a deployed
   database that ran an older version of a file.
+- **One command turns on beads.** A bare `bd init` sets `core.hooksPath`, and
+  Git then does not run the secret check. It also tells agents to file an issue
+  before each change. An agent can run it from its own global rules, and the
+  flags that stop both are hard to remember. `pnpm run issues:init` holds the
+  flags and the clean-up of the commit, so nobody needs the bare command. It
+  fails when `core.hooksPath` is set after all.
+- **`pnpm run check` runs the secret check on each commit of the branch.** The
+  pre-commit hook was the only place that ran it, and `core.hooksPath` turns the
+  hook off with no message. A scan only in CI finds a secret after the push, so
+  `pnpm run check` runs it, because `AGENTS.md` requires that before a push. It
+  reads each commit and not the diff of the branch, because a later commit that
+  deletes a value leaves it on GitHub. A person accepts a value with a line in
+  the commit message, because CI has no way to get an environment variable from
+  one commit, and the line stays with the value through a rebase.
 - **Two models review each pull request for rules that no script can check,
-  and the check fails on a finding.** In Shadow, a pull
+  and the check fails on a finding.** In the first project, a pull
   request wrote that its plan doc was correct where the data model doc disagreed, and
   did not correct the data model doc. No static analysis could catch this.
-  In a test on Shadow's pull requests in October
+  In a test on that project's pull requests in October
   2026, Claude Opus and Codex found different problems. In the largest pull
   request, all runs together found 16 problems. Opus found 8, Codex Sol found
   7, and the two together found 12. Codex Astra found 9, but costs more. A run
@@ -538,6 +608,9 @@ entry to the choice, the reason, and any rule that follows from it.
   and pre-commit hooks set up. Main reason is for consistently formatted code for ease of reading.
 - **oxlint chosen for linting.** One blank-line rule comes from the stylistic ESLint
   plugin, loaded through oxlint's JS plugin support.
+  `unicorn/require-post-message-target-origin` is off in `workers/` only: a
+  worker sends only to its page. A Service can send to a pop-up, so it gives
+  a transfer list: `worker.postMessage(data, [])`.
 - **Architecture rules are a local lint plugin, not a separate tool.** The rules
   in `lint/` use the standard ESLint rule API, so one mechanism covers imports,
   naming, and layout, each error cites the architecture document, and ESLint

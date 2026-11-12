@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -26,7 +26,7 @@ async function projectRules() {
  * Lint fixture files with the project's architecture, stack, and testing rules.
  * Returns "<file>: <rule>" for every problem found.
  */
-async function lint(context, files) {
+async function lint(context, files, { plugins = lintDirectory } = {}) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "lint-rules-"));
   context.after(() => rm(directory, { recursive: true, force: true }));
 
@@ -42,9 +42,9 @@ async function lint(context, files) {
       plugins: ["typescript"],
       categories: {},
       jsPlugins: [
-        path.join(lintDirectory, "architecture-plugin.mjs"),
-        path.join(lintDirectory, "stack-plugin.mjs"),
-        path.join(lintDirectory, "testing-plugin.mjs"),
+        path.join(plugins, "architecture-plugin.mjs"),
+        path.join(plugins, "stack-plugin.mjs"),
+        path.join(plugins, "testing-plugin.mjs"),
       ],
       rules: await projectRules(),
     }),
@@ -252,6 +252,7 @@ test("requires every source file to sit in a known role directory", async (conte
     [`${feature("notes")}/misc/thing.ts`]: "export const thing = 1;\n",
     [`${feature("notes")}/types.ts`]: "export type Note = string;\n",
     [`${feature("notes")}/scripts/import-notes.ts`]: "export const run = 1;\n",
+    [`${feature("notes")}/workers/import-worker.ts`]: "export const run = 1;\n",
     "frontend/src/main.tsx": "export const main = 1;\n",
   });
 
@@ -260,6 +261,38 @@ test("requires every source file to sit in a known role directory", async (conte
     "backend/src/features/notes/notes.ts: architecture(file-layout)",
     "backend/src/helpers.ts: architecture(file-layout)",
   ]);
+});
+
+test("lets only workers call postMessage with no target origin", async (context) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "lint-rules-"));
+  context.after(() => rm(directory, { recursive: true, force: true }));
+  for (const role of ["workers", "services", "ui"]) {
+    const file = path.join(directory, feature("notes"), role, "send.ts");
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(
+      file,
+      "export const send = (worker: Worker) => worker.postMessage(1);\n",
+    );
+  }
+
+  let output;
+  try {
+    output = execFileSync(
+      oxlint,
+      ["-c", path.join(repoRoot, ".oxlintrc.json"), "-f", "json", "."],
+      { cwd: directory, encoding: "utf8" },
+    );
+  } catch (error) {
+    output = error.stdout;
+  }
+
+  assert.deepEqual(
+    JSON.parse(output)
+      .diagnostics.filter((problem) => problem.code.includes("post-message"))
+      .map((problem) => problem.filename.split("/").at(-2))
+      .sort(),
+    ["services", "ui"],
+  );
 });
 
 test("confines vendor packages to the layer that wraps them", async (context) => {
@@ -436,6 +469,8 @@ test("keeps black box tests on page objects and the black box fixture", async (c
     // The build checks may answer a request themselves, so they are exempt.
     "frontend/src/features/core/tests/browser/built-app.spec.ts":
       'import { test } from "@playwright/test";\nexport const answer = (page: never) => [test, page.route("**", () => undefined)];\n',
+    "frontend/src/features/core/tests/browser/example-pages.spec.ts":
+      'import { test } from "@playwright/test";\nexport const answer = (page: never) => [test, page.route("**", () => undefined)];\n',
   });
 
   assert.deepEqual(problems, [
@@ -453,4 +488,183 @@ test("keeps black box tests on page objects and the black box fixture", async (c
     "frontend/src/features/plain/black-box-tests/plain.spec.ts: testing(black-box-tests)",
     "frontend/src/features/plain/black-box-tests/plain.spec.ts: testing(black-box-tests)",
   ]);
+});
+
+test("runs a project's stricter rule in a second run, with no default rule", async (context) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "lint-rules-"));
+  context.after(() => rm(directory, { recursive: true, force: true }));
+  const file = path.join(directory, feature("notes"), "utils/pay.ts");
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(
+    file,
+    'import stripe from "stripe";\ndebugger;\nexport const pay = stripe;\n',
+  );
+  // The shape that docs/agents/setup.md gives for `.oxlintrc.project.json`.
+  const configPath = path.join(directory, ".oxlintrc.project.json");
+  await writeFile(
+    configPath,
+    JSON.stringify({
+      plugins: [],
+      categories: { correctness: "off" },
+      jsPlugins: [path.join(lintDirectory, "stack-plugin.mjs")],
+      rules: {
+        "stack/vendor-imports": [
+          "error",
+          {
+            vendors: [
+              {
+                packages: ["stripe"],
+                allowedIn: ["^features/[^/]+/services/"],
+                where: "a Service implementation",
+              },
+            ],
+          },
+        ],
+      },
+    }),
+  );
+
+  const result = spawnSync(oxlint, ["-c", configPath, "-f", "json", "."], {
+    cwd: directory,
+    encoding: "utf8",
+  });
+
+  assert.deepEqual(
+    JSON.parse(result.stdout).diagnostics.map((problem) => problem.code),
+    ["stack(vendor-imports)"],
+  );
+});
+
+/**
+ * A copy of `lint/` beside a `lint.project.json`, because the plugins read that
+ * file from their parent directory. Returns the path of the copy.
+ */
+async function pluginsWithProjectFile(context, text) {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "lint-project-"));
+  context.after(() => rm(directory, { recursive: true, force: true }));
+  await cp(lintDirectory, path.join(directory, "lint"), { recursive: true });
+  await writeFile(path.join(directory, "lint.project.json"), text);
+  return path.join(directory, "lint");
+}
+
+test("adds the project's roles, root files, and composition files to the rules", async (context) => {
+  const files = {
+    ...coreFiles("backend"),
+    "backend/src/worker.ts": "export const entry = 1;\n",
+    [`${feature("notes")}/jobs/send.ts`]: "export const send = 1;\n",
+    [`${feature("rides")}/tiles/read.ts`]: "export const read = 1;\n",
+    [`${feature("notes")}/tiles/read.ts`]: "export const read = 1;\n",
+    [`${feature("notes")}/utils/wire.ts`]:
+      'import { read } from "../../rides/tiles/read.js";\nexport const wired = read;\n',
+  };
+  const plugins = await pluginsWithProjectFile(
+    context,
+    JSON.stringify({
+      roles: ["jobs"],
+      rolesByFeature: { rides: ["tiles"] },
+      srcRootFiles: ["worker.ts"],
+      compositionFiles: ["features/notes/utils/wire.ts"],
+    }),
+  );
+
+  const problems = await lint(context, files, { plugins });
+
+  assert.deepEqual(problems, [
+    "backend/src/features/notes/tiles/read.ts: architecture(file-layout)",
+  ]);
+  assert.deepEqual(await lint(context, files), [
+    "backend/src/features/notes/jobs/send.ts: architecture(file-layout)",
+    "backend/src/features/notes/tiles/read.ts: architecture(file-layout)",
+    "backend/src/features/notes/utils/wire.ts: architecture(feature-boundaries)",
+    "backend/src/features/rides/tiles/read.ts: architecture(file-layout)",
+    "backend/src/worker.ts: architecture(file-layout)",
+  ]);
+});
+
+test("lets each feature import a project's shared feature, which imports only template-shared features", async (context) => {
+  const plugins = await pluginsWithProjectFile(
+    context,
+    JSON.stringify({ sharedFeatures: ["geo"] }),
+  );
+
+  const problems = await lint(
+    context,
+    {
+      ...coreFiles("backend"),
+      [`${feature("geo")}/utils/distance.ts`]:
+        'import { Logic } from "../../core/logic/logic.js";\nexport const distance = Logic;\n',
+      [`${feature("geo")}/utils/reach-types.ts`]:
+        'import type { Note } from "../../notes/types.js";\nexport type Reach = Note;\n',
+      [`${feature("geo")}/utils/reach-private.ts`]:
+        'import { note } from "../../notes/utils/note.js";\nexport const reach = note;\n',
+      [`${feature("notes")}/types.ts`]: "export type Note = string;\n",
+      [`${feature("notes")}/utils/note.ts`]:
+        'import { distance } from "../../geo/utils/distance.js";\nexport const note = distance;\n',
+    },
+    { plugins },
+  );
+
+  assert.deepEqual(problems, [
+    "backend/src/features/geo/utils/reach-private.ts: architecture(feature-boundaries)",
+    "backend/src/features/geo/utils/reach-types.ts: architecture(feature-boundaries)",
+  ]);
+});
+
+test("keeps the boundaries when a project lists each feature as shared", async (context) => {
+  const plugins = await pluginsWithProjectFile(
+    context,
+    JSON.stringify({ sharedFeatures: ["notes", "rides"] }),
+  );
+
+  const problems = await lint(
+    context,
+    {
+      [`${feature("rides")}/utils/ride.ts`]: "export const ride = 1;\n",
+      [`${feature("notes")}/utils/note.ts`]:
+        'import { ride } from "../../rides/utils/ride.js";\nexport const note = ride;\n',
+    },
+    { plugins },
+  );
+
+  assert.deepEqual(problems, [
+    "backend/src/features/notes/utils/note.ts: architecture(feature-boundaries)",
+  ]);
+});
+
+test("stops lint when the project file has a key or a value that it cannot read", async (context) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "lint-rules-"));
+  context.after(() => rm(directory, { recursive: true, force: true }));
+  await writeFile(path.join(directory, "file.ts"), "export const file = 1;\n");
+
+  for (const [text, message] of [
+    [
+      '{ "rules": { "architecture/file-layout": "off" } }',
+      /unknown key "rules"/,
+    ],
+    ['{ "vendors": [] }', /unknown key "vendors"/],
+    ['{ "roles": "workers" }', /"roles" must be a list of names/],
+    ['{ "roles": [1] }', /"roles" must be a list of names/],
+    ['{ "rolesByFeature": ["rides"] }', /"rolesByFeature" must map/],
+    ['{ "rolesByFeature": { "rides": "tiles" } }', /"rolesByFeature" must map/],
+    ["{ roles", /JSON/],
+  ]) {
+    const plugins = await pluginsWithProjectFile(context, text);
+    const configPath = path.join(directory, "oxlintrc.json");
+    await writeFile(
+      configPath,
+      JSON.stringify({
+        plugins: [],
+        categories: { correctness: "off" },
+        jsPlugins: [path.join(plugins, "architecture-plugin.mjs")],
+      }),
+    );
+
+    const result = spawnSync(oxlint, ["-c", configPath, "."], {
+      cwd: directory,
+      encoding: "utf8",
+    });
+
+    assert.notEqual(result.status, 0, text);
+    assert.match(`${result.stdout}${result.stderr}`, message, text);
+  }
 });

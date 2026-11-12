@@ -4,6 +4,8 @@ export type AppErrorCode =
   | "UNAUTHENTICATED"
   | "FORBIDDEN"
   | "NOT_FOUND"
+  | "ROUTE_NOT_FOUND"
+  | "CONFLICT"
   | "PAYLOAD_TOO_LARGE"
   | "RATE_LIMITED"
   | "INTERNAL"
@@ -18,6 +20,8 @@ interface AppErrorProps {
   code: AppErrorCode;
   message: string;
   issues?: AppErrorIssue[];
+  /** The wait before a retry. The response carries it in `Retry-After`. */
+  retryAfterSeconds?: number;
   cause?: unknown;
 }
 
@@ -25,11 +29,40 @@ interface AppErrorProps {
 export class AppError extends Error {
   readonly code: AppErrorCode;
   readonly issues: AppErrorIssue[] | undefined;
+  readonly retryAfterSeconds: number | undefined;
 
-  constructor({ code, message, issues, cause }: AppErrorProps) {
+  constructor({
+    code,
+    message,
+    issues,
+    retryAfterSeconds,
+    cause,
+  }: AppErrorProps) {
     super(message, { cause });
     this.name = "AppError";
     this.code = code;
     this.issues = issues;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+/** A refusal that tells the user the wait, as the `Retry-After` header tells a client. */
+export function tooManyAttempts({
+  action,
+  retryAfterSeconds,
+}: {
+  action: string;
+  retryAfterSeconds: number | undefined;
+}): AppError {
+  const code = "RATE_LIMITED";
+  const refusal = `Too many ${action} attempts.`;
+  if (retryAfterSeconds === undefined) {
+    return new AppError({ code, message: `${refusal} Try again later.` });
+  }
+  const unit = retryAfterSeconds === 1 ? "second" : "seconds";
+  return new AppError({
+    code,
+    message: `${refusal} Try again in ${retryAfterSeconds} ${unit}.`,
+    retryAfterSeconds,
+  });
 }

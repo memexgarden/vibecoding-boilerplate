@@ -133,7 +133,7 @@ share, in one pnpm workspace.
 
 ## Run it
 
-You need the Node version in \`.nvmrc\` and pnpm.
+You need pnpm. It downloads the Node version that the repository pins.
 
 \`\`\`sh
 pnpm install
@@ -179,14 +179,6 @@ function fileEdits({ projectName, productName, accountMode }) {
       find: /^(DATABASE_URL=\S+\/)[^/\s]+$/gm,
       replace: (_line, start) => `${start}${projectName}`,
     },
-    {
-      file: "docs/agents/README.md",
-      find: /^- \[The template\]\(template\.md\):.*\n(?: {2}.*\n)*/gm,
-      replace: () =>
-        `- [Template version](../../${VERSION_FILE}): the template that this project\n` +
-        "  started from, and the last template commit that the project has. The\n" +
-        "  `sync-template` skill reads and updates it.\n",
-    },
   ];
   if (existsSync(path.join(root, SWAMP_MARKER))) {
     // A project is a repository of its own for Swamp, with its own ID. Swamp
@@ -207,7 +199,7 @@ function fileEdits({ projectName, productName, accountMode }) {
       },
       // The browser tests must run in the mode that the project runs in.
       {
-        file: "frontend/src/features/core/tests/browser/built-app.spec.ts",
+        file: "frontend/src/features/core/tests/browser/built-app-visit.ts",
         find: /^( *)trustedOrigins: \[FRONTEND_ORIGIN\],$/gm,
         replace: (line, indent) =>
           `${line}\n${indent}accountMode: "openSignUp",`,

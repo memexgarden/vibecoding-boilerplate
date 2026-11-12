@@ -1,16 +1,18 @@
-import { readLiveConfig } from "../live/config.js";
+import { migrations } from "../database/migrations.js";
+import { readDatabaseUrl, readLiveConfig } from "../live/config.js";
 import { createApp } from "../live/index.js";
 
 try {
   const config = readLiveConfig();
-  const target = new URL(config.databaseUrl);
+  const databaseUrl = readDatabaseUrl();
+  const target = new URL(databaseUrl);
   console.log(
     `Migrating database "${target.pathname.slice(1)}" on ${target.host}`,
   );
 
-  const app = createApp({ config });
+  const app = createApp({ config, databaseUrl });
   try {
-    const applied = await app.logic.migration.migrate();
+    const applied = await app.logic.migration.migrate({ migrations });
     console.log(
       applied.length > 0
         ? `Applied ${applied.length} migration(s):\n${applied.map((name) => `  ${name}`).join("\n")}`

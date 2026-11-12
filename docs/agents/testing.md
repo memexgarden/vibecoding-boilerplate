@@ -6,32 +6,49 @@ the `write-integration-test` skill for a UI Logic test, and the
 
 ## What a test is here
 
-Almost every test must be an integration test of one UI Logic operation (i.e., a user invoked action) against the
+Almost every test must be an integration test of one UI Logic operation, which a user starts, against the
 full application. The test calls a method on a UI Logic class. The request then
 passes through the real API client, backend routes, validation, backend Logic,
-Services, and an isolated in-memory PostgreSQL database, all in one process.
-Nothing on that path is replaced/mocked.
+Services, and an isolated in-memory database of the project's engine, all in
+one process.
 
-The canonical example is
-[`notes-logic.test.ts`](../../frontend/src/features/notes/ui/notes-logic.test.ts).
-Copy its shape. Its test "should afford creating a note from the draft, and
-empty the draft" is the model for a success case. The tests of `create` after
-it are the model for failure cases. The file also shows how to seed rows
-through the API.
-[`note-edit-logic.test.ts`](../../frontend/src/features/notes/ui/note-edit-logic.test.ts)
-shows a Logic whose `deps` name a record: its `setupTest` seeds the record in
-an async `createLogic`.
+Copy the shape of the test files of the
+[model feature](README.md#the-model-feature). They have the model for a success
+case and for a failure case, and they show how to seed rows through the API.
 [`auth-logic.test.ts`](../../frontend/src/features/auth/ui/auth-logic.test.ts)
 shows tests of the session, and of a Logic that reacts to an event. A
-LogicPlugin has a test file of its own, such as
-[`note-draft-plugin.test.ts`](../../frontend/src/features/notes/ui/note-draft-plugin.test.ts).
+LogicPlugin has a test file of its own.
 
 Backend code has no test runner of its own. Handlers, backend Logic, and Storage
-are covered through these tests.
+are covered through these tests. A project with code that runs only on another
+runtime can run the same tests on [a second host](#a-second-test-host).
 
 Each workflow that has stopped changing must also have
 [black box tests](#black-box-tests). They check the workflow in a real browser,
 and they know only what a user can see.
+
+## A second test host
+
+One test type can run on two hosts. Node is the default. A project adds a second
+host when Node cannot run a part of its backend, such as a Cloudflare Durable
+Object or a binding that only `workerd` has. A test on the second host has the
+same form: `setupLogicTest`, one Logic method, and checks of state and of
+`backend.db`. So it is the same test type, and the [rules](#rules) apply.
+
+- `frontend/vite.config.ts` has a Vitest project for each host. In the project
+  of the second host, a `resolve.alias` points `backend/testing` at a fixture
+  for that host, so `full-application.ts` does not change.
+- `global-setup.ts` runs on Node only. A fixture on another host builds its
+  database in another way.
+- Keep most tests on Node, because they start faster and they can use a DOM.
+  Run a test on the second host when it needs that host, or when its Storage
+  statements use a feature that the database of the Node host can hide.
+- A host that cannot give each test a new copy of a database can keep one
+  database for each test file. Each test there uses new IDs, and does not read
+  a whole table. This is the one exception to the rule that a test has its own
+  database.
+- V8 coverage does not work on `workerd`, and one run has one provider. A
+  coverage run that includes that host uses Istanbul.
 
 ## Rules
 
@@ -40,13 +57,14 @@ These rules are for the UI Logic tests. Black box tests have
 
 - **Test through a UI Logic method.** Do not render React components, and do not
   call backend Logic in place of the API path.
-- **One test file per UI Logic or LogicPlugin, beside it.** Each file has a local
-  `setupTest` that calls `setupLogicTest` and constructs the Logic under test.
-  `setupTest` takes the same params in every file, including
-  `skipInitialization` for tests of initialization itself.
+- **One test file per UI Logic or LogicPlugin, beside it.** At the size limit,
+  split it as the pre-commit check says. Each file has a local `setupTest` that
+  calls `setupLogicTest` and constructs the Logic under test. `setupTest` takes
+  the same params in every file, including `skipInitialization` for tests of
+  initialization.
 - **Assert before, during, and after the operation,** on every level it
   touches: the Logic's state, the database rows, and any other state it changes.
-  "During" means after calling the method without awaiting it (only applicable to async methods). Assert only state
+  "During", for an async method, means after the call and before its `await`. Assert only state
   that is relevant to the operation.
 - **Write one test for the success case and one sibling test for each
   anticipated failure.** Consider invalid input, a lost session, refused access,
@@ -102,7 +120,7 @@ already has that session and the rate-limit row of that sign-in.
 
 `auth` is the Logic that the auth provider owns in a browser. To test what a
 Logic does when the user signs out, call `auth.initialize()` and then
-`auth.signOut()`. `note-draft-plugin.test.ts` shows this.
+`auth.signOut()`.
 
 The backend runs in single-owner mode unless the test passes
 `accountMode: "openSignUp"`. In that mode a visitor can sign up, and the owner
@@ -113,6 +131,39 @@ that `createApp` in `backend/src/features/core/tests/index.ts` takes, past the
 ones that the fixture sets. A project adds an input there, such as a setting
 that only some tests turn on, and does not change the fixture. The fixture
 files come from the template, and `templateOwned` lists them.
+
+### The project's side of the fixture
+
+`api.ts` comes from the template, and it names no database engine and no
+sign-in method. It takes both from
+[`core/tests/index.ts`](../../backend/src/features/core/tests/index.ts), which a
+project can change. A project with another engine or another sign-in method
+changes these exports:
+
+| Export                                         | What it does                                                                                                               |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `createDatabase({ snapshot })`                 | Gives one test its own database. It is async, because an engine on a server must copy a database first.                    |
+| `createDatabaseSnapshot({ from, prepare })`    | Runs `prepare` on a database, and returns a snapshot of the result.                                                        |
+| `DatabaseSnapshot`                             | Plain data that the test runner can hand to each test file, such as bytes, or the name of a template database on a server. |
+| `migrateTestDatabase({ app })`                 | Gives a new database the schema.                                                                                           |
+| `createTestOwner({ app, credentials })`        | Makes the owner account.                                                                                                   |
+| `signInTestOwner({ app, owner, credentials })` | Starts the owner's session, and returns its `Set-Cookie` values.                                                           |
+
+`TestOwnerCredentials` is the type of the value in
+[`test-owner.ts`](../../frontend/src/features/core/tests/test-owner.ts). A
+project with no password removes that field in both files.
+[`black-box-test.ts`](../../frontend/src/features/core/black-box-tests/black-box-test.ts)
+signs in through the API, and a project can change that file too.
+
+`createApp` must still take the inputs that `api.ts` gives it: `db`,
+`authBaseUrl`, `trustedOrigins`, `accountMode`, and `secret`. It can ignore an
+input that has no use in the project.
+
+A test reaches a project's own test helpers through `backend`. Add them to
+`TestApp` in `core/tests/index.ts`, as `schemaTools` shows.
+
+This covers the database and the sign-in. It does not move the fixture to
+another runtime, because `api.ts` runs on Node.
 
 ### Transport controls
 
@@ -137,16 +188,18 @@ The fixture's transport can also reproduce timing and connection problems:
 
 A few files that are not Logic classes have tests of their own:
 
-- `api-client.test.ts` checks only the client's types, which no running test
-  can check. The UI Logic tests cover its behavior.
+- `api-client.test.ts` checks the client's types, which no running test can
+  check, and its base URL, which each fixture sets to one value. The UI Logic
+  tests cover its other behavior.
 - `latest-request.test.ts` tests a small helper that has no I/O.
 - `use-logic.test.tsx` is the only Vitest test that renders components,
   because the hook's lifecycle exists only inside React. Do not add other
   rendered Vitest tests; UI components hold no logic of their own.
 - `backend-http.test.ts` covers backend behavior that no UI Logic reaches: the
-  health routes, the security headers, the request ID and request log, the
-  request size limit, and the answer to an unexpected error. It sends requests
-  through the fixture's transport, so the whole backend still runs. Add a test
+  list of public routes, the health routes, the security headers, the request
+  ID and request log, the request size limit, and the answer to an unexpected
+  error. It sends requests through the fixture's transport, so the whole
+  backend still runs. Add a test
   there only for behavior of the HTTP app itself. A route that a UI Logic calls
   gets its tests through that Logic.
 - `database-schema.test.ts` reads the schema that the migrations made, and
@@ -160,6 +213,8 @@ Playwright. It runs two kinds of tests, the `*.spec.ts` files:
 
 - The build checks, in
   [`built-app.spec.ts`](../../frontend/src/features/core/tests/browser/built-app.spec.ts).
+  That file uses no page of a feature. The model feature has a file of its own
+  beside it, which leaves with the feature.
 - The [black box tests](#black-box-tests), in the `black-box-tests/` directory
   of each feature.
 
@@ -176,9 +231,11 @@ How they run:
   test runs at a time.
 
 `pnpm run check` does not run them. CI runs them in a job of their own, on
-each pull request and on each push to `main`. Run them yourself after a change
-to `routes.tsx`, `main.tsx`, `vite.config.ts`, the API client's request
-options, an error boundary, or a page that has a page object.
+each pull request and on each push to `main`. A pull request skips them when
+the same files passed before. Only a change to a Markdown file outside
+`frontend`, `backend`, and `common` can skip them. Run them yourself
+after a change to `routes.tsx`, `main.tsx`, `vite.config.ts`, the API
+client's request options, an error boundary, or a page that has a page object.
 
 ### Build checks
 
@@ -303,7 +360,7 @@ How to write a page object:
 - **Open a page with the `goto()` of its page object.** Use `page.goto()` only
   when the address itself is part of the case, such as a link that a user
   opens.
-- **Use no page of the notes example in a test of another feature.** A project
+- **Use no page of the example in a test of another feature.** A project
   removes the example with the `remove-example` skill.
 - **Make the data through the UI.** Each test starts with a database that holds
   only the owner account. The test makes the records that it needs with the

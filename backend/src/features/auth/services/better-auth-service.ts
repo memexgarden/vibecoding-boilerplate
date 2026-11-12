@@ -20,6 +20,8 @@ import type {
 
 interface BetterAuthServiceDeps extends AuthConfiguration {
   db: Database;
+  /** The engine of `db`, because the SDK writes SQL for it. See docs/agents/decisions.md. */
+  databaseType?: "postgres" | "sqlite";
   logger: LoggerServiceInterface;
 }
 
@@ -52,10 +54,14 @@ export class BetterAuthService implements AuthServiceInterface {
     );
   }
 
+  private database(db: Database) {
+    return { db, type: this.deps.databaseType ?? "postgres" };
+  }
+
   private options() {
     return {
       appName: APP_NAME,
-      database: { db: this.deps.db, type: "postgres" as const },
+      database: this.database(this.deps.db),
       secret: this.deps.secret,
       baseURL: this.deps.baseUrl,
       trustedOrigins: [...this.trustedOrigins],
@@ -122,7 +128,7 @@ export class BetterAuthService implements AuthServiceInterface {
       return { ok: false, reason: "invalidCredentials" };
     }
     if (response.status === 429) {
-      return { ok: false, reason: "rateLimited" };
+      return rateLimited(response);
     }
     if (response.status === 403) {
       return { ok: false, reason: "untrustedOrigin" };
@@ -156,7 +162,7 @@ export class BetterAuthService implements AuthServiceInterface {
       };
     }
     if (response.status === 429) {
-      return { ok: false, reason: "rateLimited" };
+      return rateLimited(response);
     }
     if (response.status === 403) {
       return { ok: false, reason: "untrustedOrigin" };
@@ -218,10 +224,7 @@ export class BetterAuthService implements AuthServiceInterface {
     // names that its queries send.
     const migration = await getMigrations({
       ...this.options(),
-      database: {
-        db: withTypeScriptNamesInIntrospection(this.deps.db),
-        type: "postgres" as const,
-      },
+      database: this.database(withTypeScriptNamesInIntrospection(this.deps.db)),
     });
     await migration.runMigrations();
   }
@@ -294,6 +297,17 @@ export class BetterAuthService implements AuthServiceInterface {
       user: { id: user.id, email: user.email, name: user.name },
     };
   }
+}
+
+function rateLimited(response: Response) {
+  // Without this check, a missing header gives "Try again in 0 seconds".
+  const seconds = Number(response.headers.get("x-retry-after") ?? undefined);
+  return {
+    ok: false,
+    reason: "rateLimited",
+    retryAfterSeconds:
+      Number.isInteger(seconds) && seconds > 0 ? seconds : undefined,
+  } as const;
 }
 
 /** Keep only the session cookies the SDK set; the response body stays private. */

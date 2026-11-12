@@ -136,13 +136,14 @@ test("turns a new clone of the template into a project", async (context) => {
   );
   assert.match(
     await readClone(clone, ".env.example"),
-    /^DATABASE_URL=postgresql:\/\/postgres:postgres@127\.0\.0\.1:54320\/trial-project$/m,
+    /^DATABASE_URL=postgresql:\/\/postgres:postgres@127\.0\.0\.1:25432\/trial-project$/m,
   );
   assert.match(
     await readClone(clone, ".env.example"),
     /^APP_ACCOUNT_MODE=single-owner$/m,
   );
   assert.match(await readClone(clone, "README.md"), /^# Trial Project\n/);
+  assert.match(await readClone(clone, "README.md"), /^You need pnpm\./m);
   // The project has its own ID for Swamp, and the rest of the marker stays.
   const repoId = /^repoId: [0-9a-f-]{36}$/m;
   const [templateMarker, projectMarker] = [
@@ -159,13 +160,15 @@ test("turns a new clone of the template into a project", async (context) => {
     await readClone(clone, "README.md"),
     /pnpm run auth:setup-owner/,
   );
-  assert.match(
-    await readClone(clone, "docs/agents/README.md"),
-    /^- \[Template version\]\(\.\.\/\.\.\/template-version\.json\):/m,
-  );
+  // A document from the template has no link to a file that a project is
+  // without, so the script does not need to change it.
   assert.doesNotMatch(
     await readClone(clone, "docs/agents/README.md"),
-    /template\.md/,
+    /\]\(template\.md\)/,
+  );
+  assert.equal(
+    git(clone, "diff", "--name-only", "HEAD", "--", "docs/agents/README.md"),
+    "",
   );
   assert.deepEqual(
     JSON.parse(await readClone(clone, "template-version.json")),
@@ -182,7 +185,6 @@ test("turns a new clone of the template into a project", async (context) => {
       "package.json",
       "README.md",
       "template-version.json",
-      "docs/agents/README.md",
       "common/src/features/core/utils/app-name.ts",
     ],
     { cwd: clone },
@@ -248,7 +250,7 @@ test("sets the open sign-up mode for the server and for the browser tests", asyn
   assert.match(
     await readClone(
       clone,
-      "frontend/src/features/core/tests/browser/built-app.spec.ts",
+      "frontend/src/features/core/tests/browser/built-app-visit.ts",
     ),
     /\n {4}trustedOrigins: \[FRONTEND_ORIGIN\],\n {4}accountMode: "openSignUp",\n/,
   );

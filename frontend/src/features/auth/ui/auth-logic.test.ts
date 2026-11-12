@@ -172,8 +172,8 @@ describe("AuthLogic tests", () => {
     await signInP;
 
     expect(logic.state.signInState).toEqual("error");
-    expect(logic.state.signInError).toEqual(
-      "Too many sign-in attempts. Try again later.",
+    expect(logic.state.signInError).toMatch(
+      /^Too many sign-in attempts\. Try again in [1-9]\d* seconds?\.$/,
     );
     expect(logic.state.isSignedIn).toEqual(false);
     expect(logic.state.password).toEqual("");
@@ -555,8 +555,8 @@ describe("AuthLogic tests", () => {
     await signUpP;
 
     expect(logic.state.signUpState).toEqual("error");
-    expect(logic.state.signUpError).toEqual(
-      "Too many sign-up attempts. Try again later.",
+    expect(logic.state.signUpError).toMatch(
+      /^Too many sign-up attempts\. Try again in [1-9]\d* seconds?\.$/,
     );
     expect(logic.state.signUpFieldErrors).toEqual(null);
     expect(logic.state.isSignedIn).toEqual(false);
@@ -738,6 +738,90 @@ describe("AuthLogic tests", () => {
     expect(logic.state.userName).toEqual(owner.name);
   });
 
+  it("should stay signed in when a session check has no connection, then check again", async () => {
+    const { logic, owner, transport } = await setupTest();
+    transport.goOffline();
+
+    expect(logic.state.isSignedIn).toEqual(true);
+    expect(logic.state.loadSessionState).toEqual("success");
+
+    const refreshP = logic.refresh();
+    expect(logic.state.loadSessionState).toEqual("running");
+    await refreshP;
+
+    expect(logic.state.loadSessionState).toEqual("error");
+    expect(logic.state.loadSessionError).toEqual(
+      "No connection. Check your internet connection and try again.",
+    );
+    expect(logic.state.isSignedIn).toEqual(true);
+    expect(logic.state.userId).toEqual(owner.id);
+    expect(logic.state.userName).toEqual(owner.name);
+
+    transport.goOnline();
+    await logic.refresh();
+
+    expect(logic.state.loadSessionState).toEqual("success");
+    expect(logic.state.loadSessionError).toEqual(null);
+    expect(logic.state.isSignedIn).toEqual(true);
+  });
+
+  it("should stay signed in when a gateway fails a session check", async () => {
+    const { logic, owner, transport } = await setupTest();
+    transport.failNextRequestAtGateway(503);
+
+    expect(logic.state.isSignedIn).toEqual(true);
+
+    await logic.refresh();
+
+    expect(logic.state.loadSessionState).toEqual("error");
+    expect(logic.state.loadSessionError).toEqual(
+      "Request failed with status 503",
+    );
+    expect(logic.state.isSignedIn).toEqual(true);
+    expect(logic.state.userId).toEqual(owner.id);
+  });
+
+  it("should stay signed in when a gateway answers 401 to a page's request", async () => {
+    const { frontend, logic, transport } = await setupTest();
+    transport.failNextRequestAtGateway(401);
+
+    expect(logic.state.isSignedIn).toEqual(true);
+
+    // A page's Logic sends a request like this one.
+    const response = await frontend.api.me.$get();
+
+    expect(response.status).toEqual(401);
+    expect(logic.state.isSignedIn).toEqual(true);
+  });
+
+  it("should stay signed in when a gateway answers 401 to a session check", async () => {
+    const { logic, transport } = await setupTest();
+    transport.failNextRequestAtGateway(401);
+
+    expect(logic.state.isSignedIn).toEqual(true);
+
+    await logic.refresh();
+
+    expect(logic.state.loadSessionState).toEqual("error");
+    expect(logic.state.isSignedIn).toEqual(true);
+  });
+
+  it("should stay signed in when the database fails a session check", async () => {
+    const { backend, logic, owner } = await setupTest();
+    await backend.db.destroy();
+
+    expect(logic.state.isSignedIn).toEqual(true);
+
+    await logic.refresh();
+
+    expect(logic.state.loadSessionState).toEqual("error");
+    expect(logic.state.loadSessionError).toEqual(
+      "The service is not available. Try again later.",
+    );
+    expect(logic.state.isSignedIn).toEqual(true);
+    expect(logic.state.userId).toEqual(owner.id);
+  });
+
   it("should check the session again when the window regains focus", async () => {
     const { backend, frontend, logic } = await setupTest();
     await backend.db.deleteFrom("session").execute();
@@ -767,7 +851,7 @@ describe("AuthLogic tests", () => {
 
     // A page's Logic sends a request like this one. This Logic sends nothing,
     // and only hears from the API client that the backend refused the session.
-    const response = await frontend.api.notes.$get();
+    const response = await frontend.api.me.$get();
 
     expect(response.status).toEqual(401);
     expect(logic.state.isSignedIn).toEqual(false);
