@@ -13,8 +13,8 @@ import { Link } from "react-router";
 import { Button } from "../../core/ui/shadcn/button.js";
 import { Field, FieldGroup } from "../../core/ui/shadcn/field.js";
 import { Spinner } from "../../core/ui/shadcn/spinner.js";
-import { Page } from "../../core/ui/components/layout.js";
-import { PageHeader } from "../../core/ui/components/page-header.js";
+import { Page } from "../../core/ui/core/page.js";
+import { PageHeader } from "../../core/ui/core/page-header.js";
 import { NoteEditLogic } from "./note-edit-logic.js";
 import { NoteFormFields } from "./note-form-fields.js";
 

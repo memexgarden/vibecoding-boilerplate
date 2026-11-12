@@ -10,13 +10,8 @@
 }
 
 @layer components {
-  /* A page with no sidebar, such as sign-in. */
-  .app-shell:not(:has([data-slot="sidebar-wrapper"])) {
-    max-width: var(--width-page);
-    margin: 0 auto;
-    padding: var(--space-6) var(--space-4) var(--space-8);
-  }
   .login-panel {
+    width: 100%;
     max-width: 360px;
     margin: 10vh auto;
   }

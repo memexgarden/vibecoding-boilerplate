@@ -12,7 +12,7 @@ import {
 } from "../../core/ui/shadcn/field.js";
 import { Input } from "../../core/ui/shadcn/input.js";
 import { Spinner } from "../../core/ui/shadcn/spinner.js";
-import { PageHeader } from "../../core/ui/components/page-header.js";
+import { PageHeader } from "../../core/ui/core/page-header.js";
 import { useAuth } from "./auth-context.js";
 
 export function LoginPage() {

@@ -28,11 +28,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "../../core/ui/shadcn/empty.js";
-import { Page } from "../../core/ui/components/layout.js";
-import {
-  PageHeader,
-  SectionHeader,
-} from "../../core/ui/components/page-header.js";
+import { Page } from "../../core/ui/core/page.js";
+import { PageHeader } from "../../core/ui/core/page-header.js";
 import { NoteFormFields } from "./note-form-fields.js";
 import { NotesLogic } from "./notes-logic.js";
 
@@ -71,7 +68,9 @@ export function NotesPage() {
           >
             <FieldGroup>
               <div id="add-note-heading">
-                <SectionHeader title="Add a note" />
+                <h2 className="mb-3 text-lg leading-(--leading-section-title) font-semibold">
+                  Add a note
+                </h2>
               </div>
               <NoteFormFields
                 draft={logic.plugins.draft}

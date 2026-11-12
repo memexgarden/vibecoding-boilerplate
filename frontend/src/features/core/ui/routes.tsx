@@ -19,7 +19,7 @@ import { AuthProvider, useAuth } from "../../auth/ui/auth-context.js";
 import { SessionGate } from "../../auth/ui/session-gate.js";
 import { LoginPage } from "../../auth/ui/login-page.js";
 import { SignUpPage } from "../../auth/ui/sign-up-page.js";
-import { AppLayout } from "./components/app-layout.js";
+import { AppLayout } from "./core/app-layout.js";
 import { Button } from "./shadcn/button.js";
 import {
   SidebarMenu,
@@ -27,8 +27,8 @@ import {
   SidebarMenuButton,
   useSidebar,
 } from "./shadcn/sidebar.js";
-import { Page } from "./components/layout.js";
-import { PageHeader } from "./components/page-header.js";
+import { Page } from "./core/page.js";
+import { PageHeader } from "./core/page-header.js";
 import { ErrorBoundary } from "./error-boundary.js";
 import { PageErrorFallback } from "./error-fallbacks.js";
 import type { ProtectedPageContext } from "./signed-in-user.js";
@@ -93,8 +93,22 @@ export function AppRoutes() {
     <AuthProvider>
       <div className="app-shell">
         <Routes>
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/sign-up" element={<SignUpPage />} />
+          <Route
+            path="/login"
+            element={
+              <Page>
+                <LoginPage />
+              </Page>
+            }
+          />
+          <Route
+            path="/sign-up"
+            element={
+              <Page>
+                <SignUpPage />
+              </Page>
+            }
+          />
           <Route path="/components" element={<ComponentLibraryPage />} />
           <Route element={<SessionGate />}>
             <Route element={<ProtectedLayout />}>
