@@ -36,6 +36,8 @@
         // `*.screens.ts` file. knip reads only `playwright.config.ts`.
         "playwright.screens.config.ts",
         "src/features/**/*.screens.ts",
+        // Phase 2 moves the pages to these CLI files. Keep only this directory.
+        "src/features/core/ui/shadcn/*.{ts,tsx}",
       ],
     },
   },
