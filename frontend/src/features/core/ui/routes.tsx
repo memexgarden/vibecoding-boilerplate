@@ -20,7 +20,6 @@ import type { ProtectedPageContext } from "./signed-in-user.js";
 
 const NAV: readonly NavTabItem[] = [
   { to: "/notes", label: "Notes", icon: "notes" },
-  { to: "/components", label: "Components", icon: "components" },
 ];
 
 function ProtectedLayout() {
@@ -60,13 +59,13 @@ export function AppRoutes() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/sign-up" element={<SignUpPage />} />
+          <Route path="/components" element={<ComponentLibraryPage />} />
           <Route element={<SessionGate />}>
             <Route element={<ProtectedLayout />}>
               {/* The app has no start page of its own yet. */}
               <Route path="/" element={<Navigate to="/notes" replace />} />
               <Route path="/notes" element={<NotesPage />} />
               <Route path="/notes/:noteId" element={<NoteEditPage />} />
-              <Route path="/components" element={<ComponentLibraryPage />} />
               <Route
                 path="*"
                 element={
