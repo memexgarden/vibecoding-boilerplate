@@ -1,10 +1,11 @@
+import { Alert, AlertDescription } from "../../core/ui/shadcn/alert.js";
+import { InfoIcon } from "lucide-react";
 import type { TaskFieldErrors } from "@app/common/features/core/logic/logic";
 import { useId } from "react";
 import { useLogicInstance } from "../../core/logic/use-logic.js";
 import { Field, FieldError, FieldLabel } from "../../core/ui/shadcn/field.js";
 import { Input } from "../../core/ui/shadcn/input.js";
 import { Textarea } from "../../core/ui/shadcn/textarea.js";
-import { Notice } from "../../core/ui/components/text.js";
 import type { NoteDraftPlugin } from "./note-draft-plugin.js";
 
 interface NoteFormFieldsProps {
@@ -24,7 +25,14 @@ export function NoteFormFields({
 
   return (
     <>
-      {state.isRestored && <Notice>Your unsaved text is back.</Notice>}
+      {state.isRestored && (
+        <output>
+          <Alert role="presentation">
+            <InfoIcon aria-hidden="true" />
+            <AlertDescription>Your unsaved text is back.</AlertDescription>
+          </Alert>
+        </output>
+      )}
       <Field data-invalid={Boolean(fieldErrors?.title)}>
         <FieldLabel htmlFor={`${fieldId}-title`}>Title</FieldLabel>
         <Input

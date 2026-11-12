@@ -1,3 +1,5 @@
+import { Alert, AlertDescription } from "../../core/ui/shadcn/alert.js";
+import { CircleXIcon } from "lucide-react";
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import { Link, Navigate, useLocation } from "react-router";
 import { Card, CardContent } from "../../core/ui/shadcn/card.js";
@@ -10,9 +12,7 @@ import {
 } from "../../core/ui/shadcn/field.js";
 import { Input } from "../../core/ui/shadcn/input.js";
 import { Spinner } from "../../core/ui/shadcn/spinner.js";
-import { Loading } from "../../core/ui/components/loading.js";
 import { PageHeader } from "../../core/ui/components/page-header.js";
-import { Notice, Text } from "../../core/ui/components/text.js";
 import { useAuth } from "./auth-context.js";
 
 export function LoginPage() {
@@ -93,9 +93,17 @@ export function LoginPage() {
                 </FieldError>
               </Field>
               {error && !state.signInFieldErrors && (
-                <Notice tone="error">{error}</Notice>
+                <Alert variant="destructive">
+                  <CircleXIcon aria-hidden="true" />
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
               )}
-              {checkingSession && <Loading label="Checking your session…" />}
+              {checkingSession && (
+                <output className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Spinner aria-hidden="true" />
+                  {"Checking your session…"}
+                </output>
+              )}
               <Field orientation="horizontal">
                 <Button
                   type="submit"
@@ -109,10 +117,15 @@ export function LoginPage() {
             </FieldGroup>
           </form>
           {state.isSignUpOpen && (
-            <Text>
+            <p className="text-base leading-relaxed">
               Do you not have an account?{" "}
-              <Link to="/sign-up">Create an account</Link>
-            </Text>
+              <Link
+                className="text-foreground underline underline-offset-4"
+                to="/sign-up"
+              >
+                Create an account
+              </Link>
+            </p>
           )}
         </CardContent>
       </Card>

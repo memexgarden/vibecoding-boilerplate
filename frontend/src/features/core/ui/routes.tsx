@@ -1,3 +1,5 @@
+import { Alert, AlertDescription } from "./shadcn/alert.js";
+import { CircleXIcon } from "lucide-react";
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import { useMemo } from "react";
 import { StickyNoteIcon } from "lucide-react";
@@ -19,10 +21,14 @@ import { LoginPage } from "../../auth/ui/login-page.js";
 import { SignUpPage } from "../../auth/ui/sign-up-page.js";
 import { AppLayout } from "./components/app-layout.js";
 import { Button } from "./shadcn/button.js";
-import { Tabs, TabsList, TabsTrigger } from "./shadcn/tabs.js";
+import {
+  SidebarMenu,
+  SidebarMenuItem,
+  SidebarMenuButton,
+  useSidebar,
+} from "./shadcn/sidebar.js";
 import { Page } from "./components/layout.js";
 import { PageHeader } from "./components/page-header.js";
-import { Notice } from "./components/text.js";
 import { ErrorBoundary } from "./error-boundary.js";
 import { PageErrorFallback } from "./error-fallbacks.js";
 import type { ProtectedPageContext } from "./signed-in-user.js";
@@ -30,7 +36,6 @@ import type { ProtectedPageContext } from "./signed-in-user.js";
 function ProtectedLayout() {
   const { logic, state } = useAuth();
   const location = useLocation();
-  const notesMatch = useMatch({ path: "/notes", end: false });
   // The session gate renders this layout only for a signed-in user.
   const pageContext = useMemo<ProtectedPageContext>(
     () => ({ user: { id: state.userId ?? "" }, authEvents: logic.events }),
@@ -41,31 +46,17 @@ function ProtectedLayout() {
       home="/"
       brand={APP_NAME}
       navLabel="Main navigation"
-      nav={
-        <Tabs orientation="vertical" value={notesMatch ? "/notes" : null}>
-          <TabsList role="presentation" className="w-full">
-            <TabsTrigger
-              value="/notes"
-              nativeButton={false}
-              aria-selected={undefined}
-              render={({ role: _role, ...props }, { active }) => (
-                <Link
-                  {...props}
-                  aria-current={active ? "page" : undefined}
-                  to="/notes"
-                />
-              )}
-            >
-              <StickyNoteIcon /> Notes
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      }
+      nav={<NotesNavigation />}
       userName={state.userName}
       signingOut={state.signOutState === "running"}
       onSignOut={() => void logic.signOut()}
       notice={
-        state.signOutError && <Notice tone="error">{state.signOutError}</Notice>
+        state.signOutError && (
+          <Alert variant="destructive">
+            <CircleXIcon aria-hidden="true" />
+            <AlertDescription>{state.signOutError}</AlertDescription>
+          </Alert>
+        )
       }
     >
       {/* A page that fails leaves the header usable. Navigation clears the failure. */}
@@ -73,6 +64,26 @@ function ProtectedLayout() {
         <Outlet context={pageContext} />
       </ErrorBoundary>
     </AppLayout>
+  );
+}
+
+function NotesNavigation() {
+  const notesMatch = useMatch({ path: "/notes", end: false });
+  const { setOpenMobile } = useSidebar();
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          isActive={Boolean(notesMatch)}
+          onClick={() => setOpenMobile(false)}
+          render={
+            <Link to="/notes" aria-current={notesMatch ? "page" : undefined} />
+          }
+        >
+          <StickyNoteIcon aria-hidden="true" /> Notes
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </SidebarMenu>
   );
 }
 

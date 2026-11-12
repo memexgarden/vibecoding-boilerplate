@@ -84,7 +84,11 @@ test("should show a fallback in place of a page that fails to render", async () 
   await page.getByRole("button", { name: "Try again" }).click();
 
   await expect(page.getByRole("heading", { name: "Notes" })).toBeVisible();
-  await expect(page.getByRole("listitem")).toContainText(NOTE.title);
+  await expect(
+    page
+      .getByRole("list", { name: "Your notes", exact: true })
+      .getByRole("listitem"),
+  ).toContainText(NOTE.title);
 });
 
 test("should forget the unsaved text at sign-out", async () => {

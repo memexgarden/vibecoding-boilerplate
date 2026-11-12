@@ -1,3 +1,5 @@
+import { Alert, AlertDescription } from "../../core/ui/shadcn/alert.js";
+import { CircleXIcon } from "lucide-react";
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import { Link, Navigate } from "react-router";
 import { Button } from "../../core/ui/shadcn/button.js";
@@ -10,9 +12,7 @@ import {
 } from "../../core/ui/shadcn/field.js";
 import { Input } from "../../core/ui/shadcn/input.js";
 import { Spinner } from "../../core/ui/shadcn/spinner.js";
-import { Loading } from "../../core/ui/components/loading.js";
 import { PageHeader } from "../../core/ui/components/page-header.js";
-import { Notice, Text } from "../../core/ui/components/text.js";
 import { useAuth } from "./auth-context.js";
 
 /** The page where a visitor makes an account. It works only in open sign-up mode. */
@@ -25,7 +25,12 @@ export function SignUpPage() {
     state.loadSignUpStatusState === "pristine" ||
     state.loadSignUpStatusState === "running"
   ) {
-    return <Loading label="Checking if sign-up is open…" />;
+    return (
+      <output className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Spinner aria-hidden="true" />
+        {"Checking if sign-up is open…"}
+      </output>
+    );
   }
   if (state.loadSignUpStatusState === "error") {
     return (
@@ -33,19 +38,20 @@ export function SignUpPage() {
         <Card>
           <CardContent className="flex flex-col gap-3">
             <PageHeader title="Unable to check if sign-up is open" />
-            <Notice
-              tone="error"
-              actions={
-                <Button
-                  variant="outline"
-                  onClick={() => void logic.loadSignUpStatus()}
-                >
-                  Try again
-                </Button>
-              }
-            >
-              {state.loadSignUpStatusError}
-            </Notice>
+            <Alert variant="destructive">
+              <CircleXIcon aria-hidden="true" />
+              <AlertDescription className="flex flex-col gap-2">
+                {state.loadSignUpStatusError}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => void logic.loadSignUpStatus()}
+                  >
+                    Try again
+                  </Button>
+                </div>
+              </AlertDescription>
+            </Alert>
           </CardContent>
         </Card>
       </div>
@@ -57,10 +63,17 @@ export function SignUpPage() {
         <Card>
           <CardContent className="flex flex-col gap-3">
             <PageHeader title="Sign-up is closed" />
-            <Text>You cannot make an account here.</Text>
-            <Text>
-              <Link to="/login">Sign in</Link>
-            </Text>
+            <p className="text-base leading-relaxed">
+              You cannot make an account here.
+            </p>
+            <p className="text-base leading-relaxed">
+              <Link
+                className="text-foreground underline underline-offset-4"
+                to="/login"
+              >
+                Sign in
+              </Link>
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -147,7 +160,10 @@ export function SignUpPage() {
                 </FieldError>
               </Field>
               {state.signUpError && !state.signUpFieldErrors && (
-                <Notice tone="error">{state.signUpError}</Notice>
+                <Alert variant="destructive">
+                  <CircleXIcon aria-hidden="true" />
+                  <AlertDescription>{state.signUpError}</AlertDescription>
+                </Alert>
               )}
               <Field orientation="horizontal">
                 <Button
@@ -161,9 +177,15 @@ export function SignUpPage() {
               </Field>
             </FieldGroup>
           </form>
-          <Text>
-            Do you have an account? <Link to="/login">Sign in</Link>
-          </Text>
+          <p className="text-base leading-relaxed">
+            Do you have an account?{" "}
+            <Link
+              className="text-foreground underline underline-offset-4"
+              to="/login"
+            >
+              Sign in
+            </Link>
+          </p>
         </CardContent>
       </Card>
     </div>

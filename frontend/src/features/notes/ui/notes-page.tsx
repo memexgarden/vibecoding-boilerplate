@@ -1,3 +1,5 @@
+import { Alert, AlertDescription } from "../../core/ui/shadcn/alert.js";
+import { CircleXIcon, StickyNoteIcon } from "lucide-react";
 import { Fragment, useMemo } from "react";
 import { Link } from "react-router";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
@@ -19,13 +21,18 @@ import {
 } from "../../core/ui/shadcn/item.js";
 import { Field, FieldGroup } from "../../core/ui/shadcn/field.js";
 import { Spinner } from "../../core/ui/shadcn/spinner.js";
+import { Skeleton } from "../../core/ui/shadcn/skeleton.js";
+import {
+  Empty,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "../../core/ui/shadcn/empty.js";
 import { Page } from "../../core/ui/components/layout.js";
-import { Loading } from "../../core/ui/components/loading.js";
 import {
   PageHeader,
   SectionHeader,
 } from "../../core/ui/components/page-header.js";
-import { EmptyState, Notice } from "../../core/ui/components/text.js";
 import { NoteFormFields } from "./note-form-fields.js";
 import { NotesLogic } from "./notes-logic.js";
 
@@ -72,7 +79,10 @@ export function NotesPage() {
                 disabled={creating}
               />
               {state.createError && !state.createFieldErrors && (
-                <Notice tone="error">{state.createError}</Notice>
+                <Alert variant="destructive">
+                  <CircleXIcon aria-hidden="true" />
+                  <AlertDescription>{state.createError}</AlertDescription>
+                </Alert>
               )}
               <Field orientation="horizontal">
                 <Button
@@ -89,24 +99,48 @@ export function NotesPage() {
         </CardContent>
       </Card>
 
-      {loading && <Loading label="Loading your notes…" />}
-      {state.loadError && (
-        <Notice
-          tone="error"
-          actions={
-            <Button variant="outline" onClick={() => void logic.load()}>
-              Try again
-            </Button>
-          }
+      {loading && (
+        <output
+          className="flex flex-col gap-3"
+          aria-label="Loading your notes…"
         >
-          {state.loadError}
-        </Notice>
+          <span className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Spinner aria-hidden="true" />
+            Loading your notes…
+          </span>
+          <Skeleton className="h-16 w-full" aria-hidden="true" />
+          <Skeleton className="h-16 w-full" aria-hidden="true" />
+          <Skeleton className="h-16 w-full" aria-hidden="true" />
+        </output>
       )}
-      {state.removeError && <Notice tone="error">{state.removeError}</Notice>}
+      {state.loadError && (
+        <Alert variant="destructive">
+          <CircleXIcon aria-hidden="true" />
+          <AlertDescription className="flex flex-col gap-2">
+            {state.loadError}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" onClick={() => void logic.load()}>
+                Try again
+              </Button>
+            </div>
+          </AlertDescription>
+        </Alert>
+      )}
+      {state.removeError && (
+        <Alert variant="destructive">
+          <CircleXIcon aria-hidden="true" />
+          <AlertDescription>{state.removeError}</AlertDescription>
+        </Alert>
+      )}
       {state.loadState === "success" && state.notes.length === 0 && (
-        <EmptyState variant="block" icon="notes">
-          You have no notes yet.
-        </EmptyState>
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <StickyNoteIcon aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle>You have no notes yet.</EmptyTitle>
+          </EmptyHeader>
+        </Empty>
       )}
 
       {state.notes.length > 0 && (

@@ -1,3 +1,5 @@
+import { Alert, AlertDescription } from "../../core/ui/shadcn/alert.js";
+import { CircleXIcon } from "lucide-react";
 import { useMemo } from "react";
 import { Navigate, useParams } from "react-router";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
@@ -12,9 +14,7 @@ import { Button } from "../../core/ui/shadcn/button.js";
 import { Field, FieldGroup } from "../../core/ui/shadcn/field.js";
 import { Spinner } from "../../core/ui/shadcn/spinner.js";
 import { Page } from "../../core/ui/components/layout.js";
-import { Loading } from "../../core/ui/components/loading.js";
 import { PageHeader } from "../../core/ui/components/page-header.js";
-import { Notice } from "../../core/ui/components/text.js";
 import { NoteEditLogic } from "./note-edit-logic.js";
 import { NoteFormFields } from "./note-form-fields.js";
 
@@ -41,28 +41,34 @@ export function NoteEditPage() {
     return <Navigate to="/notes" replace />;
   }
   if (state.loadState === "pristine" || state.loadState === "running") {
-    return <Loading label="Loading the note…" />;
+    return (
+      <output className="flex items-center gap-2 text-sm text-muted-foreground">
+        <Spinner aria-hidden="true" />
+        {"Loading the note…"}
+      </output>
+    );
   }
   if (state.loadState === "error") {
     return (
       <Page>
         <PageHeader title="Unable to open the note" />
-        <Notice
-          tone="error"
-          actions={
-            <Button
-              variant="outline"
-              nativeButton={false}
-              render={({ role: _role, ...props }) => (
-                <Link {...props} to="/notes" />
-              )}
-            >
-              Go to your notes
-            </Button>
-          }
-        >
-          {state.loadError}
-        </Notice>
+        <Alert variant="destructive">
+          <CircleXIcon aria-hidden="true" />
+          <AlertDescription className="flex flex-col gap-2">
+            {state.loadError}
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="outline"
+                nativeButton={false}
+                render={({ role: _role, ...props }) => (
+                  <Link {...props} to="/notes" />
+                )}
+              >
+                Go to your notes
+              </Button>
+            </div>
+          </AlertDescription>
+        </Alert>
       </Page>
     );
   }
@@ -86,7 +92,10 @@ export function NoteEditPage() {
                 disabled={saving}
               />
               {state.saveError && !state.saveFieldErrors && (
-                <Notice tone="error">{state.saveError}</Notice>
+                <Alert variant="destructive">
+                  <CircleXIcon aria-hidden="true" />
+                  <AlertDescription>{state.saveError}</AlertDescription>
+                </Alert>
               )}
               <Field orientation="horizontal">
                 <Button

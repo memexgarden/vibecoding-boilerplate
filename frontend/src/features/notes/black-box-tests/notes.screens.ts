@@ -18,7 +18,12 @@ const FAKE_NOTES = [
 
 test("notes pages", async ({ page }) => {
   await captureScreens(page, [
-    { route: "/notes", url: "/notes", state: "empty" },
+    {
+      route: "/notes",
+      url: "/notes",
+      state: "empty",
+      contentRoot: ".ui-app-content",
+    },
   ]);
   const ids: string[] = [];
   for (const note of FAKE_NOTES) {
@@ -30,7 +35,11 @@ test("notes pages", async ({ page }) => {
     ids.push(created.id);
   }
   await captureScreens(page, [
-    { route: "/notes", url: "/notes" },
-    { route: "/notes/:noteId", url: `/notes/${ids[0]}` },
+    { route: "/notes", url: "/notes", contentRoot: ".ui-app-content" },
+    {
+      route: "/notes/:noteId",
+      url: `/notes/${ids[0]}`,
+      contentRoot: ".ui-app-content",
+    },
   ]);
 });
