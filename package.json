@@ -17,6 +17,7 @@
     "check:secrets": "node scripts/check-staged-secrets.mjs --branch",
     "check:unused": "pnpm run unused:check",
     "check:shadcn": "node scripts/check-shadcn.mjs",
+    "check:registry": "shadcn build --output .cache/registry",
     "node-version:check": "node scripts/check-node-version.mjs",
     "build": "pnpm -r --if-present run build",
     "dev": "pnpm --filter backend... run build && node scripts/dev-database.mjs --migrate -- pnpm --parallel --filter backend --filter frontend run watch",
