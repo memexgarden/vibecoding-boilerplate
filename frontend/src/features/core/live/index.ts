@@ -10,6 +10,7 @@ import type { ApiAccessEvent } from "../../api/client/access-events.js";
 import { NotesDraftStorage } from "../../notes/storage/notes-draft-storage.js";
 import { BrowserWindowFocusService } from "../../window-focus/services/browser-window-focus-service.js";
 import type { BrowserKeyValueStore } from "../storage/types.js";
+import { BrowserColorSchemeService } from "../../color-scheme/services/browser-color-scheme-service.js";
 
 interface LiveAppProps extends ApiClientProps {
   /** The browser's `localStorage`. Only `main.tsx` may name that global. */
@@ -22,6 +23,7 @@ export function createApp({
   logLevel = "warn",
   ...apiProps
 }: LiveAppProps): App {
+  new BrowserColorSchemeService().start();
   const storage: FrontendStorage = {
     notesDrafts: new NotesDraftStorage({ store: browserStorage }),
   };
