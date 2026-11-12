@@ -1,6 +1,14 @@
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import { useMemo } from "react";
-import { Navigate, Outlet, Route, Routes, useLocation } from "react-router";
+import { StickyNoteIcon } from "lucide-react";
+import {
+  Link,
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+} from "react-router";
 import { NoteEditPage } from "../../notes/ui/note-edit-page.js";
 import { ComponentLibraryPage } from "../../component-library/ui/component-library-page.js";
 import { NotesPage } from "../../notes/ui/notes-page.js";
@@ -9,18 +17,14 @@ import { SessionGate } from "../../auth/ui/session-gate.js";
 import { LoginPage } from "../../auth/ui/login-page.js";
 import { SignUpPage } from "../../auth/ui/sign-up-page.js";
 import { AppLayout } from "./components/app-layout.js";
-import { LinkButton } from "./components/button.js";
+import { Button } from "./shadcn/button.js";
+import { Tabs, TabsList, TabsTrigger } from "./shadcn/tabs.js";
 import { Page } from "./components/layout.js";
 import { PageHeader } from "./components/page-header.js";
-import type { NavTabItem } from "./components/tabs.js";
 import { Notice } from "./components/text.js";
 import { ErrorBoundary } from "./error-boundary.js";
 import { PageErrorFallback } from "./error-fallbacks.js";
 import type { ProtectedPageContext } from "./signed-in-user.js";
-
-const NAV: readonly NavTabItem[] = [
-  { to: "/notes", label: "Notes", icon: "notes" },
-];
 
 function ProtectedLayout() {
   const { logic, state } = useAuth();
@@ -35,7 +39,29 @@ function ProtectedLayout() {
       home="/"
       brand={APP_NAME}
       navLabel="Main navigation"
-      nav={NAV}
+      nav={
+        <Tabs
+          orientation="vertical"
+          value={location.pathname.startsWith("/notes") ? "/notes" : null}
+        >
+          <TabsList role="presentation" className="w-full">
+            <TabsTrigger
+              value="/notes"
+              nativeButton={false}
+              aria-selected={undefined}
+              render={({ role: _role, ...props }, { active }) => (
+                <Link
+                  {...props}
+                  aria-current={active ? "page" : undefined}
+                  to="/notes"
+                />
+              )}
+            >
+              <StickyNoteIcon /> Notes
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
+      }
       userName={state.userName}
       signingOut={state.signOutState === "running"}
       onSignOut={() => void logic.signOut()}
@@ -73,7 +99,15 @@ export function AppRoutes() {
                     <PageHeader
                       title="Page not found"
                       actions={
-                        <LinkButton to="/notes">Go to your notes</LinkButton>
+                        <Button
+                          variant="outline"
+                          nativeButton={false}
+                          render={({ role: _role, ...props }) => (
+                            <Link {...props} to="/notes" />
+                          )}
+                        >
+                          Go to your notes
+                        </Button>
                       }
                     />
                   </Page>

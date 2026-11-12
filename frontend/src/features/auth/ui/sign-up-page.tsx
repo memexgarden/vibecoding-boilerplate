@@ -1,6 +1,6 @@
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import { Link, Navigate } from "react-router";
-import { Button } from "../../core/ui/components/button.js";
+import { Button } from "../../core/ui/shadcn/button.js";
 import { Card } from "../../core/ui/components/card.js";
 import { Form, FormActions } from "../../core/ui/components/form.js";
 import { TextInput } from "../../core/ui/components/field.js";
@@ -29,7 +29,10 @@ export function SignUpPage() {
           <Notice
             tone="error"
             actions={
-              <Button onClick={() => void logic.loadSignUpStatus()}>
+              <Button
+                variant="outline"
+                onClick={() => void logic.loadSignUpStatus()}
+              >
                 Try again
               </Button>
             }

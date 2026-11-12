@@ -7,7 +7,8 @@ import {
 } from "../../core/ui/signed-in-user.js";
 import { useLogic } from "../../core/logic/use-logic.js";
 import { Card } from "../../core/ui/components/card.js";
-import { LinkButton } from "../../core/ui/components/button.js";
+import { Link } from "react-router";
+import { Button } from "../../core/ui/shadcn/button.js";
 import { Form, FormActions } from "../../core/ui/components/form.js";
 import { Page } from "../../core/ui/components/layout.js";
 import { Loading } from "../../core/ui/components/loading.js";
@@ -47,7 +48,17 @@ export function NoteEditPage() {
         <PageHeader title="Unable to open the note" />
         <Notice
           tone="error"
-          actions={<LinkButton to="/notes">Go to your notes</LinkButton>}
+          actions={
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={({ role: _role, ...props }) => (
+                <Link {...props} to="/notes" />
+              )}
+            >
+              Go to your notes
+            </Button>
+          }
         >
           {state.loadError}
         </Notice>

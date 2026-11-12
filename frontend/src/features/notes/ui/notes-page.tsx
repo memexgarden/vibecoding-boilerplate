@@ -1,11 +1,12 @@
 import { useMemo } from "react";
+import { Link } from "react-router";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import {
   useAuthEvents,
   useSignedInUser,
 } from "../../core/ui/signed-in-user.js";
 import { useLogic } from "../../core/logic/use-logic.js";
-import { Button, LinkButton } from "../../core/ui/components/button.js";
+import { Button } from "../../core/ui/shadcn/button.js";
 import { Card, List, ListItem } from "../../core/ui/components/card.js";
 import { Form, FormActions } from "../../core/ui/components/form.js";
 import { Page } from "../../core/ui/components/layout.js";
@@ -66,7 +67,11 @@ export function NotesPage() {
       {state.loadError && (
         <Notice
           tone="error"
-          actions={<Button onClick={() => void logic.load()}>Try again</Button>}
+          actions={
+            <Button variant="outline" onClick={() => void logic.load()}>
+              Try again
+            </Button>
+          }
         >
           {state.loadError}
         </Notice>
@@ -87,12 +92,19 @@ export function NotesPage() {
                 title={note.title}
                 actions={
                   <>
-                    <LinkButton size="sm" to={`/notes/${note.id}`}>
-                      Edit
-                    </LinkButton>
                     <Button
                       size="sm"
-                      variant="danger"
+                      variant="outline"
+                      nativeButton={false}
+                      render={({ role: _role, ...props }) => (
+                        <Link {...props} to={`/notes/${note.id}`} />
+                      )}
+                    >
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
                       disabled={removing}
                       onClick={() => void logic.remove(note.id)}
                     >
