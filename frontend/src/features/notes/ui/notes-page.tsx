@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { Link } from "react-router";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import {
@@ -7,7 +7,16 @@ import {
 } from "../../core/ui/signed-in-user.js";
 import { useLogic } from "../../core/logic/use-logic.js";
 import { Button } from "../../core/ui/shadcn/button.js";
-import { Card, List, ListItem } from "../../core/ui/components/card.js";
+import { Card, CardContent } from "../../core/ui/shadcn/card.js";
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemSeparator,
+  ItemTitle,
+} from "../../core/ui/shadcn/item.js";
 import { Field, FieldGroup } from "../../core/ui/shadcn/field.js";
 import { Spinner } from "../../core/ui/shadcn/spinner.js";
 import { Page } from "../../core/ui/components/layout.js";
@@ -16,7 +25,7 @@ import {
   PageHeader,
   SectionHeader,
 } from "../../core/ui/components/page-header.js";
-import { EmptyState, Notice, Text } from "../../core/ui/components/text.js";
+import { EmptyState, Notice } from "../../core/ui/components/text.js";
 import { NoteFormFields } from "./note-form-fields.js";
 import { NotesLogic } from "./notes-logic.js";
 
@@ -44,38 +53,40 @@ export function NotesPage() {
     <Page>
       <PageHeader title="Notes" />
 
-      <Card stack>
-        <form
-          aria-labelledby="add-note-heading"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void logic.create();
-          }}
-        >
-          <FieldGroup>
-            <div id="add-note-heading">
-              <SectionHeader title="Add a note" />
-            </div>
-            <NoteFormFields
-              draft={logic.plugins.draft}
-              fieldErrors={state.createFieldErrors}
-              disabled={creating}
-            />
-            {state.createError && !state.createFieldErrors && (
-              <Notice tone="error">{state.createError}</Notice>
-            )}
-            <Field orientation="horizontal">
-              <Button
-                type="submit"
-                aria-busy={creating || undefined}
+      <Card>
+        <CardContent>
+          <form
+            aria-labelledby="add-note-heading"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void logic.create();
+            }}
+          >
+            <FieldGroup>
+              <div id="add-note-heading">
+                <SectionHeader title="Add a note" />
+              </div>
+              <NoteFormFields
+                draft={logic.plugins.draft}
+                fieldErrors={state.createFieldErrors}
                 disabled={creating}
-              >
-                {creating && <Spinner aria-hidden="true" />}
-                {creating ? "Adding…" : "Add note"}
-              </Button>
-            </Field>
-          </FieldGroup>
-        </form>
+              />
+              {state.createError && !state.createFieldErrors && (
+                <Notice tone="error">{state.createError}</Notice>
+              )}
+              <Field orientation="horizontal">
+                <Button
+                  type="submit"
+                  aria-busy={creating || undefined}
+                  disabled={creating}
+                >
+                  {creating && <Spinner aria-hidden="true" />}
+                  {creating ? "Adding…" : "Add note"}
+                </Button>
+              </Field>
+            </FieldGroup>
+          </form>
+        </CardContent>
       </Card>
 
       {loading && <Loading label="Loading your notes…" />}
@@ -100,38 +111,45 @@ export function NotesPage() {
 
       {state.notes.length > 0 && (
         <Card>
-          <List label="Your notes">
-            {state.notes.map((note) => (
-              <ListItem
-                key={note.id}
-                title={note.title}
-                actions={
-                  <>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      nativeButton={false}
-                      render={({ role: _role, ...props }) => (
-                        <Link {...props} to={`/notes/${note.id}`} />
-                      )}
-                    >
-                      Edit
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="destructive"
-                      disabled={removing}
-                      onClick={() => void logic.remove(note.id)}
-                    >
-                      Delete
-                    </Button>
-                  </>
-                }
-              >
-                <Text preserveLines>{note.body}</Text>
-              </ListItem>
-            ))}
-          </List>
+          <CardContent>
+            <ItemGroup aria-label="Your notes">
+              {state.notes.map((note, index) => (
+                <Fragment key={note.id}>
+                  {index > 0 && <ItemSeparator />}
+                  <Item render={<li />}>
+                    <ItemContent className="min-w-0">
+                      <ItemTitle className="max-w-full line-clamp-none wrap-anywhere">
+                        {note.title}
+                      </ItemTitle>
+                      <ItemDescription className="line-clamp-none whitespace-pre-wrap wrap-anywhere">
+                        {note.body}
+                      </ItemDescription>
+                    </ItemContent>
+                    <ItemActions>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        nativeButton={false}
+                        render={({ role: _role, ...props }) => (
+                          <Link {...props} to={`/notes/${note.id}`} />
+                        )}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        disabled={removing}
+                        onClick={() => void logic.remove(note.id)}
+                      >
+                        Delete
+                      </Button>
+                    </ItemActions>
+                  </Item>
+                </Fragment>
+              ))}
+            </ItemGroup>
+          </CardContent>
         </Card>
       )}
     </Page>
