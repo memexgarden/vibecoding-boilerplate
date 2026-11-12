@@ -150,7 +150,7 @@ export function NotesPage() {
               {state.notes.map((note, index) => (
                 <Fragment key={note.id}>
                   {index > 0 && <ItemSeparator />}
-                  <Item render={<li />}>
+                  <Item size="xs" className="border-0 px-0" render={<li />}>
                     <ItemContent className="min-w-0">
                       <ItemTitle className="max-w-full line-clamp-none wrap-anywhere">
                         {note.title}
