@@ -15,8 +15,48 @@ export class ComponentLibraryPageObject {
     });
   }
 
+  get pageHeadings(): Locator {
+    return this.page.getByRole("heading", { level: 1 });
+  }
+
+  get coreParts(): Locator {
+    return this.section("Page, PageHeader");
+  }
+
   section(name: string): Locator {
     return this.page.getByRole("region", { name, exact: true });
+  }
+
+  get feedbackSection(): Locator {
+    return this.section("Badge, Alert, Empty, Spinner, Skeleton, Typography");
+  }
+
+  get infoMessage(): Locator {
+    return this.feedbackSection
+      .getByRole("status")
+      .filter({ hasText: "A fact the person should know." });
+  }
+
+  get errorMessage(): Locator {
+    return this.feedbackSection.getByRole("alert");
+  }
+
+  get emptyMessage(): Locator {
+    return this.feedbackSection.getByText("No notes yet.", { exact: true });
+  }
+
+  get loadingSummary(): Locator {
+    return this.feedbackSection.getByRole("status", {
+      name: "Loading the summary",
+      exact: true,
+    });
+  }
+
+  get notifications(): Locator {
+    return this.section("Settings fields").getByRole("group", {
+      name: "Notifications",
+      exact: true,
+    });
   }
 
   get nameInput(): Locator {
@@ -27,6 +67,52 @@ export class ComponentLibraryPageObject {
     return this.formSection.getByLabel("Contact name", { exact: true });
   }
 
+  get planSelect(): Locator {
+    return this.page.getByRole("combobox", { name: "Plan", exact: true });
+  }
+
+  planOption(name: string): Locator {
+    return this.page.getByRole("option", { name, exact: true });
+  }
+
+  get archiveCheckbox(): Locator {
+    return this.page.getByRole("checkbox", {
+      name: "Include archived items",
+      exact: true,
+    });
+  }
+
+  channelOption(name: string): Locator {
+    return this.page
+      .getByRole("radiogroup", { name: "Channel", exact: true })
+      .getByRole("radio", { name, exact: true });
+  }
+
+  get searchInput(): Locator {
+    return this.page.getByRole("searchbox", {
+      name: "Search the example text",
+      exact: true,
+    });
+  }
+
+  get searchMatch(): Locator {
+    return this.page.getByText("overdue", { exact: true });
+  }
+
+  get emailInput(): Locator {
+    return this.page.getByRole("textbox", { name: "Email", exact: true });
+  }
+
+  get noteInput(): Locator {
+    return this.formSection.getByRole("textbox", { name: "Note", exact: true });
+  }
+
+  async cancelContact(): Promise<void> {
+    await this.formSection
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
+  }
+
   async fillName(name: string): Promise<void> {
     await this.nameInput.fill(name);
   }
@@ -35,8 +121,72 @@ export class ComponentLibraryPageObject {
     return this.page.getByRole("button", { name: "Disabled", exact: true });
   }
 
+  get busyButton(): Locator {
+    return this.page.getByRole("button", { name: "Saving…", exact: true });
+  }
+
+  get pageLink(): Locator {
+    return this.page.getByRole("link", { name: "Link to a page", exact: true });
+  }
+
+  get siteLink(): Locator {
+    return this.page.getByRole("link", { name: "Link to a site", exact: true });
+  }
+
+  get zoomGroup(): Locator {
+    return this.page.getByRole("group", { name: "Zoom", exact: true });
+  }
+
+  get editButton(): Locator {
+    return this.page.getByRole("button", { name: "Edit", exact: true });
+  }
+
+  get removeButton(): Locator {
+    return this.section("Button, ButtonGroup").getByRole("button", {
+      name: "Remove",
+      exact: true,
+    });
+  }
+
+  filterTab(name: "Open" | "Closed"): Locator {
+    return this.page
+      .getByRole("tablist", { name: "Example filter", exact: true })
+      .getByRole("tab", {
+        name: `${name} ${name === "Open" ? 3 : 1}`,
+        exact: true,
+      });
+  }
+
+  partsTab(name: "Open" | "Closed"): Locator {
+    return this.page
+      .getByRole("tablist", { name: "Example parts", exact: true })
+      .getByRole("tab", { name, exact: true });
+  }
+
+  get navigationLink(): Locator {
+    return this.page
+      .getByRole("navigation", { name: "Example links", exact: true })
+      .getByRole("link", { name: "Components", exact: true });
+  }
+
+  get actionsTrigger(): Locator {
+    return this.page.getByRole("button", { name: "Actions", exact: true });
+  }
+
+  get actionsMenu(): Locator {
+    return this.page.getByRole("menu", { name: "Actions", exact: true });
+  }
+
+  async chooseMenuAction(name: string): Promise<void> {
+    await this.actionsMenu.getByRole("menuitem", { name, exact: true }).click();
+  }
+
+  lastMenuAction(name: string): Locator {
+    return this.page.getByText(`Last menu action: ${name}`, { exact: true });
+  }
+
   get formSection(): Locator {
-    return this.section("Form, FormRow, FormActions, FieldGroup");
+    return this.section("Field, FieldGroup, FieldSet");
   }
 
   async saveContact(): Promise<void> {
@@ -58,7 +208,7 @@ export class ComponentLibraryPageObject {
   }
 
   get discardTrigger(): Locator {
-    return this.section("Menu, Disclosure, Dialog, Toolbar").getByRole(
+    return this.section("DropdownMenu, Collapsible, Dialog, Popover").getByRole(
       "button",
       { name: "Discard changes", exact: true },
     );
@@ -66,5 +216,73 @@ export class ComponentLibraryPageObject {
 
   get dialog(): Locator {
     return this.page.getByRole("dialog", { name: "Discard the changes?" });
+  }
+
+  dialogButton(name: string): Locator {
+    return this.dialog.getByRole("button", { name, exact: true });
+  }
+
+  async clickOutsideDialog(): Promise<void> {
+    await this.page.mouse.click(0, 0);
+  }
+
+  get historyTrigger(): Locator {
+    return this.page.getByRole("button", { name: "History 2", exact: true });
+  }
+
+  get history(): Locator {
+    return this.page.getByText("Created on 1 November. Edited on 3 November.", {
+      exact: true,
+    });
+  }
+
+  get helpTrigger(): Locator {
+    return this.page.getByRole("button", {
+      name: "A short help text, on hover and on focus.",
+      exact: true,
+    });
+  }
+
+  get help(): Locator {
+    return this.page.getByText("A short help text, on hover and on focus.", {
+      exact: true,
+    });
+  }
+
+  get popoverTrigger(): Locator {
+    return this.page.getByRole("button", {
+      name: "Invoice details",
+      exact: true,
+    });
+  }
+
+  get popover(): Locator {
+    return this.page.getByRole("dialog", {
+      name: "Invoice details",
+      exact: true,
+    });
+  }
+
+  get invoiceList(): Locator {
+    return this.page.getByRole("list", { name: "Example list", exact: true });
+  }
+
+  get invoiceItems(): Locator {
+    return this.invoiceList.getByRole("listitem");
+  }
+
+  get invoiceTable(): Locator {
+    return this.page.getByRole("table", {
+      name: "Example invoices",
+      exact: true,
+    });
+  }
+
+  invoiceAmount(name: string): Locator {
+    return this.invoiceTable.getByRole("row", { name, exact: true });
+  }
+
+  get invoiceDetails(): Locator {
+    return this.section("Card, Item, Table").getByRole("definition");
   }
 }

@@ -13,6 +13,21 @@ shows only fake rows, never a real database. Its options are in
 The files go to `frontend/.browser-test/screens/<name>/`, which Git ignores.
 `swamp workflow run ui-screens` runs the same command.
 
+## Review workflow
+
+The [UI design skill](../../.agents/skills/ui-design/SKILL.md) ends with a
+fresh subagent that runs the [UI review skill](../../.agents/skills/ui-review/SKILL.md).
+It receives only the person's verbatim request, a Git base ref, and changed
+route patterns. It reads the diff itself and takes the changed routes and
+their sibling pages with `--name current` and `--ref <base> --name base`.
+Repeat `--route` for each route. The base commit must have `ui:screens`.
+
+The reviewer reads each PNG and its JSON in both themes at both widths. It
+checks scope, component use, sibling pages, and visual craft, then reports
+findings without changing code. The author fixes them or reports why not.
+The person must agree before the author applies a proposed document or skill
+fix. These captures never use a real database or real user data.
+
 ## A screens file for each feature
 
 Each feature with a page has a `<feature>.screens.ts` file in its
@@ -20,6 +35,33 @@ Each feature with a page has a `<feature>.screens.ts` file in its
 then calls `captureScreens()` from `core/tests/browser/screens.ts` with each
 route pattern of the route table and the address to open. A screen with a
 `state`, such as `empty`, is one more picture of the same route.
+
+Use `steps` to open or focus a control before capture. Each step names a role,
+an accessible name, and an action: `click`, `focus`, or `waitFor`. Without a
+role, `name` is the exact visible text to find. The `focus`
+action moves keyboard focus to the control. Use `waitFor` for the open part,
+so its image does not depend on its opening delay.
+The capture waits for that part to have a stable position before it takes
+the picture. Visibility alone can still include an entrance transition.
+A step can set `width` to `phone` or `desktop` when its control exists at
+only that width. The sidebar capture waits for its dialog only on a phone.
+Use `offlineBeforeSteps` for connection failures. The capture loads the page
+online, disconnects before the steps, and reconnects after each picture.
+The shell captures a sign-out failure on the not-found route, which makes no
+page-data request that could produce a second error.
+
+Gallery captures include the open Actions menu, the open Discard changes
+dialog, the open History panel, the open Invoice details popover, and help
+shown by keyboard focus. Capture each state at both
+widths and in both themes. A fixed base that predates these states has no
+paired images for them. Report this limit. Do not change the base's commits.
+
+Measure the page content root independently of portal elements. Routes without
+a `main` element must set `contentRoot` to an explicit CSS selector, such as
+`#root`. Opening a menu, dialog, or tooltip must not change which element
+supplies `column`, `blocks`, or `gaps`.
+Signed-in pages set `contentRoot` to `.ui-app-content`. The sidebar inset
+also has a trigger row, which is not part of the page content column.
 
 When you add a route, add its screen in the same change. Seed rows that fill
 the page as a person's data would: a long title, an empty field, and enough

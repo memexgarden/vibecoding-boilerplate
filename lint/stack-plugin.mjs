@@ -5,6 +5,7 @@
  * plugin's configuration, not the architecture rules.
  */
 import { describeFile, importVisitors } from "./paths.mjs";
+import { pageClasses, pageImports, shadcnTypography } from "./ui-rules.mjs";
 
 const vendorImports = {
   meta: {
@@ -135,5 +136,8 @@ export default {
   rules: {
     "vendor-imports": vendorImports,
     "no-component-state": noComponentState,
+    "page-imports": pageImports,
+    "page-classes": pageClasses,
+    "shadcn-typography": shadcnTypography,
   },
 };

@@ -93,6 +93,9 @@ export default defineConfig(({ mode }) => {
   const backendOrigin = `http://${env.HOST || "127.0.0.1"}:${env.PORT || "3000"}`;
 
   return {
+    resolve: {
+      alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+    },
     plugins: [
       tailwindcss(),
       react(),

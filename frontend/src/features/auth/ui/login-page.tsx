@@ -1,11 +1,18 @@
+import { Alert, AlertDescription } from "../../core/ui/shadcn/alert.js";
+import { CircleXIcon } from "lucide-react";
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import { Link, Navigate, useLocation } from "react-router";
-import { Card } from "../../core/ui/components/card.js";
-import { Form, FormActions } from "../../core/ui/components/form.js";
-import { TextInput } from "../../core/ui/components/field.js";
-import { Loading } from "../../core/ui/components/loading.js";
-import { PageHeader } from "../../core/ui/components/page-header.js";
-import { Notice, Text } from "../../core/ui/components/text.js";
+import { Card, CardContent } from "../../core/ui/shadcn/card.js";
+import { Button } from "../../core/ui/shadcn/button.js";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "../../core/ui/shadcn/field.js";
+import { Input } from "../../core/ui/shadcn/input.js";
+import { Spinner } from "../../core/ui/shadcn/spinner.js";
+import { PageHeader } from "../../core/ui/core/page-header.js";
 import { useAuth } from "./auth-context.js";
 
 export function LoginPage() {
@@ -30,53 +37,97 @@ export function LoginPage() {
   const error = state.signInError ?? state.loadSessionError;
   return (
     <div className="login-panel">
-      <Card stack>
-        <PageHeader title={`Sign in to ${APP_NAME}`} />
-        <Form
-          label="Sign in"
-          onSubmit={() => {
-            void logic.signIn();
-          }}
-        >
-          <TextInput
-            label="Email"
-            name="email"
-            type="email"
-            autoComplete="username"
-            required
-            value={state.email}
-            onChange={(email) => logic.setEmail(email)}
-            error={state.signInFieldErrors?.email}
-            disabled={signingIn || checkingSession}
-          />
-          <TextInput
-            label="Password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={state.password}
-            onChange={(password) => logic.setPassword(password)}
-            error={state.signInFieldErrors?.password}
-            disabled={signingIn || checkingSession}
-          />
-          {error && !state.signInFieldErrors && (
-            <Notice tone="error">{error}</Notice>
+      <Card>
+        <CardContent className="flex flex-col gap-3">
+          <PageHeader title={`Sign in to ${APP_NAME}`} />
+          <form
+            aria-label="Sign in"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void logic.signIn();
+            }}
+          >
+            <FieldGroup>
+              <Field data-invalid={Boolean(state.signInFieldErrors?.email)}>
+                <FieldLabel htmlFor="sign-in-email">Email</FieldLabel>
+                <Input
+                  id="sign-in-email"
+                  name="email"
+                  type="email"
+                  autoComplete="username"
+                  required
+                  value={state.email}
+                  onChange={(event) => logic.setEmail(event.target.value)}
+                  aria-invalid={Boolean(state.signInFieldErrors?.email)}
+                  aria-describedby={
+                    state.signInFieldErrors?.email
+                      ? "sign-in-email-error"
+                      : undefined
+                  }
+                  disabled={signingIn || checkingSession}
+                />
+                <FieldError id="sign-in-email-error">
+                  {state.signInFieldErrors?.email}
+                </FieldError>
+              </Field>
+              <Field data-invalid={Boolean(state.signInFieldErrors?.password)}>
+                <FieldLabel htmlFor="sign-in-password">Password</FieldLabel>
+                <Input
+                  id="sign-in-password"
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  value={state.password}
+                  onChange={(event) => logic.setPassword(event.target.value)}
+                  aria-invalid={Boolean(state.signInFieldErrors?.password)}
+                  aria-describedby={
+                    state.signInFieldErrors?.password
+                      ? "sign-in-password-error"
+                      : undefined
+                  }
+                  disabled={signingIn || checkingSession}
+                />
+                <FieldError id="sign-in-password-error">
+                  {state.signInFieldErrors?.password}
+                </FieldError>
+              </Field>
+              {error && !state.signInFieldErrors && (
+                <Alert variant="destructive">
+                  <CircleXIcon aria-hidden="true" />
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
+              {checkingSession && (
+                <output className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Spinner aria-hidden="true" />
+                  {"Checking your session…"}
+                </output>
+              )}
+              <Field orientation="horizontal">
+                <Button
+                  type="submit"
+                  aria-busy={signingIn || undefined}
+                  disabled={signingIn || checkingSession}
+                >
+                  {signingIn && <Spinner aria-hidden="true" />}
+                  {signingIn ? "Signing in…" : "Sign in"}
+                </Button>
+              </Field>
+            </FieldGroup>
+          </form>
+          {state.isSignUpOpen && (
+            <p className="text-base leading-relaxed">
+              Do you not have an account?{" "}
+              <Link
+                className="text-foreground underline underline-offset-4"
+                to="/sign-up"
+              >
+                Create an account
+              </Link>
+            </p>
           )}
-          {checkingSession && <Loading label="Checking your session…" />}
-          <FormActions
-            submitLabel="Sign in"
-            busyLabel="Signing in…"
-            busy={signingIn}
-            disabled={checkingSession}
-          />
-        </Form>
-        {state.isSignUpOpen && (
-          <Text>
-            Do you not have an account?{" "}
-            <Link to="/sign-up">Create an account</Link>
-          </Text>
-        )}
+        </CardContent>
       </Card>
     </div>
   );

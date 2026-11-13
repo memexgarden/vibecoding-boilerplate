@@ -16,6 +16,8 @@
     "check:scripts": "pnpm run test:scripts",
     "check:secrets": "node scripts/check-staged-secrets.mjs --branch",
     "check:unused": "pnpm run unused:check",
+    "check:shadcn": "node scripts/check-shadcn.mjs",
+    "check:registry": "shadcn build --output .cache/registry",
     "node-version:check": "node scripts/check-node-version.mjs",
     "build": "pnpm -r --if-present run build",
     "dev": "pnpm --filter backend... run build && node scripts/dev-database.mjs --migrate -- pnpm --parallel --filter backend --filter frontend run watch",
@@ -72,6 +74,7 @@
     "lint-staged": "17.6.0",
     "oxlint": "1.91.0",
     "prettier": "3.9.10",
+    "shadcn": "4.23.0",
     "simple-git-hooks": "2.14.0",
     "typescript": "7.0.2"
   },

@@ -1,193 +1,163 @@
 # UI components
 
-Read this before you write or change UI in `frontend`. It lists the shared
-components. Use them. Do not write a new button, tab, header, field, badge,
-card, list, notice, or loading text with a class of your own.
+Use shadcn on Base UI, with `base-mira` as shadcn ships it. Do not change
+its sizes. Do not use Radix or another registry as a component library.
+The exact CLI version is in the root `package.json`. Configuration is in
+`frontend/components.json`. The public `/components` page shows the installed
+parts and product compositions.
 
-The page `/components` in the app shows each component with its variants. The
-page is available without sign-in. Its black box tests are in
-`frontend/src/features/component-library/black-box-tests/`.
+## Layers and component choice
 
-## Design direction
+These paths start at `frontend/src/features/core/ui/`:
 
-The UI is neutral, compact, and calm. Color carries meaning, and the content
-gets the attention. The accent marks the primary action, the focus ring, and
-links. Green, amber, and red are for status. The shell is a left sidebar with
-neutral text and quiet surfaces. The light theme uses the colors of the T3 Code
-theme, with a blue accent. The dark theme uses the dark colors of the T3 Chat
-theme, with a magenta accent. A project that wants another palette changes the
-values in `theme.css`, and no component.
+- `shadcn/` contains CLI output. Never edit it by hand. `check:shadcn`
+  generates each installed part again and compares its bytes.
+- `core/` contains the WorldBrain parts that each project gets.
+- `components/` contains project parts. The template keeps only its README.
+- `registry/` contains forks and new Base UI controls. It is empty today.
 
-Depth comes from small steps of background and thin soft lines, not from large
-shadows. A card, a block, and a control have the faint `--shadow-soft` edge.
-Only a popover and a dialog have a large shadow. A popover is translucent glass
-over a blur, with `--popover-glass` and `--blur-popover`.
+Find a part in this order: a shadcn component, a shadcn block, a WorldBrain
+core part, a project part, then a feature-local part. Read the
+[base-mira registry](https://ui.shadcn.com/r/styles/base-mira/registry.json)
+and `https://ui.shadcn.com/r/styles/base-mira/<name>.json`. Check the package
+requirements before installation. New packages need the person's approval.
 
-## Component system
+For product behavior, compose shadcn parts in `core/` or `components/`.
+Fork a different look into `registry/`. Before writing a control that shadcn
+lacks, find its Base UI behavior. A segmented control uses ToggleGroup.
+Use `cva`, `data-slot`, theme variables, and shadcn parts for that control.
+Do not copy size classes from generated parts. Product components also use
+shadcn parts and theme variables. Import each part from its defining file.
 
-The shared controls use Base UI, Tailwind CSS 4, and `class-variance-authority`.
-Base UI supplies control behavior and accessibility. Tailwind CSS 4 supplies
-the utilities for `cva` variants. Lucide supplies the icons. These packages give
-a project a complete accessible component set and light and dark themes.
-Components keep their own props. A page imports from the shared component
-files, not directly from these packages.
+## WorldBrain core parts
 
-| To find or change                         | Look in                               |
-| ----------------------------------------- | ------------------------------------- |
-| Colors, sizes, spaces, radii, and shadows | `core/ui/theme.css`                   |
-| The look of a shared component            | `core/ui/components/components-*.css` |
-| The variants of a shared component        | The `cva` call in its `.tsx` file     |
-| The live result of each component         | The `/components` page                |
-| Base element styles and page layouts      | `core/ui/app.css`                     |
+- `Page`, in `core/page.tsx`, owns the page width, padding, and block gap. It uses the sidebar inset width when signed in; `variant="notice"` omits bottom padding.
+- `PageHeader`, in `core/page-header.tsx`, supplies the one `h1`, an optional `subtitle`, and optional `actions` through card header parts.
+- `AppLayout`, in `core/app-layout.tsx`, composes the `sidebar-07` frame, account actions, shell notice, and phone navigation sheet.
 
-`main.tsx` imports `app.css` first, because `theme.css` declares the order of
-the CSS layers there. When `components.css` loads first, the base layer
-overrides each component. `theme.css` uses the device color scheme unless
-`data-theme` on `html` selects `light` or `dark`. It defines each color once
-with `light-dark()`, so a component needs no dark variant for a token.
-The imported rules are in the components layer, and Tailwind utilities can
-override that layer. Preflight is not loaded.
+`Markdown` is not installed. It needs approval for `react-markdown` and
+`remark-gfm`. Do not add a substitute parser.
 
-A page composes components. It does not use Tailwind utilities for color,
-border, or type, and it does not use the `ui-*` classes of a component to
-change its look. A style that a page needs goes into a prop or a variant of the
-shared component. Merge class names with `cn` from `core/utils/class-names.ts`,
-so that the last Tailwind class wins.
+## Theme files
 
-## Colors and surfaces
+- `shadcn.css` contains the shadcn variables, imports, and dark variant.
+  `shadcn apply` may rewrite it. Use the CLI for preset changes.
+- `worldbrain.css` contains the system font, heading line heights, content
+  widths, contrast inputs, and base rules that the generated theme needs.
+  Change it for a template-wide role that shadcn does not supply.
+- `project.css` contains project tokens and rules. A template sync leaves
+  it unchanged. Use it for project-only additions.
+- `theme.css` imports these files in that order and sets the layers to
+  `theme, base, components, utilities`. Keep this order. Preflight is on.
+- `app.css` imports `theme.css` and positions the auth panel. `main.tsx`
+  imports it before feature styles.
 
-Each color has a role. Choose the token by its role, not by how it looks.
+Use shadcn role variables, such as `background`, `foreground`, `card`,
+`muted-foreground`, `border`, and `ring`, not fixed colors. Use `cn` from
+the `cn` package to merge classes. Do not add a second name for an existing
+shadcn variable. Add a new color in both themes only when no role fits.
+The theme follows the device scheme; `data-theme="light"` or `"dark"` on
+`html` overrides it. Keep both paths working.
 
-| Role                                    | Token                                                                                                |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| The page                                | `background`, `foreground`                                                                           |
-| A standard panel                        | `card`, `card-foreground`                                                                            |
-| A recessed area                         | `inset`                                                                                              |
-| A raised area                           | `raised`                                                                                             |
-| A menu, a list of options, or a tooltip | `popover`, `popover-foreground`                                                                      |
-| Secondary text                          | `muted-foreground`                                                                                   |
-| The sidebar and its rows                | `sidebar`, `sidebar-row-foreground`, `sidebar-row-icon`, `sidebar-row-hover`, `sidebar-row-selected` |
-| A line between parts                    | `border`                                                                                             |
-| The edge of a card or a block           | `border-soft`                                                                                        |
-| The edge of a control                   | `input`                                                                                              |
-| The fill of a button or a field         | `control`, `control-hover`                                                                           |
-| The chosen item of a list               | `selected-fill`                                                                                      |
-| A group of settings                     | `setting-group`                                                                                      |
-| The edge of a popover                   | `border-popover`                                                                                     |
-| A hover fill or a selected fill         | `accent`, `accent-foreground`                                                                        |
-| A quiet fill                            | `muted`, `secondary`                                                                                 |
-| The primary action                      | `primary`, `primary-foreground`                                                                      |
-| Focus                                   | `ring`                                                                                               |
-| A status                                | `success`, `warning`, `destructive`                                                                  |
-| A search match                          | `color-search-hit`                                                                                   |
+The live composition starts `BrowserColorSchemeService` before React renders.
+It keeps the `dark` class on `html` in step with the device preference and the
+`data-theme` override. A preset writes its dark variables under `.dark`.
+The Tailwind dark variant alone does not select those variables. Do not copy
+the preset palette into `worldbrain.css` to compensate for a missing class.
 
-In Tailwind, these are `bg-card`, `text-muted-foreground`, `border-input`, and
-so on. In CSS, they are `var(--card)`. The `--color-*` variables at the end of
-the color list in `theme.css` give the same roles a second name, such as
-`--color-alert` and `--color-danger-soft`. Note that `--color-muted` is a text
-color, and `bg-muted` is a fill.
+## Page rules
 
-Do not put fixed neutral colors into a page. A status color means the same on
-each surface.
+- Use shadcn props directly. Pages do not import `@base-ui/react` or its
+  subpaths. Do not add wrappers that only rename props.
+- Use `Page` once around a page. Auth routes already supply it. Use flex or
+  grid utilities for inner layout. Do not use fixed values in brackets.
+  For gap, space, and padding, use only `0`, `0.5`, `1`, `1.5`, `2`, `2.5`,
+  `3`, `3.5`, `4`, `6`, or `8`.
+- Keep one `h1`. Use `h2` below it, then `h3` only below `h2`. Sibling pages
+  use the same title size, weight, content edge, and equivalent gaps.
+  Use theme utilities on native text, not to restyle generated controls.
+- Do not set font size or line height on an imported shadcn part. This also
+  applies in core compositions. `PageHeader` uses native page text for its
+  subtitle, which inherits the document font size and line height. It does
+  not restyle a card description. The `stack/shadcn-typography` lint rule checks static
+  JSX classes, including conditional classes and templates. The native page
+  heading and page layout keep the WorldBrain page pattern.
+- When a task requires an unchanged base style, preserve its existing
+  typography and layout. If generated component defaults differ, obtain
+  approval before changing the appearance.
+- Do not put a card in a card. Use item parts, headings, space, or a line
+  inside it. Wrap a named card in `section aria-label="…"` for a region.
+  Use a semantic heading inside `CardTitle`.
+- Keep product state in UI Logic. Shared generated controls own only their
+  internal behavior. Read [code architecture](code-architecture.md) for state
+  and `useLogic` dependencies.
+- Use a native form with `FieldGroup`. Prevent default submission before
+  calling Logic. Connect control IDs, labels, descriptions, and field errors.
+  Mark an invalid field and its control. Disable fields, Submit, and Cancel
+  while busy; Cancel has `type="button"`. Keep the general error only when
+  no field error exists. A busy button uses `disabled`, `aria-busy`, and a
+  `Spinner` child.
+- Errors use `Alert variant="destructive"`. A polite message uses native
+  `output` around `Alert role="presentation"`, without a second live region.
+  Give loading feedback a named status output and each empty list an empty
+  state. Settings use field parts; read-only values use `FieldTitle` rather
+  than a label with no control.
+- Preserve link semantics with shadcn render callbacks. A router-link button
+  sets `nativeButton={false}` and drops the supplied button role. Navigation
+  tabs also drop the tab role and `aria-selected`; their list uses
+  `role="presentation"` inside a named `nav`. The router sets `aria-current`
+  and matching. Preserve destinations, targets, download behavior, and icons.
+- Import Lucide icons directly, as `iconLibrary` in `components.json` sets.
+  Pass icons as children. Icon-only controls need an accessible name.
+  `simple-icons` is for brand logos only. Each interactive part must work
+  with the keyboard and show focus. Phone navigation closes after a link or
+  sign-out; Escape returns focus to its trigger.
 
-A nested structure uses the surface steps, not a new color for each level:
+## shadcn references
 
-- Use `Card tone="inset"` for a recessed area and `tone="raised"` for a raised
-  area. The default is the standard panel. A card has a border, so it stays
-  clear of the page in both themes.
-- `List variant="blocks"` inside a card takes `--nested-block-background`. Each
-  surface that can contain blocks sets that variable, so a block is always
-  different from its parent. A new surface of this kind sets it too.
-- Two levels of surface are enough. For one more level of structure, use space,
-  a `SectionHeader level={3}`, or a line. Do not make each DOM nesting level a
-  new color.
+Use these docs for component props, variants, and behavior:
 
-Check a surface change in the light theme and in the dark theme. The dark
-surfaces are close to each other, so a border must keep the parts apart.
+- [Button](https://ui.shadcn.com/docs/components/base/button), [ButtonGroup](https://ui.shadcn.com/docs/components/base/button-group), [Badge](https://ui.shadcn.com/docs/components/base/badge), [DropdownMenu](https://ui.shadcn.com/docs/components/base/dropdown-menu), [Tabs](https://ui.shadcn.com/docs/components/base/tabs), [Toast](https://ui.shadcn.com/docs/components/base/toast).
+- [Input](https://ui.shadcn.com/docs/components/base/input), [Textarea](https://ui.shadcn.com/docs/components/base/textarea), [InputGroup](https://ui.shadcn.com/docs/components/base/input-group), [Select](https://ui.shadcn.com/docs/components/base/select), [Checkbox](https://ui.shadcn.com/docs/components/base/checkbox), [Switch](https://ui.shadcn.com/docs/components/base/switch), [RadioGroup](https://ui.shadcn.com/docs/components/base/radio-group), [Combobox](https://ui.shadcn.com/docs/components/base/combobox), [Field](https://ui.shadcn.com/docs/components/base/field), [Label](https://ui.shadcn.com/docs/components/base/label).
+- [Card](https://ui.shadcn.com/docs/components/base/card), [Item](https://ui.shadcn.com/docs/components/base/item), [Table](https://ui.shadcn.com/docs/components/base/table), [Separator](https://ui.shadcn.com/docs/components/base/separator), [Sidebar](https://ui.shadcn.com/docs/components/base/sidebar).
+- [Dialog](https://ui.shadcn.com/docs/components/base/dialog), [Popover](https://ui.shadcn.com/docs/components/base/popover), [Collapsible](https://ui.shadcn.com/docs/components/base/collapsible), [Sheet](https://ui.shadcn.com/docs/components/base/sheet), [Tooltip](https://ui.shadcn.com/docs/components/base/tooltip).
+- [Alert](https://ui.shadcn.com/docs/components/base/alert), [Empty](https://ui.shadcn.com/docs/components/base/empty), [Spinner](https://ui.shadcn.com/docs/components/base/spinner), [Skeleton](https://ui.shadcn.com/docs/components/base/skeleton).
 
-`theme.css` applies the Contrast setting of T3 Code at 120%, in both themes.
-Text moves 20% to black or white, and a line moves 5% to the text color. A
-palette color goes in through `--foreground-base`, `--border`, or `--input`, not
-around them. The dark `--card` is 40% of the T3 Chat surface over its canvas: at
-the full surface, the color of a control border has no contrast. `--shadow-soft`
-has no top highlight in the dark theme, because a highlight in the box reads as
-a thicker top border.
+## CLI and template registry
 
-## Rules
+Run these commands from the repository root:
 
-- Import each component from its file in
-  `frontend/src/features/core/ui/components/`. There is no index file.
-- When no component fits, first look for a prop or a variant that makes one
-  fit. When none does, add the component or the variant in that folder, show it
-  on the `/components` page, and add it to the table below in the same change.
-- The components show state. A component gets its values and callbacks from the
-  page, and the page gets them from its UI Logic.
-- No component uses `useState`. All state goes in a UI Logic. A reusable
-  component gets a small Logic of its own with `useLogic`, as `Tabs` does.
-- The frontend has no React Compiler, so `useLogic` needs a `deps` object that
-  stays the same between renders. A page makes it with `useMemo`. A component
-  with no changing input uses a constant at module level.
-- Pass a Logic task's state to the component: `busy={state.saveState ===
-"running"}`, and the task's `<name>FieldErrors` to the `error` of each field.
-- Use the tokens of `core/ui/theme.css` for each color, size, space, radius, and
-  shadow. Do not write a literal value. When a value is missing, add a token.
-  Define a new color for both themes.
-- Each page is built from these components. `app.css` keeps only the base
-  element styles and the layout of a few parts that no component covers. Do not
-  add a class there for a pattern that a component covers.
-- Each interactive part works with the keyboard, shows the focus ring, and has
-  a name that a screen reader can read.
+```sh
+pnpm exec shadcn add --cwd frontend <component>
+pnpm exec shadcn apply --cwd frontend --preset <code>
+pnpm exec shadcn migrate icons "frontend/src/**" --cwd frontend --from lucide --to <library>
+pnpm run check:shadcn
+pnpm run check:registry
+```
 
-## Components
+After adding a shadcn part, add its name to `scripts/shadcn-components.json`.
+The byte check uses the live registry and the pinned CLI. Do not install the
+named `mira` preset's font or Hugeicons packages without approval. Read the
+[CLI](https://ui.shadcn.com/docs/cli) and
+[configuration](https://ui.shadcn.com/docs/components-json) docs for options.
 
-| Component                                        | Use it for                                                                                     |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| `Button`, `LinkButton`, `IconButton`             | An action. `busy` shows a spinner and stops a second click. `LinkButton` opens a page or file. |
-| `ButtonGroup`                                    | Related buttons that touch. It needs a label.                                                  |
-| `Menu`                                           | A list of actions behind one button.                                                           |
-| `Dialog`                                         | A modal question or a short form. The owner keeps `open` in its Logic.                         |
-| `Tabs`, `NavTabs`                                | One choice of several, or links to pages. Variants: `page`, `segmented`, `pills`, `sidebar`.   |
-| `AppLayout`                                      | The frame of each signed-in page: the sidebar and the page beside it.                          |
-| `Page`, `Columns`, `Stack`, `Actions`, `Toolbar` | Layout: the parts of a page, two columns, spaced parts, a row of buttons, a row of controls.   |
-| `PageHeader`, `SectionHeader`                    | The one `h1` of a page, and the title of each section with its tools.                          |
-| `Card`, `List`, `ListItem`                       | A surface, and a list of records with a title, badges, actions, and details.                   |
-| `KeyValueList`, `DataTable`                      | Facts as pairs, and rows with the same columns.                                                |
-| `Disclosure`                                     | A part that opens and closes.                                                                  |
-| `SettingGroup`, `SettingRow`                     | A settings screen: groups of rows with a name, a meaning, and a control.                       |
-| `Form`, `FormRow`, `FormActions`                 | A form with its rows and its submit and cancel buttons.                                        |
-| `TextInput`, `TextArea`, `SearchInput`           | Text fields with a label, a hint, and an error.                                                |
-| `Select`, `Checkbox`, `RadioGroup`, `FieldGroup` | A choice from a short list, a yes-or-no choice, one of a few options, and a group of fields.   |
-| `Badge`, `Count`                                 | A short label for a state or a kind, and a number of items.                                    |
-| `Notice`, `EmptyState`, `Loading`                | A message in the flow, what a list shows when it is empty, and what shows while data loads.    |
-| `Text`, `Highlight`                              | Text with a role of the type scale, and the matches of a search in a mark.                     |
-| `InfoTip`                                        | An "i" icon with a short help text on hover and on focus.                                      |
-| `Icon`                                           | A line icon by name. `ICONS` in `icon.tsx` gives each name its one meaning.                    |
+The named `vega` preset also requests `@fontsource-variable/inter`. For a
+proof without new packages, use a registry preset with `font-inter` removed
+from `registryDependencies`, and keep the installed CLI version in its
+dependencies. Keep that experiment off the fixes branch. Icon migration has
+no dry-run option in CLI 4.23.0. A Tabler migration needs approval to install
+`@tabler/icons-react` first. Do not run it while that package is absent.
 
-`Badge` tones: `neutral` for a kind, `info` for a state that waits, `success`
-for a good state, `warning` for a state that needs a look, `danger` for a bad
-state. `Notice` tones: `info`, `warning`, `error` (announced at once), and
-`success`.
+The root `registry.json` lists each `core/` and `registry/` part in the
+[shadcn registry format](https://ui.shadcn.com/docs/registry). Add each new
+part there. Its targets use the template's `components.json` aliases and
+require the WorldBrain theme. AppLayout includes Page so it needs no hosted
+WorldBrain dependency. `check:registry` runs the pinned `shadcn build` and
+writes `.cache/registry/`. Git ignores this output because it only validates
+the local registry; the template does not publish it. Both `check` and
+`ci:checks` run it. The script test also checks source coverage and built bytes.
 
-Do not put a card in a card. Inside a card, use a `List` or a `SectionHeader`
-with `level={3}`.
-
-## Icons
-
-Each icon has a name and one meaning in `ICONS`. A new icon gets a name and a
-meaning there. The `/components` page lists them all.
-
-## Choices
-
-- Base UI gives the behavior and the accessibility of each control. The
-  components keep their own props, so a page does not depend on Base UI.
-- Tailwind CSS 4 gives the utilities in `cva` variants. The CSS of a component
-  that variants cannot say is in `components.css`, in the components layer.
-- The theme follows the device color scheme. The template has no theme switch.
-  A project that wants one sets `data-theme` on `html`, and keeps the choice in
-  a Storage class.
-
-`components.css` imports the rules in their cascade order.
-`components-base.css` holds icons, buttons, tabs, badges, headers, text, and notices.
-`components-forms.css` holds fields, forms, page layouts, the app shell, and settings.
-`components-layout.css` holds cards, lists, tables, disclosures, menus, and dialogs.
-Change button and badge colors in the `cva` variants of `button.tsx` and `badge.tsx`.
+After a UI or preset change, use the
+[UI design skill](../../.agents/skills/ui-design/SKILL.md). It includes the
+checks and a fresh [UI review](../../.agents/skills/ui-review/SKILL.md) with
+[fixture screenshots](ui-screens.md), never real user data.
