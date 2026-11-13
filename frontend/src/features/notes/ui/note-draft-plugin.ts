@@ -35,9 +35,10 @@ export class NoteDraftPlugin extends LogicPlugin<
   }
 
   protected override async onInitialize(): Promise<void> {
-    // Only the form on the open page hears this event. That is sufficient
-    // while each page behind the session gate has a note form. A project with
-    // other pages must listen in a Logic that lives as long as the session.
+    // Only the form on the open page hears this event. The "Page not found"
+    // page has no note form, so a sign-out from that page keeps the drafts. A
+    // project with other pages must listen in a Logic that lives as long as
+    // the session.
     this.listen(this.deps.authEvents, ({ userId }) => {
       this.deps.storage.notesDrafts.removeAllOf({ userId });
       this.setState(EMPTY);

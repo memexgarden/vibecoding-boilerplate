@@ -46,6 +46,6 @@ of a LogicPlugin, and a test of what a Logic does when the user signs out.
   browser then leaves no text there. A session that the backend ends sends no
   event, so the text is there after the next sign-in. This is also the example
   of one Logic that reacts to another through an event. Only a Logic on the
-  open page hears the event. That is sufficient here, because each page behind
-  the session gate has a note form. A project with other pages must listen in
-  a Logic that lives as long as the session.
+  open page hears the event. The "Page not found" page behind the session gate
+  has no note form, so a sign-out from that page keeps the drafts. A project
+  with other pages must listen in a Logic that lives as long as the session.

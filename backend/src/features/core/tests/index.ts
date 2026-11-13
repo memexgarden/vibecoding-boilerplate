@@ -86,7 +86,6 @@ export function createApp({
   };
 }
 
-/** Give a new test database the schema of the application. */
 export async function migrateTestDatabase({ app }: { app: TestApp }) {
   await app.logic.migration.migrate({ migrations: app.migrations });
 }
