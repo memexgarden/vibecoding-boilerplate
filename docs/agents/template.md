@@ -351,9 +351,3 @@ Renovate, not Dependabot, updates the versions: Dependabot does not update
 
 A project decides for itself if it runs Renovate. A project that does not
 takes the template's dependency updates with the `sync-template` workflow.
-
-## Open work
-
-- **One origin in production.** The backend cannot serve the frontend build
-  yet, and the page has no content security policy. Both wait for a decision
-  on the hosting.
