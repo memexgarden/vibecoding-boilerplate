@@ -174,3 +174,6 @@ vite.config.ts.timestamp-*
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+# The mutation script deletes these test copies after the run.
+*.mutated.spec.ts

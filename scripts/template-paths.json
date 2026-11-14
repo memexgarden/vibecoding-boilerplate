@@ -47,6 +47,7 @@
     "docs/agents/testing.md",
     "docs/agents/database.md",
     "docs/agents/ci.md",
+    "docs/agents/agent-scripts.md",
     "lint/",
     ".oxlintrc.json",
     ".agents/hooks/",
@@ -138,6 +139,16 @@
     "scripts/check-shadcn.mjs",
     "scripts/check-shadcn.test.mjs",
     "scripts/shadcn-components.json",
-    "workflows/workflow-check-shadcn.yaml"
+    "workflows/workflow-check-shadcn.yaml",
+    "scripts/pr-ready.mjs",
+    "scripts/pr-ready.test.mjs",
+    "workflows/workflow-pr-ready.yaml",
+    "scripts/mutate-black-box-test.mjs",
+    "scripts/mutate-black-box-test.test.mjs",
+    "workflows/workflow-black-box-mutate.yaml",
+    "scripts/eval-verify.test.mjs",
+    "scripts/issues-join.mjs",
+    "scripts/issues-join.test.mjs",
+    "workflows/workflow-issues-join.yaml"
   ]
 }
