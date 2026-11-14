@@ -11,7 +11,9 @@ parts and product compositions.
 These paths start at `frontend/src/features/core/ui/`:
 
 - `shadcn/` contains CLI output. Never edit it by hand. `check:shadcn`
-  generates each installed part again and compares its bytes.
+  generates each installed part again and compares its bytes. It ignores a
+  leading `"use client"` line: with `rsc: false` the line has no effect, and
+  the CLI writes it on different files for different sets of parts.
 - `core/` contains the WorldBrain parts that each project gets.
 - `components/` contains project parts. The template keeps only its README.
 - `registry/` contains forks and new Base UI controls. It is empty today.
@@ -21,6 +23,15 @@ core part, a project part, then a feature-local part. Read the
 [base-mira registry](https://ui.shadcn.com/r/styles/base-mira/registry.json)
 and `https://ui.shadcn.com/r/styles/base-mira/<name>.json`. Check the package
 requirements before installation. New packages need the person's approval.
+
+To add a component in a project, run
+`pnpm --filter frontend exec shadcn add <name>`. Add its registry name to
+`scripts/shadcn-components.project.json`. A template sync keeps this list.
+`check:shadcn` generates the union of this list and
+`scripts/shadcn-components.json`, then checks the whole `shadcn/` directory.
+Only the template's files in that directory are template-owned. When the
+template adds a generated file, list its path in `templateOwned` in
+`scripts/template-paths.json`.
 
 For product behavior, compose shadcn parts in `core/` or `components/`.
 Fork a different look into `registry/`. Before writing a control that shadcn
@@ -135,8 +146,10 @@ pnpm run check:shadcn
 pnpm run check:registry
 ```
 
-After adding a shadcn part, add its name to `scripts/shadcn-components.json`.
-The byte check uses the live registry and the pinned CLI. Do not install the
+After adding a shadcn part, add its name to the list: in the template,
+`scripts/shadcn-components.json`; in a project,
+`scripts/shadcn-components.project.json`.
+The check uses the live registry and the pinned CLI. Do not install the
 named `mira` preset's font or Hugeicons packages without approval. Read the
 [CLI](https://ui.shadcn.com/docs/cli) and
 [configuration](https://ui.shadcn.com/docs/components-json) docs for options.
