@@ -28,7 +28,7 @@ import {
   readVersionFile,
   sameRepository,
   writeVersionFile,
-} from "./template-files.mjs";
+} from "./template-files.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const TEMPLATE_BRANCH = "main";

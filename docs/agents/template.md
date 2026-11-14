@@ -202,7 +202,7 @@ workflow file, run `swamp workflow validate`.
   there. Without the entry, a project gets a file in its next sync that it
   must not have. Do not
   remove an entry, because a project that is behind still needs it.
-  [`scripts/template-files.mjs`](../../scripts/template-files.mjs) describes
+  [`scripts/template-files.ts`](../../scripts/template-files.ts) describes
   the lists.
 - A new `projectOwned` file reaches each existing project one time, in the
   version that the sync takes. Later template changes to the file reach no
@@ -213,7 +213,7 @@ workflow file, run `swamp workflow validate`.
   file. When a commit changes one of those files, the "Start project" workflow
   of CI makes a project from the commit and runs each check on the project.
   When that workflow fails, correct the edit in the script.
-- A new rule in `sync-template.ts` or `template-files.mjs` applies from the
+- A new rule in `sync-template.ts` or `template-files.ts` applies from the
   commit that adds it, because `apply` starts again after such a commit. A
   project with a script from before that restart runs each commit of that sync
   with its old rules. `plan` prints what the project's current script decides.
@@ -282,7 +282,7 @@ Small weekly updates replace one large update each year. The rules are in
 Facts to check on the first update of each kind:
 
 - A Node update must change `.nvmrc`, `engines`, and `devEngines.runtime` in
-  one pull request. `scripts/check-node-version.mjs` fails the check when they
+  one pull request. `scripts/check-node-version.ts` fails the check when they
   differ.
 - A pnpm update must change `packageManager`, `devEngines.packageManager`, and
   the `version` input of `pnpm/action-setup` in each CI workflow.
