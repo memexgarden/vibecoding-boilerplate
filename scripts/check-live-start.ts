@@ -2,7 +2,7 @@
 // ready, answers from the database, stays up when the database closes its
 // connections, and stops cleanly.
 //
-//   node scripts/check-live-start.mjs
+//   node scripts/check-live-start.ts
 //
 // No other test runs `server/start.ts`, the live composition root, the
 // environment parser, or the `pg` driver. The UI Logic tests and the browser
@@ -10,10 +10,12 @@
 //
 // The configuration is the one in `.env.example`, so this check also fails
 // when that file lacks a variable that the server requires. It does not use
-// the values in `.env`. The database comes from `dev-database.mjs`: a
+// the values in `.env`. The database comes from `dev-database.ts`: a
 // PostgreSQL that already answers at the URL in `.env.example`, or the
 // embedded one.
 import { spawn, spawnSync } from "node:child_process";
+import type { ChildProcessByStdio } from "node:child_process";
+import type { Readable } from "node:stream";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -30,18 +32,33 @@ const WITH_DATABASE = "--with-database";
 // then counts for this address, not for a person who uses the same database.
 const CALLER_ADDRESS = "192.0.2.10";
 
-function runBehindDatabase() {
+/** The part of the `pg` client that this check uses. */
+interface PgClient {
+  connect(): Promise<void>;
+  query(sql: string): Promise<unknown>;
+  end(): Promise<void>;
+}
+
+/** The server process: its output is a pipe, its input is closed. */
+type ServerProcess = ChildProcessByStdio<null, Readable, null>;
+
+interface ServerHandle {
+  server: ServerProcess;
+  exited: Promise<number | null>;
+}
+
+function runBehindDatabase(): void {
   const example = parseEnv(
     readFileSync(path.join(root, ".env.example"), "utf8"),
   );
   const child = spawn(
     process.execPath,
     [
-      "scripts/dev-database.mjs",
+      "scripts/dev-database.ts",
       "--migrate",
       "--",
       process.execPath,
-      "scripts/check-live-start.mjs",
+      "scripts/check-live-start.ts",
       WITH_DATABASE,
     ],
     {
@@ -65,7 +82,7 @@ function runBehindDatabase() {
   child.once("exit", (code) => process.exit(code ?? 1));
 }
 
-function waitForServerUrl({ server, exited }) {
+function waitForServerUrl({ server, exited }: ServerHandle): Promise<string> {
   return new Promise((resolve, reject) => {
     let pending = "";
     server.stdout.on("data", (chunk) => {
@@ -74,7 +91,7 @@ function waitForServerUrl({ server, exited }) {
       pending = lines.pop() ?? "";
       for (const line of lines) {
         try {
-          const entry = JSON.parse(line);
+          const entry = JSON.parse(line) as { message?: string; url: string };
           if (entry.message === "Server listening") {
             resolve(entry.url);
           }
@@ -91,7 +108,15 @@ function waitForServerUrl({ server, exited }) {
   });
 }
 
-async function expectStatus({ url, expected, init }) {
+async function expectStatus({
+  url,
+  expected,
+  init,
+}: {
+  url: string;
+  expected: number;
+  init?: RequestInit;
+}): Promise<void> {
   const response = await fetch(url, init);
   if (response.status !== expected) {
     throw new Error(
@@ -101,11 +126,15 @@ async function expectStatus({ url, expected, init }) {
 }
 
 /** Close every other connection to the database, as a database restart does. */
-async function closeDatabaseConnections() {
+async function closeDatabaseConnections(): Promise<void> {
   // The driver is a dependency of the backend, not of the repository root.
   const { Client } = createRequire(path.join(root, "backend/package.json"))(
     "pg",
-  );
+  ) as {
+    Client: new (options: {
+      connectionString?: string | undefined;
+    }) => PgClient;
+  };
   const client = new Client({ connectionString: process.env.DATABASE_URL });
   await client.connect();
   try {
@@ -117,8 +146,8 @@ async function closeDatabaseConnections() {
   }
 }
 
-async function waitUntilReady(url) {
-  let status;
+async function waitUntilReady(url: string): Promise<void> {
+  let status: number | undefined;
   for (let attempt = 0; attempt < 50; attempt += 1) {
     status = (await fetch(`${url}/health/ready`)).status;
     if (status === 200) {
@@ -131,7 +160,7 @@ async function waitUntilReady(url) {
   );
 }
 
-async function checkServer({ server, exited }) {
+async function checkServer({ server, exited }: ServerHandle): Promise<void> {
   const url = await waitForServerUrl({ server, exited });
 
   await expectStatus({ url: `${url}/health`, expected: 200 });
@@ -175,12 +204,12 @@ async function checkServer({ server, exited }) {
  * the shared settings with no such variable, and the PostgreSQL root still
  * stops at its start when the variable is missing.
  */
-async function checkDatabaseUrlIsOutOfTheSharedSettings() {
+async function checkDatabaseUrlIsOutOfTheSharedSettings(): Promise<void> {
   const { DATABASE_URL: _databaseUrl, ...environment } = process.env;
-  const { readLiveConfig } = await import(
+  const { readLiveConfig } = (await import(
     pathToFileURL(path.join(root, "backend/dist/features/core/live/config.js"))
       .href
-  );
+  )) as { readLiveConfig: (environment: NodeJS.ProcessEnv) => unknown };
   readLiveConfig(environment);
 
   const result = spawnSync(
@@ -197,13 +226,15 @@ async function checkDatabaseUrlIsOutOfTheSharedSettings() {
   }
 }
 
-async function runCheck() {
+async function runCheck(): Promise<void> {
   const server = spawn(
     process.execPath,
     ["backend/dist/features/core/server/start.js"],
     { cwd: root, stdio: ["ignore", "pipe", "inherit"] },
   );
-  const exited = new Promise((resolve) => server.once("exit", resolve));
+  const exited = new Promise<number | null>((resolve) =>
+    server.once("exit", resolve),
+  );
   const timeLimit = setTimeout(() => {
     console.error(
       `The check did not finish in ${TIME_LIMIT_MS / 1000} seconds.`,

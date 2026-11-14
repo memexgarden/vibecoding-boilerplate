@@ -1,11 +1,11 @@
 // Turns a new clone of the template into a project.
 //
-//   pnpm exec node scripts/start-project.mjs prepare \
+//   pnpm exec node scripts/start-project.ts prepare \
 //       --project-name <name> --product-name <name> --origin-url <url> \
 //       [--account-mode single-owner|open-sign-up] [--renovate delete|keep]
 //     Set the remotes, the three names, and the account mode. Remove the
 //     files that only the template needs. Write `template-version.json`.
-//   pnpm exec node scripts/start-project.mjs finish
+//   pnpm exec node scripts/start-project.ts finish
 //     Commit the result, and remove this script.
 //
 // Each option also has an environment variable: PROJECT_NAME, PRODUCT_NAME,
@@ -37,40 +37,62 @@ const SWAMP_MARKER = ".swamp.yaml";
 // A step of the workflow runs this script, and a run needs its workflow
 // file. Both stay until `finish`, which removes them last.
 const KEPT_UNTIL_FINISH = [
-  "scripts/start-project.mjs",
+  "scripts/start-project.ts",
   "workflows/workflow-start-project.yaml",
 ];
 
-const USAGE = `Usage: pnpm exec node scripts/start-project.mjs prepare
+const USAGE = `Usage: pnpm exec node scripts/start-project.ts prepare
          --project-name <name>   For the package and the database: lowercase
                                  letters, digits, and hyphens.
          --product-name <name>   The name that users read.
          --origin-url <url>      The project's new, empty repository.
          [--account-mode single-owner|open-sign-up]   Default: single-owner.
          [--renovate delete|keep]                     Default: delete.
-       pnpm exec node scripts/start-project.mjs finish`;
+       pnpm exec node scripts/start-project.ts finish`;
 
-const read = (...args) => git({ root, args }).stdout;
-const holds = (...args) => git({ root, args, allowFailure: true }).status === 0;
-const readText = (file) => readFileSync(path.join(root, file), "utf8");
+const read = (...args: string[]): string => git({ root, args }).stdout;
+const holds = (...args: string[]): boolean =>
+  git({ root, args, allowFailure: true }).status === 0;
+const readText = (file: string): string =>
+  readFileSync(path.join(root, file), "utf8");
 
-function readOptions() {
-  let values;
+interface Options {
+  projectName: string;
+  productName: string;
+  originUrl: string;
+  accountMode: string;
+  renovate: string;
+}
+
+interface FileEdit {
+  file: string;
+  find: RegExp;
+  replace: (match: string, ...groups: string[]) => string;
+}
+
+function parseValues() {
+  return parseArgs({
+    args: process.argv.slice(3),
+    options: {
+      "project-name": { type: "string" },
+      "product-name": { type: "string" },
+      "origin-url": { type: "string" },
+      "account-mode": { type: "string" },
+      renovate: { type: "string" },
+    },
+  }).values;
+}
+
+function readOptions(): { options: Options; problems: string[] } {
+  let values: ReturnType<typeof parseValues>;
   try {
-    ({ values } = parseArgs({
-      args: process.argv.slice(3),
-      options: {
-        "project-name": { type: "string" },
-        "product-name": { type: "string" },
-        "origin-url": { type: "string" },
-        "account-mode": { type: "string" },
-        renovate: { type: "string" },
-      },
-    }));
+    values = parseValues();
   } catch (error) {
-    fail(`${error.message}\n\n${USAGE}`);
+    fail(
+      `${error instanceof Error ? error.message : String(error)}\n\n${USAGE}`,
+    );
   }
-  const options = {
+  const options: Options = {
     projectName: values["project-name"] ?? process.env.PROJECT_NAME ?? "",
     productName: (
       values["product-name"] ??
@@ -107,7 +129,10 @@ function readOptions() {
   return { options, problems };
 }
 
-function projectReadme({ productName, accountMode }) {
+function projectReadme({
+  productName,
+  accountMode,
+}: Pick<Options, "productName" | "accountMode">): string {
   const start =
     accountMode === "single-owner"
       ? `Put a secret and your email address in \`.env\`, as
@@ -162,8 +187,12 @@ its commands.
  * A change to the template that moves a place makes `prepare` fail, and the
  * `start-project` workflow of CI then fails too.
  */
-function fileEdits({ projectName, productName, accountMode }) {
-  const edits = [
+function fileEdits({
+  projectName,
+  productName,
+  accountMode,
+}: Options): FileEdit[] {
+  const edits: FileEdit[] = [
     {
       file: "package.json",
       find: /^ {2}"name": "[^"]*",$/gm,
@@ -215,7 +244,7 @@ function fileEdits({ projectName, productName, accountMode }) {
   return edits;
 }
 
-async function prepare() {
+async function prepare(): Promise<void> {
   const { options, problems } = readOptions();
 
   if (readVersionFile({ root })) {
@@ -273,7 +302,7 @@ async function prepare() {
       : 0;
     if (count !== 1) {
       problems.push(
-        `${file} must have the text for ${find} one time, and has it ${count} times. Change the edit in scripts/start-project.mjs.`,
+        `${file} must have the text for ${find} one time, and has it ${count} times. Change the edit in scripts/start-project.ts.`,
       );
     }
   }
@@ -297,7 +326,7 @@ async function prepare() {
 
   const texts = new Map(files.map((file) => [file, readText(file)]));
   for (const { file, find, replace } of edits) {
-    texts.set(file, texts.get(file).replace(find, replace));
+    texts.set(file, (texts.get(file) ?? "").replace(find, replace));
   }
   texts.set("README.md", projectReadme(options));
   for (const [file, text] of texts) {
@@ -305,7 +334,9 @@ async function prepare() {
     writeFileSync(target, await formatted({ file: target, text }));
   }
 
-  for (const entry of JSON.parse(readText(PATHS_FILE)).templateOnly) {
+  for (const entry of (
+    JSON.parse(readText(PATHS_FILE)) as { templateOnly: string[] }
+  ).templateOnly) {
     const kept =
       KEPT_UNTIL_FINISH.includes(entry) ||
       (entry === "renovate.json" && options.renovate === "keep");
@@ -327,12 +358,12 @@ async function prepare() {
   );
 }
 
-function finish() {
+function finish(): void {
   const version = readVersionFile({ root });
   if (!version || holds("cat-file", "-e", `HEAD:${VERSION_FILE}`)) {
     fail("`finish` runs one time, after `prepare`.");
   }
-  const { name } = JSON.parse(readText("package.json"));
+  const { name } = JSON.parse(readText("package.json")) as { name: string };
 
   read("add", "--update");
   read("add", "--", VERSION_FILE);

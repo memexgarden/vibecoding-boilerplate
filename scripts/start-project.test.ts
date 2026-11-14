@@ -13,6 +13,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = path.resolve(
@@ -38,7 +39,7 @@ const GIT_ENVIRONMENT = {
   GIT_COMMITTER_EMAIL: "person@project.test",
 };
 
-function git(directory, ...args) {
+function git(directory: string, ...args: string[]): string {
   return execFileSync("git", args, {
     cwd: directory,
     env: GIT_ENVIRONMENT,
@@ -46,7 +47,17 @@ function git(directory, ...args) {
   }).trimEnd();
 }
 
-function run({ clone, script = "start-project.mjs", args, environment = {} }) {
+function run({
+  clone,
+  script = "start-project.ts",
+  args,
+  environment = {},
+}: {
+  clone: string;
+  script?: string;
+  args: string[];
+  environment?: Record<string, string>;
+}): { status: number | null; output: string } {
   const result = spawnSync(
     process.execPath,
     [path.join(clone, "scripts", script), ...args],
@@ -65,9 +76,10 @@ const PREPARE = [
   "--product-name=Trial Project",
   `--origin-url=${ORIGIN_URL}`,
 ];
-const readClone = (clone, file) => readFile(path.join(clone, file), "utf8");
+const readClone = (clone: string, file: string): Promise<string> =>
+  readFile(path.join(clone, file), "utf8");
 /** The changes in a clone. The link to the installed packages is not one. */
-const changes = (clone) =>
+const changes = (clone: string): string =>
   git(clone, "status", "--porcelain")
     .split("\n")
     .filter((line) => line !== "?? node_modules")
@@ -78,14 +90,16 @@ const TEMPLATE_ONLY_FILES = [
   ".agents/skills/start-project/SKILL.md",
   ".claude/skills/start-project",
   ".github/workflows/start-project.yml",
-  "scripts/start-project.test.mjs",
+  "scripts/start-project.test.ts",
 ];
 
 /**
  * A repository with the files of this repository as they are now, and a new
  * clone of it. The scripts under test are the files in the clone.
  */
-async function cloneTemplate(context) {
+async function cloneTemplate(
+  context: TestContext,
+): Promise<{ template: string; clone: string }> {
   const directory = await mkdtemp(path.join(os.tmpdir(), "start-project-"));
   context.after(() => rm(directory, { recursive: true, force: true }));
   const template = path.join(directory, "template");
@@ -200,7 +214,7 @@ test("turns a new clone of the template into a project", async (context) => {
   assert.equal(changes(clone), "");
   for (const file of [
     ...TEMPLATE_ONLY_FILES,
-    "scripts/start-project.mjs",
+    "scripts/start-project.ts",
     "workflows/workflow-start-project.yaml",
   ]) {
     assert.equal(git(clone, "ls-files", "--", file), "", file);
@@ -219,7 +233,7 @@ test("leaves out a later template change to a file that the project is without",
   assert.equal(run({ clone, args: PREPARE }).status, 0);
   assert.equal(run({ clone, args: ["finish"] }).status, 0);
   await writeFile(path.join(template, "renovate.json"), "{}\n");
-  await writeFile(path.join(template, "scripts/start-project.mjs"), "\n");
+  await writeFile(path.join(template, "scripts/start-project.ts"), "\n");
   await writeFile(path.join(template, "AGENTS.md"), "# A new rule\n");
   git(template, "commit", "--quiet", "--all", "--message", "Change files");
 
@@ -290,7 +304,7 @@ test("takes the options from the environment, and keeps Renovate when asked", as
 
 test("changes nothing when an option is not valid", async (context) => {
   const { template, clone } = await cloneTemplate(context);
-  const cases = [
+  const cases: [string[], RegExp][] = [
     [["prepare"], /--project-name must start/],
     [
       ["prepare", "--project-name=Trial", "--product-name=T", "--origin-url=u"],

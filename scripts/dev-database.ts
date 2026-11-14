@@ -1,6 +1,6 @@
 // Runs a command with a database behind it.
 //
-//   node scripts/dev-database.mjs [--migrate] -- <command> [arguments]
+//   node scripts/dev-database.ts [--migrate] -- <command> [arguments]
 //
 // The database is the one in DATABASE_URL, read from the process environment
 // and then from the root `.env`. When that URL names this machine and nothing
@@ -11,7 +11,7 @@
 // With `--migrate`, a database on this machine also gets the schema
 // migrations before the command starts. A remote database never does.
 //
-//   node scripts/dev-database.mjs --reset
+//   node scripts/dev-database.ts --reset
 //
 // Stops the embedded PostgreSQL if it runs, and deletes its data.
 import { spawn, spawnSync } from "node:child_process";
@@ -26,6 +26,7 @@ import { connect } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
+import type EmbeddedPostgres from "embedded-postgres";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const dataDirectory = path.join(root, ".data", "postgres");
@@ -37,12 +38,12 @@ const MIGRATE_ARGUMENTS = [
   "backend/dist/features/core/scripts/migrate.js",
 ];
 
-function fail(message) {
+function fail(message: string): never {
   console.error(message);
   process.exit(1);
 }
 
-function readDatabaseUrl() {
+function readDatabaseUrl(): URL {
   const envFile = path.join(root, ".env");
   const fromFile = existsSync(envFile)
     ? parseEnv(readFileSync(envFile, "utf8")).DATABASE_URL
@@ -54,7 +55,13 @@ function readDatabaseUrl() {
   return new URL(value);
 }
 
-function isListening({ host, port }) {
+function isListening({
+  host,
+  port,
+}: {
+  host: string;
+  port: number;
+}): Promise<boolean> {
   return new Promise((resolve) => {
     const socket = connect({ host, port });
     socket.once("connect", () => {
@@ -65,7 +72,7 @@ function isListening({ host, port }) {
   });
 }
 
-async function startEmbeddedPostgres(url) {
+async function startEmbeddedPostgres(url: URL): Promise<EmbeddedPostgres> {
   const user = decodeURIComponent(url.username);
   const password = decodeURIComponent(url.password);
   const database = decodeURIComponent(url.pathname.slice(1));
@@ -76,7 +83,8 @@ async function startEmbeddedPostgres(url) {
   }
 
   mkdirSync(path.dirname(logFile), { recursive: true });
-  const writeLog = (message) => appendFileSync(logFile, `${String(message)}\n`);
+  const writeLog = (message: unknown): void =>
+    appendFileSync(logFile, `${String(message)}\n`);
   const { default: EmbeddedPostgres } = await import("embedded-postgres");
   const postgres = new EmbeddedPostgres({
     databaseDir: dataDirectory,
@@ -114,7 +122,7 @@ async function startEmbeddedPostgres(url) {
   return postgres;
 }
 
-async function resetEmbeddedPostgres() {
+async function resetEmbeddedPostgres(): Promise<void> {
   const pidFile = path.join(dataDirectory, "postmaster.pid");
   if (existsSync(pidFile)) {
     const [pid, , , port] = readFileSync(pidFile, "utf8").split("\n");
@@ -147,7 +155,7 @@ if (options.length === 1 && options[0] === "--reset" && !command) {
 }
 if (!command || options.some((option) => option !== "--migrate")) {
   fail(
-    "Usage: node scripts/dev-database.mjs [--migrate] -- <command> [arguments]\n       node scripts/dev-database.mjs --reset",
+    "Usage: node scripts/dev-database.ts [--migrate] -- <command> [arguments]\n       node scripts/dev-database.ts --reset",
   );
 }
 
@@ -155,7 +163,7 @@ const url = readDatabaseUrl();
 // A URL writes an IPv6 host in brackets.
 const host = url.hostname.replace(/^\[|\]$/g, "");
 const isLocal = LOCAL_HOSTS.includes(host);
-let postgres;
+let postgres: EmbeddedPostgres | undefined;
 if (isLocal && !(await isListening({ host, port: Number(url.port || 5432) }))) {
   try {
     postgres = await startEmbeddedPostgres(url);
@@ -169,7 +177,7 @@ if (isLocal && !(await isListening({ host, port: Number(url.port || 5432) }))) {
   );
 }
 
-async function finish(exitCode) {
+async function finish(exitCode: number): Promise<never> {
   await postgres?.stop().catch(() => undefined);
   process.exit(exitCode);
 }
@@ -190,7 +198,7 @@ const child = spawn(command, commandArguments, { stdio: "inherit" });
 // The embedded PostgreSQL does not wait. It stops at once on these signals,
 // so the command loses its database connections while it shuts down. The
 // backend logs that and continues; see `postgres-database.ts`.
-for (const signal of ["SIGINT", "SIGTERM"]) {
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => child.kill(signal));
 }
 child.once("error", (error) => {
