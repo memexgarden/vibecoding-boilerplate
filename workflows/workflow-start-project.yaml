@@ -5,7 +5,7 @@
 #     --input originUrl=<url>
 #
 # Each step runs a script of this repository, and the logic is in the scripts.
-# `scripts/start-project.mjs` describes them. The last step removes that
+# `scripts/start-project.ts` describes them. The last step removes that
 # script and this file, because a project has no use for them.
 id: 9b16d14a-6c99-4bec-8762-a1a8cd19fe13
 name: start-project
@@ -68,7 +68,7 @@ jobs:
           modelName: start-project-prepare
           methodName: execute
           inputs:
-            run: pnpm exec node scripts/start-project.mjs prepare
+            run: pnpm exec node scripts/start-project.ts prepare
             # The values go through the environment, so the shell does not
             # read them as part of the command.
             env:
@@ -142,4 +142,4 @@ jobs:
           modelName: start-project-finish
           methodName: execute
           inputs:
-            run: pnpm exec node scripts/start-project.mjs finish
+            run: pnpm exec node scripts/start-project.ts finish

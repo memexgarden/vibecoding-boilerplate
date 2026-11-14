@@ -24,7 +24,7 @@ Use the `start-project` skill. It has the full steps. In short:
 5. Set the maintainers and the label for the "Template-owned files" check,
    as [setup](setup.md#files-that-come-from-the-template) describes.
 
-[`scripts/start-project.mjs`](../../scripts/start-project.mjs) makes each
+[`scripts/start-project.ts`](../../scripts/start-project.ts) makes each
 change. It renames the remote `origin` to `template`, adds the new repository
 as `origin`, sets the three names and the account mode, and removes the files
 that only the template needs. It records the template commit that the project
@@ -81,7 +81,7 @@ that commit. `git log --first-parent` hides the template's commits.
    both `.gitignore` files, and check that
    `git ls-files -ci --exclude-standard` prints nothing.
 6. Do by hand what `start-project` does. `fileEdits` in
-   `scripts/start-project.mjs` lists the edits inside files. Then remove each
+   `scripts/start-project.ts` lists the edits inside files. Then remove each
    path in `templateOnly` of `scripts/template-paths.json` with `git rm -rf`.
    Keep `renovate.json` if the project uses Renovate.
 7. Fit the template's checks to the new workspace:
@@ -139,7 +139,7 @@ use for the example's pages can run it before it has a feature of its own.
 Use the `sync-template` skill, in the project. It runs the `sync-template`
 workflow, which cherry-picks each new template commit, runs each check, and
 records the new template version in `template-version.json`.
-[`scripts/sync-template.mjs`](../../scripts/sync-template.mjs) has the
+[`scripts/sync-template.ts`](../../scripts/sync-template.ts) has the
 rules, and its header describes each command. Before `finish` commits, it
 compares each `templateOwned` file of the project with the template, and it
 stops at a difference.
@@ -164,16 +164,16 @@ the order of the script's commands. A run uses no language model.
 - What Swamp adds is one command for the full flow, a record of each run, and
   a retry that starts at the step that failed.
 - Two parts need judgment, and no script does them. One is a conflict that no
-  rule of `sync-template.mjs` resolves, and the workflow stops there. The
+  rule of `sync-template.ts` resolves, and the workflow stops there. The
   other is the removal of the notes example, because what replaces the
   example depends on the project's own code.
 
 [Setup](setup.md#swamp) has the commands that install Swamp and run a
 workflow. `.swamp.yaml` makes this repository a Swamp repository, so a new
 clone can run a workflow at once. The file has an ID of the repository, and
-`start-project.mjs` gives each project a new one.
+`start-project.ts` gives each project a new one.
 
-`scripts/workflows.test.mjs` checks that each command in a workflow file
+`scripts/workflows.test.ts` checks that each command in a workflow file
 names a script that exists. It does not run Swamp. After a change to a
 workflow file, run `swamp workflow validate`.
 
@@ -206,14 +206,14 @@ workflow file, run `swamp workflow validate`.
   the lists.
 - A new `projectOwned` file reaches each existing project one time, in the
   version that the sync takes. Later template changes to the file reach no
-  project that has it. A project with a `sync-template.mjs` from before this
+  project that has it. A project with a `sync-template.ts` from before this
   rule leaves the file out, so an owned file must not depend on a new
   `projectOwned` file until those projects have synced.
-- `start-project.mjs` finds each place that it changes by the text of the
+- `start-project.ts` finds each place that it changes by the text of the
   file. When a commit changes one of those files, the "Start project" workflow
   of CI makes a project from the commit and runs each check on the project.
   When that workflow fails, correct the edit in the script.
-- A new rule in `sync-template.mjs` or `template-files.mjs` applies from the
+- A new rule in `sync-template.ts` or `template-files.mjs` applies from the
   commit that adds it, because `apply` starts again after such a commit. A
   project with a script from before that restart runs each commit of that sync
   with its old rules. `plan` prints what the project's current script decides.
@@ -286,7 +286,7 @@ Facts to check on the first update of each kind:
   differ.
 - A pnpm update must change `packageManager`, `devEngines.packageManager`, and
   the `version` input of `pnpm/action-setup` in each CI workflow.
-  `scripts/check-pnpm-version.mjs` fails the check when one of them differs
+  `scripts/check-pnpm-version.ts` fails the check when one of them differs
   from `packageManager`.
 - `hono` is in two workspaces. Both must stay at the same version.
 

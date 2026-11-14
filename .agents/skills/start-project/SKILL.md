@@ -10,7 +10,7 @@ template commit in `template-version.json`, and a sync takes later template
 changes from that commit.
 Read `docs/agents/template.md` first.
 
-`scripts/start-project.mjs` makes every change, so each project starts in the
+`scripts/start-project.ts` makes every change, so each project starts in the
 same way. Do not make its changes by hand, and do not change a file before it
 runs.
 
@@ -45,14 +45,14 @@ runs.
    this order:
    ```sh
    pnpm install --frozen-lockfile
-   pnpm exec node scripts/start-project.mjs prepare \
+   pnpm exec node scripts/start-project.ts prepare \
      --project-name <project name> --product-name "<product name>" \
      --origin-url <project URL> --account-mode <account mode>
    pnpm run check
    pnpm run test:browser:install
    pnpm run test:browser
    pnpm run test:live-start
-   pnpm exec node scripts/start-project.mjs finish
+   pnpm exec node scripts/start-project.ts finish
    ```
 3. Tell the person the four steps that are left. The first is to create
    `.env`, as `docs/agents/setup.md` describes. The second is to push, with
@@ -88,7 +88,7 @@ runs.
   problem, the clone is as it was. Correct the input, and run it again.
 - When `prepare` reports that a file does not have the text for an edit, the
   template changed that file. This is a defect of the template. Correct the
-  edit in `scripts/start-project.mjs`, in the template repository.
+  edit in `scripts/start-project.ts`, in the template repository.
 - When a check fails after `prepare`, correct the cause. Then retry the failed
   step with the command that Swamp prints, or run the remaining commands
   yourself.
