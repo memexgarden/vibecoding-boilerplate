@@ -13,7 +13,7 @@ const fixture = await readFile(
 
 test("the owned fixture imports no database file and no auth file", () => {
   const imports = [...fixture.matchAll(/from "(\.[^"]+)"/g)].map(
-    ([, specifier]) => specifier,
+    ([, specifier = ""]) => specifier,
   );
   assert.deepEqual(
     imports.filter((specifier) => /\/(database|auth)\//.test(specifier)),

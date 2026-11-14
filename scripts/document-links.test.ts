@@ -11,13 +11,13 @@ const repoRoot = path.resolve(
 );
 
 /** The text of a document without code, which can show a link as an example. */
-const withoutCode = (text) =>
+const withoutCode = (text: string) =>
   text.replace(/^```[\s\S]*?^```$/gm, "").replace(/`[^`\n]*`/g, "");
 
 /** The anchors of a document, in the way that GitHub makes them. */
-const anchorsOf = (text) =>
+const anchorsOf = (text: string) =>
   [...text.replace(/^```[\s\S]*?^```$/gm, "").matchAll(/^#+ +(.+)$/gm)].map(
-    ([, heading]) =>
+    ([, heading = ""]) =>
       heading
         .toLowerCase()
         .replace(/[^\p{L}\p{N} _-]/gu, "")
@@ -33,11 +33,13 @@ test("each relative link in a document names a file and a heading that exist", (
     .filter(Boolean);
   assert.ok(documents.includes("docs/agents/README.md"));
 
-  const broken = [];
+  const broken: string[] = [];
   for (const document of documents) {
     const file = path.join(repoRoot, document);
     const text = readFileSync(file, "utf8");
-    for (const [, link] of withoutCode(text).matchAll(/\]\(([^)\s]+)\)/g)) {
+    for (const [, link = ""] of withoutCode(text).matchAll(
+      /\]\(([^)\s]+)\)/g,
+    )) {
       if (/^[a-z]+:/.test(link)) {
         continue;
       }

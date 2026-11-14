@@ -12,7 +12,7 @@ const repoRoot = path.resolve(
 const PROJECT_RULES = "docs/agents/project/rules.md";
 const REVERSALS = "docs/agents/project/reversals.md";
 
-const readRepositoryFile = (file) =>
+const readRepositoryFile = (file: string) =>
   readFile(path.join(repoRoot, file), "utf8");
 
 test("AGENTS.md imports the project's files in a line that Claude Code expands", async () => {
@@ -31,7 +31,7 @@ test("AGENTS.md imports the project's files in a line that Claude Code expands",
 test("a sync and the guard leave the project's documents to the project", async () => {
   const { projectOwned, templateOwned } = JSON.parse(
     await readRepositoryFile(PATHS_FILE),
-  );
+  ) as { projectOwned: string[]; templateOwned: string[] };
 
   assert.ok(
     projectOwned.some((entry) => matchesPath({ entry, file: PROJECT_RULES })),
@@ -42,7 +42,9 @@ test("a sync and the guard leave the project's documents to the project", async 
 });
 
 test("a person approves each reversal of a template decision", async () => {
-  const { personOnly } = JSON.parse(await readRepositoryFile(PATHS_FILE));
+  const { personOnly } = JSON.parse(await readRepositoryFile(PATHS_FILE)) as {
+    personOnly: string[];
+  };
 
   assert.ok(personOnly.includes(REVERSALS));
 });

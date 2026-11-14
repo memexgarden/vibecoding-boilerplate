@@ -8,7 +8,7 @@ const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
 );
-const readRepositoryFile = (file) =>
+const readRepositoryFile = (file: string) =>
   readFile(path.join(repoRoot, file), "utf8");
 
 test("only database.md has rules that depend on the database", async () => {
@@ -25,7 +25,7 @@ test("only database.md has rules that depend on the database", async () => {
 test("the template owns database.md, and each reader finds it", async () => {
   const { templateOwned } = JSON.parse(
     await readRepositoryFile("scripts/template-paths.json"),
-  );
+  ) as { templateOwned: string[] };
 
   assert.ok(templateOwned.includes("docs/agents/database.md"));
   assert.match(

@@ -26,7 +26,7 @@ const trackedFiles = () =>
 test("no owned document names a file of the example", async () => {
   const { example, templateOwned, withExample } = JSON.parse(
     await readFile(path.join(repoRoot, PATHS_FILE), "utf8"),
-  );
+  ) as { example: string[]; templateOwned: string[]; withExample: string[] };
   const owned = [...templateOwned, ...REFERENCE_DOCUMENTS];
   const files = trackedFiles();
   const documents = files.filter(
@@ -49,7 +49,7 @@ test("no owned document names a file of the example", async () => {
   assert.ok(documents.includes("docs/agents/testing.md"));
   assert.ok(names.includes("features/notes/"));
   assert.ok(names.includes("notes-logic.test.ts"));
-  const found = [];
+  const found: string[] = [];
   for (const document of documents) {
     const text = await readFile(path.join(repoRoot, document), "utf8");
     for (const name of names) {
