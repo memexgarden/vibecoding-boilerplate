@@ -1,6 +1,6 @@
 name: Start project
 
-# `scripts/start-project.mjs` changes files of the template by their text, so a
+# `scripts/start-project.ts` changes files of the template by their text, so a
 # change to one of those files can break it. This workflow makes a project
 # from the commit and runs each check on the project. It uses the open sign-up
 # mode, because that mode makes every change of the other mode and two more.
@@ -15,8 +15,8 @@ on:
     branches: [main]
     paths:
       - .github/workflows/start-project.yml
-      - scripts/start-project.mjs
-      - scripts/template-files.mjs
+      - scripts/start-project.ts
+      - scripts/template-files.ts
       - scripts/template-paths.json
       - package.json
       - .swamp.yaml
@@ -29,8 +29,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/start-project.yml
-      - scripts/start-project.mjs
-      - scripts/template-files.mjs
+      - scripts/start-project.ts
+      - scripts/template-files.ts
       - scripts/template-paths.json
       - package.json
       - .swamp.yaml
@@ -70,7 +70,7 @@ jobs:
 
       - name: Turn the clone into a project
         run: >-
-          pnpm exec node scripts/start-project.mjs prepare
+          pnpm exec node scripts/start-project.ts prepare
           --project-name ci-project
           --product-name "CI Project"
           --origin-url https://example.invalid/ci-project.git
