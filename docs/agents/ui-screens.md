@@ -13,6 +13,13 @@ shows only fake rows, never a real database. Its options are in
 The files go to `frontend/.browser-test/screens/<name>/`, which Git ignores.
 `swamp workflow run ui-screens` runs the same command.
 
+Capture login with sign-up closed and open. Capture a visible skeleton and
+an open toast on /components. Check animation names in the browser before
+the screenshot stops motion.
+
+From frontend, run the animation check before captures:
+`pnpm exec playwright test src/features/core/tests/browser/coss-css.spec.ts`.
+
 ## Review workflow
 
 The [UI design skill](../../.agents/skills/ui-design/SKILL.md) ends with a
@@ -49,6 +56,9 @@ Use `offlineBeforeSteps` for connection failures. The capture loads the page
 online, disconnects before the steps, and reconnects after each picture.
 The shell captures a sign-out failure on the not-found route, which makes no
 page-data request that could produce a second error.
+Use responses for fake API failures or invalid data. Auth captures a session
+check failure, and the shell captures the app fallback with an invalid user name.
+On a phone, open the sidebar to render that name.
 
 Gallery captures include the open Actions menu, the open Discard changes
 dialog, the open History panel, the open Invoice details popover, and help

@@ -30,6 +30,38 @@ test("not-found page", async ({ page }) => {
   ]);
 });
 
+test("app error fallback", async ({ page }) => {
+  await captureScreens(page, [
+    {
+      route: "*",
+      url: "/no-such-page",
+      state: "app-error",
+      responses: [
+        {
+          url: "**/api/me",
+          status: 200,
+          json: {
+            user: {
+              id: "broken",
+              email: "owner@example.test",
+              name: { not: "text" },
+            },
+          },
+        },
+      ],
+      steps: [
+        {
+          role: "button",
+          name: "Toggle Sidebar",
+          action: "click",
+          width: "phone",
+        },
+        { role: "heading", name: "Something went wrong", action: "waitFor" },
+      ],
+    },
+  ]);
+});
+
 test("sign-out failure", async ({ page }) => {
   await captureScreens(page, [
     {

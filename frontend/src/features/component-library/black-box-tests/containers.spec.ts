@@ -53,11 +53,11 @@ test("should trap dialog focus and return it after each close action", async ({
   await expect(gallery.dialog).toHaveAccessibleDescription(
     "The changes you made are lost.",
   );
-  await expect(gallery.dialogButton("Close")).toBeFocused();
-  await page.keyboard.press("Tab");
   await expect(gallery.dialogButton("Keep editing")).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(gallery.dialogButton("Close")).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(gallery.dialogButton("Keep editing")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(gallery.dialog).toBeHidden();
   await expect(gallery.discardTrigger).toBeFocused();

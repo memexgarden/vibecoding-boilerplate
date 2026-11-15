@@ -20,7 +20,7 @@ export class ComponentLibraryPageObject {
   }
 
   get coreParts(): Locator {
-    return this.section("Page, PageHeader");
+    return this.section("Page layout");
   }
 
   section(name: string): Locator {
@@ -53,8 +53,19 @@ export class ComponentLibraryPageObject {
   }
 
   get notifications(): Locator {
-    return this.section("Settings fields").getByRole("group", {
-      name: "Notifications",
+    return this.section("Settings fields");
+  }
+
+  get emailSummarySwitch(): Locator {
+    return this.notifications.getByRole("switch", {
+      name: "Email summary",
+      exact: true,
+    });
+  }
+
+  get textMessagesSwitch(): Locator {
+    return this.notifications.getByRole("switch", {
+      name: "Text messages",
       exact: true,
     });
   }
@@ -142,7 +153,7 @@ export class ComponentLibraryPageObject {
   }
 
   get removeButton(): Locator {
-    return this.section("Button, ButtonGroup").getByRole("button", {
+    return this.section("Button, Group").getByRole("button", {
       name: "Remove",
       exact: true,
     });
@@ -186,7 +197,7 @@ export class ComponentLibraryPageObject {
   }
 
   get formSection(): Locator {
-    return this.section("Field, FieldGroup, FieldSet");
+    return this.section("Field, Fieldset, Form");
   }
 
   async saveContact(): Promise<void> {
@@ -196,7 +207,7 @@ export class ComponentLibraryPageObject {
   }
 
   get nameError(): Locator {
-    return this.formSection.getByRole("alert");
+    return this.formSection.getByText("Enter a name", { exact: true });
   }
 
   async fillContactName(name: string): Promise<void> {
@@ -208,7 +219,7 @@ export class ComponentLibraryPageObject {
   }
 
   get discardTrigger(): Locator {
-    return this.section("DropdownMenu, Collapsible, Dialog, Popover").getByRole(
+    return this.section("Menu, Collapsible, Dialog, Popover").getByRole(
       "button",
       { name: "Discard changes", exact: true },
     );
@@ -283,6 +294,6 @@ export class ComponentLibraryPageObject {
   }
 
   get invoiceDetails(): Locator {
-    return this.section("Card, Item, Table").getByRole("definition");
+    return this.section("Card, List, Table").getByRole("definition");
   }
 }

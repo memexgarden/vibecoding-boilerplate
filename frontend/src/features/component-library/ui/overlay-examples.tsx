@@ -1,58 +1,60 @@
 import { useRef } from "react";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useLogicInstance } from "../../core/logic/use-logic.js";
-import { Badge } from "../../core/ui/shadcn/badge.js";
-import { Button } from "../../core/ui/shadcn/button.js";
+import { Badge } from "../../core/ui/coss/badge.js";
+import { Button } from "../../core/ui/coss/button.js";
 import {
   Card,
-  CardContent,
+  CardPanel,
   CardHeader,
   CardTitle,
-} from "../../core/ui/shadcn/card.js";
+} from "../../core/ui/coss/card.js";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "../../core/ui/shadcn/collapsible.js";
+} from "../../core/ui/coss/collapsible.js";
 import {
   Dialog,
   DialogClose,
-  DialogContent,
+  DialogPopup,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "../../core/ui/shadcn/dialog.js";
+} from "../../core/ui/coss/dialog.js";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "../../core/ui/shadcn/dropdown-menu.js";
+  Menu,
+  MenuPopup,
+  MenuItem,
+  MenuTrigger,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuSeparator,
+} from "../../core/ui/coss/menu.js";
 import {
   Popover,
-  PopoverContent,
+  PopoverPopup,
   PopoverDescription,
-  PopoverHeader,
   PopoverTitle,
   PopoverTrigger,
-} from "../../core/ui/shadcn/popover.js";
+} from "../../core/ui/coss/popover.js";
 import type { ComponentLibraryLogic } from "./component-library-logic.js";
 
 export function OverlayExamples({ logic }: { logic: ComponentLibraryLogic }) {
   const state = useLogicInstance(logic);
-  const dialogContent = useRef<HTMLDivElement>(null);
+  const keepEditing = useRef<HTMLButtonElement>(null);
 
   return (
-    <section aria-label="DropdownMenu, Collapsible, Dialog, Popover">
+    <section aria-label="Menu, Collapsible, Dialog, Popover">
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>DropdownMenu, Collapsible, Dialog, Popover</h2>
+            <h2>Menu, Collapsible, Dialog, Popover</h2>
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-3">
+        <CardPanel className="flex flex-col gap-3">
           <Dialog
             open={state.dialogOpen}
             onOpenChange={(open) =>
@@ -61,24 +63,31 @@ export function OverlayExamples({ logic }: { logic: ComponentLibraryLogic }) {
           >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
-                <DropdownMenu modal={false}>
-                  <DropdownMenuTrigger render={<Button variant="outline" />}>
+                <Menu modal={false}>
+                  <MenuTrigger render={<Button variant="outline" />}>
                     Actions <ChevronDownIcon />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" aria-label="Actions">
-                    <DropdownMenuItem
-                      onClick={() => logic.chooseMenuAction("Duplicate")}
-                    >
-                      Duplicate
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      variant="destructive"
-                      onClick={() => logic.chooseMenuAction("Remove")}
-                    >
-                      Remove
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                  </MenuTrigger>
+                  <MenuPopup align="start" aria-label="Actions">
+                    <MenuGroup>
+                      <MenuGroupLabel>Invoice</MenuGroupLabel>
+                      <MenuItem
+                        onClick={() => logic.chooseMenuAction("Duplicate")}
+                      >
+                        Duplicate
+                      </MenuItem>
+                    </MenuGroup>
+                    <MenuSeparator />
+                    <MenuGroup>
+                      <MenuGroupLabel>Manage</MenuGroupLabel>
+                      <MenuItem
+                        variant="destructive"
+                        onClick={() => logic.chooseMenuAction("Remove")}
+                      >
+                        Remove
+                      </MenuItem>
+                    </MenuGroup>
+                  </MenuPopup>
+                </Menu>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <DialogTrigger render={<Button variant="outline" />}>
@@ -86,14 +95,7 @@ export function OverlayExamples({ logic }: { logic: ComponentLibraryLogic }) {
                 </DialogTrigger>
               </div>
             </div>
-            <DialogContent
-              ref={dialogContent}
-              initialFocus={() =>
-                dialogContent.current?.querySelector<HTMLButtonElement>(
-                  ':scope > [data-slot="dialog-close"]',
-                ) ?? null
-              }
-            >
+            <DialogPopup initialFocus={keepEditing}>
               <DialogHeader>
                 <DialogTitle>Discard the changes?</DialogTitle>
                 <DialogDescription>
@@ -101,14 +103,16 @@ export function OverlayExamples({ logic }: { logic: ComponentLibraryLogic }) {
                 </DialogDescription>
               </DialogHeader>
               <DialogFooter>
-                <DialogClose render={<Button variant="outline" />}>
+                <DialogClose
+                  render={<Button ref={keepEditing} variant="outline" />}
+                >
                   Keep editing
                 </DialogClose>
                 <DialogClose render={<Button variant="destructive" />}>
                   Discard
                 </DialogClose>
               </DialogFooter>
-            </DialogContent>
+            </DialogPopup>
           </Dialog>
           {state.lastMenuAction && (
             <p className="text-sm text-muted-foreground">
@@ -133,16 +137,16 @@ export function OverlayExamples({ logic }: { logic: ComponentLibraryLogic }) {
             <PopoverTrigger render={<Button variant="outline" />}>
               Invoice details
             </PopoverTrigger>
-            <PopoverContent align="start">
-              <PopoverHeader>
+            <PopoverPopup align="start">
+              <div className="flex flex-col gap-2">
                 <PopoverTitle>Invoice details</PopoverTitle>
                 <PopoverDescription>
                   Sent to Ada Lovelace on 3 November.
                 </PopoverDescription>
-              </PopoverHeader>
-            </PopoverContent>
+              </div>
+            </PopoverPopup>
           </Popover>
-        </CardContent>
+        </CardPanel>
       </Card>
     </section>
   );

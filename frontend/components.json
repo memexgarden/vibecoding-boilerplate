@@ -5,7 +5,7 @@
   "tsx": true,
   "tailwind": {
     "config": "",
-    "css": "src/features/core/ui/shadcn.css",
+    "css": "src/features/core/ui/coss.css",
     "baseColor": "neutral",
     "cssVariables": true,
     "prefix": ""
@@ -13,11 +13,13 @@
   "iconLibrary": "lucide",
   "rtl": false,
   "aliases": {
-    "components": "@/features/core/ui",
-    "utils": "@/features/core/utils/class-names",
-    "ui": "@/features/core/ui/shadcn",
-    "lib": "@/features/core/utils",
-    "hooks": "@/features/core/ui/shadcn"
+    "components": "@/features/core/ui/coss",
+    "utils": "@/features/core/ui/coss/lib/utils",
+    "ui": "@/features/core/ui/coss",
+    "lib": "@/features/core/ui/coss/lib",
+    "hooks": "@/features/core/ui/coss"
   },
-  "registries": {}
+  "registries": {
+    "@coss": "https://coss.com/ui/r/{name}.json"
+  }
 }

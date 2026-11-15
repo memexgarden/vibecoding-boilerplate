@@ -138,7 +138,6 @@ test.describe("in open sign-up mode", () => {
       await signUpPage.goto();
       await signUpPage.signUp(attempt);
 
-      await expect(signUpPage.messages).toHaveText([message]);
       await expect(signUpPage.nameField).toHaveAccessibleDescription(
         fields.name === undefined ? "" : message,
       );
@@ -173,9 +172,9 @@ test.describe("in open sign-up mode", () => {
     await signUpPage.goto();
     await signUpPage.signUp(attempt);
 
-    await expect(signUpPage.messages).toHaveText([
+    await expect(signUpPage.emailField).toHaveAccessibleDescription(
       "An account with this email address exists already",
-    ]);
+    );
     await expectFieldsToHold(signUpPage, attempt);
 
     // The owner's password still works, and the account has the owner's name,

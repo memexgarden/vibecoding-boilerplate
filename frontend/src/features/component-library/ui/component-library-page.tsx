@@ -1,8 +1,11 @@
+import { Switch } from "../../core/ui/coss/switch.js";
+import { useId } from "react";
+import { Label } from "../../core/ui/coss/label.js";
 import {
   Alert,
   AlertDescription,
   AlertTitle,
-} from "../../core/ui/shadcn/alert.js";
+} from "../../core/ui/coss/alert.js";
 import {
   InfoIcon,
   TriangleAlertIcon,
@@ -10,33 +13,24 @@ import {
   CircleXIcon,
   StickyNoteIcon,
 } from "lucide-react";
-import { Spinner } from "../../core/ui/shadcn/spinner.js";
-import { Skeleton } from "../../core/ui/shadcn/skeleton.js";
+import { Spinner } from "../../core/ui/coss/spinner.js";
+import { Skeleton } from "../../core/ui/coss/skeleton.js";
 import {
   Card,
-  CardContent,
+  CardPanel,
   CardHeader,
   CardTitle,
-} from "../../core/ui/shadcn/card.js";
-import { Page } from "../../core/ui/core/page.js";
-import { PageHeader } from "../../core/ui/core/page-header.js";
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldLegend,
-  FieldSet,
-  FieldTitle,
-} from "../../core/ui/shadcn/field.js";
+  CardDescription,
+} from "../../core/ui/coss/card.js";
+import { toastManager } from "../../core/ui/coss/toast.js";
 import {
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "../../core/ui/shadcn/empty.js";
-import { Badge } from "../../core/ui/shadcn/badge.js";
+} from "../../core/ui/coss/empty.js";
+import { Button } from "../../core/ui/coss/button.js";
 import { useLogic } from "../../core/logic/use-logic.js";
 import {
   BadgeExamples,
@@ -52,33 +46,39 @@ import { IconExamples } from "./icon-examples.js";
 const DEPS = { storage: {}, services: {}, api: {} };
 
 export function ComponentLibraryPage() {
+  const emailSummaryId = useId();
+  const textMessagesId = useId();
   const { logic, state } = useLogic({
     LogicClass: ComponentLibraryLogic,
     deps: DEPS,
   });
 
   return (
-    <Page>
-      <PageHeader
-        title="Component library"
-        subtitle="The shared components of the app. A page composes these, and has no styles of its own."
-      />
+    <>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1>Component library</h1>
+          <p className="mt-1 text-muted-foreground">
+            The shared components of the app. A page composes these, and has no
+            styles of its own.
+          </p>
+        </div>
+      </header>
 
-      <section aria-label="Page, PageHeader">
+      <section aria-label="Page layout">
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2>Page, PageHeader</h2>
+              <h2>Page layout</h2>
             </CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
+          <CardPanel>
             <p>
-              The Page core part sets this page's width, padding, and spacing.
+              The route layout supplies width and padding once. Each page
+              supplies its heading and subtitle above the content and imports
+              coss parts directly.
             </p>
-            <p>
-              The PageHeader core part supplies the heading and subtitle above.
-            </p>
-          </CardContent>
+          </CardPanel>
         </Card>
       </section>
 
@@ -91,10 +91,10 @@ export function ComponentLibraryPage() {
               <h2>Badge, Alert, Empty, Spinner, Skeleton, Typography</h2>
             </CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
+          <CardPanel className="flex flex-col gap-3">
             <BadgeExamples />
             <output>
-              <Alert role="presentation">
+              <Alert role="presentation" variant="info">
                 <InfoIcon aria-hidden="true" />
                 <AlertTitle>{"Info"}</AlertTitle>
                 <AlertDescription>
@@ -103,7 +103,7 @@ export function ComponentLibraryPage() {
               </Alert>
             </output>
             <output>
-              <Alert role="presentation">
+              <Alert role="presentation" variant="warning">
                 <TriangleAlertIcon aria-hidden="true" />
                 <AlertDescription>
                   A fact that can change what they do.
@@ -111,12 +111,12 @@ export function ComponentLibraryPage() {
               </Alert>
             </output>
             <output>
-              <Alert role="presentation">
+              <Alert role="presentation" variant="success">
                 <CircleCheckIcon aria-hidden="true" />
                 <AlertDescription>An action finished.</AlertDescription>
               </Alert>
             </output>
-            <Alert variant="destructive">
+            <Alert variant="error">
               <CircleXIcon aria-hidden="true" />
               <AlertDescription>An action failed.</AlertDescription>
             </Alert>
@@ -126,12 +126,10 @@ export function ComponentLibraryPage() {
                   <StickyNoteIcon aria-hidden="true" />
                 </EmptyMedia>
                 <EmptyTitle>No notes yet.</EmptyTitle>
-              </EmptyHeader>
-              <EmptyContent>
                 <EmptyDescription>
                   A description under a title.
                 </EmptyDescription>
-              </EmptyContent>
+              </EmptyHeader>
             </Empty>
             <output className="flex items-center gap-2 text-sm text-muted-foreground">
               <Spinner aria-hidden="true" />
@@ -145,13 +143,38 @@ export function ComponentLibraryPage() {
               <Skeleton className="h-3 w-full" />
               <Skeleton className="h-3 w-full" />
             </output>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  toastManager.add({
+                    id: "example-toast",
+                    title: "Changes saved",
+                    type: "success",
+                  });
+                }}
+              >
+                Show toast
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  toastManager.update("example-toast", {
+                    title: "Changes saved again",
+                    type: "success",
+                  });
+                }}
+              >
+                Update toast
+              </Button>
+            </div>
             <p className="text-sm text-muted-foreground">
               Written on 3 November
             </p>
             <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
               Recent notes
             </p>
-          </CardContent>
+          </CardPanel>
         </Card>
       </section>
 
@@ -168,31 +191,36 @@ export function ComponentLibraryPage() {
 
       <section aria-label="Settings fields">
         <Card>
-          <CardContent className="flex flex-col gap-3">
-            <FieldSet>
-              <FieldLegend>
-                <h2>Notifications</h2>
-              </FieldLegend>
-              <FieldDescription>How the app reaches you.</FieldDescription>
-              <Field orientation="horizontal">
-                <FieldContent>
-                  <FieldTitle>Email summary</FieldTitle>
-                  <FieldDescription>One email each week.</FieldDescription>
-                </FieldContent>
-                <Badge variant="outline">On</Badge>
-              </Field>
-              <Field orientation="horizontal">
-                <FieldContent>
-                  <FieldTitle>Text messages</FieldTitle>
-                </FieldContent>
-                <Badge variant="secondary">Off</Badge>
-              </Field>
-            </FieldSet>
-          </CardContent>
+          <CardHeader>
+            <CardTitle>
+              <h2>Notifications</h2>
+            </CardTitle>
+            <CardDescription>How the app reaches you.</CardDescription>
+          </CardHeader>
+          <CardPanel className="flex flex-col gap-3">
+            <div className="flex items-start gap-2">
+              <Switch defaultChecked id={emailSummaryId} />
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={emailSummaryId}>Email summary</Label>
+                <p className="text-muted-foreground text-xs">
+                  One email each week.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-2">
+              <Switch id={textMessagesId} />
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={textMessagesId}>Text messages</Label>
+                <p className="text-muted-foreground text-xs">
+                  Updates sent to your phone.
+                </p>
+              </div>
+            </div>
+          </CardPanel>
         </Card>
       </section>
 
       <IconExamples />
-    </Page>
+    </>
   );
 }

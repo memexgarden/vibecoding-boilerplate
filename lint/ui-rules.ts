@@ -13,7 +13,7 @@ import type {
   Template,
 } from "./plugin-types.ts";
 
-const PARTS = /^features\/core\/ui\/(shadcn|core|registry)\//;
+const PARTS = /^features\/core\/ui\/(coss|core|registry)\//;
 const ICON_PACKAGES =
   /^(?:lucide(?:-react)?|@lucide\/|@hugeicons\/|@tabler\/icons|@phosphor-icons\/|phosphor-react|react-icons(?:\/|$)|@radix-ui\/react-icons|@heroicons\/|@iconify\/|@fortawesome\/|@ant-design\/icons|@icons-pack\/react-simple-icons|simple-icons|@mui\/icons-material|@carbon\/icons-react|@remixicon\/react|iconoir-react|react-feather|feather-icons)(?:\/|$)?/;
 const ICON_LIBRARIES: Record<string, string[]> = {
@@ -38,7 +38,7 @@ export const pageImports: Rule = {
     type: "problem",
     schema: [],
     messages: {
-      base: "Import a shadcn or core control, not '{{source}}'. See docs/agents/ui-components.md.",
+      base: "Import a coss or core control, not '{{source}}'. See docs/agents/ui-components.md.",
       icon: "Import icons from the '{{library}}' iconLibrary in components.json. simple-icons is only for brand logos.",
     },
   },
@@ -118,7 +118,10 @@ export const pageClasses: Rule<StackOptions> = {
     const check = (node: Node, text: string) => {
       for (const token of text.split(/\s+/)) {
         const utility = utilityClass(token);
-        if (/^(?:-?[\w-]+-\[|\[[\w-]+:)/.test(utility)) {
+        if (
+          /^(?:-?[\w-]+-\[|\[[\w-]+:)/.test(utility) ||
+          /\[[^\]]*\]:/.test(token)
+        ) {
           context.report({ node, messageId: "arbitrary", data: { token } });
         }
         const spacing = utility.match(
@@ -177,7 +180,7 @@ function classStrings(node: AstNode | null | undefined): string[] {
   return [];
 }
 
-export const shadcnTypography: Rule = {
+export const cossTypography: Rule = {
   meta: {
     type: "problem",
     schema: [],
@@ -191,14 +194,14 @@ export const shadcnTypography: Rule = {
     if (
       !file?.workspace.endsWith("/frontend") ||
       file.isTest ||
-      /^features\/core\/ui\/(shadcn|registry)\//.test(file.inSrc)
+      /^features\/core\/ui\/(coss|registry)\//.test(file.inSrc)
     ) {
       return {};
     }
     const components = new Set<string | undefined>();
     return {
       ImportDeclaration(node) {
-        if (!/\/shadcn\//.test(node.source.value)) {
+        if (!/\/coss\//.test(node.source.value)) {
           return;
         }
         for (const specifier of node.specifiers) {
