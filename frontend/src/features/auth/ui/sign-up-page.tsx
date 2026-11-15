@@ -1,4 +1,8 @@
-import { Alert, AlertDescription } from "../../core/ui/coss/alert.js";
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+} from "../../core/ui/coss/alert.js";
 import { CircleXIcon } from "lucide-react";
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import { Link, Navigate } from "react-router";
@@ -34,8 +38,8 @@ export function SignUpPage() {
   }
   if (state.loadSignUpStatusState === "error") {
     return (
-      <div className="mx-auto my-8 w-full max-w-xs">
-        <Card>
+      <>
+        <Card className="w-full max-w-xs">
           <CardHeader>
             <CardTitle>
               <h1>Unable to check if sign-up is open</h1>
@@ -44,27 +48,25 @@ export function SignUpPage() {
           <CardPanel className="flex flex-col gap-3">
             <Alert variant="error">
               <CircleXIcon aria-hidden="true" />
-              <AlertDescription className="flex flex-col gap-2">
-                {state.loadSignUpStatusError}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    variant="outline"
-                    onClick={() => void logic.loadSignUpStatus()}
-                  >
-                    Try again
-                  </Button>
-                </div>
-              </AlertDescription>
+              <AlertDescription>{state.loadSignUpStatusError}</AlertDescription>
+              <AlertAction>
+                <Button
+                  variant="outline"
+                  onClick={() => void logic.loadSignUpStatus()}
+                >
+                  Try again
+                </Button>
+              </AlertAction>
             </Alert>
           </CardPanel>
         </Card>
-      </div>
+      </>
     );
   }
   if (!state.isSignUpOpen) {
     return (
-      <div className="mx-auto my-8 w-full max-w-xs">
-        <Card>
+      <>
+        <Card className="w-full max-w-xs">
           <CardHeader>
             <CardTitle>
               <h1>Sign-up is closed</h1>
@@ -84,29 +86,30 @@ export function SignUpPage() {
             </p>
           </CardPanel>
         </Card>
-      </div>
+      </>
     );
   }
 
   const signingUp = state.signUpState === "running";
   return (
-    <div className="mx-auto my-8 w-full max-w-xs">
-      <Card>
+    <>
+      <Card className="w-full max-w-xs">
         <CardHeader>
           <CardTitle>
             <h1>{`Create your ${APP_NAME} account`}</h1>
           </CardTitle>
           <CardAction>
             <Link
-              className="text-sm text-muted-foreground hover:underline"
+              className="text-muted-foreground text-sm leading-4.5 hover:underline"
               to="/login"
             >
               Sign in
             </Link>
           </CardAction>
         </CardHeader>
-        <CardPanel className="flex flex-col gap-3">
+        <CardPanel>
           <Form
+            errors={state.signUpFieldErrors ?? {}}
             className="flex w-full flex-col gap-4"
             aria-label="Create your account"
             onSubmit={(event) => {
@@ -114,82 +117,43 @@ export function SignUpPage() {
               void logic.signUp();
             }}
           >
-            <Field invalid={Boolean(state.signUpFieldErrors?.name)}>
-              <FieldLabel htmlFor="sign-up-name">Name</FieldLabel>
+            <Field name="name">
+              <FieldLabel>Name</FieldLabel>
               <Input
-                id="sign-up-name"
                 name="name"
                 autoComplete="name"
                 required
                 value={state.signUpName}
                 onChange={(event) => logic.setSignUpName(event.target.value)}
-                aria-invalid={Boolean(state.signUpFieldErrors?.name)}
-                aria-describedby={
-                  state.signUpFieldErrors?.name
-                    ? "sign-up-name-error"
-                    : undefined
-                }
                 disabled={signingUp}
               />
-              <FieldError
-                id="sign-up-name-error"
-                role="alert"
-                match={Boolean(state.signUpFieldErrors?.name)}
-              >
-                {state.signUpFieldErrors?.name}
-              </FieldError>
+              <FieldError />
             </Field>
-            <Field invalid={Boolean(state.signUpFieldErrors?.email)}>
-              <FieldLabel htmlFor="sign-up-email">Email</FieldLabel>
+            <Field name="email">
+              <FieldLabel>Email</FieldLabel>
               <Input
-                id="sign-up-email"
                 name="email"
                 type="email"
                 autoComplete="username"
                 required
                 value={state.email}
                 onChange={(event) => logic.setEmail(event.target.value)}
-                aria-invalid={Boolean(state.signUpFieldErrors?.email)}
-                aria-describedby={
-                  state.signUpFieldErrors?.email
-                    ? "sign-up-email-error"
-                    : undefined
-                }
                 disabled={signingUp}
               />
-              <FieldError
-                id="sign-up-email-error"
-                role="alert"
-                match={Boolean(state.signUpFieldErrors?.email)}
-              >
-                {state.signUpFieldErrors?.email}
-              </FieldError>
+              <FieldError />
             </Field>
-            <Field invalid={Boolean(state.signUpFieldErrors?.password)}>
-              <FieldLabel htmlFor="sign-up-password">Password</FieldLabel>
+            <Field name="password">
+              <FieldLabel>Password</FieldLabel>
               <Input
-                id="sign-up-password"
                 name="password"
                 type="password"
                 autoComplete="new-password"
                 required
                 value={state.password}
                 onChange={(event) => logic.setPassword(event.target.value)}
-                aria-invalid={Boolean(state.signUpFieldErrors?.password)}
-                aria-describedby={
-                  state.signUpFieldErrors?.password
-                    ? "sign-up-password-error"
-                    : undefined
-                }
                 disabled={signingUp}
               />
-              <FieldError
-                id="sign-up-password-error"
-                role="alert"
-                match={Boolean(state.signUpFieldErrors?.password)}
-              >
-                {state.signUpFieldErrors?.password}
-              </FieldError>
+              <FieldError />
             </Field>
             {state.signUpError && !state.signUpFieldErrors && (
               <Alert variant="error">
@@ -207,6 +171,6 @@ export function SignUpPage() {
           </Form>
         </CardPanel>
       </Card>
-    </div>
+    </>
   );
 }

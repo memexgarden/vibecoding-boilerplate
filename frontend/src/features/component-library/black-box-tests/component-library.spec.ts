@@ -14,7 +14,7 @@ test.describe("component library", () => {
     await expect(gallery.pageHeadings).toHaveCount(1);
     await expect(gallery.heading).toBeVisible();
     await expect(gallery.coreParts).toContainText(
-      "width, padding, and spacing",
+      "The route layout supplies width and padding once.",
     );
     await expect(gallery.coreParts).toContainText("heading and subtitle above");
   });
@@ -33,6 +33,15 @@ test.describe("component library", () => {
     await expect(gallery.loadingSummary).toBeVisible();
     await expect(gallery.notifications).toContainText("Email summary");
     await expect(gallery.notifications).toContainText("Text messages");
+    await expect(gallery.emailSummarySwitch).toBeChecked();
+    await expect(gallery.emailSummarySwitch).toHaveAccessibleDescription(
+      "One email each week.",
+    );
+    await expect(gallery.textMessagesSwitch).not.toBeChecked();
+    await gallery.emailSummarySwitch.click();
+    await expect(gallery.emailSummarySwitch).not.toBeChecked();
+    await gallery.textMessagesSwitch.click();
+    await expect(gallery.textMessagesSwitch).toBeChecked();
   });
 
   test("should show each group of components", async ({ page }) => {
@@ -151,9 +160,9 @@ test.describe("component library", () => {
 
     await expect(gallery.nameError).toBeHidden();
     await expect(gallery.saved).toBeVisible();
-    await expect(gallery.contactNameInput).toHaveAttribute(
+    await expect(gallery.contactNameInput).not.toHaveAttribute(
       "aria-invalid",
-      "false",
+      "true",
     );
   });
 

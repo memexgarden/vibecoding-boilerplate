@@ -1,4 +1,4 @@
-import { Fieldset, FieldsetLegend } from "../../core/ui/coss/fieldset.js";
+import { Switch } from "../../core/ui/coss/switch.js";
 import {
   Alert,
   AlertDescription,
@@ -24,7 +24,7 @@ import {
   FieldDescription,
   FieldLabel,
 } from "../../core/ui/coss/field.js";
-import { ToastProvider, toastManager } from "../../core/ui/coss/toast.js";
+import { toastManager } from "../../core/ui/coss/toast.js";
 import {
   Empty,
   EmptyDescription,
@@ -32,7 +32,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "../../core/ui/coss/empty.js";
-import { Badge } from "../../core/ui/coss/badge.js";
 import { Button } from "../../core/ui/coss/button.js";
 import { useLogic } from "../../core/logic/use-logic.js";
 import {
@@ -55,15 +54,10 @@ export function ComponentLibraryPage() {
   });
 
   return (
-    <div
-      data-slot="page"
-      className="mx-auto flex w-full min-w-0 max-w-(--width-page) flex-col gap-4 px-4 pt-6 pb-8 in-data-[slot=sidebar-inset]:max-w-(--width-content) in-data-[slot=sidebar-inset]:px-3 in-data-[slot=sidebar-inset]:pt-0 md:in-data-[slot=sidebar-inset]:px-8"
-    >
+    <>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl leading-(--leading-page-title) font-semibold text-balance">
-            Component library
-          </h1>
+          <h1>Component library</h1>
           <p className="mt-1 text-muted-foreground">
             The shared components of the app. A page composes these, and has no
             styles of its own.
@@ -80,7 +74,7 @@ export function ComponentLibraryPage() {
           </CardHeader>
           <CardPanel>
             <p>
-              Pages use plain markup for width, padding, and spacing. Each page
+              The route layout supplies width and padding once. Each page
               supplies its heading and subtitle above the content and imports
               coss parts directly.
             </p>
@@ -149,7 +143,7 @@ export function ComponentLibraryPage() {
               <Skeleton className="h-3 w-full" />
               <Skeleton className="h-3 w-full" />
             </output>
-            <ToastProvider timeout={0}>
+            <div className="flex gap-2">
               <Button
                 variant="outline"
                 onClick={() => {
@@ -173,7 +167,7 @@ export function ComponentLibraryPage() {
               >
                 Update toast
               </Button>
-            </ToastProvider>
+            </div>
             <p className="text-sm text-muted-foreground">
               Written on 3 November
             </p>
@@ -197,33 +191,35 @@ export function ComponentLibraryPage() {
 
       <section aria-label="Settings fields">
         <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>Notifications</h2>
+            </CardTitle>
+          </CardHeader>
           <CardPanel className="flex flex-col gap-3">
-            <Fieldset className="flex flex-col gap-3">
-              <FieldsetLegend>
-                <h2>Notifications</h2>
-              </FieldsetLegend>
-              <p className="text-sm text-muted-foreground">
-                How the app reaches you.
-              </p>
-              <div className="flex items-center justify-between gap-4">
-                <Field>
+            <p className="text-sm text-muted-foreground">
+              How the app reaches you.
+            </p>
+            <Field name="emailSummary">
+              <div className="flex w-full items-center justify-between gap-4">
+                <div className="flex flex-col gap-2">
                   <FieldLabel>Email summary</FieldLabel>
                   <FieldDescription>One email each week.</FieldDescription>
-                </Field>
-                <Badge variant="outline">On</Badge>
+                </div>
+                <Switch defaultChecked />
               </div>
-              <div className="flex items-center justify-between gap-4">
-                <Field>
-                  <FieldLabel>Text messages</FieldLabel>
-                </Field>
-                <Badge variant="secondary">Off</Badge>
+            </Field>
+            <Field name="textMessages">
+              <div className="flex w-full items-center justify-between gap-4">
+                <FieldLabel>Text messages</FieldLabel>
+                <Switch />
               </div>
-            </Fieldset>
+            </Field>
           </CardPanel>
         </Card>
       </section>
 
       <IconExamples />
-    </div>
+    </>
   );
 }

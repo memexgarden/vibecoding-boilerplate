@@ -68,42 +68,30 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
             <h2>Input, Textarea, InputGroup, Select, Checkbox, RadioGroup</h2>
           </CardTitle>
         </CardHeader>
-        <CardPanel className="flex flex-col gap-3">
-          <div className="grid items-start gap-4 md:grid-cols-2">
+        <CardPanel>
+          <Form
+            className="grid items-start gap-4 md:grid-cols-2"
+            errors={{ email: "Enter an email address" }}
+            onSubmit={(event) => event.preventDefault()}
+          >
             <div className="flex min-w-0 flex-col gap-4">
-              <Field>
-                <FieldLabel htmlFor="example-name">Name</FieldLabel>
+              <Field name="name">
+                <FieldLabel>Name</FieldLabel>
                 <Input
-                  id="example-name"
                   value={state.name}
                   onChange={(event) => logic.changeName(event.target.value)}
-                  aria-describedby="example-name-description"
                 />
-                <FieldDescription id="example-name-description">
-                  The name that others see.
-                </FieldDescription>
+                <FieldDescription>The name that others see.</FieldDescription>
               </Field>
-              <Field invalid>
-                <FieldLabel htmlFor="example-email">Email</FieldLabel>
-                <Input
-                  id="example-email"
-                  type="email"
-                  value=""
-                  onChange={() => undefined}
-                  aria-invalid
-                  aria-describedby="example-email-error"
-                />
-                <FieldError id="example-email-error" role="alert" match>
-                  Enter an email address
-                </FieldError>
+              <Field name="email">
+                <FieldLabel>Email</FieldLabel>
+                <Input type="email" value="" onChange={() => undefined} />
+                <FieldError />
               </Field>
-              <Field>
-                <FieldLabel htmlFor="example-search">
-                  Search the example text
-                </FieldLabel>
+              <Field name="search">
+                <FieldLabel>Search the example text</FieldLabel>
                 <InputGroup>
                   <InputGroupInput
-                    id="example-search"
                     type="search"
                     value={state.search}
                     onChange={(event) => logic.changeSearch(event.target.value)}
@@ -129,8 +117,8 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
               </p>
             </div>
             <div className="flex min-w-0 flex-col gap-4">
-              <Field>
-                <FieldLabel htmlFor="example-plan">Plan</FieldLabel>
+              <Field name="plan">
+                <FieldLabel>Plan</FieldLabel>
                 <Select<ExamplePlan>
                   items={PLANS}
                   value={state.plan}
@@ -140,7 +128,7 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
                     }
                   }}
                 >
-                  <SelectTrigger id="example-plan">
+                  <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent align="start" alignItemWithTrigger={false}>
@@ -161,7 +149,7 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
                   }
                   aria-describedby="example-archive-description"
                 />
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-1">
                   <Label htmlFor="example-archive">
                     Include archived items
                   </Label>
@@ -185,36 +173,20 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
                   aria-labelledby="example-channel-label"
                 >
                   {CHANNELS.map((channel) => (
-                    <Label key={channel.value} className="items-start">
+                    <Label key={channel.value}>
                       <RadioGroupItem
                         value={channel.value}
-                        id={`example-channel-${channel.value}`}
-                        aria-labelledby={`example-channel-${channel.value}-label`}
-                        aria-describedby={
-                          channel.hint
-                            ? `example-channel-${channel.value}-description`
-                            : undefined
-                        }
+                        aria-label={channel.label}
+                        aria-description={channel.hint}
                       />
-                      <div className="flex flex-col gap-2">
-                        <span id={`example-channel-${channel.value}-label`}>
-                          {channel.label}
-                        </span>
-                        {channel.hint && (
-                          <span
-                            id={`example-channel-${channel.value}-description`}
-                            className="text-xs text-muted-foreground"
-                          >
-                            {channel.hint}
-                          </span>
-                        )}
-                      </div>
+                      {channel.label}
+                      {channel.hint ? ` (${channel.hint})` : ""}
                     </Label>
                   ))}
                 </RadioGroup>
               </Fieldset>
             </div>
-          </div>
+          </Form>
         </CardPanel>
       </Card>
     </section>
@@ -231,39 +203,25 @@ export function FormExamples({ logic }: { logic: ComponentLibraryLogic }) {
             <h2>Field, Fieldset, Form</h2>
           </CardTitle>
         </CardHeader>
-        <CardPanel className="flex flex-col gap-3">
+        <CardPanel>
           <Form
             className="flex w-full flex-col gap-4"
+            errors={{ contactName: state.contactNameError ?? [] }}
             aria-label="Example form"
             onSubmit={(event) => {
               event.preventDefault();
               logic.submitForm();
             }}
           >
-            <Field invalid={Boolean(state.contactNameError)}>
-              <FieldLabel htmlFor="example-contact-name">
-                Contact name
-              </FieldLabel>
+            <Field name="contactName">
+              <FieldLabel>Contact name</FieldLabel>
               <Input
-                id="example-contact-name"
                 value={state.contactName}
                 onChange={(event) =>
                   logic.changeContactName(event.target.value)
                 }
-                aria-invalid={Boolean(state.contactNameError)}
-                aria-describedby={
-                  state.contactNameError
-                    ? "example-contact-name-error"
-                    : undefined
-                }
               />
-              <FieldError
-                id="example-contact-name-error"
-                role="alert"
-                match={Boolean(state.contactNameError)}
-              >
-                {state.contactNameError}
-              </FieldError>
+              <FieldError />
             </Field>
             <Fieldset className="flex flex-col gap-3">
               <FieldsetLegend>Details</FieldsetLegend>
@@ -271,10 +229,9 @@ export function FormExamples({ logic }: { logic: ComponentLibraryLogic }) {
                 Shown to your team.
               </p>
               <div className="flex flex-col gap-4">
-                <Field>
-                  <FieldLabel htmlFor="example-note">Note</FieldLabel>
+                <Field name="note">
+                  <FieldLabel>Note</FieldLabel>
                   <Textarea
-                    id="example-note"
                     rows={3}
                     value={state.note}
                     onChange={(event) => logic.changeNote(event.target.value)}
@@ -290,14 +247,16 @@ export function FormExamples({ logic }: { logic: ComponentLibraryLogic }) {
                 </Alert>
               </output>
             )}
-            <Button type="submit">Save contact</Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => logic.cancelForm()}
-            >
-              Cancel
-            </Button>
+            <div className="flex gap-2">
+              <Button type="submit">Save contact</Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => logic.cancelForm()}
+              >
+                Cancel
+              </Button>
+            </div>
           </Form>
         </CardPanel>
       </Card>

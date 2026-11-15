@@ -1,6 +1,8 @@
 // First, because it declares the order of the CSS layers. When a component's
 // CSS loads before it, the base layer overrides each shared component.
 import "./features/core/ui/app.css";
+import { ToastProvider } from "./features/core/ui/coss/toast.js";
+import { TooltipProvider } from "./features/core/ui/coss/tooltip.js";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
@@ -41,7 +43,11 @@ createRoot(rootElement, {
     <FrontendAppProvider app={app}>
       <ErrorBoundary Fallback={AppErrorFallback}>
         <BrowserRouter>
-          <AppRoutes />
+          <TooltipProvider>
+            <ToastProvider>
+              <AppRoutes />
+            </ToastProvider>
+          </TooltipProvider>
         </BrowserRouter>
       </ErrorBoundary>
     </FrontendAppProvider>

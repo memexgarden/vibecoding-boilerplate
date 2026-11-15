@@ -1,4 +1,8 @@
-import { Alert, AlertDescription } from "../../core/ui/coss/alert.js";
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+} from "../../core/ui/coss/alert.js";
 import { CircleXIcon } from "lucide-react";
 import { useMemo } from "react";
 import { Navigate, useParams } from "react-router";
@@ -48,52 +52,36 @@ export function NoteEditPage() {
   }
   if (state.loadState === "error") {
     return (
-      <div
-        data-slot="page"
-        className="mx-auto flex w-full min-w-0 max-w-(--width-page) flex-col gap-4 px-4 pt-6 pb-8 in-data-[slot=sidebar-inset]:max-w-(--width-content) in-data-[slot=sidebar-inset]:px-3 in-data-[slot=sidebar-inset]:pt-0 md:in-data-[slot=sidebar-inset]:px-8"
-      >
+      <>
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-2xl leading-(--leading-page-title) font-semibold text-balance">
-              Unable to open the note
-            </h1>
+            <h1>Unable to open the note</h1>
           </div>
         </header>
         <Alert variant="error">
           <CircleXIcon aria-hidden="true" />
-          <AlertDescription className="flex flex-col gap-2">
-            {state.loadError}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="outline"
-                render={({ role: _role, ...props }) => (
-                  <Link {...props} to="/notes" />
-                )}
-              >
-                Go to your notes
-              </Button>
-            </div>
-          </AlertDescription>
+          <AlertDescription>{state.loadError}</AlertDescription>
+          <AlertAction>
+            <Button variant="outline" render={<Link to="/notes" />}>
+              Go to your notes
+            </Button>
+          </AlertAction>
         </Alert>
-      </div>
+      </>
     );
   }
 
   return (
-    <div
-      data-slot="page"
-      className="mx-auto flex w-full min-w-0 max-w-(--width-page) flex-col gap-4 px-4 pt-6 pb-8 in-data-[slot=sidebar-inset]:max-w-(--width-content) in-data-[slot=sidebar-inset]:px-3 in-data-[slot=sidebar-inset]:pt-0 md:in-data-[slot=sidebar-inset]:px-8"
-    >
+    <>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl leading-(--leading-page-title) font-semibold text-balance">
-            Edit note
-          </h1>
+          <h1>Edit note</h1>
         </div>
       </header>
       <Card>
-        <CardPanel className="flex flex-col gap-3">
+        <CardPanel>
           <Form
+            errors={state.saveFieldErrors ?? {}}
             className="flex w-full flex-col gap-4"
             aria-label="Edit note"
             onSubmit={(event) => {
@@ -101,31 +89,29 @@ export function NoteEditPage() {
               void logic.save();
             }}
           >
-            <NoteFormFields
-              draft={logic.plugins.draft}
-              fieldErrors={state.saveFieldErrors}
-              disabled={saving}
-            />
+            <NoteFormFields draft={logic.plugins.draft} disabled={saving} />
             {state.saveError && !state.saveFieldErrors && (
               <Alert variant="error">
                 <CircleXIcon aria-hidden="true" />
                 <AlertDescription>{state.saveError}</AlertDescription>
               </Alert>
             )}
-            <Button type="submit" aria-label="Save" loading={saving}>
-              Save
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => logic.cancel()}
-              disabled={saving}
-            >
-              Cancel
-            </Button>
+            <div className="flex gap-2">
+              <Button type="submit" aria-label="Save" loading={saving}>
+                Save
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => logic.cancel()}
+                disabled={saving}
+              >
+                Cancel
+              </Button>
+            </div>
           </Form>
         </CardPanel>
       </Card>
-    </div>
+    </>
   );
 }

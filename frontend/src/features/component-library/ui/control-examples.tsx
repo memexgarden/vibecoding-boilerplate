@@ -18,7 +18,6 @@ import {
 import {
   Tooltip,
   TooltipPopup,
-  TooltipProvider,
   TooltipTrigger,
 } from "../../core/ui/coss/tooltip.js";
 import { Badge } from "../../core/ui/coss/badge.js";
@@ -62,25 +61,19 @@ export function ButtonExamples() {
             </Button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              render={({ role: _role, ...props }) => (
-                <Link {...props} to="/components" />
-              )}
-            >
+            <Button variant="outline" render={<Link to="/components" />}>
               Link to a page
             </Button>
             <Button
               variant="outline"
-              render={({ role: _role, ...props }) => (
+              render={
                 <a
-                  {...props}
                   aria-label="Link to a site"
                   href="https://example.com"
                   target="_blank"
                   rel="noreferrer"
                 />
-              )}
+              }
             >
               Link to a site
               <ExternalLinkIcon />
@@ -102,24 +95,22 @@ export function ButtonExamples() {
             >
               <Trash2Icon />
             </Button>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label="A short help text, on hover and on focus."
-                    />
-                  }
-                >
-                  <InfoIcon />
-                </TooltipTrigger>
-                <TooltipPopup align="start">
-                  A short help text, on hover and on focus.
-                </TooltipPopup>
-              </Tooltip>
-            </TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="A short help text, on hover and on focus."
+                  />
+                }
+              >
+                <InfoIcon />
+              </TooltipTrigger>
+              <TooltipPopup align="start">
+                A short help text, on hover and on focus.
+              </TooltipPopup>
+            </Tooltip>
           </div>
           <Group aria-label="Zoom">
             <Button variant="outline">Zoom out</Button>

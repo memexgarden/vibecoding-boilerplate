@@ -37,8 +37,8 @@ export function LoginPage() {
   const signingIn = state.signInState === "running";
   const error = state.signInError ?? state.loadSessionError;
   return (
-    <div className="mx-auto my-8 w-full max-w-xs">
-      <Card>
+    <>
+      <Card className="w-full max-w-xs">
         <CardHeader>
           <CardTitle>
             <h1>{`Sign in to ${APP_NAME}`}</h1>
@@ -46,7 +46,7 @@ export function LoginPage() {
           {state.isSignUpOpen && (
             <CardAction>
               <Link
-                className="text-sm text-muted-foreground hover:underline"
+                className="text-muted-foreground text-sm leading-4.5 hover:underline"
                 to="/sign-up"
               >
                 Sign up
@@ -54,8 +54,9 @@ export function LoginPage() {
             </CardAction>
           )}
         </CardHeader>
-        <CardPanel className="flex flex-col gap-3">
+        <CardPanel>
           <Form
+            errors={state.signInFieldErrors ?? {}}
             className="flex w-full flex-col gap-4"
             aria-label="Sign in"
             onSubmit={(event) => {
@@ -63,57 +64,31 @@ export function LoginPage() {
               void logic.signIn();
             }}
           >
-            <Field invalid={Boolean(state.signInFieldErrors?.email)}>
-              <FieldLabel htmlFor="sign-in-email">Email</FieldLabel>
+            <Field name="email">
+              <FieldLabel>Email</FieldLabel>
               <Input
-                id="sign-in-email"
                 name="email"
                 type="email"
                 autoComplete="username"
                 required
                 value={state.email}
                 onChange={(event) => logic.setEmail(event.target.value)}
-                aria-invalid={Boolean(state.signInFieldErrors?.email)}
-                aria-describedby={
-                  state.signInFieldErrors?.email
-                    ? "sign-in-email-error"
-                    : undefined
-                }
                 disabled={signingIn || checkingSession}
               />
-              <FieldError
-                id="sign-in-email-error"
-                role="alert"
-                match={Boolean(state.signInFieldErrors?.email)}
-              >
-                {state.signInFieldErrors?.email}
-              </FieldError>
+              <FieldError />
             </Field>
-            <Field invalid={Boolean(state.signInFieldErrors?.password)}>
-              <FieldLabel htmlFor="sign-in-password">Password</FieldLabel>
+            <Field name="password">
+              <FieldLabel>Password</FieldLabel>
               <Input
-                id="sign-in-password"
                 name="password"
                 type="password"
                 autoComplete="current-password"
                 required
                 value={state.password}
                 onChange={(event) => logic.setPassword(event.target.value)}
-                aria-invalid={Boolean(state.signInFieldErrors?.password)}
-                aria-describedby={
-                  state.signInFieldErrors?.password
-                    ? "sign-in-password-error"
-                    : undefined
-                }
                 disabled={signingIn || checkingSession}
               />
-              <FieldError
-                id="sign-in-password-error"
-                role="alert"
-                match={Boolean(state.signInFieldErrors?.password)}
-              >
-                {state.signInFieldErrors?.password}
-              </FieldError>
+              <FieldError />
             </Field>
             {error && !state.signInFieldErrors && (
               <Alert variant="error">
@@ -138,6 +113,6 @@ export function LoginPage() {
           </Form>
         </CardPanel>
       </Card>
-    </div>
+    </>
   );
 }

@@ -53,8 +53,19 @@ export class ComponentLibraryPageObject {
   }
 
   get notifications(): Locator {
-    return this.section("Settings fields").getByRole("group", {
-      name: "Notifications",
+    return this.section("Settings fields");
+  }
+
+  get emailSummarySwitch(): Locator {
+    return this.notifications.getByRole("switch", {
+      name: "Email summary",
+      exact: true,
+    });
+  }
+
+  get textMessagesSwitch(): Locator {
+    return this.notifications.getByRole("switch", {
+      name: "Text messages",
       exact: true,
     });
   }
@@ -196,7 +207,7 @@ export class ComponentLibraryPageObject {
   }
 
   get nameError(): Locator {
-    return this.formSection.getByRole("alert");
+    return this.formSection.getByText("Enter a name", { exact: true });
   }
 
   async fillContactName(name: string): Promise<void> {

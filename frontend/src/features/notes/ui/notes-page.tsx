@@ -52,15 +52,10 @@ export function NotesPage() {
   const removing = state.removeState === "running";
 
   return (
-    <div
-      data-slot="page"
-      className="mx-auto flex w-full min-w-0 max-w-(--width-page) flex-col gap-4 px-4 pt-6 pb-8 in-data-[slot=sidebar-inset]:max-w-(--width-content) in-data-[slot=sidebar-inset]:px-3 in-data-[slot=sidebar-inset]:pt-0 md:in-data-[slot=sidebar-inset]:px-8"
-    >
+    <>
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl leading-(--leading-page-title) font-semibold text-balance">
-            Notes
-          </h1>
+          <h1>Notes</h1>
         </div>
       </header>
 
@@ -72,6 +67,7 @@ export function NotesPage() {
         </CardHeader>
         <CardPanel>
           <Form
+            errors={state.createFieldErrors ?? {}}
             className="flex w-full flex-col gap-4"
             aria-labelledby="add-note-heading"
             onSubmit={(event) => {
@@ -79,11 +75,7 @@ export function NotesPage() {
               void logic.create();
             }}
           >
-            <NoteFormFields
-              draft={logic.plugins.draft}
-              fieldErrors={state.createFieldErrors}
-              disabled={creating}
-            />
+            <NoteFormFields draft={logic.plugins.draft} disabled={creating} />
             {state.createError && !state.createFieldErrors && (
               <Alert variant="error">
                 <CircleXIcon aria-hidden="true" />
@@ -130,11 +122,6 @@ export function NotesPage() {
       )}
       {(state.loadState === "success" || state.notes.length > 0) && (
         <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>Your notes</h2>
-            </CardTitle>
-          </CardHeader>
           <CardPanel>
             {state.notes.length === 0 && (
               <Empty>
@@ -155,19 +142,17 @@ export function NotesPage() {
                     className="flex flex-wrap items-center gap-3 py-3"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2 font-medium max-w-full line-clamp-none wrap-anywhere">
+                      <div className="font-medium wrap-anywhere">
                         {note.title}
                       </div>
-                      <p className="text-sm text-muted-foreground line-clamp-none whitespace-pre-wrap wrap-anywhere">
+                      <p className="text-sm text-muted-foreground whitespace-pre-wrap wrap-anywhere">
                         {note.body}
                       </p>
                     </div>
                     <Button
                       size="sm"
                       variant="outline"
-                      render={({ role: _role, ...props }) => (
-                        <Link {...props} to={`/notes/${note.id}`} />
-                      )}
+                      render={<Link to={`/notes/${note.id}`} />}
                     >
                       Edit
                     </Button>
@@ -186,6 +171,6 @@ export function NotesPage() {
           </CardPanel>
         </Card>
       )}
-    </div>
+    </>
   );
 }

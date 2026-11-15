@@ -17,6 +17,9 @@ Capture login with sign-up closed and open. Capture a visible skeleton and
 an open toast on /components. Check animation names in the browser before
 the screenshot stops motion.
 
+From frontend, run the animation check before captures:
+`pnpm exec playwright test src/features/core/tests/browser/coss-css.spec.ts`.
+
 ## Review workflow
 
 The [UI design skill](../../.agents/skills/ui-design/SKILL.md) ends with a

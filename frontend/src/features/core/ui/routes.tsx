@@ -78,7 +78,7 @@ function ProtectedLayout() {
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  render={<Button loading={signingOut} />}
+                  render={<Button variant="ghost" loading={signingOut} />}
                   aria-label="Sign out"
                   onClick={() => {
                     setOpenMobile(false);
@@ -98,14 +98,12 @@ function ProtectedLayout() {
           <SidebarTrigger />
           <span className="text-sm text-muted-foreground">{APP_NAME}</span>
         </div>
-        <div className="ui-app-content flex flex-col gap-4">
+        <div className="ui-app-content mx-auto flex w-full min-w-0 max-w-(--width-content) flex-col gap-4 px-3 pb-8 md:px-8">
           {state.signOutError && (
-            <div className="mx-auto flex w-full min-w-0 max-w-(--width-page) flex-col gap-4 px-4 pt-6 pb-0 in-data-[slot=sidebar-inset]:max-w-(--width-content) in-data-[slot=sidebar-inset]:px-3 in-data-[slot=sidebar-inset]:pt-0 md:in-data-[slot=sidebar-inset]:px-8">
-              <Alert variant="error">
-                <CircleXIcon aria-hidden="true" />
-                <AlertDescription>{state.signOutError}</AlertDescription>
-              </Alert>
-            </div>
+            <Alert variant="error">
+              <CircleXIcon aria-hidden="true" />
+              <AlertDescription>{state.signOutError}</AlertDescription>
+            </Alert>
           )}
           <ErrorBoundary resetKey={location.key} Fallback={PageErrorFallback}>
             <Outlet context={pageContext} />
@@ -140,76 +138,58 @@ function NotesNavigation() {
 export function AppRoutes() {
   return (
     <AuthProvider>
-      <div>
-        <Routes>
-          <Route
-            path="/login"
-            element={
-              <div
-                data-slot="page"
-                className="mx-auto flex w-full min-w-0 max-w-(--width-page) flex-col gap-4 px-4 pt-6 pb-8 in-data-[slot=sidebar-inset]:max-w-(--width-content) in-data-[slot=sidebar-inset]:px-3 in-data-[slot=sidebar-inset]:pt-0 md:in-data-[slot=sidebar-inset]:px-8"
-              >
-                <LoginPage />
-              </div>
-            }
-          />
-          <Route
-            path="/sign-up"
-            element={
-              <div
-                data-slot="page"
-                className="mx-auto flex w-full min-w-0 max-w-(--width-page) flex-col gap-4 px-4 pt-6 pb-8 in-data-[slot=sidebar-inset]:max-w-(--width-content) in-data-[slot=sidebar-inset]:px-3 in-data-[slot=sidebar-inset]:pt-0 md:in-data-[slot=sidebar-inset]:px-8"
-              >
-                <SignUpPage />
-              </div>
-            }
-          />
+      <Routes>
+        <Route
+          element={
+            <main className="flex min-h-svh items-center justify-center px-4 py-8">
+              <Outlet />
+            </main>
+          }
+        >
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/sign-up" element={<SignUpPage />} />
+        </Route>
+        <Route
+          element={
+            <main className="ui-page-content mx-auto flex w-full min-w-0 max-w-(--width-page) flex-col gap-4 px-4 pt-6 pb-8">
+              <Outlet />
+            </main>
+          }
+        >
           <Route path="/components" element={<ComponentLibraryPage />} />
-          <Route element={<SessionGate />}>
+        </Route>
+        <Route element={<SessionGate />}>
+          <Route
+            element={
+              <SidebarProvider>
+                <ProtectedLayout />
+              </SidebarProvider>
+            }
+          >
+            {/* The app has no start page of its own yet. */}
+            <Route path="/" element={<Navigate to="/notes" replace />} />
+            <Route path="/notes" element={<NotesPage />} />
+            <Route path="/notes/:noteId" element={<NoteEditPage />} />
             <Route
+              path="*"
               element={
-                <SidebarProvider>
-                  <ProtectedLayout />
-                </SidebarProvider>
+                <>
+                  <header className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="min-w-0">
+                      <h1>Page not found</h1>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button variant="outline" render={<Link to="/notes" />}>
+                        Go to your notes
+                      </Button>
+                    </div>
+                  </header>
+                </>
               }
-            >
-              {/* The app has no start page of its own yet. */}
-              <Route path="/" element={<Navigate to="/notes" replace />} />
-              <Route path="/notes" element={<NotesPage />} />
-              <Route path="/notes/:noteId" element={<NoteEditPage />} />
-              <Route
-                path="*"
-                element={
-                  <div
-                    data-slot="page"
-                    className="mx-auto flex w-full min-w-0 max-w-(--width-page) flex-col gap-4 px-4 pt-6 pb-8 in-data-[slot=sidebar-inset]:max-w-(--width-content) in-data-[slot=sidebar-inset]:px-3 in-data-[slot=sidebar-inset]:pt-0 md:in-data-[slot=sidebar-inset]:px-8"
-                  >
-                    <header className="flex flex-wrap items-start justify-between gap-4">
-                      <div className="min-w-0">
-                        <h1 className="text-2xl leading-(--leading-page-title) font-semibold text-balance">
-                          Page not found
-                        </h1>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {
-                          <Button
-                            variant="outline"
-                            render={({ role: _role, ...props }) => (
-                              <Link {...props} to="/notes" />
-                            )}
-                          >
-                            Go to your notes
-                          </Button>
-                        }
-                      </div>
-                    </header>
-                  </div>
-                }
-              />
-            </Route>
+            />
           </Route>
-        </Routes>
-      </div>
+        </Route>
+      </Routes>
     </AuthProvider>
   );
 }
