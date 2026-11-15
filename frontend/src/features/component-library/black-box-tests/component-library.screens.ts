@@ -13,6 +13,14 @@ test("component gallery", async ({ page }) => {
     GALLERY,
     {
       ...GALLERY,
+      state: "skeleton-toast",
+      steps: [
+        { role: "button", name: "Show toast", action: "click" },
+        { name: "Changes saved", action: "waitFor" },
+      ],
+    },
+    {
+      ...GALLERY,
       state: "select-open",
       steps: [
         { role: "combobox", name: "Plan", action: "click" },

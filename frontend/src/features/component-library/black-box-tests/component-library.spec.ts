@@ -14,7 +14,7 @@ test.describe("component library", () => {
     await expect(gallery.pageHeadings).toHaveCount(1);
     await expect(gallery.heading).toBeVisible();
     await expect(gallery.coreParts).toContainText(
-      "width, padding, and spacing",
+      "The route layout supplies width and padding once.",
     );
     await expect(gallery.coreParts).toContainText("heading and subtitle above");
   });
@@ -33,6 +33,13 @@ test.describe("component library", () => {
     await expect(gallery.loadingSummary).toBeVisible();
     await expect(gallery.notifications).toContainText("Email summary");
     await expect(gallery.notifications).toContainText("Text messages");
+    await expect(gallery.emailSummarySwitch).toBeChecked();
+    await expect(gallery.notifications).toContainText("One email each week.");
+    await expect(gallery.textMessagesSwitch).not.toBeChecked();
+    await gallery.emailSummarySwitch.click();
+    await expect(gallery.emailSummarySwitch).not.toBeChecked();
+    await gallery.textMessagesSwitch.click();
+    await expect(gallery.textMessagesSwitch).toBeChecked();
   });
 
   test("should show each group of components", async ({ page }) => {
@@ -41,12 +48,12 @@ test.describe("component library", () => {
 
     await expect(gallery.heading).toBeVisible();
     for (const name of [
-      "Button, ButtonGroup",
+      "Button, Group",
       "Tabs",
       "Input, Textarea, InputGroup, Select, Checkbox, RadioGroup",
-      "Field, FieldGroup, FieldSet",
-      "Card, Item, Table",
-      "DropdownMenu, Collapsible, Dialog, Popover",
+      "Field, Fieldset, Form",
+      "Card, List, Table",
+      "Menu, Collapsible, Dialog, Popover",
       "Icons",
     ]) {
       await expect(gallery.section(name)).toBeVisible();
@@ -61,7 +68,8 @@ test.describe("component library", () => {
     await gallery.goto();
 
     await expect(gallery.busyButton).toBeDisabled();
-    await expect(gallery.busyButton).toHaveAttribute("aria-busy", "true");
+    await expect(gallery.busyButton).toHaveAttribute("aria-disabled", "true");
+    await expect(gallery.busyButton).toHaveAccessibleName("Saving…");
     await expect(gallery.editButton).toBeVisible();
     await expect(gallery.removeButton).toHaveAttribute(
       "aria-keyshortcuts",
@@ -150,9 +158,9 @@ test.describe("component library", () => {
 
     await expect(gallery.nameError).toBeHidden();
     await expect(gallery.saved).toBeVisible();
-    await expect(gallery.contactNameInput).toHaveAttribute(
+    await expect(gallery.contactNameInput).not.toHaveAttribute(
       "aria-invalid",
-      "false",
+      "true",
     );
   });
 
@@ -208,10 +216,7 @@ test.describe("component library", () => {
     await page.keyboard.press("ArrowDown");
     await expect(gallery.channelOption("Text message")).toBeChecked();
     await page.keyboard.press("ArrowDown");
-    await expect(gallery.channelOption("Push")).toBeChecked();
-    await expect(gallery.channelOption("Push")).toHaveAccessibleDescription(
-      "Needs the app.",
-    );
+    await expect(gallery.channelOption("Push (Needs the app.)")).toBeChecked();
   });
 
   test("should clear the example form on Cancel without changing other fields", async ({

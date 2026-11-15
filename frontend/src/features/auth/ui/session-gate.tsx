@@ -1,10 +1,12 @@
-import { Alert, AlertDescription } from "../../core/ui/shadcn/alert.js";
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+} from "../../core/ui/coss/alert.js";
 import { CircleXIcon } from "lucide-react";
-import { Spinner } from "../../core/ui/shadcn/spinner.js";
+import { Spinner } from "../../core/ui/coss/spinner.js";
 import { Navigate, Outlet, useLocation } from "react-router";
-import { Button } from "../../core/ui/shadcn/button.js";
-import { Page } from "../../core/ui/core/page.js";
-import { PageHeader } from "../../core/ui/core/page-header.js";
+import { Button } from "../../core/ui/coss/button.js";
 import { useAuth } from "./auth-context.js";
 export function SessionGate() {
   const { logic, state } = useAuth();
@@ -17,30 +19,32 @@ export function SessionGate() {
     state.loadSessionState === "running"
   ) {
     return (
-      <Page>
+      <main className="ui-page-content">
         <output className="flex items-center gap-2 text-sm text-muted-foreground">
           <Spinner aria-hidden="true" />
           {"Checking your session…"}
         </output>
-      </Page>
+      </main>
     );
   }
   if (state.loadSessionState === "error") {
     return (
-      <Page>
-        <PageHeader title="Unable to check your session" />
-        <Alert variant="destructive">
+      <main className="ui-page-content">
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1>Unable to check your session</h1>
+          </div>
+        </header>
+        <Alert variant="error">
           <CircleXIcon aria-hidden="true" />
-          <AlertDescription className="flex flex-col gap-2">
-            {state.loadSessionError}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" onClick={() => void logic.refresh()}>
-                Try again
-              </Button>
-            </div>
-          </AlertDescription>
+          <AlertDescription>{state.loadSessionError}</AlertDescription>
+          <AlertAction>
+            <Button variant="outline" onClick={() => void logic.refresh()}>
+              Try again
+            </Button>
+          </AlertAction>
         </Alert>
-      </Page>
+      </main>
     );
   }
   return (

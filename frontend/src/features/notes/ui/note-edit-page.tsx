@@ -1,4 +1,8 @@
-import { Alert, AlertDescription } from "../../core/ui/shadcn/alert.js";
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+} from "../../core/ui/coss/alert.js";
 import { CircleXIcon } from "lucide-react";
 import { useMemo } from "react";
 import { Navigate, useParams } from "react-router";
@@ -8,13 +12,11 @@ import {
   useSignedInUser,
 } from "../../core/ui/signed-in-user.js";
 import { useLogic } from "../../core/logic/use-logic.js";
-import { Card, CardContent } from "../../core/ui/shadcn/card.js";
+import { Card, CardPanel } from "../../core/ui/coss/card.js";
 import { Link } from "react-router";
-import { Button } from "../../core/ui/shadcn/button.js";
-import { Field, FieldGroup } from "../../core/ui/shadcn/field.js";
-import { Spinner } from "../../core/ui/shadcn/spinner.js";
-import { Page } from "../../core/ui/core/page.js";
-import { PageHeader } from "../../core/ui/core/page-header.js";
+import { Button } from "../../core/ui/coss/button.js";
+import { Form } from "../../core/ui/coss/form.js";
+import { Spinner } from "../../core/ui/coss/spinner.js";
 import { NoteEditLogic } from "./note-edit-logic.js";
 import { NoteFormFields } from "./note-form-fields.js";
 
@@ -50,75 +52,66 @@ export function NoteEditPage() {
   }
   if (state.loadState === "error") {
     return (
-      <Page>
-        <PageHeader title="Unable to open the note" />
-        <Alert variant="destructive">
+      <>
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1>Unable to open the note</h1>
+          </div>
+        </header>
+        <Alert variant="error">
           <CircleXIcon aria-hidden="true" />
-          <AlertDescription className="flex flex-col gap-2">
-            {state.loadError}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="outline"
-                nativeButton={false}
-                render={({ role: _role, ...props }) => (
-                  <Link {...props} to="/notes" />
-                )}
-              >
-                Go to your notes
-              </Button>
-            </div>
-          </AlertDescription>
+          <AlertDescription>{state.loadError}</AlertDescription>
+          <AlertAction>
+            <Button variant="outline" render={<Link to="/notes" />}>
+              Go to your notes
+            </Button>
+          </AlertAction>
         </Alert>
-      </Page>
+      </>
     );
   }
 
   return (
-    <Page>
-      <PageHeader title="Edit note" />
+    <>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1>Edit note</h1>
+        </div>
+      </header>
       <Card>
-        <CardContent className="flex flex-col gap-3">
-          <form
+        <CardPanel>
+          <Form
+            errors={state.saveFieldErrors ?? {}}
+            className="flex w-full flex-col gap-4"
             aria-label="Edit note"
             onSubmit={(event) => {
               event.preventDefault();
               void logic.save();
             }}
           >
-            <FieldGroup>
-              <NoteFormFields
-                draft={logic.plugins.draft}
-                fieldErrors={state.saveFieldErrors}
+            <NoteFormFields draft={logic.plugins.draft} disabled={saving} />
+            {state.saveError && !state.saveFieldErrors && (
+              <Alert variant="error">
+                <CircleXIcon aria-hidden="true" />
+                <AlertDescription>{state.saveError}</AlertDescription>
+              </Alert>
+            )}
+            <div className="flex gap-2">
+              <Button type="submit" aria-label="Save" loading={saving}>
+                Save
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => logic.cancel()}
                 disabled={saving}
-              />
-              {state.saveError && !state.saveFieldErrors && (
-                <Alert variant="destructive">
-                  <CircleXIcon aria-hidden="true" />
-                  <AlertDescription>{state.saveError}</AlertDescription>
-                </Alert>
-              )}
-              <Field orientation="horizontal">
-                <Button
-                  type="submit"
-                  aria-busy={saving || undefined}
-                  disabled={saving}
-                >
-                  {saving && <Spinner aria-hidden="true" />}
-                  {saving ? "Saving…" : "Save"}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => logic.cancel()}
-                  disabled={saving}
-                >
-                  Cancel
-                </Button>
-              </Field>
-            </FieldGroup>
-          </form>
-        </CardContent>
+              >
+                Cancel
+              </Button>
+            </div>
+          </Form>
+        </CardPanel>
       </Card>
-    </Page>
+    </>
   );
 }
