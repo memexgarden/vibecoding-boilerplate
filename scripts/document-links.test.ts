@@ -45,7 +45,7 @@ test("each relative link in a document names a file and a heading that exist", (
     const file = path.join(repoRoot, document);
     const text = readFileSync(file, "utf8");
     for (const [, link = ""] of withoutCode(text).matchAll(
-      /\]\(([^)\s]+)\)/g,
+      /\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g,
     )) {
       if (/^[a-z]+:/.test(link)) {
         continue;
