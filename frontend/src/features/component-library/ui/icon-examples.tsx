@@ -31,14 +31,6 @@ import {
   CardTitle,
   CardDescription,
 } from "../../core/ui/coss/card.js";
-import {
-  Item,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from "../../core/ui/shadcn/item.js";
 
 export function IconExamples() {
   return (
@@ -51,276 +43,324 @@ export function IconExamples() {
           <CardDescription>Each icon has one meaning.</CardDescription>
         </CardHeader>
         <CardPanel>
-          <ItemGroup
+          <ul
+            className="divide-y grid grid-cols-1 md:grid-cols-4"
             aria-label="Icons"
-            className="grid grid-cols-1 md:grid-cols-4"
           >
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <StickyNote aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>notes</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  notes
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Goes to the notes.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <LayoutGrid aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>components</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  components
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Goes to the component library.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <Settings aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>settings</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  settings
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Goes to the settings.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <ChevronDown aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>chevron-down</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  chevron-down
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Opens a menu or a select.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <ChevronLeft aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>chevron-left</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  chevron-left
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Goes back, or shows earlier tabs.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <ChevronRight aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>chevron-right</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  chevron-right
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Opens a closed part, such as a Disclosure, or shows later
                   tabs.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <Plus aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>plus</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  plus
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Adds an item, or zooms in.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <Minus aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>minus</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  minus
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Zooms out, or takes a part away.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <X aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>close</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  close
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Closes a dialog or a panel, or takes a chip away.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <Check aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>check</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  check
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Done, or chosen.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <CornerDownLeft aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>enter</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  enter
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Saves a field, as the Enter key does.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <Search aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>search</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  search
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Searches a list.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <Info aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>info</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  info
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   A fact to know. The icon of an info Alert.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <TriangleAlert aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>warning</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  warning
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Needs a look. The icon of a warning Alert.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <CircleX aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>error</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  error
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Failed. The icon of an error Alert and of a field error.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <CircleCheck aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>success</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  success
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Finished well. The icon of a success Alert.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <ExternalLink aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>external</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  external
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Opens in a new tab, or on another site.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <Download aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>download</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  download
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Saves a file to the computer.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <Copy aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>copy</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  copy
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Copies text or a file to the clipboard.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <Pencil aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>edit</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  edit
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Edits an item.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <Trash2 aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>trash</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  trash
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Removes an item.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <RefreshCw aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>refresh</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  refresh
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Makes a part again from the data as it is now.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <MoreHorizontal aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>more</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  more
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Opens more actions.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-            <Item render={<li />} variant="muted">
-              <ItemMedia variant="icon">
+                </p>
+              </div>
+            </li>
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="flex shrink-0 items-center justify-center">
                 <Clock aria-hidden="true" />
-              </ItemMedia>
-              <ItemContent>
-                <ItemTitle>clock</ItemTitle>
-                <ItemDescription className="line-clamp-none">
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
+                  clock
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-none">
                   Shows a history.
-                </ItemDescription>
-              </ItemContent>
-            </Item>
-          </ItemGroup>
+                </p>
+              </div>
+            </li>
+          </ul>
         </CardPanel>
       </Card>
     </section>

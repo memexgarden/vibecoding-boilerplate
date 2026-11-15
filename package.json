@@ -17,7 +17,7 @@
     "check:scripts": "pnpm run test:scripts",
     "check:secrets": "node scripts/check-staged-secrets.ts --branch",
     "check:unused": "pnpm run unused:check",
-    "check:shadcn": "node scripts/check-shadcn.ts",
+    "check:coss": "node scripts/check-coss.ts",
     "check:registry": "shadcn build --output .cache/registry",
     "node-version:check": "node scripts/check-node-version.ts",
     "build": "pnpm -r --if-present run build",

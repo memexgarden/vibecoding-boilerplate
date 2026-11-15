@@ -4,7 +4,7 @@ import {
   AlertDescription,
 } from "../../core/ui/coss/alert.js";
 import { CircleXIcon, StickyNoteIcon } from "lucide-react";
-import { Fragment, useMemo } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import {
@@ -24,15 +24,6 @@ import {
   CardFrameDescription,
 } from "../../core/ui/coss/card.js";
 import { Form } from "../../core/ui/coss/form.js";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemSeparator,
-  ItemTitle,
-} from "../../core/ui/shadcn/item.js";
 import { Field } from "../../core/ui/coss/field.js";
 import { Spinner } from "../../core/ui/coss/spinner.js";
 import { Skeleton } from "../../core/ui/coss/skeleton.js";
@@ -43,8 +34,6 @@ import {
   EmptyTitle,
   EmptyDescription,
 } from "../../core/ui/coss/empty.js";
-import { Page } from "../../core/ui/core/page.js";
-import { PageHeader } from "../../core/ui/core/page-header.js";
 import { NoteFormFields } from "./note-form-fields.js";
 import { NotesLogic } from "./notes-logic.js";
 
@@ -69,8 +58,17 @@ export function NotesPage() {
   const removing = state.removeState === "running";
 
   return (
-    <Page>
-      <PageHeader title="Notes" />
+    <div
+      data-slot="page"
+      className="mx-auto flex w-full min-w-0 max-w-(--width-page) flex-col gap-4 px-4 pt-6 pb-8 in-data-[slot=sidebar-inset]:max-w-(--width-content) in-data-[slot=sidebar-inset]:px-3 in-data-[slot=sidebar-inset]:pt-0 md:in-data-[slot=sidebar-inset]:px-8"
+    >
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl leading-(--leading-page-title) font-semibold text-balance">
+            Notes
+          </h1>
+        </div>
+      </header>
 
       <Card>
         <CardHeader>
@@ -171,47 +169,47 @@ export function NotesPage() {
               )}
 
               {state.notes.length > 0 && (
-                <ItemGroup aria-label="Your notes">
-                  {state.notes.map((note, index) => (
-                    <Fragment key={note.id}>
-                      {index > 0 && <ItemSeparator />}
-                      <Item size="xs" className="border-0 px-0" render={<li />}>
-                        <ItemContent className="min-w-0">
-                          <ItemTitle className="max-w-full line-clamp-none wrap-anywhere">
-                            {note.title}
-                          </ItemTitle>
-                          <ItemDescription className="line-clamp-none whitespace-pre-wrap wrap-anywhere">
-                            {note.body}
-                          </ItemDescription>
-                        </ItemContent>
-                        <ItemActions>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            render={({ role: _role, ...props }) => (
-                              <Link {...props} to={`/notes/${note.id}`} />
-                            )}
-                          >
-                            Edit
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            disabled={removing}
-                            onClick={() => void logic.remove(note.id)}
-                          >
-                            Delete
-                          </Button>
-                        </ItemActions>
-                      </Item>
-                    </Fragment>
+                <ul className="divide-y" aria-label="Your notes">
+                  {state.notes.map((note) => (
+                    <li
+                      key={note.id}
+                      className="flex flex-wrap items-center gap-3 py-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2 font-medium max-w-full line-clamp-none wrap-anywhere">
+                          {note.title}
+                        </div>
+                        <p className="text-sm text-muted-foreground line-clamp-none whitespace-pre-wrap wrap-anywhere">
+                          {note.body}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          render={({ role: _role, ...props }) => (
+                            <Link {...props} to={`/notes/${note.id}`} />
+                          )}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          disabled={removing}
+                          onClick={() => void logic.remove(note.id)}
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    </li>
                   ))}
-                </ItemGroup>
+                </ul>
               )}
             </CardPanel>
           </Card>
         </CardFrame>
       )}
-    </Page>
+    </div>
   );
 }

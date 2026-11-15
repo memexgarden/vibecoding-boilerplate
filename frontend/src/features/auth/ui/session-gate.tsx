@@ -3,8 +3,6 @@ import { CircleXIcon } from "lucide-react";
 import { Spinner } from "../../core/ui/coss/spinner.js";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { Button } from "../../core/ui/coss/button.js";
-import { Page } from "../../core/ui/core/page.js";
-import { PageHeader } from "../../core/ui/core/page-header.js";
 import { useAuth } from "./auth-context.js";
 export function SessionGate() {
   const { logic, state } = useAuth();
@@ -17,18 +15,30 @@ export function SessionGate() {
     state.loadSessionState === "running"
   ) {
     return (
-      <Page>
+      <div
+        data-slot="page"
+        className="mx-auto flex w-full min-w-0 max-w-(--width-page) flex-col gap-4 px-4 pt-6 pb-8 in-data-[slot=sidebar-inset]:max-w-(--width-content) in-data-[slot=sidebar-inset]:px-3 in-data-[slot=sidebar-inset]:pt-0 md:in-data-[slot=sidebar-inset]:px-8"
+      >
         <output className="flex items-center gap-2 text-sm text-muted-foreground">
           <Spinner aria-hidden="true" />
           {"Checking your session…"}
         </output>
-      </Page>
+      </div>
     );
   }
   if (state.loadSessionState === "error") {
     return (
-      <Page>
-        <PageHeader title="Unable to check your session" />
+      <div
+        data-slot="page"
+        className="mx-auto flex w-full min-w-0 max-w-(--width-page) flex-col gap-4 px-4 pt-6 pb-8 in-data-[slot=sidebar-inset]:max-w-(--width-content) in-data-[slot=sidebar-inset]:px-3 in-data-[slot=sidebar-inset]:pt-0 md:in-data-[slot=sidebar-inset]:px-8"
+      >
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl leading-(--leading-page-title) font-semibold text-balance">
+              Unable to check your session
+            </h1>
+          </div>
+        </header>
         <Alert variant="error">
           <CircleXIcon aria-hidden="true" />
           <AlertDescription className="flex flex-col gap-2">
@@ -40,7 +50,7 @@ export function SessionGate() {
             </div>
           </AlertDescription>
         </Alert>
-      </Page>
+      </div>
     );
   }
   return (

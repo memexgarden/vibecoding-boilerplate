@@ -19,8 +19,6 @@ import {
   CardHeader,
   CardTitle,
 } from "../../core/ui/coss/card.js";
-import { Page } from "../../core/ui/core/page.js";
-import { PageHeader } from "../../core/ui/core/page-header.js";
 import { Field, FieldDescription } from "../../core/ui/coss/field.js";
 import {
   Empty,
@@ -54,25 +52,34 @@ export function ComponentLibraryPage() {
   });
 
   return (
-    <Page>
-      <PageHeader
-        title="Component library"
-        subtitle="The shared components of the app. A page composes these, and has no styles of its own."
-      />
+    <div
+      data-slot="page"
+      className="mx-auto flex w-full min-w-0 max-w-(--width-page) flex-col gap-4 px-4 pt-6 pb-8 in-data-[slot=sidebar-inset]:max-w-(--width-content) in-data-[slot=sidebar-inset]:px-3 in-data-[slot=sidebar-inset]:pt-0 md:in-data-[slot=sidebar-inset]:px-8"
+    >
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl leading-(--leading-page-title) font-semibold text-balance">
+            Component library
+          </h1>
+          <p className="mt-1 text-muted-foreground">
+            The shared components of the app. A page composes these, and has no
+            styles of its own.
+          </p>
+        </div>
+      </header>
 
-      <section aria-label="Page, PageHeader">
+      <section aria-label="Page layout">
         <Card>
           <CardHeader>
             <CardTitle>
-              <h2>Page, PageHeader</h2>
+              <h2>Page layout</h2>
             </CardTitle>
           </CardHeader>
-          <CardPanel className="flex flex-col gap-3">
+          <CardPanel>
             <p>
-              The Page core part sets this page's width, padding, and spacing.
-            </p>
-            <p>
-              The PageHeader core part supplies the heading and subtitle above.
+              Pages use plain markup for width, padding, and spacing. Each page
+              supplies its heading and subtitle above the content and imports
+              coss parts directly.
             </p>
           </CardPanel>
         </Card>
@@ -194,6 +201,6 @@ export function ComponentLibraryPage() {
       </section>
 
       <IconExamples />
-    </Page>
+    </div>
   );
 }

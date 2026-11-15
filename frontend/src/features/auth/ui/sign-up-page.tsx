@@ -14,7 +14,6 @@ import { Form } from "../../core/ui/coss/form.js";
 import { Field, FieldError, FieldLabel } from "../../core/ui/coss/field.js";
 import { Input } from "../../core/ui/coss/input.js";
 import { Spinner } from "../../core/ui/coss/spinner.js";
-import { PageHeader } from "../../core/ui/core/page-header.js";
 import { useAuth } from "./auth-context.js";
 
 export function SignUpPage() {
@@ -38,7 +37,13 @@ export function SignUpPage() {
       <div className="mx-auto my-8 w-full max-w-xs">
         <Card>
           <CardPanel className="flex flex-col gap-3">
-            <PageHeader title="Unable to check if sign-up is open" />
+            <header className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0">
+                <h1 className="text-2xl leading-(--leading-page-title) font-semibold text-balance">
+                  Unable to check if sign-up is open
+                </h1>
+              </div>
+            </header>
             <Alert variant="error">
               <CircleXIcon aria-hidden="true" />
               <AlertDescription className="flex flex-col gap-2">
@@ -63,7 +68,13 @@ export function SignUpPage() {
       <div className="mx-auto my-8 w-full max-w-xs">
         <Card>
           <CardPanel className="flex flex-col gap-3">
-            <PageHeader title="Sign-up is closed" />
+            <header className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0">
+                <h1 className="text-2xl leading-(--leading-page-title) font-semibold text-balance">
+                  Sign-up is closed
+                </h1>
+              </div>
+            </header>
             <p className="text-base leading-relaxed">
               You cannot make an account here.
             </p>

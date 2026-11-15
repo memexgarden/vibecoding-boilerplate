@@ -20,7 +20,7 @@ export class ComponentLibraryPageObject {
   }
 
   get coreParts(): Locator {
-    return this.section("Page, PageHeader");
+    return this.section("Page layout");
   }
 
   section(name: string): Locator {
@@ -283,6 +283,6 @@ export class ComponentLibraryPageObject {
   }
 
   get invoiceDetails(): Locator {
-    return this.section("Card, Item, Table").getByRole("definition");
+    return this.section("Card, List, Table").getByRole("definition");
   }
 }

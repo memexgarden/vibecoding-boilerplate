@@ -13,8 +13,6 @@ import { Link } from "react-router";
 import { Button } from "../../core/ui/coss/button.js";
 import { Field } from "../../core/ui/coss/field.js";
 import { Spinner } from "../../core/ui/coss/spinner.js";
-import { Page } from "../../core/ui/core/page.js";
-import { PageHeader } from "../../core/ui/core/page-header.js";
 import { NoteEditLogic } from "./note-edit-logic.js";
 import { NoteFormFields } from "./note-form-fields.js";
 
@@ -50,8 +48,17 @@ export function NoteEditPage() {
   }
   if (state.loadState === "error") {
     return (
-      <Page>
-        <PageHeader title="Unable to open the note" />
+      <div
+        data-slot="page"
+        className="mx-auto flex w-full min-w-0 max-w-(--width-page) flex-col gap-4 px-4 pt-6 pb-8 in-data-[slot=sidebar-inset]:max-w-(--width-content) in-data-[slot=sidebar-inset]:px-3 in-data-[slot=sidebar-inset]:pt-0 md:in-data-[slot=sidebar-inset]:px-8"
+      >
+        <header className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="text-2xl leading-(--leading-page-title) font-semibold text-balance">
+              Unable to open the note
+            </h1>
+          </div>
+        </header>
         <Alert variant="error">
           <CircleXIcon aria-hidden="true" />
           <AlertDescription className="flex flex-col gap-2">
@@ -68,13 +75,22 @@ export function NoteEditPage() {
             </div>
           </AlertDescription>
         </Alert>
-      </Page>
+      </div>
     );
   }
 
   return (
-    <Page>
-      <PageHeader title="Edit note" />
+    <div
+      data-slot="page"
+      className="mx-auto flex w-full min-w-0 max-w-(--width-page) flex-col gap-4 px-4 pt-6 pb-8 in-data-[slot=sidebar-inset]:max-w-(--width-content) in-data-[slot=sidebar-inset]:px-3 in-data-[slot=sidebar-inset]:pt-0 md:in-data-[slot=sidebar-inset]:px-8"
+    >
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="text-2xl leading-(--leading-page-title) font-semibold text-balance">
+            Edit note
+          </h1>
+        </div>
+      </header>
       <Card>
         <CardPanel className="flex flex-col gap-3">
           <form
@@ -118,6 +134,6 @@ export function NoteEditPage() {
           </form>
         </CardPanel>
       </Card>
-    </Page>
+    </div>
   );
 }

@@ -45,7 +45,7 @@ test.describe("component library", () => {
       "Tabs",
       "Input, Textarea, InputGroup, Select, Checkbox, RadioGroup",
       "Field, Fieldset, Form",
-      "Card, Item, Table",
+      "Card, List, Table",
       "Menu, Collapsible, Dialog, Popover",
       "Icons",
     ]) {

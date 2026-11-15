@@ -12,15 +12,6 @@ import {
   CardTitle,
 } from "../../core/ui/coss/card.js";
 import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemSeparator,
-  ItemTitle,
-} from "../../core/ui/shadcn/item.js";
-import {
   Table,
   TableBody,
   TableCaption,
@@ -38,11 +29,11 @@ const INVOICES = [
 
 export function ContainerExamples() {
   return (
-    <section aria-label="Card, Item, Table">
+    <section aria-label="Card, List, Table">
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Card, Item, Table</h2>
+            <h2>Card, List, Table</h2>
           </CardTitle>
           <CardDescription>Lists and tables on one surface.</CardDescription>
           <CardAction>
@@ -55,15 +46,17 @@ export function ContainerExamples() {
           </CardAction>
         </CardHeader>
         <CardPanel className="flex flex-col gap-3">
-          <ItemGroup aria-label="Example list">
-            <Item render={<li />}>
-              <ItemContent>
-                <ItemTitle>
+          <ul className="divide-y" aria-label="Example list">
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
                   Invoice 1042 <Badge variant="outline">Paid</Badge>
-                </ItemTitle>
-                <ItemDescription>Sent to Ada Lovelace</ItemDescription>
-              </ItemContent>
-              <ItemActions>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Sent to Ada Lovelace
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
                 <span>3 Nov</span>
                 <Button
                   variant="outline"
@@ -73,34 +66,33 @@ export function ContainerExamples() {
                 >
                   <PencilIcon />
                 </Button>
-              </ItemActions>
-            </Item>
-            <ItemSeparator />
-            <Item render={<li />}>
-              <ItemContent>
-                <ItemTitle>
+              </div>
+            </li>
+
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2 font-medium">
                   Invoice 1043 <Badge variant="destructive">Overdue</Badge>
-                </ItemTitle>
-              </ItemContent>
-              <ItemActions>25 Oct</ItemActions>
-            </Item>
-          </ItemGroup>
-          <ItemGroup role="presentation">
+                </div>
+              </div>
+              <div className="flex items-center gap-2">25 Oct</div>
+            </li>
+          </ul>
+          <div className="divide-y" role="presentation">
             {[
               { label: "Owner", value: "Ada Lovelace" },
               { label: "Plan", value: "Team" },
-            ].map((entry, index) => (
+            ].map((entry) => (
               <Fragment key={entry.label}>
-                {index > 0 && <ItemSeparator />}
-                <Item render={<dl />}>
-                  <ItemContent>
+                <dl className="flex flex-wrap items-center gap-3 py-3">
+                  <div className="min-w-0 flex-1">
                     <dt>{entry.label}</dt>
                     <dd>{entry.value}</dd>
-                  </ItemContent>
-                </Item>
+                  </div>
+                </dl>
               </Fragment>
             ))}
-          </ItemGroup>
+          </div>
           <Table>
             <TableCaption>Example invoices</TableCaption>
             <TableHeader>
