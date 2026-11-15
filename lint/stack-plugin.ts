@@ -6,6 +6,7 @@
  */
 import { describeFile, importVisitors } from "./paths.ts";
 import type {
+  AstNode,
   CallExpression,
   ExportAllDeclaration,
   ExportNamedDeclaration,
@@ -13,9 +14,11 @@ import type {
   ImportExpression,
   Node,
   Plugin,
+  Property,
   Rule,
   Specifier,
   StackOptions,
+  VariableDeclarator,
   Vendor,
 } from "./plugin-types.ts";
 import { pageClasses, pageImports, shadcnTypography } from "./ui-rules.ts";
@@ -147,11 +150,66 @@ const noComponentState: Rule<StackOptions> = {
   },
 };
 
+const encodeApiParams: Rule = {
+  meta: {
+    type: "problem",
+    docs: {
+      description: "Each path parameter of an API client call is encoded.",
+    },
+    schema: [],
+    messages: {
+      encode:
+        "The API client puts path parameters in the URL without encoding. Wrap each value in `encodeApiParam`. See docs/agents/code-architecture.md (Application setup).",
+    },
+  },
+  create(context) {
+    // Tests and their fixtures pass IDs that the test made, which need no
+    // encoding.
+    if (
+      /\.test\.tsx?$|\/tests\//.test(context.filename ?? context.getFilename())
+    ) {
+      return {};
+    }
+
+    const check = (params: AstNode | null | undefined) => {
+      if (params?.type !== "ObjectExpression") {
+        return;
+      }
+      for (const member of params.properties ?? []) {
+        const value = member.value;
+        const encoded =
+          member.type === "Property" &&
+          value?.type === "CallExpression" &&
+          value.callee?.type === "Identifier" &&
+          value.callee.name === "encodeApiParam";
+        if (!encoded) {
+          context.report({ node: member, messageId: "encode" });
+        }
+      }
+    };
+
+    return {
+      Property(node: Property) {
+        if (!node.computed && (node.key.name ?? node.key.value) === "param") {
+          check(node.value);
+        }
+      },
+      // A call can take `{ param }`, with the object made before the call.
+      VariableDeclarator(node: VariableDeclarator) {
+        if (node.id.type === "Identifier" && node.id.name === "param") {
+          check(node.init);
+        }
+      },
+    };
+  },
+};
+
 const plugin: Plugin = {
   meta: { name: "stack" },
   rules: {
     "vendor-imports": vendorImports,
     "no-component-state": noComponentState,
+    "encode-api-params": encodeApiParams,
     "page-imports": pageImports,
     "page-classes": pageClasses,
     "shadcn-typography": shadcnTypography,
