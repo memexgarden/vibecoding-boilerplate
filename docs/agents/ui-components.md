@@ -18,6 +18,15 @@ These paths start at `frontend/src/features/core/ui/`:
 - `components/` contains project parts. The template keeps only its README.
 - `registry/` contains forks and new Base UI controls. It is empty today.
 
+The page class rules below do not apply in these four folders, because a
+part can need a value that a page must not set, such as an SVG stroke or a
+stretched link. Only `shadcn/`, `core/`, and `registry/` can import Base UI.
+
+The page rules below are for pages. They do not apply in these four folders,
+because a part can need a value that a page must not set, such as an SVG
+stroke or a stretched link. The preset typography rule applies in `core/` and
+`components/` also.
+
 Find a part in this order: a shadcn component, a shadcn block, a WorldBrain
 core part, a project part, then a feature-local part. Read the
 [base-mira registry](https://ui.shadcn.com/r/styles/base-mira/registry.json)

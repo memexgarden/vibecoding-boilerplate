@@ -14,6 +14,10 @@ import type {
 } from "./plugin-types.ts";
 
 const PARTS = /^features\/core\/ui\/(shadcn|core|registry)\//;
+// A project part can need a value that a page must not set, such as an SVG
+// stroke or a stretched link. It still composes shadcn parts, so the import
+// rule applies to it.
+const CLASS_PARTS = /^features\/core\/ui\/(shadcn|core|registry|components)\//;
 const ICON_PACKAGES =
   /^(?:lucide(?:-react)?|@lucide\/|@hugeicons\/|@tabler\/icons|@phosphor-icons\/|phosphor-react|react-icons(?:\/|$)|@radix-ui\/react-icons|@heroicons\/|@iconify\/|@fortawesome\/|@ant-design\/icons|@icons-pack\/react-simple-icons|simple-icons|@mui\/icons-material|@carbon\/icons-react|@remixicon\/react|iconoir-react|react-feather|feather-icons)(?:\/|$)?/;
 const ICON_LIBRARIES: Record<string, string[]> = {
@@ -24,11 +28,14 @@ const ICON_LIBRARIES: Record<string, string[]> = {
   remixicon: ["@remixicon/react"],
 };
 
-function pageFile(context: RuleContext): FileDescription | null {
+function pageFile(
+  context: RuleContext,
+  parts: RegExp = PARTS,
+): FileDescription | null {
   const file = describeFile(context.filename ?? context.getFilename());
   return file?.workspace.endsWith("/frontend") &&
     !file.isTest &&
-    !PARTS.test(file.inSrc)
+    !parts.test(file.inSrc)
     ? file
     : null;
 }
@@ -110,7 +117,7 @@ export const pageClasses: Rule<StackOptions> = {
     },
   },
   create(context) {
-    const file = pageFile(context);
+    const file = pageFile(context, CLASS_PARTS);
     if (!file) {
       return {};
     }

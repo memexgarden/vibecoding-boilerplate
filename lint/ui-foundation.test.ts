@@ -55,7 +55,7 @@ test("pages cannot import or re-export Base UI through any import syntax", async
   assert.equal(onlyUi(await lint(context, files)).length, 6);
 });
 
-test("only the three shared UI layers can import Base UI and use arbitrary classes", async (context) => {
+test("only the three shared UI layers can import Base UI, and project parts can also use arbitrary classes", async (context) => {
   const source =
     'import { Button } from "@base-ui/react/button"; export const Example = () => <div className="gap-[13px] p-18 w-[200px]" />;';
   const files = Object.fromEntries(
@@ -65,10 +65,7 @@ test("only the three shared UI layers can import Base UI and use arbitrary class
     ]),
   );
   const problems = onlyUi(await lint(context, files));
-  assert.equal(problems.length, 5);
-  assert.ok(
-    problems.every((problem) => problem.startsWith(part("components"))),
-  );
+  assert.deepEqual(problems, [`${part("components")}: stack(page-imports)`]);
 });
 
 test("icon imports follow components.json and permit brand logos", async (context) => {
@@ -143,7 +140,7 @@ test("a CSS selector is not a Tailwind arbitrary value", async (context) => {
   );
 });
 
-test("migrated controls have no legacy import or class exceptions", async (context) => {
+test("migrated controls have no legacy import exceptions", async (context) => {
   const files = Object.fromEntries(
     [
       "button",
@@ -159,7 +156,7 @@ test("migrated controls have no legacy import or class exceptions", async (conte
       `import { Control } from "@base-ui/react/${name === "badge" ? "use-render" : name}"; export const classes = "w-[13px]";`,
     ]),
   );
-  assert.equal(onlyUi(await lint(context, files)).length, 16);
+  assert.equal(onlyUi(await lint(context, files)).length, 8);
 });
 
 test("the frontend alias keeps feature and layer boundaries", async (context) => {
