@@ -31,6 +31,7 @@ import {
   SelectValue,
 } from "../../core/ui/coss/select.js";
 import { Textarea } from "../../core/ui/coss/textarea.js";
+import { Label } from "../../core/ui/coss/label.js";
 import { Form } from "../../core/ui/coss/form.js";
 import type {
   ComponentLibraryLogic,
@@ -151,7 +152,7 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field className="flex-row items-center">
+              <div className="flex items-start gap-2">
                 <Checkbox
                   id="example-archive"
                   checked={state.includeArchive}
@@ -161,14 +162,17 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
                   aria-describedby="example-archive-description"
                 />
                 <div className="flex flex-col gap-2">
-                  <FieldLabel htmlFor="example-archive">
+                  <Label htmlFor="example-archive">
                     Include archived items
-                  </FieldLabel>
-                  <FieldDescription id="example-archive-description">
+                  </Label>
+                  <p
+                    id="example-archive-description"
+                    className="text-xs text-muted-foreground"
+                  >
                     Archived items stay in the list.
-                  </FieldDescription>
+                  </p>
                 </div>
-              </Field>
+              </div>
               <Fieldset className="flex flex-col gap-3">
                 <FieldsetLegend id="example-channel-label">
                   Channel
@@ -181,13 +185,11 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
                   aria-labelledby="example-channel-label"
                 >
                   {CHANNELS.map((channel) => (
-                    <Field
-                      key={channel.value}
-                      className="flex-row items-center"
-                    >
+                    <Label key={channel.value} className="items-start">
                       <RadioGroupItem
                         value={channel.value}
                         id={`example-channel-${channel.value}`}
+                        aria-labelledby={`example-channel-${channel.value}-label`}
                         aria-describedby={
                           channel.hint
                             ? `example-channel-${channel.value}-description`
@@ -195,20 +197,19 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
                         }
                       />
                       <div className="flex flex-col gap-2">
-                        <FieldLabel
-                          htmlFor={`example-channel-${channel.value}`}
-                        >
+                        <span id={`example-channel-${channel.value}-label`}>
                           {channel.label}
-                        </FieldLabel>
+                        </span>
                         {channel.hint && (
-                          <FieldDescription
+                          <span
                             id={`example-channel-${channel.value}-description`}
+                            className="text-xs text-muted-foreground"
                           >
                             {channel.hint}
-                          </FieldDescription>
+                          </span>
                         )}
                       </div>
-                    </Field>
+                    </Label>
                   ))}
                 </RadioGroup>
               </Fieldset>
@@ -232,74 +233,71 @@ export function FormExamples({ logic }: { logic: ComponentLibraryLogic }) {
         </CardHeader>
         <CardPanel className="flex flex-col gap-3">
           <Form
+            className="flex w-full flex-col gap-4"
             aria-label="Example form"
             onSubmit={(event) => {
               event.preventDefault();
               logic.submitForm();
             }}
           >
-            <div className="flex flex-col gap-4">
-              <Field invalid={Boolean(state.contactNameError)}>
-                <FieldLabel htmlFor="example-contact-name">
-                  Contact name
-                </FieldLabel>
-                <Input
-                  id="example-contact-name"
-                  value={state.contactName}
-                  onChange={(event) =>
-                    logic.changeContactName(event.target.value)
-                  }
-                  aria-invalid={Boolean(state.contactNameError)}
-                  aria-describedby={
-                    state.contactNameError
-                      ? "example-contact-name-error"
-                      : undefined
-                  }
-                />
-                <FieldError
-                  id="example-contact-name-error"
-                  role="alert"
-                  match={Boolean(state.contactNameError)}
-                >
-                  {state.contactNameError}
-                </FieldError>
-              </Field>
-              <Fieldset className="flex flex-col gap-3">
-                <FieldsetLegend>Details</FieldsetLegend>
-                <p className="text-sm text-muted-foreground">
-                  Shown to your team.
-                </p>
-                <div className="flex flex-col gap-4">
-                  <Field>
-                    <FieldLabel htmlFor="example-note">Note</FieldLabel>
-                    <Textarea
-                      id="example-note"
-                      rows={3}
-                      value={state.note}
-                      onChange={(event) => logic.changeNote(event.target.value)}
-                    />
-                  </Field>
-                </div>
-              </Fieldset>
-              {state.submitted && (
-                <output>
-                  <Alert role="presentation">
-                    <CircleCheckIcon aria-hidden="true" />
-                    <AlertDescription>Saved.</AlertDescription>
-                  </Alert>
-                </output>
-              )}
-              <Field className="flex-row items-center">
-                <Button type="submit">Save contact</Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => logic.cancelForm()}
-                >
-                  Cancel
-                </Button>
-              </Field>
-            </div>
+            <Field invalid={Boolean(state.contactNameError)}>
+              <FieldLabel htmlFor="example-contact-name">
+                Contact name
+              </FieldLabel>
+              <Input
+                id="example-contact-name"
+                value={state.contactName}
+                onChange={(event) =>
+                  logic.changeContactName(event.target.value)
+                }
+                aria-invalid={Boolean(state.contactNameError)}
+                aria-describedby={
+                  state.contactNameError
+                    ? "example-contact-name-error"
+                    : undefined
+                }
+              />
+              <FieldError
+                id="example-contact-name-error"
+                role="alert"
+                match={Boolean(state.contactNameError)}
+              >
+                {state.contactNameError}
+              </FieldError>
+            </Field>
+            <Fieldset className="flex flex-col gap-3">
+              <FieldsetLegend>Details</FieldsetLegend>
+              <p className="text-sm text-muted-foreground">
+                Shown to your team.
+              </p>
+              <div className="flex flex-col gap-4">
+                <Field>
+                  <FieldLabel htmlFor="example-note">Note</FieldLabel>
+                  <Textarea
+                    id="example-note"
+                    rows={3}
+                    value={state.note}
+                    onChange={(event) => logic.changeNote(event.target.value)}
+                  />
+                </Field>
+              </div>
+            </Fieldset>
+            {state.submitted && (
+              <output>
+                <Alert role="presentation">
+                  <CircleCheckIcon aria-hidden="true" />
+                  <AlertDescription>Saved.</AlertDescription>
+                </Alert>
+              </output>
+            )}
+            <Button type="submit">Save contact</Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => logic.cancelForm()}
+            >
+              Cancel
+            </Button>
           </Form>
         </CardPanel>
       </Card>

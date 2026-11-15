@@ -13,6 +13,10 @@ shows only fake rows, never a real database. Its options are in
 The files go to `frontend/.browser-test/screens/<name>/`, which Git ignores.
 `swamp workflow run ui-screens` runs the same command.
 
+Capture login with sign-up closed and open. Capture a visible skeleton and
+an open toast on /components. Check animation names in the browser before
+the screenshot stops motion.
+
 ## Review workflow
 
 The [UI design skill](../../.agents/skills/ui-design/SKILL.md) ends with a

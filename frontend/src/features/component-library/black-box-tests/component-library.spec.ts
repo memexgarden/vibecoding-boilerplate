@@ -61,7 +61,8 @@ test.describe("component library", () => {
     await gallery.goto();
 
     await expect(gallery.busyButton).toBeDisabled();
-    await expect(gallery.busyButton).toHaveAttribute("aria-busy", "true");
+    await expect(gallery.busyButton).toHaveAttribute("aria-disabled", "true");
+    await expect(gallery.busyButton).toHaveAccessibleName("Saving…");
     await expect(gallery.editButton).toBeVisible();
     await expect(gallery.removeButton).toHaveAttribute(
       "aria-keyshortcuts",

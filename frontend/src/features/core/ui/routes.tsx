@@ -19,7 +19,6 @@ import { AuthProvider, useAuth } from "../../auth/ui/auth-context.js";
 import { SessionGate } from "../../auth/ui/session-gate.js";
 import { LoginPage } from "../../auth/ui/login-page.js";
 import { SignUpPage } from "../../auth/ui/sign-up-page.js";
-import { Spinner } from "./coss/spinner.js";
 import { Button } from "./coss/button.js";
 import {
   Sidebar,
@@ -79,18 +78,14 @@ function ProtectedLayout() {
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  disabled={signingOut}
-                  aria-busy={signingOut || undefined}
+                  render={<Button loading={signingOut} />}
+                  aria-label="Sign out"
                   onClick={() => {
                     setOpenMobile(false);
                     void logic.signOut();
                   }}
                 >
-                  {signingOut ? (
-                    <Spinner aria-hidden="true" />
-                  ) : (
-                    <LogOutIcon aria-hidden="true" />
-                  )}
+                  <LogOutIcon aria-hidden="true" />
                   Sign out
                 </SidebarMenuButton>
               </SidebarMenuItem>

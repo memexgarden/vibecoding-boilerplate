@@ -14,6 +14,17 @@ test.describe("sign-in page", () => {
 test.describe("sign-up page", () => {
   test.use({ accountMode: "openSignUp", authenticated: false });
 
+  test("sign-in with sign-up open", async ({ page }) => {
+    await captureScreens(page, [
+      {
+        route: "/login",
+        url: "/login",
+        state: "sign-up-open",
+        contentRoot: "#root",
+      },
+    ]);
+  });
+
   test("sign-up page", async ({ page }) => {
     await captureScreens(page, [
       { route: "/sign-up", url: "/sign-up", contentRoot: "#root" },

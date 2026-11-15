@@ -11,7 +11,7 @@ import { useLogic } from "../../core/logic/use-logic.js";
 import { Card, CardPanel } from "../../core/ui/coss/card.js";
 import { Link } from "react-router";
 import { Button } from "../../core/ui/coss/button.js";
-import { Field } from "../../core/ui/coss/field.js";
+import { Form } from "../../core/ui/coss/form.js";
 import { Spinner } from "../../core/ui/coss/spinner.js";
 import { NoteEditLogic } from "./note-edit-logic.js";
 import { NoteFormFields } from "./note-form-fields.js";
@@ -93,45 +93,37 @@ export function NoteEditPage() {
       </header>
       <Card>
         <CardPanel className="flex flex-col gap-3">
-          <form
+          <Form
+            className="flex w-full flex-col gap-4"
             aria-label="Edit note"
             onSubmit={(event) => {
               event.preventDefault();
               void logic.save();
             }}
           >
-            <div className="flex flex-col gap-4">
-              <NoteFormFields
-                draft={logic.plugins.draft}
-                fieldErrors={state.saveFieldErrors}
-                disabled={saving}
-              />
-              {state.saveError && !state.saveFieldErrors && (
-                <Alert variant="error">
-                  <CircleXIcon aria-hidden="true" />
-                  <AlertDescription>{state.saveError}</AlertDescription>
-                </Alert>
-              )}
-              <Field className="flex-row items-center">
-                <Button
-                  type="submit"
-                  aria-busy={saving || undefined}
-                  disabled={saving}
-                >
-                  {saving && <Spinner aria-hidden="true" />}
-                  {saving ? "Saving…" : "Save"}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => logic.cancel()}
-                  disabled={saving}
-                >
-                  Cancel
-                </Button>
-              </Field>
-            </div>
-          </form>
+            <NoteFormFields
+              draft={logic.plugins.draft}
+              fieldErrors={state.saveFieldErrors}
+              disabled={saving}
+            />
+            {state.saveError && !state.saveFieldErrors && (
+              <Alert variant="error">
+                <CircleXIcon aria-hidden="true" />
+                <AlertDescription>{state.saveError}</AlertDescription>
+              </Alert>
+            )}
+            <Button type="submit" aria-label="Save" loading={saving}>
+              Save
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => logic.cancel()}
+              disabled={saving}
+            >
+              Cancel
+            </Button>
+          </Form>
         </CardPanel>
       </Card>
     </div>

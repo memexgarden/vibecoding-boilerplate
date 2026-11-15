@@ -44,7 +44,7 @@ import type { ComponentLibraryLogic } from "./component-library-logic.js";
 
 export function OverlayExamples({ logic }: { logic: ComponentLibraryLogic }) {
   const state = useLogicInstance(logic);
-  const dialogContent = useRef<HTMLDivElement>(null);
+  const keepEditing = useRef<HTMLButtonElement>(null);
 
   return (
     <section aria-label="Menu, Collapsible, Dialog, Popover">
@@ -95,14 +95,7 @@ export function OverlayExamples({ logic }: { logic: ComponentLibraryLogic }) {
                 </DialogTrigger>
               </div>
             </div>
-            <DialogPopup
-              ref={dialogContent}
-              initialFocus={() =>
-                dialogContent.current?.querySelector<HTMLButtonElement>(
-                  ':scope > button[aria-label="Close"]',
-                ) ?? null
-              }
-            >
+            <DialogPopup initialFocus={keepEditing}>
               <DialogHeader>
                 <DialogTitle>Discard the changes?</DialogTitle>
                 <DialogDescription>
@@ -110,7 +103,9 @@ export function OverlayExamples({ logic }: { logic: ComponentLibraryLogic }) {
                 </DialogDescription>
               </DialogHeader>
               <DialogFooter>
-                <DialogClose render={<Button variant="outline" />}>
+                <DialogClose
+                  render={<Button ref={keepEditing} variant="outline" />}
+                >
                   Keep editing
                 </DialogClose>
                 <DialogClose render={<Button variant="destructive" />}>

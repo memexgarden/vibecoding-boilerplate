@@ -36,14 +36,12 @@ export function SignUpPage() {
     return (
       <div className="mx-auto my-8 w-full max-w-xs">
         <Card>
+          <CardHeader>
+            <CardTitle>
+              <h1>Unable to check if sign-up is open</h1>
+            </CardTitle>
+          </CardHeader>
           <CardPanel className="flex flex-col gap-3">
-            <header className="flex flex-wrap items-start justify-between gap-4">
-              <div className="min-w-0">
-                <h1 className="text-2xl leading-(--leading-page-title) font-semibold text-balance">
-                  Unable to check if sign-up is open
-                </h1>
-              </div>
-            </header>
             <Alert variant="error">
               <CircleXIcon aria-hidden="true" />
               <AlertDescription className="flex flex-col gap-2">
@@ -67,14 +65,12 @@ export function SignUpPage() {
     return (
       <div className="mx-auto my-8 w-full max-w-xs">
         <Card>
+          <CardHeader>
+            <CardTitle>
+              <h1>Sign-up is closed</h1>
+            </CardTitle>
+          </CardHeader>
           <CardPanel className="flex flex-col gap-3">
-            <header className="flex flex-wrap items-start justify-between gap-4">
-              <div className="min-w-0">
-                <h1 className="text-2xl leading-(--leading-page-title) font-semibold text-balance">
-                  Sign-up is closed
-                </h1>
-              </div>
-            </header>
             <p className="text-base leading-relaxed">
               You cannot make an account here.
             </p>
@@ -111,107 +107,103 @@ export function SignUpPage() {
         </CardHeader>
         <CardPanel className="flex flex-col gap-3">
           <Form
+            className="flex w-full flex-col gap-4"
             aria-label="Create your account"
             onSubmit={(event) => {
               event.preventDefault();
               void logic.signUp();
             }}
           >
-            <div className="flex flex-col gap-4">
-              <Field invalid={Boolean(state.signUpFieldErrors?.name)}>
-                <FieldLabel htmlFor="sign-up-name">Name</FieldLabel>
-                <Input
-                  id="sign-up-name"
-                  name="name"
-                  autoComplete="name"
-                  required
-                  value={state.signUpName}
-                  onChange={(event) => logic.setSignUpName(event.target.value)}
-                  aria-invalid={Boolean(state.signUpFieldErrors?.name)}
-                  aria-describedby={
-                    state.signUpFieldErrors?.name
-                      ? "sign-up-name-error"
-                      : undefined
-                  }
-                  disabled={signingUp}
-                />
-                <FieldError
-                  id="sign-up-name-error"
-                  role="alert"
-                  match={Boolean(state.signUpFieldErrors?.name)}
-                >
-                  {state.signUpFieldErrors?.name}
-                </FieldError>
-              </Field>
-              <Field invalid={Boolean(state.signUpFieldErrors?.email)}>
-                <FieldLabel htmlFor="sign-up-email">Email</FieldLabel>
-                <Input
-                  id="sign-up-email"
-                  name="email"
-                  type="email"
-                  autoComplete="username"
-                  required
-                  value={state.email}
-                  onChange={(event) => logic.setEmail(event.target.value)}
-                  aria-invalid={Boolean(state.signUpFieldErrors?.email)}
-                  aria-describedby={
-                    state.signUpFieldErrors?.email
-                      ? "sign-up-email-error"
-                      : undefined
-                  }
-                  disabled={signingUp}
-                />
-                <FieldError
-                  id="sign-up-email-error"
-                  role="alert"
-                  match={Boolean(state.signUpFieldErrors?.email)}
-                >
-                  {state.signUpFieldErrors?.email}
-                </FieldError>
-              </Field>
-              <Field invalid={Boolean(state.signUpFieldErrors?.password)}>
-                <FieldLabel htmlFor="sign-up-password">Password</FieldLabel>
-                <Input
-                  id="sign-up-password"
-                  name="password"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  value={state.password}
-                  onChange={(event) => logic.setPassword(event.target.value)}
-                  aria-invalid={Boolean(state.signUpFieldErrors?.password)}
-                  aria-describedby={
-                    state.signUpFieldErrors?.password
-                      ? "sign-up-password-error"
-                      : undefined
-                  }
-                  disabled={signingUp}
-                />
-                <FieldError
-                  id="sign-up-password-error"
-                  role="alert"
-                  match={Boolean(state.signUpFieldErrors?.password)}
-                >
-                  {state.signUpFieldErrors?.password}
-                </FieldError>
-              </Field>
-              {state.signUpError && !state.signUpFieldErrors && (
-                <Alert variant="error">
-                  <CircleXIcon aria-hidden="true" />
-                  <AlertDescription>{state.signUpError}</AlertDescription>
-                </Alert>
-              )}
-              <Field className="flex-row items-center">
-                <Button
-                  type="submit"
-                  aria-busy={signingUp || undefined}
-                  disabled={signingUp}
-                >
-                  {signingUp && <Spinner aria-hidden="true" />}
-                  {signingUp ? "Creating your account…" : "Create account"}
-                </Button>
-              </Field>
-            </div>
+            <Field invalid={Boolean(state.signUpFieldErrors?.name)}>
+              <FieldLabel htmlFor="sign-up-name">Name</FieldLabel>
+              <Input
+                id="sign-up-name"
+                name="name"
+                autoComplete="name"
+                required
+                value={state.signUpName}
+                onChange={(event) => logic.setSignUpName(event.target.value)}
+                aria-invalid={Boolean(state.signUpFieldErrors?.name)}
+                aria-describedby={
+                  state.signUpFieldErrors?.name
+                    ? "sign-up-name-error"
+                    : undefined
+                }
+                disabled={signingUp}
+              />
+              <FieldError
+                id="sign-up-name-error"
+                role="alert"
+                match={Boolean(state.signUpFieldErrors?.name)}
+              >
+                {state.signUpFieldErrors?.name}
+              </FieldError>
+            </Field>
+            <Field invalid={Boolean(state.signUpFieldErrors?.email)}>
+              <FieldLabel htmlFor="sign-up-email">Email</FieldLabel>
+              <Input
+                id="sign-up-email"
+                name="email"
+                type="email"
+                autoComplete="username"
+                required
+                value={state.email}
+                onChange={(event) => logic.setEmail(event.target.value)}
+                aria-invalid={Boolean(state.signUpFieldErrors?.email)}
+                aria-describedby={
+                  state.signUpFieldErrors?.email
+                    ? "sign-up-email-error"
+                    : undefined
+                }
+                disabled={signingUp}
+              />
+              <FieldError
+                id="sign-up-email-error"
+                role="alert"
+                match={Boolean(state.signUpFieldErrors?.email)}
+              >
+                {state.signUpFieldErrors?.email}
+              </FieldError>
+            </Field>
+            <Field invalid={Boolean(state.signUpFieldErrors?.password)}>
+              <FieldLabel htmlFor="sign-up-password">Password</FieldLabel>
+              <Input
+                id="sign-up-password"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                required
+                value={state.password}
+                onChange={(event) => logic.setPassword(event.target.value)}
+                aria-invalid={Boolean(state.signUpFieldErrors?.password)}
+                aria-describedby={
+                  state.signUpFieldErrors?.password
+                    ? "sign-up-password-error"
+                    : undefined
+                }
+                disabled={signingUp}
+              />
+              <FieldError
+                id="sign-up-password-error"
+                role="alert"
+                match={Boolean(state.signUpFieldErrors?.password)}
+              >
+                {state.signUpFieldErrors?.password}
+              </FieldError>
+            </Field>
+            {state.signUpError && !state.signUpFieldErrors && (
+              <Alert variant="error">
+                <CircleXIcon aria-hidden="true" />
+                <AlertDescription>{state.signUpError}</AlertDescription>
+              </Alert>
+            )}
+            <Button
+              type="submit"
+              aria-label="Create account"
+              loading={signingUp}
+            >
+              Create account
+            </Button>
           </Form>
         </CardPanel>
       </Card>

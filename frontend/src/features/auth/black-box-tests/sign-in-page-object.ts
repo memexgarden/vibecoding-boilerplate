@@ -35,7 +35,7 @@ export class SignInPageObject {
 
   /** The page shows this link only when a visitor can make an account. */
   get signUpLink(): Locator {
-    return this.page.getByRole("link", { name: "Create an account" });
+    return this.page.getByRole("link", { name: "Sign up", exact: true });
   }
 
   /**

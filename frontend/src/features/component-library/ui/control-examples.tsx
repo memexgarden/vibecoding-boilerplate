@@ -54,8 +54,7 @@ export function ButtonExamples() {
               <PlusIcon />
               With icon
             </Button>
-            <Button variant="outline" disabled aria-busy="true">
-              <Spinner aria-hidden="true" />
+            <Button variant="outline" loading aria-label="Saving…">
               Saving…
             </Button>
             <Button variant="outline" disabled>

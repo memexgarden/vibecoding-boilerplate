@@ -19,10 +19,14 @@ import {
   CardHeader,
   CardTitle,
 } from "../../core/ui/coss/card.js";
-import { Field, FieldDescription } from "../../core/ui/coss/field.js";
+import {
+  Field,
+  FieldDescription,
+  FieldLabel,
+} from "../../core/ui/coss/field.js";
+import { ToastProvider, toastManager } from "../../core/ui/coss/toast.js";
 import {
   Empty,
-  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -30,7 +34,6 @@ import {
 } from "../../core/ui/coss/empty.js";
 import { Badge } from "../../core/ui/coss/badge.js";
 import { Button } from "../../core/ui/coss/button.js";
-import { Link } from "react-router";
 import { useLogic } from "../../core/logic/use-logic.js";
 import {
   BadgeExamples,
@@ -133,11 +136,6 @@ export function ComponentLibraryPage() {
                   A description under a title.
                 </EmptyDescription>
               </EmptyHeader>
-              <EmptyContent>
-                <Button size="sm" render={<Link to="/notes" />}>
-                  Create note
-                </Button>
-              </EmptyContent>
             </Empty>
             <output className="flex items-center gap-2 text-sm text-muted-foreground">
               <Spinner aria-hidden="true" />
@@ -151,6 +149,31 @@ export function ComponentLibraryPage() {
               <Skeleton className="h-3 w-full" />
               <Skeleton className="h-3 w-full" />
             </output>
+            <ToastProvider timeout={0}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  toastManager.add({
+                    id: "example-toast",
+                    title: "Changes saved",
+                    type: "success",
+                  });
+                }}
+              >
+                Show toast
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  toastManager.update("example-toast", {
+                    title: "Changes saved again",
+                    type: "success",
+                  });
+                }}
+              >
+                Update toast
+              </Button>
+            </ToastProvider>
             <p className="text-sm text-muted-foreground">
               Written on 3 November
             </p>
@@ -182,19 +205,19 @@ export function ComponentLibraryPage() {
               <p className="text-sm text-muted-foreground">
                 How the app reaches you.
               </p>
-              <Field className="flex-row items-center">
-                <div className="flex flex-col gap-2">
-                  <span className="font-medium">Email summary</span>
+              <div className="flex items-center justify-between gap-4">
+                <Field>
+                  <FieldLabel>Email summary</FieldLabel>
                   <FieldDescription>One email each week.</FieldDescription>
-                </div>
+                </Field>
                 <Badge variant="outline">On</Badge>
-              </Field>
-              <Field className="flex-row items-center">
-                <div className="flex flex-col gap-2">
-                  <span className="font-medium">Text messages</span>
-                </div>
+              </div>
+              <div className="flex items-center justify-between gap-4">
+                <Field>
+                  <FieldLabel>Text messages</FieldLabel>
+                </Field>
                 <Badge variant="secondary">Off</Badge>
-              </Field>
+              </div>
             </Fieldset>
           </CardPanel>
         </Card>
