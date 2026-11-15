@@ -80,7 +80,7 @@ test("each script that a document runs with `pnpm run` is in package.json", () =
   for (const document of documents) {
     const text = readFileSync(path.join(repoRoot, document), "utf8");
     for (const [, name = ""] of text.matchAll(
-      /\bpnpm run ([a-z][\w:-]*)(?![\w:<-])/g,
+      /\bpnpm run ([a-z][\w:-]*(?:\.[\w:-]+)*)(?![\w:<-]|\.\w)/g,
     )) {
       if (!(name in scripts) && !EXAMPLE_SCRIPTS[document]?.includes(name)) {
         missing.push(`${document}: pnpm run ${name}`);
