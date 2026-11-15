@@ -1,16 +1,16 @@
 import { Fragment } from "react";
 import { PencilIcon, PlusIcon } from "lucide-react";
-import { Badge } from "../../core/ui/shadcn/badge.js";
-import { Button } from "../../core/ui/shadcn/button.js";
+import { Badge } from "../../core/ui/coss/badge.js";
+import { Button } from "../../core/ui/coss/button.js";
 import {
   Card,
   CardAction,
-  CardContent,
+  CardPanel,
   CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
-} from "../../core/ui/shadcn/card.js";
+} from "../../core/ui/coss/card.js";
 import {
   Item,
   ItemActions,
@@ -28,7 +28,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "../../core/ui/shadcn/table.js";
+} from "../../core/ui/coss/table.js";
 
 const INVOICES = [
   { id: "1", name: "Invoice 1042", amount: "$120.00", overdue: false },
@@ -54,7 +54,7 @@ export function ContainerExamples() {
             </div>
           </CardAction>
         </CardHeader>
-        <CardContent className="flex flex-col gap-3">
+        <CardPanel className="flex flex-col gap-3">
           <ItemGroup aria-label="Example list">
             <Item render={<li />}>
               <ItemContent>
@@ -128,7 +128,7 @@ export function ContainerExamples() {
               ))}
             </TableBody>
           </Table>
-        </CardContent>
+        </CardPanel>
         <CardFooter>Amounts are in US dollars.</CardFooter>
       </Card>
     </section>

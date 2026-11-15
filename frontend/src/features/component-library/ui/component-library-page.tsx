@@ -1,8 +1,9 @@
+import { Fieldset, FieldsetLegend } from "../../core/ui/coss/fieldset.js";
 import {
   Alert,
   AlertDescription,
   AlertTitle,
-} from "../../core/ui/shadcn/alert.js";
+} from "../../core/ui/coss/alert.js";
 import {
   InfoIcon,
   TriangleAlertIcon,
@@ -10,24 +11,17 @@ import {
   CircleXIcon,
   StickyNoteIcon,
 } from "lucide-react";
-import { Spinner } from "../../core/ui/shadcn/spinner.js";
-import { Skeleton } from "../../core/ui/shadcn/skeleton.js";
+import { Spinner } from "../../core/ui/coss/spinner.js";
+import { Skeleton } from "../../core/ui/coss/skeleton.js";
 import {
   Card,
-  CardContent,
+  CardPanel,
   CardHeader,
   CardTitle,
-} from "../../core/ui/shadcn/card.js";
+} from "../../core/ui/coss/card.js";
 import { Page } from "../../core/ui/core/page.js";
 import { PageHeader } from "../../core/ui/core/page-header.js";
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldLegend,
-  FieldSet,
-  FieldTitle,
-} from "../../core/ui/shadcn/field.js";
+import { Field, FieldDescription } from "../../core/ui/coss/field.js";
 import {
   Empty,
   EmptyContent,
@@ -35,8 +29,10 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "../../core/ui/shadcn/empty.js";
-import { Badge } from "../../core/ui/shadcn/badge.js";
+} from "../../core/ui/coss/empty.js";
+import { Badge } from "../../core/ui/coss/badge.js";
+import { Button } from "../../core/ui/coss/button.js";
+import { Link } from "react-router";
 import { useLogic } from "../../core/logic/use-logic.js";
 import {
   BadgeExamples,
@@ -71,14 +67,14 @@ export function ComponentLibraryPage() {
               <h2>Page, PageHeader</h2>
             </CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
+          <CardPanel className="flex flex-col gap-3">
             <p>
               The Page core part sets this page's width, padding, and spacing.
             </p>
             <p>
               The PageHeader core part supplies the heading and subtitle above.
             </p>
-          </CardContent>
+          </CardPanel>
         </Card>
       </section>
 
@@ -91,10 +87,10 @@ export function ComponentLibraryPage() {
               <h2>Badge, Alert, Empty, Spinner, Skeleton, Typography</h2>
             </CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
+          <CardPanel className="flex flex-col gap-3">
             <BadgeExamples />
             <output>
-              <Alert role="presentation">
+              <Alert role="presentation" variant="info">
                 <InfoIcon aria-hidden="true" />
                 <AlertTitle>{"Info"}</AlertTitle>
                 <AlertDescription>
@@ -103,7 +99,7 @@ export function ComponentLibraryPage() {
               </Alert>
             </output>
             <output>
-              <Alert role="presentation">
+              <Alert role="presentation" variant="warning">
                 <TriangleAlertIcon aria-hidden="true" />
                 <AlertDescription>
                   A fact that can change what they do.
@@ -111,12 +107,12 @@ export function ComponentLibraryPage() {
               </Alert>
             </output>
             <output>
-              <Alert role="presentation">
+              <Alert role="presentation" variant="success">
                 <CircleCheckIcon aria-hidden="true" />
                 <AlertDescription>An action finished.</AlertDescription>
               </Alert>
             </output>
-            <Alert variant="destructive">
+            <Alert variant="error">
               <CircleXIcon aria-hidden="true" />
               <AlertDescription>An action failed.</AlertDescription>
             </Alert>
@@ -126,11 +122,14 @@ export function ComponentLibraryPage() {
                   <StickyNoteIcon aria-hidden="true" />
                 </EmptyMedia>
                 <EmptyTitle>No notes yet.</EmptyTitle>
-              </EmptyHeader>
-              <EmptyContent>
                 <EmptyDescription>
                   A description under a title.
                 </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button size="sm" render={<Link to="/notes" />}>
+                  Create note
+                </Button>
               </EmptyContent>
             </Empty>
             <output className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -151,7 +150,7 @@ export function ComponentLibraryPage() {
             <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
               Recent notes
             </p>
-          </CardContent>
+          </CardPanel>
         </Card>
       </section>
 
@@ -168,27 +167,29 @@ export function ComponentLibraryPage() {
 
       <section aria-label="Settings fields">
         <Card>
-          <CardContent className="flex flex-col gap-3">
-            <FieldSet>
-              <FieldLegend>
+          <CardPanel className="flex flex-col gap-3">
+            <Fieldset className="flex flex-col gap-3">
+              <FieldsetLegend>
                 <h2>Notifications</h2>
-              </FieldLegend>
-              <FieldDescription>How the app reaches you.</FieldDescription>
-              <Field orientation="horizontal">
-                <FieldContent>
-                  <FieldTitle>Email summary</FieldTitle>
+              </FieldsetLegend>
+              <p className="text-sm text-muted-foreground">
+                How the app reaches you.
+              </p>
+              <Field className="flex-row items-center">
+                <div className="flex flex-col gap-2">
+                  <span className="font-medium">Email summary</span>
                   <FieldDescription>One email each week.</FieldDescription>
-                </FieldContent>
+                </div>
                 <Badge variant="outline">On</Badge>
               </Field>
-              <Field orientation="horizontal">
-                <FieldContent>
-                  <FieldTitle>Text messages</FieldTitle>
-                </FieldContent>
+              <Field className="flex-row items-center">
+                <div className="flex flex-col gap-2">
+                  <span className="font-medium">Text messages</span>
+                </div>
                 <Badge variant="secondary">Off</Badge>
               </Field>
-            </FieldSet>
-          </CardContent>
+            </Fieldset>
+          </CardPanel>
         </Card>
       </section>
 

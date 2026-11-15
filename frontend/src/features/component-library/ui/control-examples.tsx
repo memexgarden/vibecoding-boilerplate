@@ -10,37 +10,37 @@ import {
 import { Link } from "react-router";
 import {
   Card,
-  CardContent,
+  CardPanel,
   CardDescription,
   CardHeader,
   CardTitle,
-} from "../../core/ui/shadcn/card.js";
+} from "../../core/ui/coss/card.js";
 import {
   Tooltip,
-  TooltipContent,
+  TooltipPopup,
   TooltipProvider,
   TooltipTrigger,
-} from "../../core/ui/shadcn/tooltip.js";
-import { Badge } from "../../core/ui/shadcn/badge.js";
-import { Button } from "../../core/ui/shadcn/button.js";
-import { ButtonGroup } from "../../core/ui/shadcn/button-group.js";
-import { Spinner } from "../../core/ui/shadcn/spinner.js";
-import { Tabs, TabsList, TabsTrigger } from "../../core/ui/shadcn/tabs.js";
+} from "../../core/ui/coss/tooltip.js";
+import { Badge } from "../../core/ui/coss/badge.js";
+import { Button } from "../../core/ui/coss/button.js";
+import { Group } from "../../core/ui/coss/group.js";
+import { Spinner } from "../../core/ui/coss/spinner.js";
+import { Tabs, TabsList, TabsTab } from "../../core/ui/coss/tabs.js";
 import type { ExampleFilter } from "./component-library-logic.js";
 
 export function ButtonExamples() {
   return (
-    <section aria-label="Button, ButtonGroup">
+    <section aria-label="Button, Group">
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Button, ButtonGroup</h2>
+            <h2>Button, Group</h2>
           </CardTitle>
           <CardDescription>
             One primary action for each form, dialog, or page.
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-3">
+        <CardPanel className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Button>Primary</Button>
             <Button variant="outline">Secondary</Button>
@@ -65,7 +65,6 @@ export function ButtonExamples() {
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
-              nativeButton={false}
               render={({ role: _role, ...props }) => (
                 <Link {...props} to="/components" />
               )}
@@ -74,7 +73,6 @@ export function ButtonExamples() {
             </Button>
             <Button
               variant="outline"
-              nativeButton={false}
               render={({ role: _role, ...props }) => (
                 <a
                   {...props}
@@ -118,17 +116,17 @@ export function ButtonExamples() {
                 >
                   <InfoIcon />
                 </TooltipTrigger>
-                <TooltipContent align="start">
+                <TooltipPopup align="start">
                   A short help text, on hover and on focus.
-                </TooltipContent>
+                </TooltipPopup>
               </Tooltip>
             </TooltipProvider>
           </div>
-          <ButtonGroup aria-label="Zoom">
+          <Group aria-label="Zoom">
             <Button variant="outline">Zoom out</Button>
             <Button variant="outline">Zoom in</Button>
-          </ButtonGroup>
-        </CardContent>
+          </Group>
+        </CardPanel>
       </Card>
     </section>
   );
@@ -168,34 +166,33 @@ export function TabsExamples({
             <h2>Tabs</h2>
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-3">
+        <CardPanel className="flex flex-col gap-3">
           <Tabs value={filter} onValueChange={onFilterChange}>
             <TabsList aria-label="Example filter" activateOnFocus loopFocus>
-              <TabsTrigger value="open">
+              <TabsTab value="open">
                 Open<Badge variant="secondary">3</Badge>
-              </TabsTrigger>
-              <TabsTrigger value="closed">
+              </TabsTab>
+              <TabsTab value="closed">
                 Closed<Badge variant="secondary">1</Badge>
-              </TabsTrigger>
+              </TabsTab>
             </TabsList>
           </Tabs>
           <Tabs value={filter} onValueChange={onFilterChange}>
             <TabsList
               aria-label="Example parts"
-              variant="line"
+              variant="underline"
               activateOnFocus
               loopFocus
             >
-              <TabsTrigger value="open">Open</TabsTrigger>
-              <TabsTrigger value="closed">Closed</TabsTrigger>
+              <TabsTab value="open">Open</TabsTab>
+              <TabsTab value="closed">Closed</TabsTab>
             </TabsList>
           </Tabs>
           <nav aria-label="Example links">
             <Tabs value="/components">
               <TabsList role="presentation">
-                <TabsTrigger
+                <TabsTab
                   value="/components"
-                  nativeButton={false}
                   aria-selected={undefined}
                   render={({ role: _role, ...props }, { active }) => (
                     <Link
@@ -207,11 +204,11 @@ export function TabsExamples({
                 >
                   <LayoutGridIcon />
                   Components
-                </TabsTrigger>
+                </TabsTab>
               </TabsList>
             </Tabs>
           </nav>
-        </CardContent>
+        </CardPanel>
       </Card>
     </section>
   );

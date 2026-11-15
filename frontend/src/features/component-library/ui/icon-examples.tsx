@@ -26,11 +26,11 @@ import {
 } from "lucide-react";
 import {
   Card,
-  CardContent,
+  CardPanel,
   CardHeader,
   CardTitle,
   CardDescription,
-} from "../../core/ui/shadcn/card.js";
+} from "../../core/ui/coss/card.js";
 import {
   Item,
   ItemContent,
@@ -50,7 +50,7 @@ export function IconExamples() {
           </CardTitle>
           <CardDescription>Each icon has one meaning.</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardPanel>
           <ItemGroup
             aria-label="Icons"
             className="grid grid-cols-1 md:grid-cols-4"
@@ -321,7 +321,7 @@ export function IconExamples() {
               </ItemContent>
             </Item>
           </ItemGroup>
-        </CardContent>
+        </CardPanel>
       </Card>
     </section>
   );

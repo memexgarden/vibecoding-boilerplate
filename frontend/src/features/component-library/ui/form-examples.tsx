@@ -1,42 +1,37 @@
-import { Alert, AlertDescription } from "../../core/ui/shadcn/alert.js";
+import { Fieldset, FieldsetLegend } from "../../core/ui/coss/fieldset.js";
+import { Alert, AlertDescription } from "../../core/ui/coss/alert.js";
 import { CircleCheckIcon, SearchIcon } from "lucide-react";
 import { useLogicInstance } from "../../core/logic/use-logic.js";
 import {
   Card,
-  CardContent,
+  CardPanel,
   CardHeader,
   CardTitle,
-} from "../../core/ui/shadcn/card.js";
-import { Button } from "../../core/ui/shadcn/button.js";
-import { Checkbox } from "../../core/ui/shadcn/checkbox.js";
+} from "../../core/ui/coss/card.js";
+import { Button } from "../../core/ui/coss/button.js";
+import { Checkbox } from "../../core/ui/coss/checkbox.js";
 import {
   Field,
-  FieldContent,
   FieldDescription,
   FieldError,
-  FieldGroup,
   FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "../../core/ui/shadcn/field.js";
-import { Input } from "../../core/ui/shadcn/input.js";
+} from "../../core/ui/coss/field.js";
+import { Input } from "../../core/ui/coss/input.js";
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
-} from "../../core/ui/shadcn/input-group.js";
-import {
-  RadioGroup,
-  RadioGroupItem,
-} from "../../core/ui/shadcn/radio-group.js";
+} from "../../core/ui/coss/input-group.js";
+import { RadioGroup, RadioGroupItem } from "../../core/ui/coss/radio-group.js";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "../../core/ui/shadcn/select.js";
-import { Textarea } from "../../core/ui/shadcn/textarea.js";
+} from "../../core/ui/coss/select.js";
+import { Textarea } from "../../core/ui/coss/textarea.js";
+import { Form } from "../../core/ui/coss/form.js";
 import type {
   ComponentLibraryLogic,
   ExampleChannel,
@@ -72,7 +67,7 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
             <h2>Input, Textarea, InputGroup, Select, Checkbox, RadioGroup</h2>
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-3">
+        <CardPanel className="flex flex-col gap-3">
           <div className="grid items-start gap-4 md:grid-cols-2">
             <div className="flex min-w-0 flex-col gap-4">
               <Field>
@@ -87,7 +82,7 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
                   The name that others see.
                 </FieldDescription>
               </Field>
-              <Field data-invalid>
+              <Field invalid>
                 <FieldLabel htmlFor="example-email">Email</FieldLabel>
                 <Input
                   id="example-email"
@@ -97,7 +92,7 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
                   aria-invalid
                   aria-describedby="example-email-error"
                 />
-                <FieldError id="example-email-error">
+                <FieldError id="example-email-error" role="alert" match>
                   Enter an email address
                 </FieldError>
               </Field>
@@ -156,7 +151,7 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field orientation="horizontal">
+              <Field className="flex-row items-center">
                 <Checkbox
                   id="example-archive"
                   checked={state.includeArchive}
@@ -165,19 +160,19 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
                   }
                   aria-describedby="example-archive-description"
                 />
-                <FieldContent>
+                <div className="flex flex-col gap-2">
                   <FieldLabel htmlFor="example-archive">
                     Include archived items
                   </FieldLabel>
                   <FieldDescription id="example-archive-description">
                     Archived items stay in the list.
                   </FieldDescription>
-                </FieldContent>
+                </div>
               </Field>
-              <FieldSet>
-                <FieldLegend id="example-channel-label" variant="label">
+              <Fieldset className="flex flex-col gap-3">
+                <FieldsetLegend id="example-channel-label">
                   Channel
-                </FieldLegend>
+                </FieldsetLegend>
                 <RadioGroup
                   value={state.channel}
                   onValueChange={(channel: ExampleChannel) =>
@@ -186,7 +181,10 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
                   aria-labelledby="example-channel-label"
                 >
                   {CHANNELS.map((channel) => (
-                    <Field key={channel.value} orientation="horizontal">
+                    <Field
+                      key={channel.value}
+                      className="flex-row items-center"
+                    >
                       <RadioGroupItem
                         value={channel.value}
                         id={`example-channel-${channel.value}`}
@@ -196,7 +194,7 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
                             : undefined
                         }
                       />
-                      <FieldContent>
+                      <div className="flex flex-col gap-2">
                         <FieldLabel
                           htmlFor={`example-channel-${channel.value}`}
                         >
@@ -209,14 +207,14 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
                             {channel.hint}
                           </FieldDescription>
                         )}
-                      </FieldContent>
+                      </div>
                     </Field>
                   ))}
                 </RadioGroup>
-              </FieldSet>
+              </Fieldset>
             </div>
           </div>
-        </CardContent>
+        </CardPanel>
       </Card>
     </section>
   );
@@ -225,23 +223,23 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
 export function FormExamples({ logic }: { logic: ComponentLibraryLogic }) {
   const state = useLogicInstance(logic);
   return (
-    <section aria-label="Field, FieldGroup, FieldSet">
+    <section aria-label="Field, Fieldset, Form">
       <Card>
         <CardHeader>
           <CardTitle>
-            <h2>Field, FieldGroup, FieldSet</h2>
+            <h2>Field, Fieldset, Form</h2>
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <form
+        <CardPanel className="flex flex-col gap-3">
+          <Form
             aria-label="Example form"
             onSubmit={(event) => {
               event.preventDefault();
               logic.submitForm();
             }}
           >
-            <FieldGroup>
-              <Field data-invalid={Boolean(state.contactNameError)}>
+            <div className="flex flex-col gap-4">
+              <Field invalid={Boolean(state.contactNameError)}>
                 <FieldLabel htmlFor="example-contact-name">
                   Contact name
                 </FieldLabel>
@@ -258,14 +256,20 @@ export function FormExamples({ logic }: { logic: ComponentLibraryLogic }) {
                       : undefined
                   }
                 />
-                <FieldError id="example-contact-name-error">
+                <FieldError
+                  id="example-contact-name-error"
+                  role="alert"
+                  match={Boolean(state.contactNameError)}
+                >
                   {state.contactNameError}
                 </FieldError>
               </Field>
-              <FieldSet>
-                <FieldLegend variant="label">Details</FieldLegend>
-                <FieldDescription>Shown to your team.</FieldDescription>
-                <FieldGroup>
+              <Fieldset className="flex flex-col gap-3">
+                <FieldsetLegend>Details</FieldsetLegend>
+                <p className="text-sm text-muted-foreground">
+                  Shown to your team.
+                </p>
+                <div className="flex flex-col gap-4">
                   <Field>
                     <FieldLabel htmlFor="example-note">Note</FieldLabel>
                     <Textarea
@@ -275,8 +279,8 @@ export function FormExamples({ logic }: { logic: ComponentLibraryLogic }) {
                       onChange={(event) => logic.changeNote(event.target.value)}
                     />
                   </Field>
-                </FieldGroup>
-              </FieldSet>
+                </div>
+              </Fieldset>
               {state.submitted && (
                 <output>
                   <Alert role="presentation">
@@ -285,7 +289,7 @@ export function FormExamples({ logic }: { logic: ComponentLibraryLogic }) {
                   </Alert>
                 </output>
               )}
-              <Field orientation="horizontal">
+              <Field className="flex-row items-center">
                 <Button type="submit">Save contact</Button>
                 <Button
                   type="button"
@@ -295,9 +299,9 @@ export function FormExamples({ logic }: { logic: ComponentLibraryLogic }) {
                   Cancel
                 </Button>
               </Field>
-            </FieldGroup>
-          </form>
-        </CardContent>
+            </div>
+          </Form>
+        </CardPanel>
       </Card>
     </section>
   );

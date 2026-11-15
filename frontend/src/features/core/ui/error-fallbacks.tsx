@@ -1,6 +1,6 @@
-import { Alert, AlertDescription } from "./shadcn/alert.js";
+import { Alert, AlertDescription } from "./coss/alert.js";
 import { CircleXIcon } from "lucide-react";
-import { Button } from "./shadcn/button.js";
+import { Button } from "./coss/button.js";
 import { Page } from "./core/page.js";
 import { PageHeader } from "./core/page-header.js";
 import type { ErrorFallbackProps } from "./error-boundary.js";
@@ -9,7 +9,7 @@ export function PageErrorFallback({ reset }: ErrorFallbackProps) {
   return (
     <Page>
       <PageHeader title="This page failed to load" />
-      <Alert variant="destructive">
+      <Alert variant="error">
         <CircleXIcon aria-hidden="true" />
         <AlertDescription className="flex flex-col gap-2">
           An unexpected error occurred on this page.
@@ -29,7 +29,7 @@ export function AppErrorFallback({ reset }: ErrorFallbackProps) {
     <div>
       <Page>
         <PageHeader title="Something went wrong" />
-        <Alert variant="destructive">
+        <Alert variant="error">
           <CircleXIcon aria-hidden="true" />
           <AlertDescription className="flex flex-col gap-2">
             An unexpected error occurred.

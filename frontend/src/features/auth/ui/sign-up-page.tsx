@@ -1,21 +1,22 @@
-import { Alert, AlertDescription } from "../../core/ui/shadcn/alert.js";
+import { Alert, AlertDescription } from "../../core/ui/coss/alert.js";
 import { CircleXIcon } from "lucide-react";
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import { Link, Navigate } from "react-router";
-import { Button } from "../../core/ui/shadcn/button.js";
-import { Card, CardContent } from "../../core/ui/shadcn/card.js";
+import { Button } from "../../core/ui/coss/button.js";
 import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "../../core/ui/shadcn/field.js";
-import { Input } from "../../core/ui/shadcn/input.js";
-import { Spinner } from "../../core/ui/shadcn/spinner.js";
+  Card,
+  CardPanel,
+  CardHeader,
+  CardTitle,
+  CardAction,
+} from "../../core/ui/coss/card.js";
+import { Form } from "../../core/ui/coss/form.js";
+import { Field, FieldError, FieldLabel } from "../../core/ui/coss/field.js";
+import { Input } from "../../core/ui/coss/input.js";
+import { Spinner } from "../../core/ui/coss/spinner.js";
 import { PageHeader } from "../../core/ui/core/page-header.js";
 import { useAuth } from "./auth-context.js";
 
-/** The page where a visitor makes an account. It works only in open sign-up mode. */
 export function SignUpPage() {
   const { logic, state } = useAuth();
   if (state.isSignedIn) {
@@ -34,11 +35,11 @@ export function SignUpPage() {
   }
   if (state.loadSignUpStatusState === "error") {
     return (
-      <div className="login-panel">
+      <div className="mx-auto my-8 w-full max-w-xs">
         <Card>
-          <CardContent className="flex flex-col gap-3">
+          <CardPanel className="flex flex-col gap-3">
             <PageHeader title="Unable to check if sign-up is open" />
-            <Alert variant="destructive">
+            <Alert variant="error">
               <CircleXIcon aria-hidden="true" />
               <AlertDescription className="flex flex-col gap-2">
                 {state.loadSignUpStatusError}
@@ -52,16 +53,16 @@ export function SignUpPage() {
                 </div>
               </AlertDescription>
             </Alert>
-          </CardContent>
+          </CardPanel>
         </Card>
       </div>
     );
   }
   if (!state.isSignUpOpen) {
     return (
-      <div className="login-panel">
+      <div className="mx-auto my-8 w-full max-w-xs">
         <Card>
-          <CardContent className="flex flex-col gap-3">
+          <CardPanel className="flex flex-col gap-3">
             <PageHeader title="Sign-up is closed" />
             <p className="text-base leading-relaxed">
               You cannot make an account here.
@@ -74,7 +75,7 @@ export function SignUpPage() {
                 Sign in
               </Link>
             </p>
-          </CardContent>
+          </CardPanel>
         </Card>
       </div>
     );
@@ -82,19 +83,31 @@ export function SignUpPage() {
 
   const signingUp = state.signUpState === "running";
   return (
-    <div className="login-panel">
+    <div className="mx-auto my-8 w-full max-w-xs">
       <Card>
-        <CardContent className="flex flex-col gap-3">
-          <PageHeader title={`Create your ${APP_NAME} account`} />
-          <form
+        <CardHeader>
+          <CardTitle>
+            <h1>{`Create your ${APP_NAME} account`}</h1>
+          </CardTitle>
+          <CardAction>
+            <Link
+              className="text-sm text-muted-foreground hover:underline"
+              to="/login"
+            >
+              Sign in
+            </Link>
+          </CardAction>
+        </CardHeader>
+        <CardPanel className="flex flex-col gap-3">
+          <Form
             aria-label="Create your account"
             onSubmit={(event) => {
               event.preventDefault();
               void logic.signUp();
             }}
           >
-            <FieldGroup>
-              <Field data-invalid={Boolean(state.signUpFieldErrors?.name)}>
+            <div className="flex flex-col gap-4">
+              <Field invalid={Boolean(state.signUpFieldErrors?.name)}>
                 <FieldLabel htmlFor="sign-up-name">Name</FieldLabel>
                 <Input
                   id="sign-up-name"
@@ -111,11 +124,15 @@ export function SignUpPage() {
                   }
                   disabled={signingUp}
                 />
-                <FieldError id="sign-up-name-error">
+                <FieldError
+                  id="sign-up-name-error"
+                  role="alert"
+                  match={Boolean(state.signUpFieldErrors?.name)}
+                >
                   {state.signUpFieldErrors?.name}
                 </FieldError>
               </Field>
-              <Field data-invalid={Boolean(state.signUpFieldErrors?.email)}>
+              <Field invalid={Boolean(state.signUpFieldErrors?.email)}>
                 <FieldLabel htmlFor="sign-up-email">Email</FieldLabel>
                 <Input
                   id="sign-up-email"
@@ -133,11 +150,15 @@ export function SignUpPage() {
                   }
                   disabled={signingUp}
                 />
-                <FieldError id="sign-up-email-error">
+                <FieldError
+                  id="sign-up-email-error"
+                  role="alert"
+                  match={Boolean(state.signUpFieldErrors?.email)}
+                >
                   {state.signUpFieldErrors?.email}
                 </FieldError>
               </Field>
-              <Field data-invalid={Boolean(state.signUpFieldErrors?.password)}>
+              <Field invalid={Boolean(state.signUpFieldErrors?.password)}>
                 <FieldLabel htmlFor="sign-up-password">Password</FieldLabel>
                 <Input
                   id="sign-up-password"
@@ -155,17 +176,21 @@ export function SignUpPage() {
                   }
                   disabled={signingUp}
                 />
-                <FieldError id="sign-up-password-error">
+                <FieldError
+                  id="sign-up-password-error"
+                  role="alert"
+                  match={Boolean(state.signUpFieldErrors?.password)}
+                >
                   {state.signUpFieldErrors?.password}
                 </FieldError>
               </Field>
               {state.signUpError && !state.signUpFieldErrors && (
-                <Alert variant="destructive">
+                <Alert variant="error">
                   <CircleXIcon aria-hidden="true" />
                   <AlertDescription>{state.signUpError}</AlertDescription>
                 </Alert>
               )}
-              <Field orientation="horizontal">
+              <Field className="flex-row items-center">
                 <Button
                   type="submit"
                   aria-busy={signingUp || undefined}
@@ -175,18 +200,9 @@ export function SignUpPage() {
                   {signingUp ? "Creating your account…" : "Create account"}
                 </Button>
               </Field>
-            </FieldGroup>
-          </form>
-          <p className="text-base leading-relaxed">
-            Do you have an account?{" "}
-            <Link
-              className="text-foreground underline underline-offset-4"
-              to="/login"
-            >
-              Sign in
-            </Link>
-          </p>
-        </CardContent>
+            </div>
+          </Form>
+        </CardPanel>
       </Card>
     </div>
   );

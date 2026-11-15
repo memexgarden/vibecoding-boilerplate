@@ -1,4 +1,4 @@
-import { Alert, AlertDescription } from "./shadcn/alert.js";
+import { Alert, AlertDescription } from "./coss/alert.js";
 import { CircleXIcon } from "lucide-react";
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import { useMemo } from "react";
@@ -20,13 +20,13 @@ import { SessionGate } from "../../auth/ui/session-gate.js";
 import { LoginPage } from "../../auth/ui/login-page.js";
 import { SignUpPage } from "../../auth/ui/sign-up-page.js";
 import { AppLayout } from "./core/app-layout.js";
-import { Button } from "./shadcn/button.js";
+import { Button } from "./coss/button.js";
 import {
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
   useSidebar,
-} from "./shadcn/sidebar.js";
+} from "./coss/sidebar.js";
 import { Page } from "./core/page.js";
 import { PageHeader } from "./core/page-header.js";
 import { ErrorBoundary } from "./error-boundary.js";
@@ -52,7 +52,7 @@ function ProtectedLayout() {
       onSignOut={() => void logic.signOut()}
       notice={
         state.signOutError && (
-          <Alert variant="destructive">
+          <Alert variant="error">
             <CircleXIcon aria-hidden="true" />
             <AlertDescription>{state.signOutError}</AlertDescription>
           </Alert>
@@ -125,7 +125,6 @@ export function AppRoutes() {
                       actions={
                         <Button
                           variant="outline"
-                          nativeButton={false}
                           render={({ role: _role, ...props }) => (
                             <Link {...props} to="/notes" />
                           )}

@@ -1,4 +1,8 @@
-import { Alert, AlertDescription } from "../../core/ui/shadcn/alert.js";
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+} from "../../core/ui/coss/alert.js";
 import { CircleXIcon, StickyNoteIcon } from "lucide-react";
 import { Fragment, useMemo } from "react";
 import { Link } from "react-router";
@@ -8,8 +12,18 @@ import {
   useSignedInUser,
 } from "../../core/ui/signed-in-user.js";
 import { useLogic } from "../../core/logic/use-logic.js";
-import { Button } from "../../core/ui/shadcn/button.js";
-import { Card, CardContent } from "../../core/ui/shadcn/card.js";
+import { Button } from "../../core/ui/coss/button.js";
+import {
+  Card,
+  CardPanel,
+  CardHeader,
+  CardTitle,
+  CardFrame,
+  CardFrameHeader,
+  CardFrameTitle,
+  CardFrameDescription,
+} from "../../core/ui/coss/card.js";
+import { Form } from "../../core/ui/coss/form.js";
 import {
   Item,
   ItemActions,
@@ -19,15 +33,16 @@ import {
   ItemSeparator,
   ItemTitle,
 } from "../../core/ui/shadcn/item.js";
-import { Field, FieldGroup } from "../../core/ui/shadcn/field.js";
-import { Spinner } from "../../core/ui/shadcn/spinner.js";
-import { Skeleton } from "../../core/ui/shadcn/skeleton.js";
+import { Field } from "../../core/ui/coss/field.js";
+import { Spinner } from "../../core/ui/coss/spinner.js";
+import { Skeleton } from "../../core/ui/coss/skeleton.js";
 import {
   Empty,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from "../../core/ui/shadcn/empty.js";
+  EmptyDescription,
+} from "../../core/ui/coss/empty.js";
 import { Page } from "../../core/ui/core/page.js";
 import { PageHeader } from "../../core/ui/core/page-header.js";
 import { NoteFormFields } from "./note-form-fields.js";
@@ -58,32 +73,32 @@ export function NotesPage() {
       <PageHeader title="Notes" />
 
       <Card>
-        <CardContent>
-          <form
+        <CardHeader>
+          <CardTitle>
+            <h2 id="add-note-heading">Add a note</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardPanel>
+          <Form
             aria-labelledby="add-note-heading"
             onSubmit={(event) => {
               event.preventDefault();
               void logic.create();
             }}
           >
-            <FieldGroup>
-              <div id="add-note-heading">
-                <h2 className="mb-3 text-lg leading-(--leading-section-title) font-semibold">
-                  Add a note
-                </h2>
-              </div>
+            <div className="flex flex-col gap-4">
               <NoteFormFields
                 draft={logic.plugins.draft}
                 fieldErrors={state.createFieldErrors}
                 disabled={creating}
               />
               {state.createError && !state.createFieldErrors && (
-                <Alert variant="destructive">
+                <Alert variant="error">
                   <CircleXIcon aria-hidden="true" />
                   <AlertDescription>{state.createError}</AlertDescription>
                 </Alert>
               )}
-              <Field orientation="horizontal">
+              <Field className="flex-row items-center">
                 <Button
                   type="submit"
                   aria-busy={creating || undefined}
@@ -93,9 +108,9 @@ export function NotesPage() {
                   {creating ? "Adding…" : "Add note"}
                 </Button>
               </Field>
-            </FieldGroup>
-          </form>
-        </CardContent>
+            </div>
+          </Form>
+        </CardPanel>
       </Card>
 
       {loading && (
@@ -113,77 +128,89 @@ export function NotesPage() {
         </output>
       )}
       {state.loadError && (
-        <Alert variant="destructive">
+        <Alert variant="error">
           <CircleXIcon aria-hidden="true" />
-          <AlertDescription className="flex flex-col gap-2">
-            {state.loadError}
-            <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" onClick={() => void logic.load()}>
-                Try again
-              </Button>
-            </div>
-          </AlertDescription>
+          <AlertDescription>{state.loadError}</AlertDescription>
+          <AlertAction>
+            <Button variant="outline" onClick={() => void logic.load()}>
+              Try again
+            </Button>
+          </AlertAction>
         </Alert>
       )}
       {state.removeError && (
-        <Alert variant="destructive">
+        <Alert variant="error">
           <CircleXIcon aria-hidden="true" />
           <AlertDescription>{state.removeError}</AlertDescription>
         </Alert>
       )}
-      {state.loadState === "success" && state.notes.length === 0 && (
-        <Empty className="border">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <StickyNoteIcon aria-hidden="true" />
-            </EmptyMedia>
-            <EmptyTitle>You have no notes yet.</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
-      )}
+      {(state.loadState === "success" || state.notes.length > 0) && (
+        <CardFrame>
+          <CardFrameHeader>
+            <CardFrameTitle>
+              <h2>Your notes</h2>
+            </CardFrameTitle>
+            <CardFrameDescription>
+              Read and manage your notes.
+            </CardFrameDescription>
+          </CardFrameHeader>
+          <Card>
+            <CardPanel>
+              {state.notes.length === 0 && (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <StickyNoteIcon aria-hidden="true" />
+                    </EmptyMedia>
+                    <EmptyTitle>You have no notes yet.</EmptyTitle>
+                    <EmptyDescription>
+                      Add a note with the form above.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              )}
 
-      {state.notes.length > 0 && (
-        <Card>
-          <CardContent>
-            <ItemGroup aria-label="Your notes">
-              {state.notes.map((note, index) => (
-                <Fragment key={note.id}>
-                  {index > 0 && <ItemSeparator />}
-                  <Item size="xs" className="border-0 px-0" render={<li />}>
-                    <ItemContent className="min-w-0">
-                      <ItemTitle className="max-w-full line-clamp-none wrap-anywhere">
-                        {note.title}
-                      </ItemTitle>
-                      <ItemDescription className="line-clamp-none whitespace-pre-wrap wrap-anywhere">
-                        {note.body}
-                      </ItemDescription>
-                    </ItemContent>
-                    <ItemActions>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        nativeButton={false}
-                        render={({ role: _role, ...props }) => (
-                          <Link {...props} to={`/notes/${note.id}`} />
-                        )}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        disabled={removing}
-                        onClick={() => void logic.remove(note.id)}
-                      >
-                        Delete
-                      </Button>
-                    </ItemActions>
-                  </Item>
-                </Fragment>
-              ))}
-            </ItemGroup>
-          </CardContent>
-        </Card>
+              {state.notes.length > 0 && (
+                <ItemGroup aria-label="Your notes">
+                  {state.notes.map((note, index) => (
+                    <Fragment key={note.id}>
+                      {index > 0 && <ItemSeparator />}
+                      <Item size="xs" className="border-0 px-0" render={<li />}>
+                        <ItemContent className="min-w-0">
+                          <ItemTitle className="max-w-full line-clamp-none wrap-anywhere">
+                            {note.title}
+                          </ItemTitle>
+                          <ItemDescription className="line-clamp-none whitespace-pre-wrap wrap-anywhere">
+                            {note.body}
+                          </ItemDescription>
+                        </ItemContent>
+                        <ItemActions>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            render={({ role: _role, ...props }) => (
+                              <Link {...props} to={`/notes/${note.id}`} />
+                            )}
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            disabled={removing}
+                            onClick={() => void logic.remove(note.id)}
+                          >
+                            Delete
+                          </Button>
+                        </ItemActions>
+                      </Item>
+                    </Fragment>
+                  ))}
+                </ItemGroup>
+              )}
+            </CardPanel>
+          </Card>
+        </CardFrame>
       )}
     </Page>
   );

@@ -41,12 +41,12 @@ test.describe("component library", () => {
 
     await expect(gallery.heading).toBeVisible();
     for (const name of [
-      "Button, ButtonGroup",
+      "Button, Group",
       "Tabs",
       "Input, Textarea, InputGroup, Select, Checkbox, RadioGroup",
-      "Field, FieldGroup, FieldSet",
+      "Field, Fieldset, Form",
       "Card, Item, Table",
-      "DropdownMenu, Collapsible, Dialog, Popover",
+      "Menu, Collapsible, Dialog, Popover",
       "Icons",
     ]) {
       await expect(gallery.section(name)).toBeVisible();

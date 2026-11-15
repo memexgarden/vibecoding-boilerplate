@@ -142,7 +142,7 @@ export class ComponentLibraryPageObject {
   }
 
   get removeButton(): Locator {
-    return this.section("Button, ButtonGroup").getByRole("button", {
+    return this.section("Button, Group").getByRole("button", {
       name: "Remove",
       exact: true,
     });
@@ -186,7 +186,7 @@ export class ComponentLibraryPageObject {
   }
 
   get formSection(): Locator {
-    return this.section("Field, FieldGroup, FieldSet");
+    return this.section("Field, Fieldset, Form");
   }
 
   async saveContact(): Promise<void> {
@@ -208,7 +208,7 @@ export class ComponentLibraryPageObject {
   }
 
   get discardTrigger(): Locator {
-    return this.section("DropdownMenu, Collapsible, Dialog, Popover").getByRole(
+    return this.section("Menu, Collapsible, Dialog, Popover").getByRole(
       "button",
       { name: "Discard changes", exact: true },
     );

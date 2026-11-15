@@ -1,18 +1,19 @@
-import { Alert, AlertDescription } from "../../core/ui/shadcn/alert.js";
+import { Alert, AlertDescription } from "../../core/ui/coss/alert.js";
 import { CircleXIcon } from "lucide-react";
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import { Link, Navigate, useLocation } from "react-router";
-import { Card, CardContent } from "../../core/ui/shadcn/card.js";
-import { Button } from "../../core/ui/shadcn/button.js";
 import {
-  Field,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from "../../core/ui/shadcn/field.js";
-import { Input } from "../../core/ui/shadcn/input.js";
-import { Spinner } from "../../core/ui/shadcn/spinner.js";
-import { PageHeader } from "../../core/ui/core/page-header.js";
+  Card,
+  CardPanel,
+  CardHeader,
+  CardTitle,
+  CardAction,
+} from "../../core/ui/coss/card.js";
+import { Button } from "../../core/ui/coss/button.js";
+import { Field, FieldError, FieldLabel } from "../../core/ui/coss/field.js";
+import { Input } from "../../core/ui/coss/input.js";
+import { Spinner } from "../../core/ui/coss/spinner.js";
+import { Form } from "../../core/ui/coss/form.js";
 import { useAuth } from "./auth-context.js";
 
 export function LoginPage() {
@@ -36,19 +37,33 @@ export function LoginPage() {
   const signingIn = state.signInState === "running";
   const error = state.signInError ?? state.loadSessionError;
   return (
-    <div className="login-panel">
+    <div className="mx-auto my-8 w-full max-w-xs">
       <Card>
-        <CardContent className="flex flex-col gap-3">
-          <PageHeader title={`Sign in to ${APP_NAME}`} />
-          <form
+        <CardHeader>
+          <CardTitle>
+            <h1>{`Sign in to ${APP_NAME}`}</h1>
+          </CardTitle>
+          {state.isSignUpOpen && (
+            <CardAction>
+              <Link
+                className="text-sm text-muted-foreground hover:underline"
+                to="/sign-up"
+              >
+                Sign up
+              </Link>
+            </CardAction>
+          )}
+        </CardHeader>
+        <CardPanel className="flex flex-col gap-3">
+          <Form
             aria-label="Sign in"
             onSubmit={(event) => {
               event.preventDefault();
               void logic.signIn();
             }}
           >
-            <FieldGroup>
-              <Field data-invalid={Boolean(state.signInFieldErrors?.email)}>
+            <div className="flex flex-col gap-4">
+              <Field invalid={Boolean(state.signInFieldErrors?.email)}>
                 <FieldLabel htmlFor="sign-in-email">Email</FieldLabel>
                 <Input
                   id="sign-in-email"
@@ -66,11 +81,15 @@ export function LoginPage() {
                   }
                   disabled={signingIn || checkingSession}
                 />
-                <FieldError id="sign-in-email-error">
+                <FieldError
+                  id="sign-in-email-error"
+                  role="alert"
+                  match={Boolean(state.signInFieldErrors?.email)}
+                >
                   {state.signInFieldErrors?.email}
                 </FieldError>
               </Field>
-              <Field data-invalid={Boolean(state.signInFieldErrors?.password)}>
+              <Field invalid={Boolean(state.signInFieldErrors?.password)}>
                 <FieldLabel htmlFor="sign-in-password">Password</FieldLabel>
                 <Input
                   id="sign-in-password"
@@ -88,12 +107,16 @@ export function LoginPage() {
                   }
                   disabled={signingIn || checkingSession}
                 />
-                <FieldError id="sign-in-password-error">
+                <FieldError
+                  id="sign-in-password-error"
+                  role="alert"
+                  match={Boolean(state.signInFieldErrors?.password)}
+                >
                   {state.signInFieldErrors?.password}
                 </FieldError>
               </Field>
               {error && !state.signInFieldErrors && (
-                <Alert variant="destructive">
+                <Alert variant="error">
                   <CircleXIcon aria-hidden="true" />
                   <AlertDescription>{error}</AlertDescription>
                 </Alert>
@@ -104,7 +127,7 @@ export function LoginPage() {
                   {"Checking your session…"}
                 </output>
               )}
-              <Field orientation="horizontal">
+              <Field className="flex-row items-center">
                 <Button
                   type="submit"
                   aria-busy={signingIn || undefined}
@@ -114,8 +137,8 @@ export function LoginPage() {
                   {signingIn ? "Signing in…" : "Sign in"}
                 </Button>
               </Field>
-            </FieldGroup>
-          </form>
+            </div>
+          </Form>
           {state.isSignUpOpen && (
             <p className="text-base leading-relaxed">
               Do you not have an account?{" "}
@@ -127,7 +150,7 @@ export function LoginPage() {
               </Link>
             </p>
           )}
-        </CardContent>
+        </CardPanel>
       </Card>
     </div>
   );

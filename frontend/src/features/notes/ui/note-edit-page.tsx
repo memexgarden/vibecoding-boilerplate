@@ -1,4 +1,4 @@
-import { Alert, AlertDescription } from "../../core/ui/shadcn/alert.js";
+import { Alert, AlertDescription } from "../../core/ui/coss/alert.js";
 import { CircleXIcon } from "lucide-react";
 import { useMemo } from "react";
 import { Navigate, useParams } from "react-router";
@@ -8,11 +8,11 @@ import {
   useSignedInUser,
 } from "../../core/ui/signed-in-user.js";
 import { useLogic } from "../../core/logic/use-logic.js";
-import { Card, CardContent } from "../../core/ui/shadcn/card.js";
+import { Card, CardPanel } from "../../core/ui/coss/card.js";
 import { Link } from "react-router";
-import { Button } from "../../core/ui/shadcn/button.js";
-import { Field, FieldGroup } from "../../core/ui/shadcn/field.js";
-import { Spinner } from "../../core/ui/shadcn/spinner.js";
+import { Button } from "../../core/ui/coss/button.js";
+import { Field } from "../../core/ui/coss/field.js";
+import { Spinner } from "../../core/ui/coss/spinner.js";
 import { Page } from "../../core/ui/core/page.js";
 import { PageHeader } from "../../core/ui/core/page-header.js";
 import { NoteEditLogic } from "./note-edit-logic.js";
@@ -52,14 +52,13 @@ export function NoteEditPage() {
     return (
       <Page>
         <PageHeader title="Unable to open the note" />
-        <Alert variant="destructive">
+        <Alert variant="error">
           <CircleXIcon aria-hidden="true" />
           <AlertDescription className="flex flex-col gap-2">
             {state.loadError}
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
-                nativeButton={false}
                 render={({ role: _role, ...props }) => (
                   <Link {...props} to="/notes" />
                 )}
@@ -77,7 +76,7 @@ export function NoteEditPage() {
     <Page>
       <PageHeader title="Edit note" />
       <Card>
-        <CardContent className="flex flex-col gap-3">
+        <CardPanel className="flex flex-col gap-3">
           <form
             aria-label="Edit note"
             onSubmit={(event) => {
@@ -85,19 +84,19 @@ export function NoteEditPage() {
               void logic.save();
             }}
           >
-            <FieldGroup>
+            <div className="flex flex-col gap-4">
               <NoteFormFields
                 draft={logic.plugins.draft}
                 fieldErrors={state.saveFieldErrors}
                 disabled={saving}
               />
               {state.saveError && !state.saveFieldErrors && (
-                <Alert variant="destructive">
+                <Alert variant="error">
                   <CircleXIcon aria-hidden="true" />
                   <AlertDescription>{state.saveError}</AlertDescription>
                 </Alert>
               )}
-              <Field orientation="horizontal">
+              <Field className="flex-row items-center">
                 <Button
                   type="submit"
                   aria-busy={saving || undefined}
@@ -115,9 +114,9 @@ export function NoteEditPage() {
                   Cancel
                 </Button>
               </Field>
-            </FieldGroup>
+            </div>
           </form>
-        </CardContent>
+        </CardPanel>
       </Card>
     </Page>
   );

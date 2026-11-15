@@ -1,11 +1,11 @@
-import { Alert, AlertDescription } from "../../core/ui/shadcn/alert.js";
+import { Alert, AlertDescription } from "../../core/ui/coss/alert.js";
 import { InfoIcon } from "lucide-react";
 import type { TaskFieldErrors } from "@app/common/features/core/logic/logic";
 import { useId } from "react";
 import { useLogicInstance } from "../../core/logic/use-logic.js";
-import { Field, FieldError, FieldLabel } from "../../core/ui/shadcn/field.js";
-import { Input } from "../../core/ui/shadcn/input.js";
-import { Textarea } from "../../core/ui/shadcn/textarea.js";
+import { Field, FieldError, FieldLabel } from "../../core/ui/coss/field.js";
+import { Input } from "../../core/ui/coss/input.js";
+import { Textarea } from "../../core/ui/coss/textarea.js";
 import type { NoteDraftPlugin } from "./note-draft-plugin.js";
 
 interface NoteFormFieldsProps {
@@ -33,7 +33,7 @@ export function NoteFormFields({
           </Alert>
         </output>
       )}
-      <Field data-invalid={Boolean(fieldErrors?.title)}>
+      <Field invalid={Boolean(fieldErrors?.title)}>
         <FieldLabel htmlFor={`${fieldId}-title`}>Title</FieldLabel>
         <Input
           id={`${fieldId}-title`}
@@ -46,11 +46,15 @@ export function NoteFormFields({
           }
           disabled={disabled}
         />
-        <FieldError id={`${fieldId}-title-error`}>
+        <FieldError
+          id={`${fieldId}-title-error`}
+          role="alert"
+          match={Boolean(fieldErrors?.title)}
+        >
           {fieldErrors?.title}
         </FieldError>
       </Field>
-      <Field data-invalid={Boolean(fieldErrors?.body)}>
+      <Field invalid={Boolean(fieldErrors?.body)}>
         <FieldLabel htmlFor={`${fieldId}-body`}>Note</FieldLabel>
         <Textarea
           id={`${fieldId}-body`}
@@ -63,7 +67,11 @@ export function NoteFormFields({
           }
           disabled={disabled}
         />
-        <FieldError id={`${fieldId}-body-error`}>
+        <FieldError
+          id={`${fieldId}-body-error`}
+          role="alert"
+          match={Boolean(fieldErrors?.body)}
+        >
           {fieldErrors?.body}
         </FieldError>
       </Field>

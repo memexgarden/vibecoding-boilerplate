@@ -1,8 +1,8 @@
-import { Alert, AlertDescription } from "../../core/ui/shadcn/alert.js";
+import { Alert, AlertDescription } from "../../core/ui/coss/alert.js";
 import { CircleXIcon } from "lucide-react";
-import { Spinner } from "../../core/ui/shadcn/spinner.js";
+import { Spinner } from "../../core/ui/coss/spinner.js";
 import { Navigate, Outlet, useLocation } from "react-router";
-import { Button } from "../../core/ui/shadcn/button.js";
+import { Button } from "../../core/ui/coss/button.js";
 import { Page } from "../../core/ui/core/page.js";
 import { PageHeader } from "../../core/ui/core/page-header.js";
 import { useAuth } from "./auth-context.js";
@@ -29,7 +29,7 @@ export function SessionGate() {
     return (
       <Page>
         <PageHeader title="Unable to check your session" />
-        <Alert variant="destructive">
+        <Alert variant="error">
           <CircleXIcon aria-hidden="true" />
           <AlertDescription className="flex flex-col gap-2">
             {state.loadSessionError}
