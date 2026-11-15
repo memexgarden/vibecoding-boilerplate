@@ -19,7 +19,7 @@ export function SessionGate() {
     state.loadSessionState === "running"
   ) {
     return (
-      <main className="mx-auto flex w-full max-w-(--width-page) flex-col gap-4 px-4 py-8">
+      <main className="ui-page-content">
         <output className="flex items-center gap-2 text-sm text-muted-foreground">
           <Spinner aria-hidden="true" />
           {"Checking your session…"}
@@ -29,7 +29,7 @@ export function SessionGate() {
   }
   if (state.loadSessionState === "error") {
     return (
-      <main className="mx-auto flex w-full max-w-(--width-page) flex-col gap-4 px-4 py-8">
+      <main className="ui-page-content">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <h1>Unable to check your session</h1>

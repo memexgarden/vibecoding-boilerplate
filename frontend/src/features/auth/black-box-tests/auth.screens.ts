@@ -9,6 +9,35 @@ test.describe("sign-in page", () => {
       { route: "/login", url: "/login", contentRoot: "#root" },
     ]);
   });
+
+  test("session check failure", async ({ page }) => {
+    await captureScreens(page, [
+      {
+        route: "/",
+        url: "/",
+        state: "session-error",
+        responses: [
+          {
+            url: "**/api/me",
+            status: 503,
+            json: {
+              error: {
+                code: "UNAVAILABLE",
+                message: "Cannot check your session. Try again.",
+              },
+            },
+          },
+        ],
+        steps: [
+          {
+            role: "heading",
+            name: "Unable to check your session",
+            action: "waitFor",
+          },
+        ],
+      },
+    ]);
+  });
 });
 
 test.describe("sign-up page", () => {

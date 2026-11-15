@@ -34,9 +34,7 @@ test.describe("component library", () => {
     await expect(gallery.notifications).toContainText("Email summary");
     await expect(gallery.notifications).toContainText("Text messages");
     await expect(gallery.emailSummarySwitch).toBeChecked();
-    await expect(gallery.emailSummarySwitch).toHaveAccessibleDescription(
-      "One email each week.",
-    );
+    await expect(gallery.notifications).toContainText("One email each week.");
     await expect(gallery.textMessagesSwitch).not.toBeChecked();
     await gallery.emailSummarySwitch.click();
     await expect(gallery.emailSummarySwitch).not.toBeChecked();
@@ -218,10 +216,7 @@ test.describe("component library", () => {
     await page.keyboard.press("ArrowDown");
     await expect(gallery.channelOption("Text message")).toBeChecked();
     await page.keyboard.press("ArrowDown");
-    await expect(gallery.channelOption("Push")).toBeChecked();
-    await expect(gallery.channelOption("Push")).toHaveAccessibleDescription(
-      "Needs the app.",
-    );
+    await expect(gallery.channelOption("Push (Needs the app.)")).toBeChecked();
   });
 
   test("should clear the example form on Cancel without changing other fields", async ({

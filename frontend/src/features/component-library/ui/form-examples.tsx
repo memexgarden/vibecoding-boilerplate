@@ -174,11 +174,7 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
                 >
                   {CHANNELS.map((channel) => (
                     <Label key={channel.value}>
-                      <RadioGroupItem
-                        value={channel.value}
-                        aria-label={channel.label}
-                        aria-description={channel.hint}
-                      />
+                      <RadioGroupItem value={channel.value} />
                       {channel.label}
                       {channel.hint ? ` (${channel.hint})` : ""}
                     </Label>

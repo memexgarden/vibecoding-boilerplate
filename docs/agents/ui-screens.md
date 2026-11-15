@@ -56,6 +56,9 @@ Use `offlineBeforeSteps` for connection failures. The capture loads the page
 online, disconnects before the steps, and reconnects after each picture.
 The shell captures a sign-out failure on the not-found route, which makes no
 page-data request that could produce a second error.
+Use responses for fake API failures or invalid data. Auth captures a session
+check failure, and the shell captures the app fallback with an invalid user name.
+On a phone, open the sidebar to render that name.
 
 Gallery captures include the open Actions menu, the open Discard changes
 dialog, the open History panel, the open Invoice details popover, and help

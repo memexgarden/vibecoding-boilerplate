@@ -28,11 +28,9 @@ export class SignInPageObject {
     return this.page.getByLabel("Password");
   }
 
-  /** The reason for a refused sign-in, at a field or below the form. */
+  /** The reason for a refused sign-in below the form. */
   get message(): Locator {
-    return this.page
-      .getByRole("alert")
-      .or(this.page.getByText("Enter a valid email address", { exact: true }));
+    return this.page.getByRole("alert");
   }
 
   /** The page shows this link only when a visitor can make an account. */

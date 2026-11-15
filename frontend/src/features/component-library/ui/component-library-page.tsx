@@ -1,4 +1,6 @@
 import { Switch } from "../../core/ui/coss/switch.js";
+import { useId } from "react";
+import { Label } from "../../core/ui/coss/label.js";
 import {
   Alert,
   AlertDescription,
@@ -18,12 +20,8 @@ import {
   CardPanel,
   CardHeader,
   CardTitle,
+  CardDescription,
 } from "../../core/ui/coss/card.js";
-import {
-  Field,
-  FieldDescription,
-  FieldLabel,
-} from "../../core/ui/coss/field.js";
 import { toastManager } from "../../core/ui/coss/toast.js";
 import {
   Empty,
@@ -48,6 +46,8 @@ import { IconExamples } from "./icon-examples.js";
 const DEPS = { storage: {}, services: {}, api: {} };
 
 export function ComponentLibraryPage() {
+  const emailSummaryId = useId();
+  const textMessagesId = useId();
   const { logic, state } = useLogic({
     LogicClass: ComponentLibraryLogic,
     deps: DEPS,
@@ -195,26 +195,27 @@ export function ComponentLibraryPage() {
             <CardTitle>
               <h2>Notifications</h2>
             </CardTitle>
+            <CardDescription>How the app reaches you.</CardDescription>
           </CardHeader>
           <CardPanel className="flex flex-col gap-3">
-            <p className="text-sm text-muted-foreground">
-              How the app reaches you.
-            </p>
-            <Field name="emailSummary">
-              <div className="flex w-full items-center justify-between gap-4">
-                <div className="flex flex-col gap-2">
-                  <FieldLabel>Email summary</FieldLabel>
-                  <FieldDescription>One email each week.</FieldDescription>
-                </div>
-                <Switch defaultChecked />
+            <div className="flex items-start gap-2">
+              <Switch defaultChecked id={emailSummaryId} />
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={emailSummaryId}>Email summary</Label>
+                <p className="text-muted-foreground text-xs">
+                  One email each week.
+                </p>
               </div>
-            </Field>
-            <Field name="textMessages">
-              <div className="flex w-full items-center justify-between gap-4">
-                <FieldLabel>Text messages</FieldLabel>
-                <Switch />
+            </div>
+            <div className="flex items-start gap-2">
+              <Switch id={textMessagesId} />
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={textMessagesId}>Text messages</Label>
+                <p className="text-muted-foreground text-xs">
+                  Updates sent to your phone.
+                </p>
               </div>
-            </Field>
+            </div>
           </CardPanel>
         </Card>
       </section>

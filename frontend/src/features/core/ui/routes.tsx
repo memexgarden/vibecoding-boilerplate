@@ -78,7 +78,13 @@ function ProtectedLayout() {
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  render={<Button variant="ghost" loading={signingOut} />}
+                  render={
+                    <Button
+                      variant="ghost"
+                      loading={signingOut}
+                      className="justify-start"
+                    />
+                  }
                   aria-label="Sign out"
                   onClick={() => {
                     setOpenMobile(false);
@@ -151,7 +157,7 @@ export function AppRoutes() {
         </Route>
         <Route
           element={
-            <main className="ui-page-content mx-auto flex w-full min-w-0 max-w-(--width-page) flex-col gap-4 px-4 pt-6 pb-8">
+            <main className="ui-page-content">
               <Outlet />
             </main>
           }
@@ -173,18 +179,16 @@ export function AppRoutes() {
             <Route
               path="*"
               element={
-                <>
-                  <header className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <h1>Page not found</h1>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button variant="outline" render={<Link to="/notes" />}>
-                        Go to your notes
-                      </Button>
-                    </div>
-                  </header>
-                </>
+                <header className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <h1>Page not found</h1>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button variant="outline" render={<Link to="/notes" />}>
+                      Go to your notes
+                    </Button>
+                  </div>
+                </header>
               }
             />
           </Route>

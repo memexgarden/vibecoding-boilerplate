@@ -35,15 +35,9 @@ export class SignUpPageObject {
     return this.page.getByLabel("Password");
   }
 
-  /** The messages about the last attempt, in the order of the page. */
+  /** The messages about the last attempt below the form. */
   get messages(): Locator {
-    return this.page
-      .getByRole("alert")
-      .or(
-        this.page.getByText(
-          /^(Enter your name|Use 200 characters or fewer|Enter a valid email address|Use at least 8 characters|Use 128 characters or fewer|An account with this email address exists already)$/,
-        ),
-      );
+    return this.page.getByRole("alert");
   }
 
   async signUp(fields: SignUpFields): Promise<void> {

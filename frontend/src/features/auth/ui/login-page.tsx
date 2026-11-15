@@ -37,82 +37,80 @@ export function LoginPage() {
   const signingIn = state.signInState === "running";
   const error = state.signInError ?? state.loadSessionError;
   return (
-    <>
-      <Card className="w-full max-w-xs">
-        <CardHeader>
-          <CardTitle>
-            <h1>{`Sign in to ${APP_NAME}`}</h1>
-          </CardTitle>
-          {state.isSignUpOpen && (
-            <CardAction>
-              <Link
-                className="text-muted-foreground text-sm leading-4.5 hover:underline"
-                to="/sign-up"
-              >
-                Sign up
-              </Link>
-            </CardAction>
-          )}
-        </CardHeader>
-        <CardPanel>
-          <Form
-            errors={state.signInFieldErrors ?? {}}
-            className="flex w-full flex-col gap-4"
-            aria-label="Sign in"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void logic.signIn();
-            }}
-          >
-            <Field name="email">
-              <FieldLabel>Email</FieldLabel>
-              <Input
-                name="email"
-                type="email"
-                autoComplete="username"
-                required
-                value={state.email}
-                onChange={(event) => logic.setEmail(event.target.value)}
-                disabled={signingIn || checkingSession}
-              />
-              <FieldError />
-            </Field>
-            <Field name="password">
-              <FieldLabel>Password</FieldLabel>
-              <Input
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={state.password}
-                onChange={(event) => logic.setPassword(event.target.value)}
-                disabled={signingIn || checkingSession}
-              />
-              <FieldError />
-            </Field>
-            {error && !state.signInFieldErrors && (
-              <Alert variant="error">
-                <CircleXIcon aria-hidden="true" />
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-            {checkingSession && (
-              <output className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Spinner aria-hidden="true" />
-                {"Checking your session…"}
-              </output>
-            )}
-            <Button
-              type="submit"
-              aria-label="Sign in"
-              loading={signingIn}
-              disabled={signingIn || checkingSession}
+    <Card className="w-full max-w-xs">
+      <CardHeader>
+        <CardTitle>
+          <h1>{`Sign in to ${APP_NAME}`}</h1>
+        </CardTitle>
+        {state.isSignUpOpen && (
+          <CardAction>
+            <Link
+              className="text-muted-foreground text-sm leading-4.5 hover:underline"
+              to="/sign-up"
             >
-              Sign in
-            </Button>
-          </Form>
-        </CardPanel>
-      </Card>
-    </>
+              Sign up
+            </Link>
+          </CardAction>
+        )}
+      </CardHeader>
+      <CardPanel>
+        <Form
+          errors={state.signInFieldErrors ?? {}}
+          className="flex w-full flex-col gap-4"
+          aria-label="Sign in"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void logic.signIn();
+          }}
+        >
+          <Field name="email">
+            <FieldLabel>Email</FieldLabel>
+            <Input
+              name="email"
+              type="email"
+              autoComplete="username"
+              required
+              value={state.email}
+              onChange={(event) => logic.setEmail(event.target.value)}
+              disabled={signingIn || checkingSession}
+            />
+            <FieldError />
+          </Field>
+          <Field name="password">
+            <FieldLabel>Password</FieldLabel>
+            <Input
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={state.password}
+              onChange={(event) => logic.setPassword(event.target.value)}
+              disabled={signingIn || checkingSession}
+            />
+            <FieldError />
+          </Field>
+          {error && !state.signInFieldErrors && (
+            <Alert variant="error">
+              <CircleXIcon aria-hidden="true" />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          {checkingSession && (
+            <output className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Spinner aria-hidden="true" />
+              {"Checking your session…"}
+            </output>
+          )}
+          <Button
+            type="submit"
+            aria-label="Sign in"
+            loading={signingIn}
+            disabled={signingIn || checkingSession}
+          >
+            Sign in
+          </Button>
+        </Form>
+      </CardPanel>
+    </Card>
   );
 }
