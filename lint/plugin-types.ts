@@ -31,6 +31,13 @@ export interface AstNode extends Node {
   literal?: AstNode;
   types?: AstNode[];
   superClass?: AstNode | null;
+  properties?: ObjectMember[];
+}
+
+/** A property or a spread element of an object expression. */
+interface ObjectMember extends Node {
+  key?: Name;
+  value?: AstNode;
 }
 
 export interface Template extends Node {
@@ -116,10 +123,16 @@ export interface MemberExpression extends AstNode {
 export interface Property extends Node {
   computed: boolean;
   key: Name;
+  value?: AstNode;
 }
 
 export interface Literal extends Node {
   value: unknown;
+}
+
+export interface VariableDeclarator extends Node {
+  id: AstNode;
+  init?: AstNode | null;
 }
 
 interface JsxAttribute extends Node {
@@ -142,6 +155,7 @@ export interface Visitors {
   NewExpression?(node: NewExpression): void;
   MemberExpression?(node: MemberExpression): void;
   Property?(node: Property): void;
+  VariableDeclarator?(node: VariableDeclarator): void;
   TSTypeReference?(node: TypeReference): void;
   Literal?(node: Literal): void;
   TemplateElement?(node: Template): void;
