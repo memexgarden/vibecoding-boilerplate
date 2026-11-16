@@ -91,7 +91,6 @@ export function ComponentLibraryPage({
       </section>
 
       <ButtonExamples />
-      <ErrorHistoryExamples />
 
       <section aria-label="Badge, Alert, Empty, Spinner, Skeleton, Typography">
         <Card>
@@ -232,6 +231,7 @@ export function ComponentLibraryPage({
       <IconExamples />
       <StandardPartExamples logic={logic} />
       <AudioExamples logic={logic} />
+      <ErrorHistoryExamples />
       {sections}
     </>
   );
