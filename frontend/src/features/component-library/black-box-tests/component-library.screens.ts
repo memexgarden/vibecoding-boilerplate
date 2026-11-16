@@ -12,6 +12,11 @@ test("component gallery", async ({ page }) => {
     GALLERY,
     {
       ...GALLERY,
+      state: "audio-unavailable",
+      steps: [{ name: "Audio unavailable", action: "waitFor" }],
+    },
+    {
+      ...GALLERY,
       state: "audio-running",
       steps: [
         { role: "img", name: "Running live waveform", action: "waitFor" },
@@ -35,7 +40,10 @@ test("component gallery", async ({ page }) => {
     {
       ...GALLERY,
       state: "audio-focused-play",
-      steps: [{ role: "button", name: "Play the audio", action: "focus" }],
+      steps: [
+        { role: "button", name: "Play the audio", action: "focus" },
+        { role: "tooltip", name: "Play the audio", action: "waitFor" },
+      ],
     },
     {
       ...GALLERY,
