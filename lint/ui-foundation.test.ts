@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import test from "node:test";
-import { lint } from "./lint-fixture.ts";
+import { lint, repoRoot } from "./lint-fixture.ts";
 
 const page = "frontend/src/features/notes/ui/page.tsx";
 const part = (name: string) =>
@@ -8,7 +10,7 @@ const part = (name: string) =>
 const onlyUi = (problems: string[]) =>
   problems.filter((problem) => /stack\(page-/.test(problem));
 
-test("preset typography reaches composed shadcn parts and aliased imports", async (context) => {
+test("preset typography reaches composed coss parts and aliased imports", async (context) => {
   for (const location of [page, part("core"), part("components")]) {
     for (const classes of [
       '"mt-1 text-sm leading-normal"',
@@ -16,12 +18,10 @@ test("preset typography reaches composed shadcn parts and aliased imports", asyn
       '`mt-1 ${compact ? "leading-tight" : "text-lg"}`',
     ]) {
       const problems = await lint(context, {
-        [location]: `import { CardDescription as Description } from "@/features/core/ui/shadcn/card"; export const View = () => <Description className={${classes}}>Details</Description>;`,
+        [location]: `import { CardDescription as Description } from "@/features/core/ui/coss/card"; export const View = () => <Description className={${classes}}>Details</Description>;`,
       });
       assert.ok(
-        problems.some((problem) =>
-          problem.endsWith("stack(shadcn-typography)"),
-        ),
+        problems.some((problem) => problem.endsWith("stack(coss-typography)")),
         `${location}: ${classes}`,
       );
     }
@@ -30,14 +30,14 @@ test("preset typography reaches composed shadcn parts and aliased imports", asyn
 
 test("preset typography permits native text, layout, colors, alignment and forks", async (context) => {
   const source =
-    'import { CardDescription } from "../shadcn/card"; export const View = () => <><CardDescription className="mt-1 text-muted-foreground text-right" /><h1 className="text-2xl leading-tight" /></>;';
+    'import { CardDescription } from "../coss/card"; export const View = () => <><CardDescription className="mt-1 text-muted-foreground text-right" /><h1 className="text-2xl leading-tight" /></>;';
   const problems = await lint(context, {
     [page]: source,
     [part("core")]: source,
     [part("registry")]:
-      'import { CardDescription } from "../shadcn/card"; export const View = () => <CardDescription className="text-lg leading-tight" />;',
+      'import { CardDescription } from "../coss/card"; export const View = () => <CardDescription className="text-lg leading-tight" />;',
   });
-  assert.ok(!problems.some((problem) => problem.includes("shadcn-typography")));
+  assert.ok(!problems.some((problem) => problem.includes("coss-typography")));
 });
 
 test("pages cannot import or re-export Base UI through any import syntax", async (context) => {
@@ -59,7 +59,7 @@ test("only the three shared UI layers can import Base UI and use arbitrary class
   const source =
     'import { Button } from "@base-ui/react/button"; export const Example = () => <div className="gap-[13px] p-18 w-[200px]" />;';
   const files = Object.fromEntries(
-    ["shadcn", "core", "registry", "components"].map((name) => [
+    ["coss", "core", "registry", "components"].map((name) => [
       part(name),
       source,
     ]),
@@ -96,6 +96,9 @@ test("bracket values fail in JSX, class functions, variants, and templates", asy
     'export const classes = cva("p-2", { variants: { tone: { wide: "gap-[7px]" } } });',
     "export const classes = `p-2 ${variant} [padding:3px]`;",
     'export const classes = "[&:hover]:bg-[#fff]";',
+    'export const classes = "in-data-[slot=sidebar-inset]:px-3";',
+    'export const classes = "md:in-data-[slot=sidebar-inset]:px-8";',
+    'export const classes = "[&:hover]:p-2";',
   ]) {
     assert.ok(
       onlyUi(await lint(context, { [page]: source })).length > 0,
@@ -109,7 +112,7 @@ test("padding and spacing use the small scale, including variants and logical di
     onlyUi(
       await lint(context, {
         [page]:
-          'export const classes = "gap-0 gap-x-1.5 space-y-3 space-x-reverse p-2.5 ps-3.5 md:px-4 hover:gap-6 data-[open]:pe-8! [&:hover]:py-0.5";',
+          'export const classes = "gap-0 gap-x-1.5 space-y-3 space-x-reverse p-2.5 ps-3.5 md:px-4 hover:gap-6 data-open:pe-8! hover:py-0.5";',
       }),
     ),
     [],
@@ -167,7 +170,7 @@ test("the frontend alias keeps feature and layer boundaries", async (context) =>
     [page]:
       'import { privateThing } from "@/features/other/ui/private"; export { privateThing };',
     "frontend/src/features/notes/ui/core.tsx":
-      'import { Button } from "@/features/core/ui/shadcn/button"; export { Button };',
+      'import { Button } from "@/features/core/ui/coss/button"; export { Button };',
     "frontend/src/features/notes/services/wrong-service.ts":
       'import { Storage } from "@/features/notes/storage/note-storage"; export class WrongService { constructor(storage: Storage) {} }',
   });
@@ -180,18 +183,19 @@ test("the frontend alias keeps feature and layer boundaries", async (context) =>
   assert.ok(!problems.some((problem) => problem.includes("ui/core.tsx")));
 });
 
-test("only generated files can use React namespace imports and local state", async (context) => {
+test("lint skips generated coss files and keeps local state out of other UI", async (context) => {
+  const config = JSON.parse(
+    await readFile(path.join(repoRoot, ".oxlintrc.json"), "utf8"),
+  ) as { ignorePatterns: string[] };
+  assert.ok(
+    config.ignorePatterns.includes("frontend/src/features/core/ui/coss/**"),
+  );
   const source =
     'import * as React from "react"; export function View() { const [open] = React.useState(false); return <div>{open}</div>; }';
   const problems = await lint(context, {
-    [part("shadcn")]: source,
     [part("core")]: source,
     [page]: source,
   });
-  assert.ok(
-    !problems.some((problem) => problem.startsWith(part("shadcn"))),
-    JSON.stringify(problems),
-  );
   assert.ok(problems.includes(`${part("core")}: stack(no-component-state)`));
   assert.ok(problems.includes(`${page}: stack(no-component-state)`));
 });

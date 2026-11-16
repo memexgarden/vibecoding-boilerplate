@@ -1,176 +1,152 @@
 # UI components
 
-Use shadcn on Base UI, with `base-mira` as shadcn ships it. Do not change
-its sizes. Do not use Radix or another registry as a component library.
-The exact CLI version is in the root `package.json`. Configuration is in
-`frontend/components.json`. The public `/components` page shows the installed
-parts and product compositions.
+Use stock coss UI on Base UI. Pages import its defining files directly, with
+stock props, variants, and sizes. Do not add a wrapper layer or edit generated
+files. Use plain Tailwind markup for page layout. /components shows the parts.
 
-## Layers and component choice
+## Foundation
 
-These paths start at `frontend/src/features/core/ui/`:
+- Each UI component uses only Base UI as its foundation. A part from any
+  registry, and each package it needs, must build on Base UI. Do not add a
+  part that brings another primitive library.
+- Style parts and pages only with Tailwind utility classes. Do not add a CSS
+  file, a CSS module, or CSS-in-JS. A computed value can go in the style
+  attribute as a CSS variable that a Tailwind class reads. The theme files in
+  [Theme](#theme) are the only CSS: they hold tokens, base rules, and the
+  shared page classes that they define, such as .ui-page-content. Do not add
+  a rule there that styles one part.
+- An own part looks like coss. Use the token and the class that coss uses for
+  the same role: surfaces, borders, radius, text, control sizes, spacing,
+  focus ring, hover, disabled, and icon sizes. Invent no color, size, radius,
+  shadow, or spacing. [The UI style guide](ui-style-guide.md) lists them.
+- When an outside library's look does not fit, install only its logic, such
+  as hooks, untouched. Build its visual part as an own part with coss parts
+  and coss tokens, and keep its license.
 
-- `shadcn/` contains CLI output. Never edit it by hand. `check:shadcn`
-  generates each installed part again and compares its bytes. It ignores a
-  leading `"use client"` line: with `rsc: false` the line has no effect, and
-  the CLI writes it on different files for different sets of parts.
-- `core/` contains the WorldBrain parts that each project gets.
-- `components/` contains project parts. The template keeps only its README.
-- `registry/` contains forks and new Base UI controls. It is empty today.
+## Lookup order
 
-Find a part in this order: a shadcn component, a shadcn block, a WorldBrain
-core part, a project part, then a feature-local part. Read the
-[base-mira registry](https://ui.shadcn.com/r/styles/base-mira/registry.json)
-and `https://ui.shadcn.com/r/styles/base-mira/<name>.json`. Check the package
-requirements before installation. New packages need the person's approval.
+1. A coss part at https://coss.com/ui.
+2. A coss particle at https://coss.com/ui/particles, named @coss/p-<part>-<n>.
+3. A shadcn component, block, or chart at https://ui.shadcn.com/docs/components,
+   https://ui.shadcn.com/blocks, or https://ui.shadcn.com/charts, in its Base UI
+   version. Use one only when coss has no part or particle for the need.
+4. A WorldBrain core part.
+5. A project part.
+6. A local part.
 
-To add a component in a project, run
-`pnpm --filter frontend exec shadcn add <name>`. Add its registry name to
-`scripts/shadcn-components.project.json`. A template sync keeps this list.
-`check:shadcn` generates the union of this list and
-`scripts/shadcn-components.json`, then checks the whole `shadcn/` directory.
-Only the template's files in that directory are template-owned. When the
-template adds a generated file, list its path in `templateOwned` in
-`scripts/template-paths.json`.
+Read registry JSON and package requirements before installation. A new
+package needs approval.
+Use a stock prop or variant before writing a part. Do not rename coss props.
+Product behavior belongs in UI Logic, not a control wrapper or React state.
 
-For product behavior, compose shadcn parts in `core/` or `components/`.
-Fork a different look into `registry/`. Before writing a control that shadcn
-lacks, find its Base UI behavior. A segmented control uses ToggleGroup.
-Use `cva`, `data-slot`, theme variables, and shadcn parts for that control.
-Do not copy size classes from generated parts. Product components also use
-shadcn parts and theme variables. Import each part from its defining file.
+Read https://coss.com/ui/r/p-<name>.json and copy the particle markup into the
+page. Keep its classes and structure. Change only text, data, and handlers.
+Do not install particles into coss/. Copy a shadcn block or chart the same
+way: keep its composition, and use coss parts and coss tokens for its parts.
+Copy a shadcn component that pages share into registry/, keep its license,
+and list it in registry.json. Do not run shadcn add.
 
-## WorldBrain core parts
+## Generated source
 
-- `Page`, in `core/page.tsx`, owns the page width, padding, and block gap. It uses the sidebar inset width when signed in; `variant="notice"` omits bottom padding.
-- `PageHeader`, in `core/page-header.tsx`, supplies the one `h1`, an optional `subtitle`, and optional `actions` through card header parts.
-- `AppLayout`, in `core/app-layout.tsx`, composes the `sidebar-07` frame, account actions, shell notice, and phone navigation sheet.
+Paths below start at frontend/src/features/core/ui/.
 
-`Markdown` is not installed. It needs approval for `react-markdown` and
-`remark-gfm`. Do not add a substitute parser.
+- coss/ contains CLI output and the upstream MIT LICENSE.
+- components/ contains project parts. A template sync keeps them.
+- core/ is empty by design. There are no WorldBrain wrapper parts.
+- registry/ holds shared parts that coss does not supply: a copied shadcn
+  component, or a fork or new control that the person approved.
 
-## Theme files
+Run pnpm exec node scripts/install-coss.ts <name> to install or refresh.
+Template names go in scripts/coss-components.json. Project additions go in
+scripts/coss-components.project.json. Add each template-generated file by exact
+path to templateOwned in scripts/template-paths.json. The project list is
+projectOwned. Do not take coss base files over with ownPaths.
 
-- `shadcn.css` contains the shadcn variables, imports, and dark variant.
-  `shadcn apply` may rewrite it. Use the CLI for preset changes.
-- `worldbrain.css` contains the system font, heading line heights, content
-  widths, contrast inputs, and base rules that the generated theme needs.
-  Change it for a template-wide role that shadcn does not supply.
-- `project.css` contains project tokens and rules. A template sync leaves
-  it unchanged. Use it for project-only additions.
-- `theme.css` imports these files in that order and sets the layers to
-  `theme, base, components, utilities`. Keep this order. Preflight is on.
-- `app.css` imports `theme.css` and positions the auth panel. `main.tsx`
-  imports it before feature styles.
+Install only through install-coss.ts. Never run shadcn add directly.
+The CLI has no coss style preset. components.json keeps base-mira for schema
+compatibility, not permission to install its parts. The installer selects
+the explicit @coss registry. Generation isolates every alias in a temporary
+workspace, checks npm requirements first, then reads dry-run source and CSS.
+It never installs packages. Do not format generated files. Lint skips the
+generated `coss/` folder, because `check:coss` keeps it equal to the registry
+and a lint finding there cannot be fixed. Typecheck still covers it. Only
+generated files have lint and size exceptions. Keep the LICENSE, checked with
+SHA-256.
 
-Use shadcn role variables, such as `background`, `foreground`, `card`,
-`muted-foreground`, `border`, and `ring`, not fixed colors. Use `cn` from
-the `cn` package to merge classes. Do not add a second name for an existing
-shadcn variable. Add a new color in both themes only when no role fits.
-The theme follows the device scheme; `data-theme="light"` or `"dark"` on
-`html` overrides it. Keep both paths working.
+The frontend sets exactOptionalPropertyTypes to false for unmodified stock
+coss props. Backend and common keep it on. Adapt particles with router links
+and existing UI Logic outside coss/. Do not add Next.js or copy demo state.
 
-The live composition starts `BrowserColorSchemeService` before React renders.
-It keeps the `dark` class on `html` in step with the device preference and the
-`data-theme` override. A preset writes its dark variables under `.dark`.
-The Tailwind dark variant alone does not select those variables. Do not copy
-the preset palette into `worldbrain.css` to compensate for a missing class.
+## Theme
 
-## Page rules
+- coss.css contains generated light and dark colors, base rules, and component
+  CSS. The Vite seed imports Tailwind with Preflight and tw-animate-css.
+- The installer moves coss animation and font variables from .theme into
+  @theme. It keeps their values and keyframes. The byte check uses this same
+  transform. WorldBrain font mappings select the local Fontsource fonts.
+- worldbrain.css loads Inter Variable and Geist Mono Variable from Fontsource.
+  They replace the three coss Next font registry items in Vite.
+- worldbrain.css sets Tailwind breakpoints to the stock coss hook values,
+  including md at 800px. check:coss-css checks all seven values in built CSS.
+- project.css holds project additions. A template sync keeps it.
+- theme.css imports coss, WorldBrain, then project CSS. app.css loads the theme.
 
-- Use shadcn props directly. Pages do not import `@base-ui/react` or its
-  subpaths. Do not add wrappers that only rename props.
-- Use `Page` once around a page. Auth routes already supply it. Use flex or
-  grid utilities for inner layout. Do not use fixed values in brackets.
-  For gap, space, and padding, use only `0`, `0.5`, `1`, `1.5`, `2`, `2.5`,
-  `3`, `3.5`, `4`, `6`, or `8`.
-- Keep one `h1`. Use `h2` below it, then `h3` only below `h2`. Sibling pages
-  use the same title size, weight, content edge, and equivalent gaps.
-  Use theme utilities on native text, not to restyle generated controls.
-- Do not set font size or line height on an imported shadcn part. This also
-  applies in core compositions. `PageHeader` uses native page text for its
-  subtitle, which inherits the document font size and line height. It does
-  not restyle a card description. The `stack/shadcn-typography` lint rule checks static
-  JSX classes, including conditional classes and templates. The native page
-  heading and page layout keep the WorldBrain page pattern.
-- When a task requires an unchanged base style, preserve its existing
-  typography and layout. If generated component defaults differ, obtain
-  approval before changing the appearance.
-- Do not put a card in a card. Use item parts, headings, space, or a line
-  inside it. Wrap a named card in `section aria-label="…"` for a region.
-  Use a semantic heading inside `CardTitle`.
-- Keep product state in UI Logic. Shared generated controls own only their
-  internal behavior. Read [code architecture](code-architecture.md) for state
-  and `useLogic` dependencies.
-- Use a native form with `FieldGroup`. Prevent default submission before
-  calling Logic. Connect control IDs, labels, descriptions, and field errors.
-  Mark an invalid field and its control. Disable fields, Submit, and Cancel
-  while busy; Cancel has `type="button"`. Keep the general error only when
-  no field error exists. A busy button uses `disabled`, `aria-busy`, and a
-  `Spinner` child.
-- Errors use `Alert variant="destructive"`. A polite message uses native
-  `output` around `Alert role="presentation"`, without a second live region.
-  Give loading feedback a named status output and each empty list an empty
-  state. Settings use field parts; read-only values use `FieldTitle` rather
-  than a label with no control.
-- Preserve link semantics with shadcn render callbacks. A router-link button
-  sets `nativeButton={false}` and drops the supplied button role. Navigation
-  tabs also drop the tab role and `aria-selected`; their list uses
-  `role="presentation"` inside a named `nav`. The router sets `aria-current`
-  and matching. Preserve destinations, targets, download behavior, and icons.
-- Import Lucide icons directly, as `iconLibrary` in `components.json` sets.
-  Pass icons as children. Icon-only controls need an accessible name.
-  `simple-icons` is for brand logos only. Each interactive part must work
-  with the keyboard and show focus. Phone navigation closes after a link or
-  sign-out; Escape returns focus to its trigger.
+Keep the layer order and Preflight. Use coss color roles, not a second palette.
+Layout tokens supply page widths and heading line heights, not control sizes.
+BrowserColorSchemeService sets .dark before React starts and respects the
+light or dark data-theme override. WorldBrain sets native color-scheme.
+Use cn from coss/lib/utils.ts. The stock mono font uses
+@fontsource-variable/geist-mono, not geist or next/font.
 
-## shadcn references
+## Pages and checks
 
-Use these docs for component props, variants, and behavior:
+Compose the coss sidebar directly in routes.tsx. ProtectedLayout owns signed-in
+width and padding once, inside SidebarInset. Pages render only their content.
+The auth route layout centres the p-card-2 card once. Public routes, session
+states, and the app fallback use .ui-page-content for their frame and h1 style.
+Do not invent data-slot names. Use one native h1, then h2. Match sibling edges.
+Do not add headings during a control conversion. Do not import
+Base UI in product pages. Use Lucide icons. Keep link destinations, new-tab
+indicators, keyboard use, accessible names, and focus rings.
 
-- [Button](https://ui.shadcn.com/docs/components/base/button), [ButtonGroup](https://ui.shadcn.com/docs/components/base/button-group), [Badge](https://ui.shadcn.com/docs/components/base/badge), [DropdownMenu](https://ui.shadcn.com/docs/components/base/dropdown-menu), [Tabs](https://ui.shadcn.com/docs/components/base/tabs), [Toast](https://ui.shadcn.com/docs/components/base/toast).
-- [Input](https://ui.shadcn.com/docs/components/base/input), [Textarea](https://ui.shadcn.com/docs/components/base/textarea), [InputGroup](https://ui.shadcn.com/docs/components/base/input-group), [Select](https://ui.shadcn.com/docs/components/base/select), [Checkbox](https://ui.shadcn.com/docs/components/base/checkbox), [Switch](https://ui.shadcn.com/docs/components/base/switch), [RadioGroup](https://ui.shadcn.com/docs/components/base/radio-group), [Combobox](https://ui.shadcn.com/docs/components/base/combobox), [Field](https://ui.shadcn.com/docs/components/base/field), [Label](https://ui.shadcn.com/docs/components/base/label).
-- [Card](https://ui.shadcn.com/docs/components/base/card), [Item](https://ui.shadcn.com/docs/components/base/item), [Table](https://ui.shadcn.com/docs/components/base/table), [Separator](https://ui.shadcn.com/docs/components/base/separator), [Sidebar](https://ui.shadcn.com/docs/components/base/sidebar).
-- [Dialog](https://ui.shadcn.com/docs/components/base/dialog), [Popover](https://ui.shadcn.com/docs/components/base/popover), [Collapsible](https://ui.shadcn.com/docs/components/base/collapsible), [Sheet](https://ui.shadcn.com/docs/components/base/sheet), [Tooltip](https://ui.shadcn.com/docs/components/base/tooltip).
-- [Alert](https://ui.shadcn.com/docs/components/base/alert), [Empty](https://ui.shadcn.com/docs/components/base/empty), [Spinner](https://ui.shadcn.com/docs/components/base/spinner), [Skeleton](https://ui.shadcn.com/docs/components/base/skeleton).
+Own markup has no bracket values, including variants. Gap, space, and padding use only 0, 0.5, 1,
+1.5, 2, 2.5, 3, 3.5, 4, 6, or 8. Do not override stock control typography or
+sizes. Use flex or grid for layout, not cards inside cards for spacing.
 
-## CLI and template registry
+Use Form errors, Field name, and FieldError, as p-form-1 does. Base UI connects
+labels, controls, and errors. Do not wire their IDs, invalid state, descriptions,
+or error matching by hand. UI Logic maps server errors to field names.
+Put layout classes on Form, not a CardPanel that holds only that form.
+One submit button goes directly in Form. Two or more actions share one
+flex gap-2 row. Keep Field vertical. Copy p-checkbox-3 and p-radio-group-2
+for choice rows. Copy p-switch-3 for settings rows with a description.
+Use CardTitle for sibling section titles. Auth result states
+use CardHeader and CardTitle, as p-card-2 does. Do not restyle stock parts.
 
-Run these commands from the repository root:
+Put alert buttons in AlertAction after AlertDescription, as p-alert-3 does.
+Mount one ToastProvider and one TooltipProvider around AppRoutes in main.tsx.
+Do not add gallery providers or disable the stock toast timeout.
 
-```sh
-pnpm exec shadcn add --cwd frontend <component>
-pnpm exec shadcn apply --cwd frontend --preset <code>
-pnpm exec shadcn migrate icons "frontend/src/**" --cwd frontend --from lucide --to <library>
-pnpm run check:shadcn
-pnpm run check:registry
-```
+Use Button loading for busy actions, also through a render prop. Sidebar Buttons
+use variant="ghost" and justify-start to match the other rows. Keep the
+button text and set aria-label to its action name. Coss hides the text by
+color. Its spinner adds "Loading" to a name without aria-label. Do not add
+a spinner or aria-busy. Set dialog initialFocus to a ref on an owned action,
+not a selector of generated markup.
 
-After adding a shadcn part, add its name to the list: in the template,
-`scripts/shadcn-components.json`; in a project,
-`scripts/shadcn-components.project.json`.
-The check uses the live registry and the pinned CLI. Do not install the
-named `mira` preset's font or Hugeicons packages without approval. Read the
-[CLI](https://ui.shadcn.com/docs/cli) and
-[configuration](https://ui.shadcn.com/docs/components-json) docs for options.
+pnpm run check:coss compares the combined template and project list with the
+complete generated folder and CSS. It rejects missing, changed, or extra files
+and checks the LICENSE hash. Only a leading use client directive is ignored.
+The check needs the live registry. It does not check adapted particles, project
+CSS, font assets, behavior, or appearance. Run app tests, browser tests, and
+ui:screens. Inspect both widths and themes.
 
-The named `vega` preset also requests `@fontsource-variable/inter`. For a
-proof without new packages, use a registry preset with `font-inter` removed
-from `registryDependencies`, and keep the installed CLI version in its
-dependencies. Keep that experiment off the fixes branch. Icon migration has
-no dry-run option in CLI 4.23.0. A Tabler migration needs approval to install
-`@tabler/icons-react` first. Do not run it while that package is absent.
+pnpm run ui:style-guide writes ui-style-guide.md from coss.css and the
+generated parts. install-coss.ts runs it after each install. pnpm run
+check:style-guide fails when the guide does not match the parts.
 
-The root `registry.json` lists each `core/` and `registry/` part in the
-[shadcn registry format](https://ui.shadcn.com/docs/registry). Add each new
-part there. Its targets use the template's `components.json` aliases and
-require the WorldBrain theme. AppLayout includes Page so it needs no hosted
-WorldBrain dependency. `check:registry` runs the pinned `shadcn build` and
-writes `.cache/registry/`. Git ignores this output because it only validates
-the local registry; the template does not publish it. Both `check` and
-`ci:checks` run it. The script test also checks source coverage and built bytes.
+pnpm run check:coss-css builds the frontend and checks that its CSS defines
+each animate-* and font-* utility used by generated coss parts. pnpm run check
+runs it too.
 
-After a UI or preset change, use the
-[UI design skill](../../.agents/skills/ui-design/SKILL.md). It includes the
-checks and a fresh [UI review](../../.agents/skills/ui-review/SKILL.md) with
-[fixture screenshots](ui-screens.md), never real user data.
+Markdown is not installed. react-markdown and remark-gfm need approval.

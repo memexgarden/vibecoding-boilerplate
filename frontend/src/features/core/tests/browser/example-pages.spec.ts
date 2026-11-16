@@ -32,7 +32,9 @@ test("should keep a new note across a reload", async () => {
 
   const note = page.getByRole("listitem").filter({ hasText: NOTE.title });
   await expect(page).toHaveURL(/\/notes$/);
-  await expect(page.getByRole("heading", { name: "Notes" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Notes", exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("You have no notes yet.")).toBeVisible();
 
   await page.getByLabel("Title").fill(NOTE.title);
@@ -83,7 +85,9 @@ test("should show a fallback in place of a page that fails to render", async () 
   await page.unroute("**/api/notes");
   await page.getByRole("button", { name: "Try again" }).click();
 
-  await expect(page.getByRole("heading", { name: "Notes" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Notes", exact: true }),
+  ).toBeVisible();
   await expect(
     page
       .getByRole("list", { name: "Your notes", exact: true })

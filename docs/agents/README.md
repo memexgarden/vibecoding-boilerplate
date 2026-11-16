@@ -4,6 +4,10 @@ This directory holds project reference documents for coding agents. Keep the
 root `AGENTS.md` short so both Codex and Claude Code receive the same core
 instructions.
 
+For UI, check coss parts, coss particles, shadcn components, blocks, and
+charts in their Base UI version, WorldBrain core parts, project parts, then
+local parts. [UI components](ui-components.md) has the rules.
+
 ## Documents
 
 - [Code architecture](code-architecture.md): the rules. Read before changing
@@ -14,6 +18,9 @@ instructions.
   before writing or changing a test.
 - [UI components](ui-components.md): the shared components, the theme, and the
   rules for UI. Read before writing or changing UI in `frontend`.
+- [UI style guide](ui-style-guide.md): the tokens and classes that each coss
+  part uses, generated from coss. Read before writing markup that coss does
+  not supply.
 - [UI screens](ui-screens.md): the screenshots and measurements of each page
   on fake data. Read before adding a route, or before a UI review.
 - [UI review skill](../../.agents/skills/ui-review/SKILL.md): a fresh subagent
@@ -70,30 +77,30 @@ a file when it needs one:
 
 ## Where to start reading the code
 
-| To understand                                  | Start at                                                                                                  |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| How the backend is assembled                   | `backend/src/features/core/compose-app.ts`, `…/core/types.ts`                                             |
-| Live and test backend setup                    | `backend/src/features/core/live/`, `…/core/tests/`                                                        |
-| Backend routes and startup                     | `backend/src/features/core/server/`                                                                       |
-| Errors and request validation                  | `backend/src/features/core/errors/`, `…/core/handlers/`                                                   |
-| How the frontend is assembled                  | `frontend/src/main.tsx`, `frontend/src/features/core/`                                                    |
-| The shared UI components and the theme         | `frontend/src/features/core/ui/core/`, `…/core/ui/shadcn/`, `…/core/ui/theme.css`, `…/component-library/` |
-| Pages and routing                              | `frontend/src/features/core/ui/routes.tsx`                                                                |
-| Calling the backend                            | `frontend/src/features/api/client/`                                                                       |
-| Logic and events                               | `common/src/features/core/`                                                                               |
-| Logging and Core Services                      | `common/src/features/core/services/`                                                                      |
-| Request log and request IDs                    | `backend/src/features/core/handlers/`, `…/core/server/`                                                   |
-| A complete backend feature                     | `backend/src/features/health/`                                                                            |
-| The architecture lint rules and their options  | `lint/`, `.oxlintrc.json`, `lint.project.json`                                                            |
-| How a project takes template changes           | `scripts/sync-template.ts`, `workflows/`                                                                  |
-| What stops an edit of a file from the template | `.agents/hooks/guard-template-owned-files.ts`, `scripts/check-template-owned-files.ts`                    |
-| What runs a project's own agent hooks          | `.agents/hooks/run-project-hooks.ts`, `docs/agents/project-hooks.md`                                      |
-| What tells an agent that a command was slow    | `.agents/hooks/warn-slow-commands.ts`                                                                     |
-| The test fixture                               | `frontend/src/features/core/tests/full-application.ts`                                                    |
-| The build checks in a real browser             | `frontend/src/features/core/tests/browser/built-app.spec.ts`                                              |
-| The black box test fixture                     | `frontend/src/features/core/black-box-tests/black-box-test.ts`                                            |
-| Model black box tests and page objects         | `frontend/src/features/auth/black-box-tests/`                                                             |
-| The eval harness and the model service         | `backend/src/features/core/evals/`, `…/core/scripts/eval-command.ts`, `…/ai/services/`                    |
+| To understand                                  | Start at                                                                               |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------- |
+| How the backend is assembled                   | `backend/src/features/core/compose-app.ts`, `…/core/types.ts`                          |
+| Live and test backend setup                    | `backend/src/features/core/live/`, `…/core/tests/`                                     |
+| Backend routes and startup                     | `backend/src/features/core/server/`                                                    |
+| Errors and request validation                  | `backend/src/features/core/errors/`, `…/core/handlers/`                                |
+| How the frontend is assembled                  | `frontend/src/main.tsx`, `frontend/src/features/core/`                                 |
+| Stock coss parts and the theme                 | `frontend/src/features/core/ui/coss/`, `…/core/ui/theme.css`, `…/component-library/`   |
+| Pages and routing                              | `frontend/src/features/core/ui/routes.tsx`                                             |
+| Calling the backend                            | `frontend/src/features/api/client/`                                                    |
+| Logic and events                               | `common/src/features/core/`                                                            |
+| Logging and Core Services                      | `common/src/features/core/services/`                                                   |
+| Request log and request IDs                    | `backend/src/features/core/handlers/`, `…/core/server/`                                |
+| A complete backend feature                     | `backend/src/features/health/`                                                         |
+| The architecture lint rules and their options  | `lint/`, `.oxlintrc.json`, `lint.project.json`                                         |
+| How a project takes template changes           | `scripts/sync-template.ts`, `workflows/`                                               |
+| What stops an edit of a file from the template | `.agents/hooks/guard-template-owned-files.ts`, `scripts/check-template-owned-files.ts` |
+| What runs a project's own agent hooks          | `.agents/hooks/run-project-hooks.ts`, `docs/agents/project-hooks.md`                   |
+| What tells an agent that a command was slow    | `.agents/hooks/warn-slow-commands.ts`                                                  |
+| The test fixture                               | `frontend/src/features/core/tests/full-application.ts`                                 |
+| The build checks in a real browser             | `frontend/src/features/core/tests/browser/built-app.spec.ts`                           |
+| The black box test fixture                     | `frontend/src/features/core/black-box-tests/black-box-test.ts`                         |
+| Model black box tests and page objects         | `frontend/src/features/auth/black-box-tests/`                                          |
+| The eval harness and the model service         | `backend/src/features/core/evals/`, `…/core/scripts/eval-command.ts`, `…/ai/services/` |
 
 ### The model feature
 

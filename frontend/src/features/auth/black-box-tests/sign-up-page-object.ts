@@ -35,7 +35,7 @@ export class SignUpPageObject {
     return this.page.getByLabel("Password");
   }
 
-  /** The messages about the last attempt, in the order of the page. */
+  /** The messages about the last attempt below the form. */
   get messages(): Locator {
     return this.page.getByRole("alert");
   }

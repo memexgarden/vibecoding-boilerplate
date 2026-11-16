@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { BACKEND_ORIGIN } from "./origins.js";
+import { CROSS_ORIGIN_HEADERS } from "./built-app-visit.js";
 
 /**
  * A page for the UI review: `route` is the pattern in the route table, such
@@ -15,6 +16,11 @@ export interface Screen {
   /** Tells two screens of one route apart, such as `empty`. */
   state?: string | undefined;
   offlineBeforeSteps?: boolean;
+  responses?: readonly {
+    url: string;
+    status: number;
+    json: unknown;
+  }[];
   steps?: readonly {
     role?: Parameters<Page["getByRole"]>[0];
     name: string;
@@ -91,6 +97,15 @@ export async function captureScreens(
   );
   await mkdir(request.outputDirectory, { recursive: true });
   for (const screen of wanted) {
+    for (const response of screen.responses ?? []) {
+      await page.route(response.url, (route) =>
+        route.fulfill({
+          status: response.status,
+          headers: CROSS_ORIGIN_HEADERS,
+          json: response.json,
+        }),
+      );
+    }
     const stem = fileStem(screen);
     const results = [];
     for (const theme of THEMES) {
@@ -142,6 +157,9 @@ export async function captureScreens(
       path.join(request.outputDirectory, `${stem}.json`),
       `${JSON.stringify({ ...screen, results }, null, 2)}\n`,
     );
+    for (const response of screen.responses ?? []) {
+      await page.unroute(response.url);
+    }
   }
 }
 

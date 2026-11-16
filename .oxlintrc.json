@@ -171,7 +171,12 @@
         }
       }
     ],
-    "architecture/transaction-scope": ["error", { "coreServices": ["logger"] }],
+    "architecture/transaction-scope": [
+      "error",
+      {
+        "coreServices": ["logger"]
+      }
+    ],
     "architecture/log-messages": "error",
     "stack/vendor-imports": [
       "error",
@@ -231,7 +236,7 @@
       }
     ],
     "stack/page-imports": "error",
-    "stack/shadcn-typography": "error",
+    "stack/coss-typography": "error",
     "stack/page-classes": [
       "error",
       {
@@ -283,20 +288,6 @@
     ]
   },
   "overrides": [
-    {
-      "files": ["frontend/src/features/core/ui/shadcn/**"],
-      "rules": {
-        "stack/no-component-state": "off",
-        "stack/vendor-imports": "off",
-        "no-restricted-globals": "off",
-        "react/set-state-in-effect": "off",
-        "no-shadow": "off",
-        "jsx-a11y/prefer-tag-over-role": "off",
-        "jsx-a11y/click-events-have-key-events": "off",
-        "jsx-a11y/no-noninteractive-element-interactions": "off",
-        "jsx-a11y/label-has-associated-control": "off"
-      }
-    },
     {
       "files": ["frontend/src/**", "common/src/**"],
       "rules": {
@@ -460,13 +451,16 @@
         "frontend/src/main.tsx",
         "frontend/src/**/*.test.ts",
         "frontend/src/**/*.test.tsx",
-        "frontend/src/features/core/tests/browser/screens.ts",
-        "frontend/src/features/core/ui/shadcn/**"
+        "frontend/src/features/core/tests/browser/screens.ts"
       ],
       "rules": {
         "no-restricted-globals": "off"
       }
     }
   ],
-  "ignorePatterns": ["**/dist/**", "**/coverage/**"]
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/coverage/**",
+    "frontend/src/features/core/ui/coss/**"
+  ]
 }

@@ -6,6 +6,22 @@ import { NotesNavigationPageObject } from "./notes-navigation-page-object.js";
 
 test.use({ viewport: { width: 390, height: 844 } });
 
+test("should keep the title and navigation trigger visible at 780px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 780, height: 900 });
+  const shell = new AppShellPageObject(page);
+  const notes = new NotesNavigationPageObject(page);
+  await shell.goto();
+
+  await expect(notes.heading).toBeVisible();
+  await expect(shell.sidebarTrigger).toBeVisible();
+  await expect(shell.navigation).toBeHidden();
+  await shell.openNavigation();
+  await expect(shell.sidebarDialog).toBeVisible();
+  await expect(notes.notesLink).toBeVisible();
+});
+
 test("should open phone navigation with the keyboard and return focus on Escape", async ({
   page,
   owner,
