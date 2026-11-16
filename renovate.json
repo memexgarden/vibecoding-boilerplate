@@ -41,12 +41,12 @@
     },
     {
       "matchCurrentVersion": "<1.0.0",
-      "groupName": null,
+      "groupName": "dependencies that need review",
       "automerge": false
     },
     {
       "matchPackageNames": ["oxlint", "better-auth", "typescript", "@beads/bd"],
-      "groupName": null,
+      "groupName": "dependencies that need review",
       "automerge": false,
       "labels": ["review-upgrade"]
     }
