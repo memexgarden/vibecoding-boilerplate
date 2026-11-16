@@ -12,6 +12,18 @@ test.describe("sign-in page", () => {
         url: "/login",
         contentRoot: "#root",
         state: "wrong-password",
+        responses: [
+          {
+            url: "**/api/session",
+            status: 401,
+            json: {
+              error: {
+                code: "UNAUTHENTICATED",
+                message: "Invalid email or password",
+              },
+            },
+          },
+        ],
         steps: [
           { label: "Email", action: "fill", value: owner.email },
           { label: "Password", action: "fill", value: "wrong-password" },
