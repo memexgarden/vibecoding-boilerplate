@@ -178,7 +178,7 @@ test("passes a pull request that changes no file from the template", async (cont
   assert.equal(result.status, 0, result.output);
 });
 
-test("allows project coss additions but rejects changes to the coss base", async (context) => {
+test("allows project coss and vendor additions but protects template files", async (context) => {
   const paths = JSON.parse(
     await readFile(path.join(scriptsDirectory, "template-paths.json"), "utf8"),
   ) as { templateOwned: string[]; personOnly?: string[] };
@@ -189,6 +189,11 @@ test("allows project coss additions but rejects changes to the coss base", async
       [`GET ${PULLS}/files?per_page=100`]: files(
         "frontend/src/features/core/ui/coss/project-control.tsx",
         "scripts/coss-components.project.json",
+        "frontend/src/features/core/ui/vendor/audiocn/use-audio.ts",
+        "frontend/src/features/core/ui/vendor/audiocn/LICENSE",
+        "frontend/src/features/core/ui/project-registry/audio.tsx",
+        "registry.project.json",
+        "scripts/vendor-components.project.json",
       ),
     },
   });
@@ -197,8 +202,14 @@ test("allows project coss additions but rejects changes to the coss base", async
     "frontend/src/features/core/ui/coss/card.tsx",
     "frontend/src/features/core/ui/coss/use-media-query.ts",
     "scripts/coss-components.json",
+    "scripts/check-vendor-source.ts",
+    "scripts/vendor-components.json",
+    "scripts/check-vendor.ts",
+    "registry.json",
+    "frontend/src/features/core/ui/registry/template-part.tsx",
     "frontend/components.json",
     ".gitattributes",
+    ".oxlintrc.json",
     ".prettierignore",
     "knip.jsonc",
   ]) {
