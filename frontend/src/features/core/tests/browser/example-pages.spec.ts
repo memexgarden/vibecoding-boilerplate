@@ -98,6 +98,44 @@ test("should show a fallback in place of a page that fails to render", async () 
   ).toContainText(NOTE.title);
 });
 
+test("keeps a failed page open in history without its retry after navigation", async () => {
+  await page.route("**/api/notes", (route) =>
+    route.fulfill({
+      headers: CROSS_ORIGIN_HEADERS,
+      json: {
+        notes: [
+          { id: "broken", title: { not: "text" }, body: "", updatedAt: "" },
+        ],
+      },
+    }),
+  );
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "This page failed to load" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Components", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Component library", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Error history, .* open/ }).click();
+  const history = page.getByRole("dialog", {
+    name: "Error history",
+    exact: true,
+  });
+  const row = history
+    .getByRole("listitem")
+    .filter({ hasText: "A page could not render" })
+    .filter({ hasText: "Open" });
+  await expect(row).toHaveCount(1);
+  await expect(row.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await history.getByRole("button", { name: "Close", exact: true }).click();
+  await page.unroute("**/api/notes");
+  await page.getByRole("link", { name: "Notes", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Notes", exact: true }),
+  ).toBeVisible();
+});
+
 test("should forget the unsaved text at sign-out", async () => {
   // The Logic of the page hears the sign-out from the Logic of the header.
   // Only the route table connects the two, and no UI Logic test runs it.
