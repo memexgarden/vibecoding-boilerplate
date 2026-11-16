@@ -1,7 +1,7 @@
 import { Alert, AlertDescription } from "./coss/alert.js";
 import { CircleXIcon, LogOutIcon } from "lucide-react";
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { StickyNoteIcon } from "lucide-react";
 import {
   Link,
@@ -141,56 +141,76 @@ function NotesNavigation() {
 }
 
 /** Router-agnostic composition: BrowserRouter in live, MemoryRouter in tests. */
-export function AppRoutes() {
+export interface AppRoutesProps {
+  publicRoutes?: ReactNode;
+  protectedRoutes?: ReactNode;
+  layout?: ReactNode;
+}
+
+export function AppRoutes({
+  publicRoutes,
+  protectedRoutes,
+  layout,
+}: AppRoutesProps = {}) {
   return (
     <AuthProvider>
       <Routes>
-        <Route
-          element={
-            <main className="flex min-h-svh items-center justify-center px-4 py-8">
-              <Outlet />
-            </main>
-          }
-        >
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/sign-up" element={<SignUpPage />} />
-        </Route>
-        <Route
-          element={
-            <main className="ui-page-content">
-              <Outlet />
-            </main>
-          }
-        >
-          <Route path="/components" element={<ComponentLibraryPage />} />
-        </Route>
+        {publicRoutes ?? (
+          <>
+            <Route
+              element={
+                <main className="flex min-h-svh items-center justify-center px-4 py-8">
+                  <Outlet />
+                </main>
+              }
+            >
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/sign-up" element={<SignUpPage />} />
+            </Route>
+            <Route
+              element={
+                <main className="ui-page-content">
+                  <Outlet />
+                </main>
+              }
+            >
+              <Route path="/components" element={<ComponentLibraryPage />} />
+            </Route>
+          </>
+        )}
         <Route element={<SessionGate />}>
           <Route
             element={
-              <SidebarProvider>
-                <ProtectedLayout />
-              </SidebarProvider>
+              layout ?? (
+                <SidebarProvider>
+                  <ProtectedLayout />
+                </SidebarProvider>
+              )
             }
           >
-            {/* The app has no start page of its own yet. */}
-            <Route path="/" element={<Navigate to="/notes" replace />} />
-            <Route path="/notes" element={<NotesPage />} />
-            <Route path="/notes/:noteId" element={<NoteEditPage />} />
-            <Route
-              path="*"
-              element={
-                <header className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <h1>Page not found</h1>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button variant="outline" render={<Link to="/notes" />}>
-                      Go to your notes
-                    </Button>
-                  </div>
-                </header>
-              }
-            />
+            {protectedRoutes ?? (
+              <>
+                {/* The app has no start page of its own yet. */}
+                <Route path="/" element={<Navigate to="/notes" replace />} />
+                <Route path="/notes" element={<NotesPage />} />
+                <Route path="/notes/:noteId" element={<NoteEditPage />} />
+                <Route
+                  path="*"
+                  element={
+                    <header className="flex flex-wrap items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <h1>Page not found</h1>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button variant="outline" render={<Link to="/notes" />}>
+                          Go to your notes
+                        </Button>
+                      </div>
+                    </header>
+                  }
+                />
+              </>
+            )}
           </Route>
         </Route>
       </Routes>

@@ -196,6 +196,12 @@ workflow file, run `swamp workflow validate`.
   each project.
 - Keep the application runnable and its checks passing. The checks are what
   make automatic dependency updates safe.
+- Declare every tracked template file in `scripts/template-paths.json`.
+  `pnpm run check:template-paths` rejects an undeclared file or overlapping
+  declarations, including tracked symlinks. `sharedStarter` names editable
+  starter files. A sync offers their changes through its normal three-way
+  merge, without the template-owned approval rule. A consumer can add its
+  own files without declaring them as template files.
 - When you add a file that only the template needs, add it to `templateOnly`
   in [`scripts/template-paths.json`](../../scripts/template-paths.json), in
   the same commit. Add a new migration of the notes example to `withExample`
