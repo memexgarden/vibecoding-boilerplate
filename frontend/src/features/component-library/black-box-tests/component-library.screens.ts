@@ -4,13 +4,55 @@ import { captureScreens } from "../../core/tests/browser/screens.js";
 const GALLERY = {
   route: "/components",
   url: "/components",
-  contentRoot: "#root",
 };
 
 test("component gallery", async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(240_000);
   await captureScreens(page, [
     GALLERY,
+    {
+      ...GALLERY,
+      state: "audio-unavailable",
+      steps: [{ name: "Audio unavailable", action: "waitFor" }],
+    },
+    {
+      ...GALLERY,
+      state: "audio-running",
+      steps: [
+        { role: "img", name: "Running live waveform", action: "waitFor" },
+      ],
+    },
+    {
+      ...GALLERY,
+      state: "audio-paused",
+      steps: [
+        { role: "button", name: "Pause waveform", action: "click" },
+        { role: "img", name: "Paused live waveform", action: "waitFor" },
+      ],
+    },
+    {
+      ...GALLERY,
+      state: "audio-focused-slider",
+      steps: [
+        { role: "slider", name: "Sample audio position", action: "focus" },
+      ],
+    },
+    {
+      ...GALLERY,
+      state: "audio-focused-play",
+      steps: [
+        { role: "button", name: "Play the audio", action: "focus" },
+        { name: "Play the audio", action: "waitFor" },
+      ],
+    },
+    {
+      ...GALLERY,
+      state: "audio-playing",
+      steps: [
+        { role: "button", name: "Play the audio", action: "click" },
+        { role: "button", name: "Pause the audio", action: "waitFor" },
+      ],
+    },
     {
       ...GALLERY,
       state: "sortable-focused",

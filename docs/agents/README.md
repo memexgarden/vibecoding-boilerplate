@@ -18,6 +18,8 @@ local parts. [UI components](ui-components.md) has the rules.
   before writing or changing a test.
 - [UI components](ui-components.md): the shared components, the theme, and the
   rules for UI. Read before writing or changing UI in `frontend`.
+- [Optimistic UI](optimistic-ui.md): change state before async business work,
+  correct failures, and show them at the place of the change.
 - [UI style guide](ui-style-guide.md): the tokens and classes that each coss
   part uses, generated from coss. Read before writing markup that coss does
   not supply.
@@ -30,6 +32,11 @@ local parts. [UI components](ui-components.md) has the rules.
 - [Decisions](decisions.md): the choices of the template and their reasons.
   Read before changing a framework, authentication, the API transport, or test
   setup.
+- [Template sync](sync.md): shared starter reasons, protected files, and project
+  configuration.
+- [Testing decisions](decisions/testing.md): reasons for the test setup.
+- [Tooling decisions](decisions/tooling.md): reasons for tools and template sync.
+- [TypeScript decisions](decisions/typescript.md): naming and lint choices.
 - [Setup and commands](setup.md): read to run, configure, or check the project.
 - [Hosting](hosting.md): what the root of a host must do, and what is tied to
   Node. Read before adding a host, or before running more than one instance.

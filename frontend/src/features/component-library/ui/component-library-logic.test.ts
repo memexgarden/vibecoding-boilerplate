@@ -13,6 +13,36 @@ function setupTest(params: LogicTestParams = {}) {
 }
 
 describe("ComponentLibraryLogic tests", () => {
+  it("should play, pause, and seek the fake audio without changing stored data", async () => {
+    const { logic, backend } = await setupTest();
+    const before = await backend.db.selectFrom("user").selectAll().execute();
+    expect(logic.state.audioPlaying).toBe(false);
+    expect(logic.state.audioPositionMs).toBe(0);
+    expect(logic.state.liveAudioPaused).toBe(false);
+    logic.toggleAudio();
+    logic.seekAudio(15000);
+    logic.toggleLiveAudio();
+    expect(logic.state.audioPlaying).toBe(true);
+    expect(logic.state.audioPositionMs).toBe(15000);
+    expect(logic.state.liveAudioPaused).toBe(true);
+    logic.toggleAudio();
+    logic.toggleLiveAudio();
+    expect(logic.state.audioPlaying).toBe(false);
+    expect(logic.state.liveAudioPaused).toBe(false);
+    logic.seekAudio(-1);
+    expect(logic.state.audioPositionMs).toBe(0);
+    logic.seekAudio(70000);
+    expect(logic.state.audioPositionMs).toBe(60000);
+    logic.seekAudio(NaN);
+    expect(logic.state.audioPositionMs).toBe(60000);
+    const first = logic.sampleAudioLevel();
+    const second = logic.sampleAudioLevel();
+    expect(first).toBeGreaterThan(0);
+    expect(second).not.toBe(first);
+    expect(await backend.db.selectFrom("user").selectAll().execute()).toEqual(
+      before,
+    );
+  });
   it("should keep the reordered gallery items", async () => {
     const { logic } = await setupTest();
     expect(logic.state.sortableItems).toEqual(["Draft", "Review", "Publish"]);

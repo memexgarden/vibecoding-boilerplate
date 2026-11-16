@@ -145,7 +145,7 @@ compares each `templateOwned` file of the project with the template, and it
 stops at a difference.
 
 A sync reads the `main` branch of the template, and uses cherry-picks only.
-The [decisions](decisions.md#tooling) give the reason.
+The [decisions](decisions/tooling.md) give the reason.
 
 ## The two workflows
 
