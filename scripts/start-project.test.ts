@@ -393,6 +393,11 @@ test("keeps the main sync base and checks starter changes against the source bra
     environment,
   });
   assert.equal(checked.status, 0, checked.output);
+  const finished = run({ clone, args: ["finish"] });
+  assert.equal(finished.status, 0, finished.output);
+  const plan = run({ clone, script: "sync-template.mjs", args: ["plan"] });
+  assert.equal(plan.status, 0, plan.output);
+  assert.match(plan.output, /up to date with the template/);
   await writeFile(path.join(clone, file), original + "\nproject-output/\n");
   const changed = run({
     clone,
