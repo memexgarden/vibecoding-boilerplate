@@ -1,7 +1,8 @@
 /**
  * Tables the auth SDK creates and migrates. The SDK owns their shape and all
  * writes; our code only reads them. Check these against the SDK's schema when
- * upgrading it.
+ * upgrading it. A new camelCase field also needs an entry in the column maps
+ * of `BetterAuthService`.
  */
 export interface AuthTables {
   user: {
