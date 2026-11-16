@@ -85,7 +85,7 @@ createRoot(rootElement, {
   <StrictMode>
     <FrontendAppProvider app={app}>
       <TooltipProvider>
-        <ToastProvider>
+        <ToastProvider portalProps={{ className: "wrap-anywhere" }}>
           <AuthProvider>
             <Application />
           </AuthProvider>
