@@ -13,6 +13,11 @@ test("component gallery", async ({ page }) => {
     GALLERY,
     {
       ...GALLERY,
+      state: "sortable-focused",
+      steps: [{ role: "button", name: "Move Draft", action: "focus" }],
+    },
+    {
+      ...GALLERY,
       state: "skeleton-toast",
       steps: [
         { role: "button", name: "Show toast", action: "click" },

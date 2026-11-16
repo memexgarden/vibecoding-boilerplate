@@ -296,4 +296,74 @@ export class ComponentLibraryPageObject {
   get invoiceDetails(): Locator {
     return this.section("Card, List, Table").getByRole("definition");
   }
+
+  get publishingSteps(): Locator {
+    return this.section("Sortable list").getByRole("list", {
+      name: "Publishing steps",
+      exact: true,
+    });
+  }
+
+  get publishingItems(): Locator {
+    return this.publishingSteps.getByRole("listitem");
+  }
+
+  get sortableAnnouncement(): Locator {
+    return this.section("Sortable list").getByRole("status");
+  }
+
+  moveHandle(name: string): Locator {
+    return this.publishingSteps.getByRole("button", {
+      name: `Move ${name}`,
+      exact: true,
+    });
+  }
+
+  async dragStep(from: string, to: string): Promise<void> {
+    await this.publishingSteps.scrollIntoViewIfNeeded();
+    const start = await this.moveHandle(from).boundingBox();
+    const end = await this.moveHandle(to).boundingBox();
+    if (!start || !end) {
+      throw new Error("The publishing step handles are not visible.");
+    }
+    await this.page.mouse.move(
+      start.x + start.width / 2,
+      start.y + start.height / 2,
+    );
+    await this.page.mouse.down();
+    await this.page.mouse.move(
+      start.x + start.width / 2,
+      end.y + end.height / 2,
+      { steps: 12 },
+    );
+    await this.page.mouse.up();
+  }
+
+  async moveStepWithKeyboard(
+    name: string,
+    key: "ArrowDown" | "ArrowUp",
+    cancel = false,
+  ): Promise<void> {
+    await this.publishingSteps.scrollIntoViewIfNeeded();
+    const items = await this.publishingItems.allTextContents();
+    const position = items.indexOf(name) + (key === "ArrowDown" ? 2 : 0);
+    const handle = this.moveHandle(name);
+    await handle.focus();
+    await handle.press("Space", { delay: 50 });
+    await this.publishingSteps
+      .getByRole("button", { name: `Move ${name}`, exact: true, pressed: true })
+      .waitFor();
+    await this.sortableAnnouncement
+      .filter({
+        hasText: `${name} moved to position ${items.indexOf(name) + 1} of ${items.length}.`,
+      })
+      .waitFor();
+    await handle.press(key);
+    await this.sortableAnnouncement
+      .filter({
+        hasText: `${name} moved to position ${position} of ${items.length}.`,
+      })
+      .waitFor();
+    await handle.press(cancel ? "Escape" : "Space");
+  }
 }

@@ -20,6 +20,7 @@ interface ComponentLibraryState {
   /** The example form shows its error after a submit with no name. */
   contactNameError: string | null;
   submitted: boolean;
+  sortableItems: string[];
 }
 
 export class ComponentLibraryLogic extends Logic<
@@ -43,12 +44,17 @@ export class ComponentLibraryLogic extends Logic<
         lastMenuAction: null,
         contactNameError: null,
         submitted: false,
+        sortableItems: ["Draft", "Review", "Publish"],
       },
     });
   }
 
   chooseFilter(filter: ExampleFilter): void {
     this.setState({ filter });
+  }
+
+  reorderItems(sortableItems: string[]): void {
+    this.setState({ sortableItems });
   }
 
   changeName(name: string): void {

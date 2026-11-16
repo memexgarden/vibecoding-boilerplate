@@ -42,6 +42,7 @@ import { FieldExamples, FormExamples } from "./form-examples.js";
 import { ContainerExamples } from "./container-examples.js";
 import { OverlayExamples } from "./overlay-examples.js";
 import { IconExamples } from "./icon-examples.js";
+import { StandardPartExamples } from "./standard-part-examples.js";
 
 const DEPS = { storage: {}, services: {}, api: {} };
 
@@ -221,6 +222,7 @@ export function ComponentLibraryPage() {
       </section>
 
       <IconExamples />
+      <StandardPartExamples logic={logic} />
     </>
   );
 }

@@ -13,6 +13,12 @@ function setupTest(params: LogicTestParams = {}) {
 }
 
 describe("ComponentLibraryLogic tests", () => {
+  it("should keep the reordered gallery items", async () => {
+    const { logic } = await setupTest();
+    expect(logic.state.sortableItems).toEqual(["Draft", "Review", "Publish"]);
+    logic.reorderItems(["Review", "Publish", "Draft"]);
+    expect(logic.state.sortableItems).toEqual(["Review", "Publish", "Draft"]);
+  });
   it("should afford choosing the values of the example controls", async () => {
     const { logic } = await setupTest();
 
