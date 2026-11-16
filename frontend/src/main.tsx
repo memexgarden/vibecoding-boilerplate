@@ -11,6 +11,8 @@ import { AppErrorFallback } from "./features/core/ui/error-fallbacks.js";
 import { FrontendAppProvider } from "./features/core/ui/frontend-app-context.js";
 import { AppRoutes } from "./features/core/ui/routes.js";
 import { createApp } from "./features/core/live/index.js";
+import { AuthProvider, useAuth } from "./features/auth/ui/auth-context.js";
+import { ErrorTrackingProvider } from "./features/core/ui/error-tracking-provider.js";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {
@@ -26,6 +28,22 @@ const app = createApp({
 });
 const { logger } = app.services;
 
+function Application() {
+  const { state } = useAuth();
+  return (
+    <ErrorTrackingProvider userId={state.userId}>
+      <ErrorBoundary
+        Fallback={AppErrorFallback}
+        capture={app.services.errorCapture}
+      >
+        <BrowserRouter>
+          <AppRoutes />
+        </BrowserRouter>
+      </ErrorBoundary>
+    </ErrorTrackingProvider>
+  );
+}
+
 createRoot(rootElement, {
   // React reports every rendering error here: one that an error boundary
   // caught, and one that nothing caught.
@@ -37,19 +55,26 @@ createRoot(rootElement, {
       error,
       componentStack,
     });
+    void app.services.errorCapture.capture({
+      level: "error",
+      key: "render:uncaught",
+      title: "The app could not render",
+      message: error instanceof Error ? error.message : String(error),
+      source: "frontend",
+      path: window.location.pathname,
+      details: { componentStack: componentStack ?? null },
+    });
   },
 }).render(
   <StrictMode>
     <FrontendAppProvider app={app}>
-      <ErrorBoundary Fallback={AppErrorFallback}>
-        <BrowserRouter>
-          <TooltipProvider>
-            <ToastProvider>
-              <AppRoutes />
-            </ToastProvider>
-          </TooltipProvider>
-        </BrowserRouter>
-      </ErrorBoundary>
+      <TooltipProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <Application />
+          </AuthProvider>
+        </ToastProvider>
+      </TooltipProvider>
     </FrontendAppProvider>
   </StrictMode>,
 );

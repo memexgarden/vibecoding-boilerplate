@@ -11,10 +11,13 @@ import type { HealthLogic } from "../health/logic/health-logic.js";
 import type { HealthStorage } from "../health/storage/health-storage.js";
 import type { NotesLogic } from "../notes/logic/notes-logic.js";
 import type { NotesStorage } from "../notes/storage/notes-storage.js";
+import type { ErrorsStorage } from "../errors/storage/errors-storage.js";
+import type { ErrorsLogic } from "../errors/logic/errors-logic.js";
 import type { MigrationLogic } from "./logic/migration-logic.js";
 import type { MigrationStorage } from "./storage/migration-storage.js";
 
 export interface BackendStorage {
+  errors: ErrorsStorage;
   activity: ActivityStorage;
   auth: AuthStorage;
   health: HealthStorage;
@@ -35,6 +38,7 @@ export interface BackendServices extends BackendCoreServices {
 }
 
 export interface BackendLogic {
+  errors: ErrorsLogic;
   authAccess: AuthAccessLogic;
   authPasswordReset: AuthPasswordResetLogic;
   authSession: AuthSessionLogic;

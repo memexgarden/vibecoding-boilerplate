@@ -11,6 +11,8 @@ import { HealthLogic } from "../health/logic/health-logic.js";
 import { HealthStorage } from "../health/storage/health-storage.js";
 import { NotesLogic } from "../notes/logic/notes-logic.js";
 import { NotesStorage } from "../notes/storage/notes-storage.js";
+import { ErrorsStorage } from "../errors/storage/errors-storage.js";
+import { ErrorsLogic } from "../errors/logic/errors-logic.js";
 import type {
   App,
   BackendLogic,
@@ -31,6 +33,7 @@ interface ComposeAppProps {
 /** Every Storage class around one database, or around one transaction on it. */
 function createStorage(db: Database): BackendStorage {
   return {
+    errors: new ErrorsStorage({ db }),
     activity: new ActivityStorage({ db }),
     auth: new AuthStorage({ db }),
     health: new HealthStorage({ db }),
@@ -55,6 +58,7 @@ export function composeApp({
       .execute((transactionDb) => run(createStorage(transactionDb)));
 
   const logic: BackendLogic = {
+    errors: new ErrorsLogic({ storage, services }),
     authAccess: new AuthAccessLogic({
       storage: {},
       services: {},

@@ -15,7 +15,7 @@ import {
 import { NoteEditPage } from "../../notes/ui/note-edit-page.js";
 import { ComponentLibraryPage } from "../../component-library/ui/component-library-page.js";
 import { NotesPage } from "../../notes/ui/notes-page.js";
-import { AuthProvider, useAuth } from "../../auth/ui/auth-context.js";
+import { useAuth } from "../../auth/ui/auth-context.js";
 import { SessionGate } from "../../auth/ui/session-gate.js";
 import { LoginPage } from "../../auth/ui/login-page.js";
 import { SignUpPage } from "../../auth/ui/sign-up-page.js";
@@ -37,8 +37,11 @@ import {
 import { ErrorBoundary } from "./error-boundary.js";
 import { PageErrorFallback } from "./error-fallbacks.js";
 import type { ProtectedPageContext } from "./signed-in-user.js";
+import { ErrorsSidebarEntry } from "./registry/errors/errors-sidebar-entry.js";
+import { useFrontendApp } from "./frontend-app-context.js";
 
 function ProtectedLayout() {
+  const app = useFrontendApp();
   const { logic, state } = useAuth();
   const location = useLocation();
   const { setOpenMobile } = useSidebar();
@@ -72,6 +75,7 @@ function ProtectedLayout() {
             </SidebarGroup>
           </SidebarContent>
           <SidebarFooter>
+            <ErrorsSidebarEntry />
             <p className="truncate text-sm text-muted-foreground">
               {state.userName}
             </p>
@@ -111,7 +115,13 @@ function ProtectedLayout() {
               <AlertDescription>{state.signOutError}</AlertDescription>
             </Alert>
           )}
-          <ErrorBoundary resetKey={location.key} Fallback={PageErrorFallback}>
+          <ErrorBoundary
+            resetKey={location.key}
+            Fallback={PageErrorFallback}
+            capture={app.services.errorCapture}
+            errorKey={`render:${location.pathname}`}
+            path={location.pathname}
+          >
             <Outlet context={pageContext} />
           </ErrorBoundary>
         </div>
@@ -143,7 +153,7 @@ function NotesNavigation() {
 /** Router-agnostic composition: BrowserRouter in live, MemoryRouter in tests. */
 export function AppRoutes() {
   return (
-    <AuthProvider>
+    <>
       <Routes>
         <Route
           element={
@@ -194,6 +204,6 @@ export function AppRoutes() {
           </Route>
         </Route>
       </Routes>
-    </AuthProvider>
+    </>
   );
 }

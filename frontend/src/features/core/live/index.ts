@@ -11,6 +11,7 @@ import { NotesDraftStorage } from "../../notes/storage/notes-draft-storage.js";
 import { BrowserWindowFocusService } from "../../window-focus/services/browser-window-focus-service.js";
 import type { BrowserKeyValueStore } from "../storage/types.js";
 import { BrowserColorSchemeService } from "../../color-scheme/services/browser-color-scheme-service.js";
+import { BrowserErrorCaptureService } from "../services/browser-error-capture-service.js";
 
 interface LiveAppProps extends ApiClientProps {
   /** The browser's `localStorage`. Only `main.tsx` may name that global. */
@@ -24,10 +25,13 @@ export function createApp({
   ...apiProps
 }: LiveAppProps): App {
   new BrowserColorSchemeService().start();
+  const errorCapture = new BrowserErrorCaptureService();
+  errorCapture.start();
   const storage: FrontendStorage = {
     notesDrafts: new NotesDraftStorage({ store: browserStorage }),
   };
   const services: FrontendServices = {
+    errorCapture,
     logger: new ConsoleLoggerService({ minLevel: logLevel }),
     windowFocus: new BrowserWindowFocusService(),
   };
@@ -39,6 +43,7 @@ export function createApp({
     apiAccessEvents,
     api: createApiClient({
       ...apiProps,
+      errorCapture,
       onSessionRejected: () =>
         apiAccessEvents.emitDetached({ type: "sessionRejected" }),
     }),
