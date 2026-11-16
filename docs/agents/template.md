@@ -261,6 +261,12 @@ Small weekly updates replace one large update each year. The rules are in
   `AuthTables` in `backend/src/features/auth/storage/types.ts` with the new
   schema. A `bd` update can change the issue database, and an older `bd` then
   refuses it, so each person runs `pnpm install` after the sync.
+- The updates of these two kinds go into one pull request each week, named
+  "Update dependencies that need review", for the same reason as the minor
+  and patch updates. Its description has the release notes of each package.
+  A major update of one of these packages goes into a second pull request of
+  the group, because Renovate keeps major updates apart. A major update of
+  another package gets a pull request of its own.
 - An update is at least 3 days old before Renovate proposes it.
 - pnpm applies the same 3 days to each package, direct or indirect, with
   `minimumReleaseAge` in `pnpm-workspace.yaml`. Its value is in minutes. Keep
@@ -305,10 +311,11 @@ For each assigned pull request:
    pull request. Renovate then ignores that version. The dashboard has a
    checkbox that opens it again.
 
-When the weekly pull request has a red CI, one update in it holds back the
+When a weekly pull request has a red CI, one update in it holds back the
 others. Find the package in the CI log, and add a rule for it at the end of
 `packageRules`: `{ "matchPackageNames": ["<name>"], "groupName": null }`.
-That update then gets a pull request of its own, and the others merge.
+That update then gets a pull request of its own, and the others merge. Remove
+the rule when the update merges or when you close its pull request.
 
 To take a version before it is 3 days old, for example an urgent security
 fix, add it to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` with its
