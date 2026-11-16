@@ -52,6 +52,32 @@ The capture waits for that part to have a stable position before it takes
 the picture. Visibility alone can still include an entrance transition.
 A step can set `width` to `phone` or `desktop` when its control exists at
 only that width. The sidebar capture waits for its dialog only on a phone.
+
+Use `action: "drag"` with `from` and `to` locators for a pointer drag. Each
+locator accepts `{ role, name }`, `{ label }`, `{ testId }`, or `{ name }`
+for exact visible text. The other actions accept these locators too.
+The pointer moves between the element centers in ten steps with its button
+down, so pointer sensors receive movement events. By default, the step drops
+before capture. Set `hold: true` to capture a drop indicator before release.
+The capture releases the pointer after the picture and measurements, even
+when a step or capture fails. Put a held drag last, apart from `waitFor`
+steps that wait for the indicator.
+
+```ts
+steps: [
+  {
+    action: "drag",
+    from: { role: "button", name: "Move Reading list" },
+    to: { testId: "next-column" },
+    hold: true,
+  },
+  { action: "waitFor", label: "Drop here" },
+];
+```
+
+Define separate screen states for a held drag and a completed drop. Omit
+`hold`, or set it to `false`, for the completed drop.
+
 Use `offlineBeforeSteps` for connection failures. The capture loads the page
 online, disconnects before the steps, and reconnects after each picture.
 The shell captures a sign-out failure on the not-found route, which makes no
