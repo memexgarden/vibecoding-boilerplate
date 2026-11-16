@@ -99,6 +99,10 @@ test("should show a fallback in place of a page that fails to render", async () 
 });
 
 test("keeps a failed page open in history without its retry after navigation", async () => {
+  await page.getByRole("link", { name: "Edit", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Edit note", exact: true }),
+  ).toBeVisible();
   await page.route("**/api/notes", (route) =>
     route.fulfill({
       headers: CROSS_ORIGIN_HEADERS,
@@ -109,13 +113,13 @@ test("keeps a failed page open in history without its retry after navigation", a
       },
     }),
   );
-  await page.reload();
+  await page.getByRole("link", { name: "Notes", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "This page failed to load" }),
   ).toBeVisible();
-  await page.getByRole("link", { name: "Components", exact: true }).click();
+  await page.goBack();
   await expect(
-    page.getByRole("heading", { name: "Component library", exact: true }),
+    page.getByRole("heading", { name: "Edit note", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: /Error history, .* open/ }).click();
   const history = page.getByRole("dialog", {
