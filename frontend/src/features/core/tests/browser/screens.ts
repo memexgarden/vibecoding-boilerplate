@@ -17,7 +17,6 @@ export interface Screen {
   /** Tells two screens of one route apart, such as `empty`. */
   state?: string | undefined;
   offlineBeforeSteps?: boolean;
-  retryFailure?: boolean;
   responses?: readonly {
     url: string;
     status: number;
@@ -113,11 +112,6 @@ export async function captureScreens(
         await page.goto(screen.url);
         await page.waitForLoadState("networkidle");
         await page.evaluate(() => document.fonts.ready);
-        if (screen.retryFailure) {
-          await page.evaluate(() => {
-            window.dispatchEvent(new Event("screen:retry-failure"));
-          });
-        }
         if (screen.offlineBeforeSteps) {
           await page.context().setOffline(true);
         }
