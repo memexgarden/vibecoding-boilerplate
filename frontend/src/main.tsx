@@ -12,7 +12,10 @@ import { FrontendAppProvider } from "./features/core/ui/frontend-app-context.js"
 import { AppRoutes } from "./features/core/ui/routes.js";
 import { createApp } from "./features/core/live/index.js";
 import { AuthProvider, useAuth } from "./features/auth/ui/auth-context.js";
-import { ErrorTrackingProvider } from "./features/core/ui/error-tracking-provider.js";
+import {
+  ErrorTrackingProvider,
+  useErrors,
+} from "./features/core/ui/registry/errors/error-tracking-provider.js";
 
 const rootElement = document.getElementById("root");
 if (!rootElement) {
@@ -28,19 +31,27 @@ const app = createApp({
 });
 const { logger } = app.services;
 
+function TrackedApplication() {
+  const errors = useErrors();
+  const { logic } = useAuth();
+  return (
+    <ErrorBoundary
+      Fallback={AppErrorFallback}
+      beforeReset={() => logic.refresh()}
+      capture={errors}
+    >
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
+    </ErrorBoundary>
+  );
+}
+
 function Application() {
-  const { logic, state } = useAuth();
+  const { state } = useAuth();
   return (
     <ErrorTrackingProvider userId={state.userId}>
-      <ErrorBoundary
-        Fallback={AppErrorFallback}
-        beforeReset={() => logic.refresh()}
-        capture={app.services.errorCapture}
-      >
-        <BrowserRouter>
-          <AppRoutes />
-        </BrowserRouter>
-      </ErrorBoundary>
+      <TrackedApplication />
     </ErrorTrackingProvider>
   );
 }
@@ -60,10 +71,13 @@ createRoot(rootElement, {
       level: "error",
       key: "render:uncaught",
       title: "The app could not render",
-      message: error instanceof Error ? error.message : String(error),
+      message: "Try again. If the problem continues, reload the page.",
       source: "frontend",
       path: window.location.pathname,
-      details: { componentStack: componentStack ?? null },
+      details: {
+        message: error instanceof Error ? error.message : String(error),
+        componentStack: componentStack ?? null,
+      },
     });
   },
 }).render(
