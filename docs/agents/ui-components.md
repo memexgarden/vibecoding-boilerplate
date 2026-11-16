@@ -96,7 +96,8 @@ scripts/coss-components.project.json. Add each template-generated file by exact
 path to templateOwned in scripts/template-paths.json. The project list is
 projectOwned. Do not take coss base files over with ownPaths.
 
-Install only through install-coss.ts. Never run shadcn add directly.
+Install coss parts only through install-coss.ts, and vendor source only
+through install-vendor.ts. Never run shadcn add directly.
 The CLI has no coss style preset. components.json keeps base-mira for schema
 compatibility, not permission to install its parts. The installer selects
 the explicit @coss registry. Generation isolates every alias in a temporary
