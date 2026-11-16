@@ -33,8 +33,8 @@ test.describe("component library", () => {
     await expect(gallery.audioPosition).toHaveAttribute("aria-valuenow", "60");
     await gallery.seekAudio("Home");
     await expect(gallery.audioPosition).toHaveAttribute("aria-valuenow", "0");
-    await expect(gallery.unavailableAudio).toBeDisabled();
     await expect(gallery.unavailableAudioMessage).toBeVisible();
+    await expect(gallery.unavailableAudio).toHaveCount(0);
   });
   test("should show the core page parts with one page heading", async ({
     page,
