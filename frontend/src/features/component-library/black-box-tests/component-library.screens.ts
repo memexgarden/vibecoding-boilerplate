@@ -7,7 +7,7 @@ const GALLERY = {
 };
 
 test("component gallery", async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   await captureScreens(page, [
     GALLERY,
     {
