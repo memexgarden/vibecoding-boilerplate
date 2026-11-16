@@ -44,7 +44,7 @@ route pattern of the route table and the address to open. A screen with a
 `state`, such as `empty`, is one more picture of the same route.
 
 Use `steps` to open, focus, or drag a control before capture. Each step has an
-action: `click`, `focus`, `waitFor`, or `drag`. It finds its control with one of
+action: `click`, `focus`, `waitFor`, `fill`, or `drag`. A `fill` step supplies its text in `value`. It finds its control with one of
 the locators below. Without a role, `name` is the exact visible text to find. The `focus`
 action moves keyboard focus to the control. Use `waitFor` for the open part,
 so its image does not depend on its opening delay.

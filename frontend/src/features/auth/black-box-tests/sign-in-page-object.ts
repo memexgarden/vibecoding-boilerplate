@@ -20,6 +20,13 @@ export class SignInPageObject {
     return this.page.getByRole("heading", { name: /^Sign in to / });
   }
 
+  get requestToast(): Locator {
+    return this.page.getByRole("dialog", {
+      name: "The request did not complete",
+      exact: true,
+    });
+  }
+
   get emailField(): Locator {
     return this.page.getByLabel("Email");
   }

@@ -80,6 +80,7 @@ test.describe("sign-in", () => {
     });
 
     await expect(signInPage.message).toHaveText(REFUSED_CREDENTIALS);
+    await expect(signInPage.requestToast).toHaveCount(0);
     await expect(signInPage.emailField).toHaveValue(owner.email);
     await expect(signInPage.passwordField).toHaveValue("");
     await appShell.goto();
