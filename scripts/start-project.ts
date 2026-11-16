@@ -184,7 +184,7 @@ for coding agents and for people. \`AGENTS.md\` has the rules for every change.
 This project started from a template, and can take the template's later
 changes. [\`${VERSION_FILE}\`](${VERSION_FILE}) names the template and the last
 template commit that the project has. The \`sync-template\` workflow takes the
-new commits, and [setup](docs/agents/setup.md#changes-from-the-template) has
+new commits, and [template sync](docs/agents/sync.md) has
 its commands.
 `;
 }
@@ -434,7 +434,7 @@ function finish(): void {
       "  1. Create `.env`, as docs/agents/setup.md describes.\n" +
       `  2. Push the project: git push --set-upstream origin ${branch}\n` +
       "  3. Set the maintainers and the label for the check of the files from\n" +
-      "     the template, as docs/agents/setup.md describes.",
+      "     the template, as docs/agents/sync.md describes.",
   );
 }
 
