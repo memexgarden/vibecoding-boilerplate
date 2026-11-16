@@ -159,6 +159,7 @@ export function NotesPage() {
                     <Button
                       size="sm"
                       variant="destructive"
+                      aria-label="Delete"
                       loading={removing}
                       onClick={() => void logic.remove(note.id)}
                     >

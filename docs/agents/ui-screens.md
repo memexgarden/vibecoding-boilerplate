@@ -43,9 +43,9 @@ then calls `captureScreens()` from `core/tests/browser/screens.ts` with each
 route pattern of the route table and the address to open. A screen with a
 `state`, such as `empty`, is one more picture of the same route.
 
-Use `steps` to open or focus a control before capture. Each step names a role,
-an accessible name, and an action: `click`, `focus`, or `waitFor`. Without a
-role, `name` is the exact visible text to find. The `focus`
+Use `steps` to open, focus, or drag a control before capture. Each step has an
+action: `click`, `focus`, `waitFor`, or `drag`. It finds its control with one of
+the locators below. Without a role, `name` is the exact visible text to find. The `focus`
 action moves keyboard focus to the control. Use `waitFor` for the open part,
 so its image does not depend on its opening delay.
 The capture waits for that part to have a stable position before it takes
