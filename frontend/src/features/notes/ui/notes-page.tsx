@@ -159,7 +159,7 @@ export function NotesPage() {
                     <Button
                       size="sm"
                       variant="destructive"
-                      disabled={removing}
+                      loading={removing}
                       onClick={() => void logic.remove(note.id)}
                     >
                       Delete
