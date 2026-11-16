@@ -44,6 +44,7 @@
     "test:live-start": "pnpm --filter backend... run build && node scripts/check-live-start.ts",
     "test:hooks": "node --test .agents/hooks/*.test.ts",
     "test:lint-rules": "node --test lint/*.test.ts",
+    "review:local": "node scripts/agent-review-local.ts",
     "test:scripts": "node --test scripts/*.test.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
