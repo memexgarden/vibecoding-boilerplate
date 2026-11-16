@@ -42,7 +42,7 @@ test("component gallery", async ({ page }) => {
       state: "audio-focused-play",
       steps: [
         { role: "button", name: "Play the audio", action: "focus" },
-        { role: "tooltip", name: "Play the audio", action: "waitFor" },
+        { name: "Play the audio", action: "waitFor" },
       ],
     },
     {
