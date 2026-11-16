@@ -100,6 +100,25 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       react(),
       writeAppName(),
+      {
+        name: "screen-retry-failure",
+        transform(code, id) {
+          if (mode !== "screens" || !id.endsWith("/src/main.tsx")) {
+            return;
+          }
+          return `${code}
+window.addEventListener("screen:retry-failure", () => {
+  void app.services.errorCapture.capture({
+    level: "error",
+    key: "screen:retry",
+    title: "The operation failed",
+    message: "The operation did not complete.",
+    source: "frontend",
+    retry: () => { throw new Error("The operation still failed."); },
+  });
+});`;
+        },
+      },
       holdApiRequestsUntilBackendAnswers(backendOrigin),
     ],
     server: {

@@ -89,6 +89,10 @@ Use responses for fake API failures or invalid data. Auth captures a session
 check failure, and the shell captures the app fallback with an invalid user name.
 On a phone, open the sidebar to render that name.
 
+`retryFailure` registers a fake failed operation with a retry that throws.
+Use it to capture the history's retry alert. Only the screens build installs
+its event listener. The production build and black box build omit it.
+
 Gallery captures include the open Actions menu, the open Discard changes
 dialog, the open History panel, the open Invoice details popover, and help
 shown by keyboard focus. Capture each state at both
