@@ -286,8 +286,7 @@ async function prepare(): Promise<void> {
     );
   }
 
-  // The checked-out commit includes template branch changes that main does not have.
-  const base = { stdout: read("rev-parse", "HEAD") };
+  const base = { stdout: read("merge-base", "HEAD", `${templateRemote}/main`) };
 
   const edits = fileEdits(options);
   const files = [...new Set(edits.map(({ file }) => file))];
