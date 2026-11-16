@@ -319,7 +319,7 @@ export class ComponentLibraryPageObject {
     });
   }
 
-  async dragStep(from: string, to: string): Promise<void> {
+  async dragStep(from: string, to: string, hold = false): Promise<void> {
     await this.publishingSteps.scrollIntoViewIfNeeded();
     const start = await this.moveHandle(from).boundingBox();
     const end = await this.moveHandle(to).boundingBox();
@@ -336,7 +336,52 @@ export class ComponentLibraryPageObject {
       end.y + end.height / 2,
       { steps: 12 },
     );
+    if (!hold) {
+      await this.releaseStep();
+    }
+  }
+
+  async releaseStep(): Promise<void> {
     await this.page.mouse.up();
+  }
+
+  get draggedStep(): Locator {
+    return this.section("Sortable list")
+      .getByText("Draft", { exact: true })
+      .nth(1);
+  }
+
+  async dragStepWithTouch(from: string, to: string): Promise<void> {
+    await this.publishingSteps.scrollIntoViewIfNeeded();
+    const start = await this.moveHandle(from).boundingBox();
+    const end = await this.moveHandle(to).boundingBox();
+    if (!start || !end) {
+      throw new Error("The publishing step handles are not visible.");
+    }
+    const session = await this.page.context().newCDPSession(this.page);
+    try {
+      const touchX = start.x + start.width / 2;
+      const startY = start.y + start.height / 2;
+      const endY = end.y + end.height / 2;
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: touchX, y: startY }],
+      });
+      for (let step = 1; step <= 12; step++) {
+        await session.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [
+            { x: touchX, y: startY + ((endY - startY) * step) / 12 },
+          ],
+        });
+      }
+      await session.send("Input.dispatchTouchEvent", {
+        type: "touchEnd",
+        touchPoints: [],
+      });
+    } finally {
+      await session.detach();
+    }
   }
 
   async moveStepWithKeyboard(

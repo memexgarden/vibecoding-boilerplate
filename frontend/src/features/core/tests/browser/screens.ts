@@ -117,9 +117,15 @@ export async function captureScreens(
         try {
           await runScreenSteps(page, screen.steps ?? [], size.name);
           const file = `${stem}.${size.name}.${theme}.png`;
+          const heldDrag = screen.steps?.some(
+            (step) =>
+              step.action === "drag" &&
+              step.hold &&
+              (!step.width || step.width === size.name),
+          );
           await page.screenshot({
             path: path.join(request.outputDirectory, file),
-            fullPage: true,
+            fullPage: !heldDrag,
             animations: "disabled",
             caret: "hide",
           });
