@@ -10,6 +10,8 @@ import {
   Route,
   Routes,
   useLocation,
+  matchRoutes,
+  createRoutesFromElements,
   useMatch,
 } from "react-router";
 import { NoteEditPage } from "../../notes/ui/note-edit-page.js";
@@ -38,10 +40,10 @@ import { ErrorBoundary } from "./error-boundary.js";
 import { PageErrorFallback } from "./error-fallbacks.js";
 import type { ProtectedPageContext } from "./signed-in-user.js";
 import { ErrorsSidebarEntry } from "./registry/errors/errors-sidebar-entry.js";
-import { useFrontendApp } from "./frontend-app-context.js";
+import { useErrors } from "./registry/errors/error-tracking-provider.js";
 
 function ProtectedLayout() {
-  const app = useFrontendApp();
+  const errors = useErrors();
   const { logic, state } = useAuth();
   const location = useLocation();
   const { setOpenMobile } = useSidebar();
@@ -118,8 +120,8 @@ function ProtectedLayout() {
           <ErrorBoundary
             resetKey={location.key}
             Fallback={PageErrorFallback}
-            capture={app.services.errorCapture}
-            errorKey={`render:${location.pathname}`}
+            capture={errors}
+            errorKey={`render:${matchRoutes(createRoutesFromElements(routeElements()), location)?.at(-1)?.route.path ?? "*"}`}
             path={location.pathname}
           >
             <Outlet context={pageContext} />
@@ -151,59 +153,61 @@ function NotesNavigation() {
 }
 
 /** Router-agnostic composition: BrowserRouter in live, MemoryRouter in tests. */
-export function AppRoutes() {
+function routeElements() {
   return (
     <>
-      <Routes>
+      <Route
+        element={
+          <main className="flex min-h-svh items-center justify-center px-4 py-8">
+            <Outlet />
+          </main>
+        }
+      >
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/sign-up" element={<SignUpPage />} />
+      </Route>
+      <Route
+        element={
+          <main className="ui-page-content">
+            <Outlet />
+          </main>
+        }
+      >
+        <Route path="/components" element={<ComponentLibraryPage />} />
+      </Route>
+      <Route element={<SessionGate />}>
         <Route
           element={
-            <main className="flex min-h-svh items-center justify-center px-4 py-8">
-              <Outlet />
-            </main>
+            <SidebarProvider>
+              <ProtectedLayout />
+            </SidebarProvider>
           }
         >
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/sign-up" element={<SignUpPage />} />
-        </Route>
-        <Route
-          element={
-            <main className="ui-page-content">
-              <Outlet />
-            </main>
-          }
-        >
-          <Route path="/components" element={<ComponentLibraryPage />} />
-        </Route>
-        <Route element={<SessionGate />}>
+          {/* The app has no start page of its own yet. */}
+          <Route path="/" element={<Navigate to="/notes" replace />} />
+          <Route path="/notes" element={<NotesPage />} />
+          <Route path="/notes/:noteId" element={<NoteEditPage />} />
           <Route
+            path="*"
             element={
-              <SidebarProvider>
-                <ProtectedLayout />
-              </SidebarProvider>
+              <header className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <h1>Page not found</h1>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="outline" render={<Link to="/notes" />}>
+                    Go to your notes
+                  </Button>
+                </div>
+              </header>
             }
-          >
-            {/* The app has no start page of its own yet. */}
-            <Route path="/" element={<Navigate to="/notes" replace />} />
-            <Route path="/notes" element={<NotesPage />} />
-            <Route path="/notes/:noteId" element={<NoteEditPage />} />
-            <Route
-              path="*"
-              element={
-                <header className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <h1>Page not found</h1>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button variant="outline" render={<Link to="/notes" />}>
-                      Go to your notes
-                    </Button>
-                  </div>
-                </header>
-              }
-            />
-          </Route>
+          />
         </Route>
-      </Routes>
+      </Route>
     </>
   );
+}
+
+export function AppRoutes() {
+  return <Routes>{routeElements()}</Routes>;
 }
