@@ -124,3 +124,6 @@ theme, and one JSON file with the measurements of each picture:
 | `blocks`, `gaps`     | The children of the column, and the vertical space between them.      |
 | `leftEdges`          | How many text and control elements start at each x.                   |
 | `horizontalOverflow` | Whether the page is wider than the window.                            |
+
+Capture each new transient state that the user can see (save in progress, failed
+save and its rollback), not only the settled state.
