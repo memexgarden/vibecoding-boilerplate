@@ -20,9 +20,20 @@ export async function readRegistries(root: string) {
     ["registry.json", "registry"],
     ["registry.project.json", "project-registry"],
   ] as const) {
-    const registry = JSON.parse(
-      await readFile(path.join(root, filename), "utf8"),
-    ) as { items: RegistryItem[] };
+    const text = await readFile(path.join(root, filename), "utf8").catch(
+      (error: NodeJS.ErrnoException) => {
+        if (filename === "registry.project.json" && error.code === "ENOENT") {
+          return undefined;
+        }
+        throw error;
+      },
+    );
+    const registry = JSON.parse(text ?? '{"items":[]}') as {
+      items: RegistryItem[];
+    };
+    if (!Array.isArray(registry.items)) {
+      throw new Error(`${filename}: items must be an array.`);
+    }
     const directory = `frontend/src/features/core/ui/${layer}/`;
     const sources = new Set<string>();
     for (const item of registry.items) {
@@ -65,7 +76,9 @@ export async function readRegistries(root: string) {
         );
       }
     }
-    registries.push({ filename, ...registry });
+    if (text !== undefined) {
+      registries.push({ filename, ...registry });
+    }
   }
   return registries;
 }

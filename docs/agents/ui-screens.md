@@ -77,6 +77,9 @@ steps: [
 
 Define separate screen states for a held drag and a completed drop. Omit
 `hold`, or set it to `false`, for the completed drop.
+Held drags capture the current viewport. A full-page capture can resize the
+viewport and cancel a drag sensor before the picture. Other states capture
+the full page.
 
 Use `offlineBeforeSteps` for connection failures. The capture loads the page
 online, disconnects before the steps, and reconnects after each picture.

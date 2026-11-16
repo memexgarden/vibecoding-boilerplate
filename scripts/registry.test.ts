@@ -167,3 +167,38 @@ test("accepts a template registry item that a sync adds", async (context) => {
     ["added"],
   );
 });
+
+test("a missing project registry is empty and creates no placeholder", async (context) => {
+  const directory = await fixture(
+    context,
+    [item("template-part", "registry")],
+    [],
+  );
+  await rm(path.join(directory, "registry.project.json"));
+  const registries = await readRegistries(directory);
+  assert.deepEqual(
+    registries.map((registry) => registry.filename),
+    ["registry.json"],
+  );
+  await symlink(
+    path.join(root, "node_modules"),
+    path.join(directory, "node_modules"),
+  );
+  await writeFile(path.join(directory, "package.json"), '{"private":true}');
+  const output = path.join(directory, "built");
+  await buildRegistries(directory, output);
+  assert.ok(await readFile(path.join(output, "template-part.json"), "utf8"));
+  await assert.rejects(
+    readFile(path.join(directory, "registry.project.json")),
+    { code: "ENOENT" },
+  );
+});
+
+test("an absent project catalog does not hide unlisted project source", async (context) => {
+  const directory = await fixture(context);
+  await rm(path.join(directory, "registry.project.json"));
+  await assert.rejects(
+    readRegistries(directory),
+    /Add this part to registry.project.json/,
+  );
+});

@@ -41,10 +41,49 @@ Product behavior belongs in UI Logic, not a control wrapper or React state.
 
 Read https://coss.com/ui/r/p-<name>.json and copy the particle markup into the
 page. Keep its classes and structure. Change only text, data, and handlers.
-Do not install particles into coss/. Copy a shadcn block or chart the same
-way: keep its composition, and use coss parts and coss tokens for its parts.
-Copy a shared shadcn component into the correct registry below and keep its
-license. Do not run shadcn add.
+Do not install particles into coss/. Install a shadcn component, block, or
+chart with ui:add below. Keep the generated source unchanged. Compose a
+coss-styled part around it in the correct registry below. Do not run shadcn add.
+
+## Add a part
+
+Use one command for each outside registry:
+
+```sh
+pnpm run ui:add @coss/chat
+pnpm run ui:add @audiocn/use-visibility
+pnpm run ui:add @shadcn/chart
+```
+
+The command accepts several names. Before it writes a list, it reads all
+requested items and their registry dependencies. If an npm package is absent
+from frontend/package.json, it names that package and stops without writing
+files. Get approval, pin the approved package in frontend/package.json, then
+run the command again. The command never installs npm packages.
+
+In a project, coss names go in scripts/coss-components.project.json and vendor
+names go in scripts/vendor-components.project.json. These files are optional.
+The template ships neither file. ui:add creates the selected list on first
+use in a project. A template sync keeps
+these lists and vendor source. In the template, where template-version.json
+does not exist, the command writes the lists without .project. It preserves
+existing names and removes duplicate names.
+
+@coss and @audiocn are in frontend/components.json. @shadcn is a built-in CLI
+registry, so the CLI rejects an explicit registry entry with that name. The
+vendor installer pins its URL to the Base UI base-mira registry. It supports
+components, blocks, and charts, and puts their CLI output in vendor/shadcn/.
+Block page and data targets stay inside that folder. The installer treats
+block pages as components so the Vite CLI does not skip them. Each vendor folder has
+its upstream LICENSE, which the installer checks by SHA-256.
+
+## Composition inputs
+
+`routes.tsx` is editable app wiring in `sharedStarter`. A project changes its
+routes and signed-in layout there. The session gate wraps protected routes.
+`ComponentLibraryPage` accepts `sections` for a project gallery. Its own
+examples and Logic stay shared. The frontend app types and live and test
+composition remain editable starter files.
 
 ## Generated source
 
@@ -56,11 +95,13 @@ Paths below start at frontend/src/features/core/ui/.
 - registry/ holds only template parts. List them in the root registry.json.
   Both paths are template-owned.
 - project-registry/ holds project parts. List them in the root
-  registry.project.json. Both paths are project-owned. A sync adds them one time
-  and does not change them after that.
+  registry.project.json, in the same format as registry.json. Both paths are
+  project-owned. The template ships neither path. Create the registry and its
+  source folder with the first authored part. A missing project registry is
+  empty. A sync does not replace an existing project registry or its source.
 
-Use these registries for shared parts that coss does not supply, copied
-shadcn components, and approved forks. Each list names files only in its own
+Use these registries for shared parts that coss does not supply, composed
+shadcn parts, and approved forks. Each list names files only in its own
 folder. Names must be unique across both lists. Show parts from both in
 /components. Run pnpm run check:registry to check and build both lists.
 For an older project, move project items out of registry.json into
@@ -75,31 +116,23 @@ Wrap the vendor source there. Pages must import the
 registry part, not vendor/ directly. The vendor folder is project-owned;
 lint, formatting, and the file-size limit skip it. Typecheck still covers it.
 
-For audiocn audio logic, add qualified names such as
-@audiocn/use-visibility to scripts/vendor-components.project.json. Template
-names go in scripts/vendor-components.json. Run pnpm exec node
-scripts/install-vendor.ts to install the listed hooks and libraries into
-vendor/audiocn/. The pinned shadcn CLI checks all npm requirements first and
-installs no packages. A missing package stops the command and needs approval.
-The installer copies the upstream LICENSE and checks its SHA-256 hash.
+For audiocn, ui:add installs only hooks and libraries into vendor/audiocn/.
 Build a coss-styled visual part around the audio logic in registry/ for the
 template, or project-registry/ for a project. Do not install audiocn visuals.
 Registry theme output stays in the temporary workspace. It does not change
 the coss theme or add an audio color palette.
 Run pnpm run check:vendor to compare all listed source bytes and the LICENSE
 with upstream. It rejects missing, changed, and extra source. A sync keeps
-the project list and vendor source. Only @coss and @audiocn are configured.
+the project list and vendor source.
 
-Run pnpm exec node scripts/install-coss.ts <name> to install or refresh.
-Template names go in scripts/coss-components.json. Project additions go in
-scripts/coss-components.project.json. Add each template-generated file by exact
+Use ui:add to install a coss part. Add each template-generated file by exact
 path to templateOwned in scripts/template-paths.json. The project list is
 projectOwned. Do not take coss base files over with ownPaths.
 
-Install coss parts only through install-coss.ts, and vendor source only
-through install-vendor.ts. Never run shadcn add directly.
-The CLI has no coss style preset. components.json keeps base-mira for schema
-compatibility, not permission to install its parts. The installer selects
+To restore listed source, run pnpm exec node scripts/install-coss.ts or
+pnpm exec node scripts/install-vendor.ts. These lower-level commands do not
+record new names. Never run shadcn add directly.
+The CLI has no coss style preset. The coss installer selects
 the explicit @coss registry. Generation isolates every alias in a temporary
 workspace, checks npm requirements first, then reads dry-run source and CSS.
 It never installs packages. Do not format generated files. Lint skips the
@@ -186,4 +219,27 @@ pnpm run check:coss-css builds the frontend and checks that its CSS defines
 each animate-* and font-* utility used by generated coss parts. pnpm run check
 runs it too.
 
-Markdown is not installed. react-markdown and remark-gfm need approval.
+## Chat and drag and drop
+
+The template includes stock coss chat. Motion is pinned to 14.0.0. Import chat
+parts from coss/chat/. The gallery shows incoming and outgoing messages and
+the typing indicator. Markdown is not installed. react-markdown and remark-gfm
+need approval.
+
+Use registry/sortable/sortable-list.tsx for a vertical sortable list. Supply
+items, getId, getLabel, renderItem, and onReorder. IDs must be unique and stable.
+getLabel supplies the readable name for the handle and all announcements. The
+optional label names the list. onReorder returns a new array; the caller's UI
+Logic owns it. The part has a stock coss ghost icon Button as its handle,
+one pointer sensor for mouse, pen, and touch, keyboard movement, and screen reader
+announcements. A pointer moves six pixels to start a drag. The handle prevents
+touch scrolling; the rest of the list allows it. A solid, full-opacity overlay
+follows the pointer while a faded placeholder keeps the item's position.
+Space picks up and drops an item. Arrow keys move it. Escape cancels the move.
+
+For another drag layout, use the same dnd-kit pattern as shadcn dashboard-01:
+DndContext, sensors, SortableContext, useSortable, and a drag handle. Do not
+write pointer drag logic. The four dnd-kit packages have exact pins in
+frontend/package.json. The sortable part supplies the old global JSX type
+names that dnd-kit needs, as aliases to React's JSX types. Type checking of
+dependency declarations stays on.

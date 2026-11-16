@@ -1,5 +1,5 @@
 import { Switch } from "../../core/ui/coss/switch.js";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Label } from "../../core/ui/coss/label.js";
 import {
   Alert,
@@ -42,10 +42,13 @@ import { FieldExamples, FormExamples } from "./form-examples.js";
 import { ContainerExamples } from "./container-examples.js";
 import { OverlayExamples } from "./overlay-examples.js";
 import { IconExamples } from "./icon-examples.js";
+import { StandardPartExamples } from "./standard-part-examples.js";
 
 const DEPS = { storage: {}, services: {}, api: {} };
 
-export function ComponentLibraryPage() {
+export function ComponentLibraryPage({
+  sections,
+}: { sections?: ReactNode } = {}) {
   const emailSummaryId = useId();
   const textMessagesId = useId();
   const { logic, state } = useLogic({
@@ -221,6 +224,8 @@ export function ComponentLibraryPage() {
       </section>
 
       <IconExamples />
+      <StandardPartExamples logic={logic} />
+      {sections}
     </>
   );
 }

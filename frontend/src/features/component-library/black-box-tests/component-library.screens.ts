@@ -13,6 +13,36 @@ test("component gallery", async ({ page }) => {
     GALLERY,
     {
       ...GALLERY,
+      state: "sortable-focused",
+      steps: [{ role: "button", name: "Move Draft", action: "focus" }],
+    },
+    {
+      ...GALLERY,
+      state: "sortable-held",
+      steps: [
+        {
+          action: "drag",
+          from: { role: "button", name: "Move Draft" },
+          to: { role: "button", name: "Move Publish" },
+          hold: true,
+        },
+        { name: "Draft moved to position 3 of 3.", action: "waitFor" },
+      ],
+    },
+    {
+      ...GALLERY,
+      state: "sortable-dropped",
+      steps: [
+        {
+          action: "drag",
+          from: { role: "button", name: "Move Draft" },
+          to: { role: "button", name: "Move Publish" },
+        },
+        { name: "Dropped Draft at position 3 of 3.", action: "waitFor" },
+      ],
+    },
+    {
+      ...GALLERY,
       state: "skeleton-toast",
       steps: [
         { role: "button", name: "Show toast", action: "click" },
