@@ -362,3 +362,30 @@ test("refuses a clone that is not new", async (context) => {
   assert.equal(again.status, 1);
   assert.match(again.output, /it is a project already/);
 });
+
+test("starts from the checked-out template branch rather than its main ancestor", async (context) => {
+  const { clone } = await cloneTemplate(context);
+  git(clone, "switch", "--quiet", "-c", "feature/template-change");
+  const file = "common/src/features/core/utils/app-name.ts";
+  await writeFile(
+    path.join(clone, file),
+    'export const APP_NAME = "Branch Template";\n',
+  );
+  git(
+    clone,
+    "commit",
+    "--quiet",
+    "--all",
+    "--message",
+    "Change the template branch",
+  );
+  const start = git(clone, "rev-parse", "HEAD");
+  const prepared = run({ clone, args: PREPARE });
+  assert.equal(prepared.status, 0, prepared.output);
+  assert.equal(
+    JSON.parse(await readClone(clone, "template-version.json")).commit,
+    start,
+  );
+  const checked = run({ clone, script: "check-starter.ts", args: [] });
+  assert.equal(checked.status, 0, checked.output);
+});

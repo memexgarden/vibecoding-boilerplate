@@ -57,7 +57,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
-          # The script records the last commit of `main` that the clone has.
+          # The script records the checked-out template commit.
           fetch-depth: 0
 
       - name: Set up pnpm
