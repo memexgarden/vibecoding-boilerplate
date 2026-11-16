@@ -202,3 +202,29 @@ test("an absent project catalog does not hide unlisted project source", async (c
     /Add this part to registry.project.json/,
   );
 });
+
+test("an older frontend registry gives exact migration paths before building", async (context) => {
+  const directory = await fixture(context);
+  await writeFile(
+    path.join(directory, "frontend/registry.json"),
+    JSON.stringify({ items: [item("old-part", "registry/audio")] }),
+  );
+  await assert.rejects(
+    buildRegistries(directory, path.join(directory, "built")),
+    (error: Error) => {
+      assert.match(
+        error.message,
+        /frontend\/registry.json to registry.project.json at the repository root/,
+      );
+      assert.match(
+        error.message,
+        /ui\/registry\/<group>\/ to frontend\/src\/features\/core\/ui\/project-registry\/<group>\//,
+      );
+      assert.match(
+        error.message,
+        /files\[\].path, files\[\].target, and imports/,
+      );
+      return true;
+    },
+  );
+});

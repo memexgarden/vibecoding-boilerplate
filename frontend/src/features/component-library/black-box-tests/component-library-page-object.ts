@@ -1,6 +1,70 @@
 import type { Locator, Page } from "@playwright/test";
 
 export class ComponentLibraryPageObject {
+  get audioSection(): Locator {
+    return this.section("Audio");
+  }
+
+  get playAudio(): Locator {
+    return this.audioSection.getByRole("button", {
+      name: "Play the audio",
+      exact: true,
+    });
+  }
+
+  get pauseAudio(): Locator {
+    return this.audioSection.getByRole("button", {
+      name: "Pause the audio",
+      exact: true,
+    });
+  }
+
+  get audioPosition(): Locator {
+    return this.audioSection.getByRole("slider", {
+      name: "Sample audio position",
+      exact: true,
+    });
+  }
+
+  get runningWaveform(): Locator {
+    return this.audioSection.getByRole("img", {
+      name: "Running live waveform",
+      exact: true,
+    });
+  }
+
+  get pausedWaveform(): Locator {
+    return this.audioSection.getByRole("img", {
+      name: "Paused live waveform",
+      exact: true,
+    });
+  }
+
+  get unavailableAudio(): Locator {
+    return this.audioSection.getByRole("slider", {
+      name: "Unavailable audio position",
+      exact: true,
+    });
+  }
+
+  async toggleWaveform(paused: boolean): Promise<void> {
+    await this.audioSection
+      .getByRole("button", {
+        name: paused ? "Pause waveform" : "Resume waveform",
+        exact: true,
+      })
+      .click();
+  }
+
+  async toggleAudio(playing: boolean): Promise<void> {
+    await (playing ? this.pauseAudio : this.playAudio).click();
+  }
+
+  async seekAudio(key: string): Promise<void> {
+    await this.audioPosition.focus();
+    await this.audioPosition.press(key);
+  }
+
   constructor(private readonly page: Page) {}
 
   async goto(): Promise<void> {
