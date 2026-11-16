@@ -77,8 +77,9 @@ function fileStem(screen: Screen): string {
 }
 
 /**
- * Takes a full-page screenshot of each screen at each width in each theme,
- * and writes what the browser measured next to it. Only the routes that the
+ * Takes a screenshot of each screen at each width in each theme, and writes
+ * what the browser measured next to it. The screenshot is full-page, except
+ * for a held drag: a full-page capture scrolls the page and moves the drag. Only the routes that the
  * request names are taken. The data must be fake: the test backend has only
  * the rows that the calling test seeded.
  */
