@@ -1,6 +1,10 @@
 import type { Locator, Page } from "@playwright/test";
 
 export class ComponentLibraryPageObject {
+  get unavailableAudioMessage(): Locator {
+    return this.audioSection.getByText("Audio unavailable", { exact: true });
+  }
+
   get audioSection(): Locator {
     return this.section("Audio");
   }

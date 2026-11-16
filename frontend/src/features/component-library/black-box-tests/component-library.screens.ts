@@ -27,6 +27,18 @@ test("component gallery", async ({ page }) => {
     },
     {
       ...GALLERY,
+      state: "audio-focused-slider",
+      steps: [
+        { role: "slider", name: "Sample audio position", action: "focus" },
+      ],
+    },
+    {
+      ...GALLERY,
+      state: "audio-focused-play",
+      steps: [{ role: "button", name: "Play the audio", action: "focus" }],
+    },
+    {
+      ...GALLERY,
       state: "audio-playing",
       steps: [
         { role: "button", name: "Play the audio", action: "click" },
