@@ -339,18 +339,22 @@ which lists every update that Renovate found. The log of each run is at
 
 No repository setting is necessary. Renovate merges its own pull requests at
 one of its runs, after it sees that each check is green. `renovate.json` turns
-off GitHub's auto-merge with `platformAutomerge`, for two reasons:
+off GitHub's auto-merge with `platformAutomerge`, for these reasons:
 
-- For a private repository, GitHub has "Allow auto-merge" and required status
-  checks only on a paid plan. This organization is on the free plan.
+- For a private repository on the free plan, GitHub has no "Allow
+  auto-merge" and no required status checks. A project from the template can
+  be on that plan.
 - GitHub's auto-merge is safe only with a required status check. Without one,
   GitHub can merge a pull request before CI finishes.
+- The template's organization is on the Team plan, and the ruleset of `main`
+  requires the checks and a branch that is up to date. There, GitHub's
+  auto-merge saves little time. After each merge, the next pull request is
+  behind `main`, and GitHub waits until Renovate rebases it at a later run.
 
 The cost is time. Renovate merges only a branch that is up to date with
 `main`. After each merge it rebases the next pull request, CI runs again, and
 the merge comes at a later run. A week with many updates can take a day or
-more. A project on a paid plan can set `platformAutomerge` to `true`, after it
-makes the CI check a required status check on `main`.
+more. The groups keep the number of pull requests small for this reason.
 
 Keep Dependabot alerts on. They are free and do not conflict with Renovate.
 Renovate, not Dependabot, updates the versions: Dependabot does not update
