@@ -29,11 +29,12 @@ const app = createApp({
 const { logger } = app.services;
 
 function Application() {
-  const { state } = useAuth();
+  const { logic, state } = useAuth();
   return (
     <ErrorTrackingProvider userId={state.userId}>
       <ErrorBoundary
         Fallback={AppErrorFallback}
+        beforeReset={() => logic.refresh()}
         capture={app.services.errorCapture}
       >
         <BrowserRouter>
