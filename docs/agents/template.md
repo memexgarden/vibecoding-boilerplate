@@ -258,9 +258,16 @@ Small weekly updates replace one large update each year. The rules are in
 - `oxlint`, `better-auth`, `typescript`, and `@beads/bd` always wait for a
   person. The `lint/` rules use oxlint's JS plugin support, which oxlint marks
   as alpha. A Better Auth update can change its schema, so compare
-  `AuthTables` in `backend/src/features/auth/storage/types.ts` with the new
-  schema. A `bd` update can change the issue database, and an older `bd` then
+  `AuthTables` in `backend/src/features/auth/storage/types.ts` and the column
+  maps in `backend/src/features/auth/services/better-auth-service.ts` with the
+  new schema. A `bd` update can change the issue database, and an older `bd` then
   refuses it, so each person runs `pnpm install` after the sync.
+- The updates of these two kinds go into one pull request each week, named
+  "Update dependencies that need review", for the same reason as the minor
+  and patch updates. Its description has the release notes of each package.
+  A major update of one of these packages goes into a second pull request of
+  the group, because Renovate keeps major updates apart. A major update of
+  another package gets a pull request of its own.
 - An update is at least 3 days old before Renovate proposes it.
 - pnpm applies the same 3 days to each package, direct or indirect, with
   `minimumReleaseAge` in `pnpm-workspace.yaml`. Its value is in minutes. Keep
@@ -305,10 +312,11 @@ For each assigned pull request:
    pull request. Renovate then ignores that version. The dashboard has a
    checkbox that opens it again.
 
-When the weekly pull request has a red CI, one update in it holds back the
+When a weekly pull request has a red CI, one update in it holds back the
 others. Find the package in the CI log, and add a rule for it at the end of
 `packageRules`: `{ "matchPackageNames": ["<name>"], "groupName": null }`.
-That update then gets a pull request of its own, and the others merge.
+That update then gets a pull request of its own, and the others merge. Remove
+the rule when the update merges or when you close its pull request.
 
 To take a version before it is 3 days old, for example an urgent security
 fix, add it to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` with its
@@ -332,18 +340,22 @@ which lists every update that Renovate found. The log of each run is at
 
 No repository setting is necessary. Renovate merges its own pull requests at
 one of its runs, after it sees that each check is green. `renovate.json` turns
-off GitHub's auto-merge with `platformAutomerge`, for two reasons:
+off GitHub's auto-merge with `platformAutomerge`, for these reasons:
 
-- For a private repository, GitHub has "Allow auto-merge" and required status
-  checks only on a paid plan. This organization is on the free plan.
+- For a private repository on the free plan, GitHub has no "Allow
+  auto-merge" and no required status checks. A project from the template can
+  be on that plan.
 - GitHub's auto-merge is safe only with a required status check. Without one,
   GitHub can merge a pull request before CI finishes.
+- The template's organization is on the Team plan, and the ruleset of `main`
+  requires the checks and a branch that is up to date. There, GitHub's
+  auto-merge saves little time. After each merge, the next pull request is
+  behind `main`, and GitHub waits until Renovate rebases it at a later run.
 
 The cost is time. Renovate merges only a branch that is up to date with
 `main`. After each merge it rebases the next pull request, CI runs again, and
 the merge comes at a later run. A week with many updates can take a day or
-more. A project on a paid plan can set `platformAutomerge` to `true`, after it
-makes the CI check a required status check on `main`.
+more. The groups keep the number of pull requests small for this reason.
 
 Keep Dependabot alerts on. They are free and do not conflict with Renovate.
 Renovate, not Dependabot, updates the versions: Dependabot does not update
