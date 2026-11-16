@@ -43,15 +43,41 @@ then calls `captureScreens()` from `core/tests/browser/screens.ts` with each
 route pattern of the route table and the address to open. A screen with a
 `state`, such as `empty`, is one more picture of the same route.
 
-Use `steps` to open or focus a control before capture. Each step names a role,
-an accessible name, and an action: `click`, `focus`, or `waitFor`. Without a
-role, `name` is the exact visible text to find. The `focus`
+Use `steps` to open, focus, or drag a control before capture. Each step has an
+action: `click`, `focus`, `waitFor`, or `drag`. It finds its control with one of
+the locators below. Without a role, `name` is the exact visible text to find. The `focus`
 action moves keyboard focus to the control. Use `waitFor` for the open part,
 so its image does not depend on its opening delay.
 The capture waits for that part to have a stable position before it takes
 the picture. Visibility alone can still include an entrance transition.
 A step can set `width` to `phone` or `desktop` when its control exists at
 only that width. The sidebar capture waits for its dialog only on a phone.
+
+Use `action: "drag"` with `from` and `to` locators for a pointer drag. Each
+locator accepts `{ role, name }`, `{ label }`, or `{ name }`
+for exact visible text. The other actions accept these locators too.
+The pointer moves between the element centers in ten steps with its button
+down, so pointer sensors receive movement events. By default, the step drops
+before capture. Set `hold: true` to capture a drop indicator before release.
+The capture releases the pointer after the picture and measurements, even
+when a step or capture fails. Put a held drag last, apart from `waitFor`
+steps that wait for the indicator.
+
+```ts
+steps: [
+  {
+    action: "drag",
+    from: { role: "button", name: "Move Reading list" },
+    to: { role: "list", name: "Next column" },
+    hold: true,
+  },
+  { action: "waitFor", label: "Drop here" },
+];
+```
+
+Define separate screen states for a held drag and a completed drop. Omit
+`hold`, or set it to `false`, for the completed drop.
+
 Use `offlineBeforeSteps` for connection failures. The capture loads the page
 online, disconnects before the steps, and reconnects after each picture.
 The shell captures a sign-out failure on the not-found route, which makes no
