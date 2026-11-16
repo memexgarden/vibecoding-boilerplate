@@ -177,3 +177,6 @@ vite.config.ts.timestamp-*
 
 # The mutation script deletes these test copies after the run.
 *.mutated.spec.ts
+
+# The agent review writes the open issues of the earlier review here.
+.agent-review/
