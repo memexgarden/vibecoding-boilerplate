@@ -34,6 +34,7 @@
     "template:sync": "node scripts/sync-template.ts",
     "issues:init": "node scripts/issues-init.ts",
     "ui:screens": "node scripts/ui-screens.ts",
+    "ui:add": "node scripts/ui-add.ts",
     "ui:style-guide": "node scripts/coss-style-guide.ts",
     "lint": "oxlint --deny-warnings backend frontend common scripts .agents/hooks lint",
     "unused:check": "knip",
