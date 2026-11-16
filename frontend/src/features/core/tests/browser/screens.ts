@@ -3,6 +3,7 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 import { BACKEND_ORIGIN } from "./origins.js";
 import { CROSS_ORIGIN_HEADERS } from "./built-app-visit.js";
+import { runScreenSteps, type ScreenStep } from "./screen-steps.js";
 
 /**
  * A page for the UI review: `route` is the pattern in the route table, such
@@ -21,12 +22,7 @@ export interface Screen {
     status: number;
     json: unknown;
   }[];
-  steps?: readonly {
-    role?: Parameters<Page["getByRole"]>[0];
-    name: string;
-    action: "click" | "focus" | "waitFor";
-    width?: "desktop" | "phone";
-  }[];
+  steps?: readonly ScreenStep[];
 }
 
 interface ScreensRequest {
@@ -118,38 +114,26 @@ export async function captureScreens(
         if (screen.offlineBeforeSteps) {
           await page.context().setOffline(true);
         }
-        for (const step of screen.steps ?? []) {
-          if (step.width && step.width !== size.name) {
-            continue;
+        try {
+          await runScreenSteps(page, screen.steps ?? [], size.name);
+          const file = `${stem}.${size.name}.${theme}.png`;
+          await page.screenshot({
+            path: path.join(request.outputDirectory, file),
+            fullPage: true,
+            animations: "disabled",
+            caret: "hide",
+          });
+          results.push({
+            file,
+            theme,
+            width: size.name,
+            measurements: await page.evaluate(measurePage, screen.contentRoot),
+          });
+        } finally {
+          await page.mouse.up();
+          if (screen.offlineBeforeSteps) {
+            await page.context().setOffline(false);
           }
-          const target = step.role
-            ? page.getByRole(step.role, { name: step.name, exact: true })
-            : page.getByText(step.name, { exact: true });
-          if (step.action === "focus") {
-            await target.press("Shift+Tab");
-            await page.keyboard.press("Tab");
-          } else {
-            await target[step.action]();
-            if (step.action === "waitFor") {
-              await target.scrollIntoViewIfNeeded();
-            }
-          }
-        }
-        const file = `${stem}.${size.name}.${theme}.png`;
-        await page.screenshot({
-          path: path.join(request.outputDirectory, file),
-          fullPage: true,
-          animations: "disabled",
-          caret: "hide",
-        });
-        results.push({
-          file,
-          theme,
-          width: size.name,
-          measurements: await page.evaluate(measurePage, screen.contentRoot),
-        });
-        if (screen.offlineBeforeSteps) {
-          await page.context().setOffline(false);
         }
       }
     }
