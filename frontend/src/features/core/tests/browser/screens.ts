@@ -108,8 +108,8 @@ export async function captureScreens(
           const gate = response.hold
             ? new Promise<void>((resolve) => releases.push(resolve))
             : Promise.resolve();
-          let markReached = () => {};
-          let markCompleted = () => {};
+          let markReached: (() => void) | undefined;
+          let markCompleted: (() => void) | undefined;
           if (response.hold) {
             completed.push(
               new Promise<void>((resolve) => {
@@ -123,7 +123,7 @@ export async function captureScreens(
             );
           }
           await page.route(response.url, async (route) => {
-            markReached();
+            markReached?.();
             await gate;
             await route
               .fulfill({
@@ -132,7 +132,7 @@ export async function captureScreens(
                 json: response.json,
               })
               .catch(() => undefined);
-            markCompleted();
+            markCompleted?.();
           });
         }
         await page.goto(screen.url);
