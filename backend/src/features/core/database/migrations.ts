@@ -4,6 +4,7 @@ import { migration as createNote1791009406 } from "./migrations/1791009406-creat
 import { migration as createActivity1791009729 } from "./migrations/1791009729-create-activity.js";
 import { migration as createSetUpdatedAtFunction1791175625 } from "./migrations/1791175625-create-set-updated-at-function.js";
 import { migration as setNoteUpdatedAtWithATrigger1791175626 } from "./migrations/1791175626-set-note-updated-at-with-a-trigger.js";
+import { migration as createTrackedError1794837199 } from "./migrations/1794837199-create-tracked-error.js";
 
 /** Every migration in `migrations/`. They run in the order of their names. */
 export const migrations: DatabaseMigration[] = [
@@ -17,4 +18,5 @@ export const migrations: DatabaseMigration[] = [
     name: "1791175626-set-note-updated-at-with-a-trigger",
     ...setNoteUpdatedAtWithATrigger1791175626,
   },
+  { name: "1794837199-create-tracked-error", ...createTrackedError1794837199 },
 ];

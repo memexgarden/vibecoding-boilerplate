@@ -21,6 +21,7 @@ export interface Screen {
     url: string;
     status: number;
     json: unknown;
+    hold?: boolean;
   }[];
   steps?: readonly ScreenStep[];
 }
@@ -94,21 +95,46 @@ export async function captureScreens(
   );
   await mkdir(request.outputDirectory, { recursive: true });
   for (const screen of wanted) {
-    for (const response of screen.responses ?? []) {
-      await page.route(response.url, (route) =>
-        route.fulfill({
-          status: response.status,
-          headers: CROSS_ORIGIN_HEADERS,
-          json: response.json,
-        }),
-      );
-    }
     const stem = fileStem(screen);
     const results = [];
     for (const theme of THEMES) {
       await page.emulateMedia({ colorScheme: theme });
       for (const size of WIDTHS) {
         await page.setViewportSize({ width: size.width, height: size.height });
+        const releases: (() => void)[] = [];
+        const reached: Promise<void>[] = [];
+        const completed: Promise<void>[] = [];
+        for (const response of screen.responses ?? []) {
+          const gate = response.hold
+            ? new Promise<void>((resolve) => releases.push(resolve))
+            : Promise.resolve();
+          let markReached: (() => void) | undefined;
+          let markCompleted: (() => void) | undefined;
+          if (response.hold) {
+            completed.push(
+              new Promise<void>((resolve) => {
+                markCompleted = resolve;
+              }),
+            );
+            reached.push(
+              new Promise<void>((resolve) => {
+                markReached = resolve;
+              }),
+            );
+          }
+          await page.route(response.url, async (route) => {
+            markReached?.();
+            await gate;
+            await route
+              .fulfill({
+                status: response.status,
+                headers: CROSS_ORIGIN_HEADERS,
+                json: response.json,
+              })
+              .catch(() => undefined);
+            markCompleted?.();
+          });
+        }
         await page.goto(screen.url);
         await page.waitForLoadState("networkidle");
         await page.evaluate(() => document.fonts.ready);
@@ -117,6 +143,7 @@ export async function captureScreens(
         }
         try {
           await runScreenSteps(page, screen.steps ?? [], size.name);
+          await Promise.all(reached);
           const file = `${stem}.${size.name}.${theme}.png`;
           const heldDrag = screen.steps?.some(
             (step) =>
@@ -137,6 +164,13 @@ export async function captureScreens(
             measurements: await page.evaluate(measurePage, screen.contentRoot),
           });
         } finally {
+          for (const release of releases) {
+            release();
+          }
+          await Promise.all(completed);
+          for (const response of screen.responses ?? []) {
+            await page.unroute(response.url);
+          }
           await page.mouse.up();
           if (screen.offlineBeforeSteps) {
             await page.context().setOffline(false);

@@ -10,6 +10,8 @@ change. Do not make the user wait for a request or background processing.
 - On failure, restore or correct only the affected state. Do not overwrite
   unrelated changes made while the request ran. After partial success, preserve
   work that the backend has completed.
+- After state correction, report the failure to the
+  [error tracking capture service](error-tracking.md).
 - Show each failure to the user at the place of the change. Say what failed
   and how the user can try again. Do not leave rejected async work unhandled.
 - Keep failed input when the user needs it to retry. A project can add durable

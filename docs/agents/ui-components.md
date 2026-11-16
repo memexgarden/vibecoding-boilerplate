@@ -105,6 +105,8 @@ for a project page header. Omit `header` to keep the template header, or pass
 examples and Logic stay shared. The frontend app types and live and test
 composition remain editable starter files.
 
+The gallery shows the stock coss parts first, then the template registry parts, then the project `sections`.
+
 ## Generated source
 
 Paths below start at frontend/src/features/core/ui/.
@@ -216,13 +218,20 @@ use CardHeader and CardTitle, as p-card-2 does. Do not restyle stock parts.
 Put alert buttons in AlertAction after AlertDescription, as p-alert-3 does.
 Mount one ToastProvider and one TooltipProvider around AppRoutes in main.tsx.
 Do not add gallery providers or disable the stock toast timeout.
+A toast title can hold user or error text. Make sure that it wraps. Truncating it by length does not stop overflow when the text has no spaces.
+The app sets `wrap-anywhere` through the stock ToastProvider `portalProps`.
+Toast text inherits this Tailwind rule without a change to generated source.
 
 Use Button loading for busy actions, also through a render prop. Sidebar Buttons
 use variant="ghost" and justify-start to match the other rows. Keep the
-button text and set aria-label to its action name. Coss hides the text by
+button text and set aria-label to its action name. When the row shows a count or a state, put it in the aria-label too. Coss hides the text by
 color. Its spinner adds "Loading" to a name without aria-label. Do not add
 a spinner or aria-busy. Set dialog initialFocus to a ref on an owned action,
 not a selector of generated markup.
+
+When an action removes the focused control from a list, move focus to the same
+control in the next row, else the previous row, else the empty state.
+When the action fails and the control comes back, move focus back to it only if focus is still where the action left it.
 
 pnpm run check:coss compares the combined template and project list with the
 complete generated folder and CSS. It rejects missing, changed, or extra files
@@ -263,3 +272,5 @@ write pointer drag logic. The four dnd-kit packages have exact pins in
 frontend/package.json. The sortable part supplies the old global JSX type
 names that dnd-kit needs, as aliases to React's JSX types. Type checking of
 dependency declarations stays on.
+
+An icon-only sidebar entry has a tooltip with its name and an aria-label with its name and state.

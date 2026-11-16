@@ -38,7 +38,6 @@ import {
 } from "./template-files.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const TEMPLATE_BRANCH = "main";
 const TEMPLATE_DOCUMENT = "docs/agents/template.md";
 const SWAMP_MARKER = ".swamp.yaml";
 // A step of the workflow runs this script, and a run needs its workflow
@@ -287,19 +286,7 @@ async function prepare(): Promise<void> {
     );
   }
 
-  // The project has the template up to the last template commit in this
-  // clone, also when the clone has commits of its own after that one.
-  const templateTip = `refs/remotes/${templateRemote}/${TEMPLATE_BRANCH}`;
-  const base = git({
-    root,
-    args: ["merge-base", "HEAD", templateTip],
-    allowFailure: true,
-  });
-  if (base.status !== 0) {
-    problems.push(
-      `This clone does not have the "${TEMPLATE_BRANCH}" branch of the template. Fetch it first.`,
-    );
-  }
+  const base = { stdout: read("merge-base", "HEAD", `${templateRemote}/main`) };
 
   const edits = fileEdits(options);
   const files = [...new Set(edits.map(({ file }) => file))];

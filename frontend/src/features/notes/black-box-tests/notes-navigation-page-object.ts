@@ -28,4 +28,37 @@ export class NotesNavigationPageObject {
       exact: true,
     });
   }
+
+  async addNote(title: string, body = ""): Promise<void> {
+    await this.page
+      .getByRole("textbox", { name: "Title", exact: true })
+      .fill(title);
+    await this.page
+      .getByRole("textbox", { name: "Note", exact: true })
+      .fill(body);
+    await this.page
+      .getByRole("button", { name: "Add note", exact: true })
+      .click();
+    await this.page.getByRole("listitem").filter({ hasText: title }).waitFor();
+  }
+
+  async editNote(title: string): Promise<void> {
+    await this.page
+      .getByRole("listitem")
+      .filter({ hasText: title })
+      .getByRole("link", { name: "Edit", exact: true })
+      .click();
+    await this.heading.waitFor({ state: "hidden" });
+  }
+
+  async saveNote(title: string): Promise<void> {
+    await this.page
+      .getByRole("textbox", { name: "Title", exact: true })
+      .fill(title);
+    await this.page.getByRole("button", { name: "Save", exact: true }).click();
+  }
+
+  get saveError(): Locator {
+    return this.page.getByRole("alert");
+  }
 }

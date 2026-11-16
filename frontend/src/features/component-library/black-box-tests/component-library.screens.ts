@@ -12,6 +12,28 @@ test("component gallery", async ({ page }) => {
     GALLERY,
     {
       ...GALLERY,
+      state: "errors-details-focused",
+      steps: [
+        { role: "combobox", name: "Error level", action: "click" },
+        { role: "option", name: "Info", action: "click" },
+        { role: "button", name: "Debug details", action: "focus" },
+      ],
+    },
+    {
+      ...GALLERY,
+      state: "errors-details-open",
+      steps: [
+        { role: "combobox", name: "Error level", action: "click" },
+        { role: "option", name: "Info", action: "click" },
+        { role: "button", name: "Debug details", action: "click" },
+        {
+          label: "Debug details for A newer copy is available",
+          action: "waitFor",
+        },
+      ],
+    },
+    {
+      ...GALLERY,
       state: "audio-unavailable",
       steps: [{ name: "Audio unavailable", action: "waitFor" }],
     },

@@ -4,9 +4,33 @@ import { captureScreens } from "../../core/tests/browser/screens.js";
 test.describe("sign-in page", () => {
   test.use({ authenticated: false });
 
-  test("sign-in page", async ({ page }) => {
+  test("sign-in page", async ({ page, owner }) => {
     await captureScreens(page, [
       { route: "/login", url: "/login", contentRoot: "#root" },
+      {
+        route: "/login",
+        url: "/login",
+        contentRoot: "#root",
+        state: "wrong-password",
+        responses: [
+          {
+            url: "**/api/session",
+            status: 401,
+            json: {
+              error: {
+                code: "UNAUTHENTICATED",
+                message: "Invalid email or password",
+              },
+            },
+          },
+        ],
+        steps: [
+          { label: "Email", action: "fill", value: owner.email },
+          { label: "Password", action: "fill", value: "wrong-password" },
+          { role: "button", name: "Sign in", action: "click" },
+          { name: "Invalid email or password", action: "waitFor" },
+        ],
+      },
     ]);
   });
 

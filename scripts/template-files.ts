@@ -47,15 +47,15 @@ const ISSUES_DIRECTORY = ".beads/";
 
 /**
  * The file with seven lists of paths. A path that ends with `/` is a
- * directory.
+ * directory. Entries can also use shell glob patterns.
  *
  * - `templateOnly`: files that only the template needs. `start-project`
  *   removes them from a new project.
  * - `example`: the directories of the notes example. A project has the
  *   example while it has a file in one of them.
  * - `withExample`: other files that a project needs only while it has the
- *   example. These are the migrations of the example, its browser test, and
- *   the skill that removes the example.
+ *   example. These are the migrations of the example, its browser test, the error tracking browser tests
+ *   in `frontend/src/features/core/black-box-tests/errors*`, and the skill that removes the example.
  * - `projectOwned`: files that a project writes for itself. A new file here
  *   reaches an existing project one time, and the project then owns it.
  * - `personOnly`: files that only a person changes, because they can loosen a
@@ -116,7 +116,9 @@ export function matchesPath({
   entry: string;
   file: string;
 }): boolean {
-  return entry.endsWith("/") ? file.startsWith(entry) : file === entry;
+  return entry.endsWith("/")
+    ? file.startsWith(entry)
+    : path.posix.matchesGlob(file, entry);
 }
 
 /** True for a gate, and for a directory that has a gate in it. */

@@ -6,10 +6,12 @@ import type { ApiAccessEvent } from "../../api/client/access-events.js";
 import { NotesDraftStorage } from "../../notes/storage/notes-draft-storage.js";
 import { FakeWindowFocusService } from "../../window-focus/services/fake-window-focus-service.js";
 import { MemoryKeyValueStore } from "./memory-key-value-store.js";
+import { BrowserErrorCaptureService } from "../services/browser-error-capture-service.js";
 
 export interface TestApp extends App {
   browserStorage: MemoryKeyValueStore;
   services: {
+    errorCapture: BrowserErrorCaptureService;
     logger: MemoryLoggerService;
     windowFocus: FakeWindowFocusService;
   };
@@ -28,12 +30,14 @@ export function createApp({
 }: TestAppProps): TestApp {
   const apiAccessEvents = new EventEmitter<ApiAccessEvent>();
   const browserStorage = new MemoryKeyValueStore();
+  const errorCapture = new BrowserErrorCaptureService();
   return {
     browserStorage,
     storage: {
       notesDrafts: new NotesDraftStorage({ store: browserStorage }),
     },
     services: {
+      errorCapture,
       logger: new MemoryLoggerService(),
       windowFocus: new FakeWindowFocusService(),
     },
@@ -41,6 +45,7 @@ export function createApp({
     api: createApiClient({
       fetch,
       baseUrl,
+      errorCapture,
       onSessionRejected: () =>
         apiAccessEvents.emitDetached({ type: "sessionRejected" }),
     }),

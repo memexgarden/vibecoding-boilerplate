@@ -2,6 +2,7 @@ import type { Kysely } from "kysely";
 import type { ActivityTables } from "../../activity/storage/types.js";
 import type { AuthTables } from "../../auth/storage/types.js";
 import type { NotesTables } from "../../notes/storage/types.js";
+import type { ErrorsTables } from "../../errors/storage/types.js";
 import type {
   APPEND_ONLY_TABLES,
   AppendOnlyTable,
@@ -14,7 +15,7 @@ import type {
  * that feature's `storage/types.ts`.
  */
 export interface DatabaseSchema
-  extends ActivityTables, AuthTables, NotesTables {}
+  extends ActivityTables, AuthTables, NotesTables, ErrorsTables {}
 
 type ApplicationTableName = Exclude<
   keyof DatabaseSchema,

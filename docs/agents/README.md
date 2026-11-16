@@ -16,6 +16,8 @@ local parts. [UI components](ui-components.md) has the rules.
   before changing a table, a migration, or a transaction.
 - [Testing](testing.md): what a test contains and how to write one. Read
   before writing or changing a test.
+- [Error tracking](error-tracking.md): capture, private stored history, retries,
+  and the one-line sidebar entry.
 - [UI components](ui-components.md): the shared components, the theme, and the
   rules for UI. Read before writing or changing UI in `frontend`.
 - [Optimistic UI](optimistic-ui.md): change state before async business work,
@@ -95,7 +97,7 @@ a file when it needs one:
 | Pages and routing                              | `frontend/src/features/core/ui/routes.tsx`                                             |
 | Calling the backend                            | `frontend/src/features/api/client/`                                                    |
 | Logic and events                               | `common/src/features/core/`                                                            |
-| Logging and Core Services                      | `common/src/features/core/services/`                                                   |
+| Logging and Core Services                      | `common/src/features/core/services/`, `frontend/src/features/core/services/`           |
 | Request log and request IDs                    | `backend/src/features/core/handlers/`, `…/core/server/`                                |
 | A complete backend feature                     | `backend/src/features/health/`                                                         |
 | The architecture lint rules and their options  | `lint/`, `.oxlintrc.json`, `lint.project.json`                                         |

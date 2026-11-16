@@ -6,6 +6,8 @@ type ScreenLocator =
   | { name: string };
 
 export type ScreenStep = (
+  | { action: "back" }
+  | (ScreenLocator & { action: "fill"; value: string })
   | (ScreenLocator & { action: "click" | "focus" | "waitFor" })
   | {
       action: "drag";
@@ -32,6 +34,14 @@ export async function runScreenSteps(
 ): Promise<void> {
   for (const step of steps) {
     if (step.width && step.width !== width) {
+      continue;
+    }
+    if (step.action === "back") {
+      await page.goBack();
+      continue;
+    }
+    if (step.action === "fill") {
+      await screenLocator(page, step).fill(step.value);
       continue;
     }
     if (step.action === "drag") {

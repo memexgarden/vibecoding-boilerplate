@@ -28,6 +28,7 @@ interface BlackBoxOptions {
 }
 
 interface BlackBoxFixtures {
+  failDismissal: () => Promise<() => void>;
   /** The email, name, and password of the owner account. */
   owner: typeof TEST_OWNER_CREDENTIALS;
 }
@@ -55,6 +56,29 @@ export const test = base.extend<
     },
     { scope: "worker" },
   ],
+  failDismissal: async ({ page }, provide) => {
+    await provide(async () => {
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(
+        "**/api/errors/*/dismiss",
+        async (route) => {
+          await held;
+          await route.fulfill({
+            status: 500,
+            contentType: "application/json",
+            body: JSON.stringify({
+              error: { code: "UNAVAILABLE", message: "Try again later." },
+            }),
+          });
+        },
+        { times: 1 },
+      );
+      return release;
+    });
+  },
   owner: async ({}, provide) => {
     await provide(TEST_OWNER_CREDENTIALS);
   },
