@@ -38,6 +38,7 @@
         "playwright.screens.config.ts",
         "src/features/**/*.screens.ts",
         "src/features/core/ui/coss/**/*.{ts,tsx}",
+        "src/features/core/ui/vendor/**/*.{ts,tsx}",
       ],
     },
   },

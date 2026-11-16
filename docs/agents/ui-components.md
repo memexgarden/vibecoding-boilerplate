@@ -43,8 +43,8 @@ Read https://coss.com/ui/r/p-<name>.json and copy the particle markup into the
 page. Keep its classes and structure. Change only text, data, and handlers.
 Do not install particles into coss/. Copy a shadcn block or chart the same
 way: keep its composition, and use coss parts and coss tokens for its parts.
-Copy a shadcn component that pages share into registry/, keep its license,
-and list it in registry.json. Do not run shadcn add.
+Copy a shared shadcn component into the correct registry below and keep its
+license. Do not run shadcn add.
 
 ## Generated source
 
@@ -53,8 +53,42 @@ Paths below start at frontend/src/features/core/ui/.
 - coss/ contains CLI output and the upstream MIT LICENSE.
 - components/ contains project parts. A template sync keeps them.
 - core/ is empty by design. There are no WorldBrain wrapper parts.
-- registry/ holds shared parts that coss does not supply: a copied shadcn
-  component, or a fork or new control that the person approved.
+- registry/ holds only template parts. List them in the root registry.json.
+  Both paths are template-owned.
+- project-registry/ holds project parts. List them in the root
+  registry.project.json. Both paths are project-owned. A sync adds them one time
+  and does not change them after that.
+
+Use these registries for shared parts that coss does not supply, copied
+shadcn components, and approved forks. Each list names files only in its own
+folder. Names must be unique across both lists. Show parts from both in
+/components. Run pnpm run check:registry to check and build both lists.
+For an older project, move project items out of registry.json into
+registry.project.json and move their source into project-registry/. The
+template-owned files check flags project items left in registry.json.
+
+Use vendor/<registry>/ for source copied from another shadcn-format registry,
+such as vendor/audiocn/ for audio hooks. Keep each registry's LICENSE file in
+its subfolder. Never edit or format the copied source. Put your own visual
+parts in registry/ for the template, or project-registry/ for a project.
+Wrap the vendor source there. Pages must import the
+registry part, not vendor/ directly. The vendor folder is project-owned;
+lint, formatting, and the file-size limit skip it. Typecheck still covers it.
+
+For audiocn audio logic, add qualified names such as
+@audiocn/use-visibility to scripts/vendor-components.project.json. Template
+names go in scripts/vendor-components.json. Run pnpm exec node
+scripts/install-vendor.ts to install the listed hooks and libraries into
+vendor/audiocn/. The pinned shadcn CLI checks all npm requirements first and
+installs no packages. A missing package stops the command and needs approval.
+The installer copies the upstream LICENSE and checks its SHA-256 hash.
+Build a coss-styled visual part around the audio logic in registry/ for the
+template, or project-registry/ for a project. Do not install audiocn visuals.
+Registry theme output stays in the temporary workspace. It does not change
+the coss theme or add an audio color palette.
+Run pnpm run check:vendor to compare all listed source bytes and the LICENSE
+with upstream. It rejects missing, changed, and extra source. A sync keeps
+the project list and vendor source. Only @coss and @audiocn are configured.
 
 Run pnpm exec node scripts/install-coss.ts <name> to install or refresh.
 Template names go in scripts/coss-components.json. Project additions go in
@@ -62,7 +96,8 @@ scripts/coss-components.project.json. Add each template-generated file by exact
 path to templateOwned in scripts/template-paths.json. The project list is
 projectOwned. Do not take coss base files over with ownPaths.
 
-Install only through install-coss.ts. Never run shadcn add directly.
+Install coss parts only through install-coss.ts, and vendor source only
+through install-vendor.ts. Never run shadcn add directly.
 The CLI has no coss style preset. components.json keeps base-mira for schema
 compatibility, not permission to install its parts. The installer selects
 the explicit @coss registry. Generation isolates every alias in a temporary
