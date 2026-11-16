@@ -121,7 +121,7 @@ function ProtectedLayout() {
             resetKey={location.key}
             Fallback={PageErrorFallback}
             capture={errors}
-            errorKey={`render:${matchRoutes(createRoutesFromElements(routeElements()), location)?.at(-1)?.route.path ?? "*"}`}
+            errorKey={`render:${matchRoutes(routeDefinitions, location)?.at(-1)?.route.path ?? "*"}`}
             path={location.pathname}
           >
             <Outlet context={pageContext} />
@@ -207,6 +207,8 @@ function routeElements() {
     </>
   );
 }
+
+const routeDefinitions = createRoutesFromElements(routeElements());
 
 export function AppRoutes() {
   return <Routes>{routeElements()}</Routes>;
