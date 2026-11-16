@@ -150,6 +150,24 @@ const noComponentState: Rule<StackOptions> = {
   },
 };
 
+// Only an object value marks a request. `{ param: raw }` is the parameter
+// object of a route whose path parameter is named `param`.
+const isParamObjectKey = (member: AstNode) => {
+  if (member.type !== "Property") {
+    return false;
+  }
+  const { computed, key, value } = member as unknown as Property;
+  return (
+    !computed &&
+    (key.name ?? key.value) === "param" &&
+    value?.type === "ObjectExpression"
+  );
+};
+
+const isRequestObject = (node: AstNode | null | undefined) =>
+  node?.type === "ObjectExpression" &&
+  (node.properties ?? []).some((member) => isParamObjectKey(member));
+
 const encodeApiParams: Rule = {
   meta: {
     type: "problem",
@@ -195,8 +213,14 @@ const encodeApiParams: Rule = {
         }
       },
       // A call can take `{ param }`, with the object made before the call.
+      // A variable with that name can also hold the whole request,
+      // `{ param: { … } }`, and `Property` checks its `param` already.
       VariableDeclarator(node: VariableDeclarator) {
-        if (node.id.type === "Identifier" && node.id.name === "param") {
+        if (
+          node.id.type === "Identifier" &&
+          node.id.name === "param" &&
+          !isRequestObject(node.init)
+        ) {
           check(node.init);
         }
       },

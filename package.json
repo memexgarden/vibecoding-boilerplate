@@ -44,11 +44,13 @@
     "test:live-start": "pnpm --filter backend... run build && node scripts/check-live-start.ts",
     "test:hooks": "node --test .agents/hooks/*.test.ts",
     "test:lint-rules": "node --test lint/*.test.ts",
+    "review:local": "node scripts/agent-review-local.ts",
     "test:scripts": "node --test scripts/*.test.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "simple-git-hooks",
     "pr:ready": "node scripts/pr-ready.ts",
+    "pr:ship": "node scripts/pr-ready.ts ship-all",
     "issues:join": "node scripts/issues-join.ts",
     "test:browser:mutate": "node scripts/mutate-black-box-test.ts"
   },
@@ -58,29 +60,29 @@
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.18.0",
+      "version": "12.20.0",
       "onFail": "download"
     },
     "runtime": {
       "name": "node",
-      "version": "26.13.0",
+      "version": "26.13.1",
       "onFail": "download"
     }
   },
-  "packageManager": "pnpm@12.18.0",
+  "packageManager": "pnpm@12.20.0",
   "type": "module",
   "engines": {
-    "node": "26.13.0"
+    "node": "26.13.1"
   },
   "devDependencies": {
     "@beads/bd": "1.3.4",
     "@stylistic/eslint-plugin": "5.10.0",
     "@types/node": "26.6.6",
     "embedded-postgres": "18.4.0-beta.17",
-    "knip": "6.44.1",
+    "knip": "6.45.1",
     "lint-staged": "17.6.0",
-    "oxlint": "1.91.0",
-    "prettier": "3.9.10",
+    "oxlint": "1.93.0",
+    "prettier": "3.10.1",
     "shadcn": "4.23.0",
     "simple-git-hooks": "2.14.0",
     "typescript": "7.0.2"

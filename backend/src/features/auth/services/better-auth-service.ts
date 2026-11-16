@@ -6,7 +6,7 @@ import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import { betterAuth } from "better-auth";
 import { getMigrations } from "better-auth/db/migration";
 import type { Database } from "../../core/database/database.js";
-import { withTypeScriptNamesInIntrospection } from "../../core/database/database-names.js";
+import { DatabaseNames } from "../../core/database/database-names.js";
 import type {
   AuthConfiguration,
   AuthServiceInterface,
@@ -32,14 +32,14 @@ interface BetterAuthServiceDeps extends AuthConfiguration {
  */
 const CLIENT_ADDRESS_HEADER = "x-client-address";
 
-/**
- * The SDK logs this each time it checks the schema, although the column is
- * correct. The column is `bigint`, the database reports that type as `int8`,
- * and the SDK's list of number types for PostgreSQL has no `int8`. Seen in
- * better-auth 1.7.6. Remove this when an upgrade stops the warning.
- */
-const FALSE_RATE_LIMIT_TYPE_WARNING =
-  "Field lastRequest in table rateLimit has a different type in the database";
+const names = new DatabaseNames();
+
+// The SDK gets the query builder without `DatabaseNames`, and these maps give
+// it the snake_case name of each column. Its schema check reads the real
+// column names from the database, so it must look for the same names. Keep
+// each list equal to the camelCase fields of `AuthTables`.
+const columns = (fields: string[]) =>
+  Object.fromEntries(fields.map((field) => [field, names.inDatabase(field)]));
 
 const EMAIL_TAKEN_CODE = "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL";
 
@@ -54,14 +54,45 @@ export class BetterAuthService implements AuthServiceInterface {
     );
   }
 
-  private database(db: Database) {
-    return { db, type: this.deps.databaseType ?? "postgres" };
+  private database() {
+    return {
+      db: this.deps.db.withoutPlugins(),
+      type: this.deps.databaseType ?? "postgres",
+    };
   }
 
   private options() {
     return {
       appName: APP_NAME,
-      database: this.database(this.deps.db),
+      database: this.database(),
+      user: { fields: columns(["emailVerified", "createdAt", "updatedAt"]) },
+      session: {
+        fields: columns([
+          "userId",
+          "expiresAt",
+          "ipAddress",
+          "userAgent",
+          "createdAt",
+          "updatedAt",
+        ]),
+      },
+      account: {
+        fields: columns([
+          "userId",
+          "accountId",
+          "providerId",
+          "accessToken",
+          "refreshToken",
+          "idToken",
+          "accessTokenExpiresAt",
+          "refreshTokenExpiresAt",
+          "createdAt",
+          "updatedAt",
+        ]),
+      },
+      verification: {
+        fields: columns(["expiresAt", "createdAt", "updatedAt"]),
+      },
       secret: this.deps.secret,
       baseURL: this.deps.baseUrl,
       trustedOrigins: [...this.trustedOrigins],
@@ -72,13 +103,15 @@ export class BetterAuthService implements AuthServiceInterface {
       // The SDK turns its rate limits on only when NODE_ENV is "production",
       // and counts in process memory. Here they are always on, and the counts
       // are in the database, so every server instance shares them.
-      rateLimit: { enabled: true, storage: "database" as const },
+      rateLimit: {
+        enabled: true,
+        storage: "database" as const,
+        modelName: names.inDatabase("rateLimit"),
+        fields: columns(["lastRequest"]),
+      },
       advanced: { ipAddress: { ipAddressHeaders: [CLIENT_ADDRESS_HEADER] } },
       logger: {
         log: (level: LogLevel, message: string, ...details: unknown[]) => {
-          if (message.startsWith(FALSE_RATE_LIMIT_TYPE_WARNING)) {
-            return;
-          }
           this.deps.logger[level](
             message,
             details.length > 0 ? { details } : undefined,
@@ -215,17 +248,7 @@ export class BetterAuthService implements AuthServiceInterface {
   }
 
   async migrate(): Promise<void> {
-    // The migration looks for its own names, such as `emailVerified`, among
-    // the names from the introspection, and the database has
-    // `email_verified`. On a database that has the tables, it then adds each
-    // column again and fails. Its statements still go through
-    // `DatabaseNames`, so a new table or column gets a snake_case name. Seen
-    // in better-auth 1.7.7 to 1.7.10. Remove this when the SDK looks for the
-    // names that its queries send.
-    const migration = await getMigrations({
-      ...this.options(),
-      database: this.database(withTypeScriptNamesInIntrospection(this.deps.db)),
-    });
+    const migration = await getMigrations(this.options());
     await migration.runMigrations();
   }
 
