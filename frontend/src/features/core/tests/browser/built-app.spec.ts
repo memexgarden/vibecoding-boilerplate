@@ -93,7 +93,10 @@ test("should show a fallback in place of the app when the header fails to render
   await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(0);
 
   await page.unroute("**/api/me");
-  await page.getByRole("button", { name: "Try again" }).click();
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "Try again" })
+    .click();
 
   await expect(page.getByRole("button", { name: "Sign out" })).toBeEnabled();
   await expect(

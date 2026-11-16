@@ -83,7 +83,10 @@ test("should show a fallback in place of a page that fails to render", async () 
   await expect(page.getByRole("button", { name: "Sign out" })).toBeEnabled();
 
   await page.unroute("**/api/notes");
-  await page.getByRole("button", { name: "Try again" }).click();
+  await page
+    .getByRole("main")
+    .getByRole("button", { name: "Try again" })
+    .click();
 
   await expect(
     page.getByRole("heading", { name: "Notes", exact: true }),
