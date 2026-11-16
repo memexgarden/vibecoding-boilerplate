@@ -54,7 +54,7 @@ A step can set `width` to `phone` or `desktop` when its control exists at
 only that width. The sidebar capture waits for its dialog only on a phone.
 
 Use `action: "drag"` with `from` and `to` locators for a pointer drag. Each
-locator accepts `{ role, name }`, `{ label }`, `{ testId }`, or `{ name }`
+locator accepts `{ role, name }`, `{ label }`, or `{ name }`
 for exact visible text. The other actions accept these locators too.
 The pointer moves between the element centers in ten steps with its button
 down, so pointer sensors receive movement events. By default, the step drops
@@ -68,7 +68,7 @@ steps: [
   {
     action: "drag",
     from: { role: "button", name: "Move Reading list" },
-    to: { testId: "next-column" },
+    to: { role: "list", name: "Next column" },
     hold: true,
   },
   { action: "waitFor", label: "Drop here" },
