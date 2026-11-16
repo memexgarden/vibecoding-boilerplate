@@ -44,12 +44,24 @@ import { OverlayExamples } from "./overlay-examples.js";
 import { IconExamples } from "./icon-examples.js";
 import { StandardPartExamples } from "./standard-part-examples.js";
 import { ErrorHistoryExamples } from "./error-history-examples.js";
+import { AudioExamples } from "./audio-examples.js";
 
 const DEPS = { storage: {}, services: {}, api: {} };
 
 export function ComponentLibraryPage({
   sections,
-}: { sections?: ReactNode } = {}) {
+  header = (
+    <header className="flex flex-wrap items-start justify-between gap-4">
+      <div className="min-w-0">
+        <h1>Component library</h1>
+        <p className="mt-1 text-muted-foreground">
+          The shared components of the app. A page composes these, and has no
+          styles of its own.
+        </p>
+      </div>
+    </header>
+  ),
+}: { sections?: ReactNode; header?: ReactNode } = {}) {
   const emailSummaryId = useId();
   const textMessagesId = useId();
   const { logic, state } = useLogic({
@@ -59,15 +71,7 @@ export function ComponentLibraryPage({
 
   return (
     <>
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1>Component library</h1>
-          <p className="mt-1 text-muted-foreground">
-            The shared components of the app. A page composes these, and has no
-            styles of its own.
-          </p>
-        </div>
-      </header>
+      {header}
 
       <section aria-label="Page layout">
         <Card>
@@ -227,6 +231,7 @@ export function ComponentLibraryPage({
 
       <IconExamples />
       <StandardPartExamples logic={logic} />
+      <AudioExamples logic={logic} />
       {sections}
     </>
   );

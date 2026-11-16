@@ -216,3 +216,29 @@ test("includes the error sidebar provider and Logic in the template install", as
   const registries = await readRegistries(directory);
   assert.deepEqual(registries[0]?.items[0]?.files, sidebar.files);
 });
+
+test("an older frontend registry gives exact migration paths before building", async (context) => {
+  const directory = await fixture(context);
+  await writeFile(
+    path.join(directory, "frontend/registry.json"),
+    JSON.stringify({ items: [item("old-part", "registry/audio")] }),
+  );
+  await assert.rejects(
+    buildRegistries(directory, path.join(directory, "built")),
+    (error: Error) => {
+      assert.match(
+        error.message,
+        /frontend\/registry.json to registry.project.json at the repository root/,
+      );
+      assert.match(
+        error.message,
+        /ui\/registry\/<group>\/ to frontend\/src\/features\/core\/ui\/project-registry\/<group>\//,
+      );
+      assert.match(
+        error.message,
+        /files\[\].path, files\[\].target, and imports/,
+      );
+      return true;
+    },
+  );
+});

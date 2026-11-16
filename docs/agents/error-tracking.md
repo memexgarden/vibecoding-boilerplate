@@ -57,7 +57,8 @@ Automatic request captures cover network failures and 5xx responses. They use a 
   not in the base Logic or the hook. Do not report the same failed request a
   second time. `ErrorsLogic.retry()` shows this pattern for a failed retry.
 
-A failed optimistic save must correct its UI state and call `capture()`.
+A failed [optimistic save](optimistic-ui.md) must correct its UI state and call
+`capture()`.
 Call `resolve(key)` after the same save succeeds.
 
 The API client includes the status, error code, and request ID in a response

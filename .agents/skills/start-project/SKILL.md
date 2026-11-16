@@ -58,7 +58,7 @@ runs.
    `.env`, as `docs/agents/setup.md` describes. The second is to push, with
    the command that the last step prints. Push only when the person asks for
    it. The third is to set the maintainers and the label of the
-   "Template-owned files" check, with the commands in `docs/agents/setup.md`.
+   "Template-owned files" check, with the commands in `docs/agents/sync.md`.
    The fourth, after the push, is to turn on the issue tracker, as "Turn on
    beads in a new project" in `docs/agents/beads.md` describes.
 

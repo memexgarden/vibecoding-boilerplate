@@ -37,8 +37,10 @@
         // `*.screens.ts` file. knip reads only `playwright.config.ts`.
         "playwright.screens.config.ts",
         "src/features/**/*.screens.ts",
+        "src/features/core/ui/theme.css",
         "src/features/core/ui/coss/**/*.{ts,tsx}",
         "src/features/core/ui/vendor/**/*.{ts,tsx}",
+        "src/features/core/ui/registry/**/*.{ts,tsx}",
       ],
     },
   },

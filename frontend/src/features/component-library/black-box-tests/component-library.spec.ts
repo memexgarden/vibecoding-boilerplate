@@ -5,6 +5,37 @@ import { ComponentLibraryPageObject } from "./component-library-page-object.js";
 test.use({ authenticated: false });
 
 test.describe("component library", () => {
+  test("should pause and resume waveforms and seek controlled audio", async ({
+    page,
+  }) => {
+    const gallery = new ComponentLibraryPageObject(page);
+    await gallery.goto();
+    await expect(gallery.runningWaveform).toBeVisible();
+    await gallery.toggleWaveform(true);
+    await expect(gallery.pausedWaveform).toBeVisible();
+    await gallery.toggleWaveform(false);
+    await expect(gallery.runningWaveform).toBeVisible();
+    await gallery.toggleAudio(false);
+    await expect(gallery.pauseAudio).toBeVisible();
+    await gallery.toggleAudio(true);
+    await expect(gallery.playAudio).toBeVisible();
+    await expect(gallery.audioPosition).toHaveAttribute("aria-valuenow", "0");
+    await gallery.seekAudio("ArrowRight");
+    await expect(gallery.audioPosition).toHaveAttribute("aria-valuenow", "5");
+    await expect(gallery.audioPosition).toHaveAttribute(
+      "aria-valuetext",
+      "5 seconds",
+    );
+    await expect(gallery.audioSection).toContainText("0:05 / 1:00");
+    await gallery.seekAudio("End");
+    await expect(gallery.audioPosition).toHaveAttribute("aria-valuenow", "60");
+    await gallery.seekAudio("ArrowRight");
+    await expect(gallery.audioPosition).toHaveAttribute("aria-valuenow", "60");
+    await gallery.seekAudio("Home");
+    await expect(gallery.audioPosition).toHaveAttribute("aria-valuenow", "0");
+    await expect(gallery.unavailableAudioMessage).toBeVisible();
+    await expect(gallery.unavailableAudio).toHaveCount(0);
+  });
   test("should show the core page parts with one page heading", async ({
     page,
   }) => {

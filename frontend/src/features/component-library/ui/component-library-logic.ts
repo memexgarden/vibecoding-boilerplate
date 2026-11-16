@@ -21,12 +21,17 @@ interface ComponentLibraryState {
   contactNameError: string | null;
   submitted: boolean;
   sortableItems: string[];
+  audioPlaying: boolean;
+  audioPositionMs: number;
+  liveAudioPaused: boolean;
 }
 
 export class ComponentLibraryLogic extends Logic<
   FrontendLogicProps,
   ComponentLibraryState
 > {
+  private audioSampleIndex = 0;
+
   constructor(deps: FrontendLogicProps) {
     super({
       deps,
@@ -45,8 +50,32 @@ export class ComponentLibraryLogic extends Logic<
         contactNameError: null,
         submitted: false,
         sortableItems: ["Draft", "Review", "Publish"],
+        audioPlaying: false,
+        audioPositionMs: 0,
+        liveAudioPaused: false,
       },
     });
+  }
+
+  toggleAudio(): void {
+    this.setState({ audioPlaying: !this.state.audioPlaying });
+  }
+
+  seekAudio(positionMs: number): void {
+    if (Number.isFinite(positionMs)) {
+      this.setState({
+        audioPositionMs: Math.max(0, Math.min(positionMs, 60000)),
+      });
+    }
+  }
+
+  toggleLiveAudio(): void {
+    this.setState({ liveAudioPaused: !this.state.liveAudioPaused });
+  }
+
+  sampleAudioLevel(): number {
+    this.audioSampleIndex += 1;
+    return 0.15 + Math.abs(Math.sin(this.audioSampleIndex * 0.07)) * 0.75;
   }
 
   chooseFilter(filter: ExampleFilter): void {
