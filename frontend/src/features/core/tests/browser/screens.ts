@@ -102,11 +102,28 @@ export async function captureScreens(
       for (const size of WIDTHS) {
         await page.setViewportSize({ width: size.width, height: size.height });
         const releases: (() => void)[] = [];
+        const reached: Promise<void>[] = [];
+        const completed: Promise<void>[] = [];
         for (const response of screen.responses ?? []) {
           const gate = response.hold
             ? new Promise<void>((resolve) => releases.push(resolve))
             : Promise.resolve();
+          let markReached = () => {};
+          let markCompleted = () => {};
+          if (response.hold) {
+            completed.push(
+              new Promise<void>((resolve) => {
+                markCompleted = resolve;
+              }),
+            );
+            reached.push(
+              new Promise<void>((resolve) => {
+                markReached = resolve;
+              }),
+            );
+          }
           await page.route(response.url, async (route) => {
+            markReached();
             await gate;
             await route
               .fulfill({
@@ -115,6 +132,7 @@ export async function captureScreens(
                 json: response.json,
               })
               .catch(() => undefined);
+            markCompleted();
           });
         }
         await page.goto(screen.url);
@@ -125,6 +143,7 @@ export async function captureScreens(
         }
         try {
           await runScreenSteps(page, screen.steps ?? [], size.name);
+          await Promise.all(reached);
           const file = `${stem}.${size.name}.${theme}.png`;
           const heldDrag = screen.steps?.some(
             (step) =>
@@ -148,6 +167,7 @@ export async function captureScreens(
           for (const release of releases) {
             release();
           }
+          await Promise.all(completed);
           for (const response of screen.responses ?? []) {
             await page.unroute(response.url);
           }
