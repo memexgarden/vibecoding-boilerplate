@@ -15,7 +15,14 @@
 // `prepare` checks everything before its first change. When it fails, the
 // clone is as it was.
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { STARTER_REASONS } from "./check-starter.ts";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -349,6 +356,37 @@ async function prepare(): Promise<void> {
     version: { template: templateUrl, commit: base.stdout, skipped: [] },
   });
 
+  const starter = (
+    JSON.parse(readText(PATHS_FILE)) as { sharedStarter: string[] }
+  ).sharedStarter;
+  const reasons = Object.fromEntries(
+    files
+      .filter((file) =>
+        starter.some((entry) =>
+          entry.endsWith("/") ? file.startsWith(entry) : file === entry,
+        ),
+      )
+      .filter((file) => read("diff", base.stdout, "--", file) !== "")
+      .map((file) => [
+        file,
+        file === SWAMP_MARKER
+          ? "Give the project its own Swamp repository ID."
+          : file === "common/src/features/core/utils/app-name.ts"
+            ? "Use the project's product name."
+            : file === ".env.example"
+              ? "Use the project's database name and account mode."
+              : file === "package.json"
+                ? "Use the project's package name."
+                : "Run browser tests in the project's account mode.",
+      ]),
+  );
+  const reasonFile = path.join(root, STARTER_REASONS);
+  mkdirSync(path.dirname(reasonFile), { recursive: true });
+  writeFileSync(
+    reasonFile,
+    await formatted({ file: reasonFile, text: JSON.stringify(reasons) }),
+  );
+
   console.log(
     `This clone is now the project "${options.projectName}".\n` +
       `  template  ${templateUrl}\n` +
@@ -367,6 +405,7 @@ function finish(): void {
 
   read("add", "--update");
   read("add", "--", VERSION_FILE);
+  read("add", "--", STARTER_REASONS);
   // The commit removes the two files. They stay on the disk until the end.
   read(
     "rm",
