@@ -48,6 +48,7 @@ action: `click`, `focus`, `waitFor`, `fill`, or `drag`. A `fill` step supplies i
 the locators below. Without a role, `name` is the exact visible text to find. The `focus`
 action moves keyboard focus to the control. Use `waitFor` for the open part,
 so its image does not depend on its opening delay.
+Use `within: { role, name }` to find a control inside a named region when several controls have the same name.
 The capture waits for that part to have a stable position before it takes
 the picture. Visibility alone can still include an entrance transition.
 A step can set `width` to `phone` or `desktop` when its control exists at

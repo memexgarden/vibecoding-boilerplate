@@ -73,7 +73,12 @@ test("component gallery", async ({ page }) => {
       ...GALLERY,
       state: "audio-focused-play",
       steps: [
-        { role: "button", name: "Play the audio", action: "focus" },
+        {
+          within: { role: "region", name: "Audio player" },
+          role: "button",
+          name: "Play the audio",
+          action: "focus",
+        },
         { name: "Play the audio", action: "waitFor" },
       ],
     },
@@ -81,7 +86,12 @@ test("component gallery", async ({ page }) => {
       ...GALLERY,
       state: "audio-playing",
       steps: [
-        { role: "button", name: "Play the audio", action: "click" },
+        {
+          within: { role: "region", name: "Audio player" },
+          role: "button",
+          name: "Play the audio",
+          action: "click",
+        },
         { role: "button", name: "Pause the audio", action: "waitFor" },
       ],
     },
