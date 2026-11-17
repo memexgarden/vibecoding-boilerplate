@@ -5,6 +5,10 @@ export class ComponentLibraryPageObject {
     return this.audioSection.getByText("Audio unavailable", { exact: true });
   }
 
+  get compactErrorHistory(): Locator {
+    return this.section("Compact error history");
+  }
+
   get audioSection(): Locator {
     return this.section("Audio");
   }

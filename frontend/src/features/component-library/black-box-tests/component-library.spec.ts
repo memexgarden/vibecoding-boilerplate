@@ -36,6 +36,14 @@ test.describe("component library", () => {
     await expect(gallery.unavailableAudioMessage).toBeVisible();
     await expect(gallery.unavailableAudio).toHaveCount(0);
   });
+  test("shows compact history under the caller's heading", async ({ page }) => {
+    const gallery = new ComponentLibraryPageObject(page);
+    await gallery.goto();
+    await expect(gallery.compactErrorHistory).toHaveText(
+      "Compact error historyNo errors",
+    );
+  });
+
   test("should show the core page parts with one page heading", async ({
     page,
   }) => {
