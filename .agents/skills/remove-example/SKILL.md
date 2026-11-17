@@ -6,7 +6,8 @@ description: Remove the notes example feature from a project that started from t
 # Remove the notes example
 
 The example is two backend features, `notes` and `activity`, one frontend
-feature, `notes`, and one browser test. It is the model for a feature, and
+feature, `notes`, and browser tests that use notes. It is the model for a
+feature, and
 parts of `core` have no other user. So remove it when the project has a feature
 of its own that can take its place, or when the project will bring in its own
 code and has no use for the example's pages.
@@ -31,7 +32,9 @@ file from the template, so a later sync has no conflict in those files.
    its first feature.
 2. Delete the three directories in `example`, and each entry of `withExample`
    except this skill. Both lists are in `scripts/template-paths.json`. Keep the
-   migration `create-set-updated-at-function`. Then write the list of
+   migration `create-set-updated-at-function`. The `withExample` list includes
+   `frontend/src/features/core/black-box-tests/errors*`, because these tests
+   and captures use notes and its navigation. Then write the list of
    migrations again:
    ```sh
    pnpm run db:migration:create --sync
@@ -55,13 +58,16 @@ file from the template, so a later sync has no conflict in those files.
      `h1` with `APP_NAME`, and the link goes to `/`.
 5. Run `pnpm run check`. It names code that only the example used. In the
    template these are:
-   - `transaction` in `compose-app.ts`, and `BackendTransactionProps`.
+   - `transaction` in `compose-app.ts`, `RunTransaction`, and
+     `BackendTransactionProps`.
    - `browserStorage` in the frontend's `live/index.ts`.
-   - `encodeApiParam`, `useSignedInUser`, and `useAuthEvents`.
 
-   Keep each one that a feature of the project uses. Remove each one that no
-   code uses. The template's history has it, for a feature that needs it
-   later.
+   Keep `encodeApiParam`, `useSignedInUser`, and `useAuthEvents` as public
+   template API. A later project feature can use them.
+
+   For the other names above, keep each one that a project feature uses.
+   Remove each one that no code uses. The template's history has it, for a
+   feature that needs it later.
 6. Run every check:
    ```sh
    pnpm run check
