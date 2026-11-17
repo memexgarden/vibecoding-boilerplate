@@ -219,7 +219,33 @@ describe("NoteEditLogic tests", () => {
   });
 
   it("should set a message at the title and keep the draft when the title is too long", async () => {
-    const { backend, frontend, logic, noteId, draftKey } = await setupTest();
+    const { backend, frontend, logic, noteId, draftKey, owner } =
+      await setupTest();
+    const errors = new ErrorsLogic({
+      ...frontend,
+      userId: owner.id,
+      notifications: toastManager,
+    });
+    onTestFinished(() => errors.cleanup());
+    await errors.initialize();
+    const notices: unknown[] = [];
+    onTestFinished(
+      toastManager[" subscribe"]((event) => {
+        if (event.action === "add") {
+          notices.push(event.options);
+        }
+      }),
+    );
+    const captures: string[] = [];
+    onTestFinished(
+      frontend.services.errorCapture.listen((event) => {
+        if (event.type === "capture") {
+          captures.push(event.report.key);
+        }
+      }),
+    );
+    expect(captures).toEqual([]);
+    expect(await readNotes(backend.db)).toEqual([{ id: noteId, ...SAVED }]);
     const longTitle = "x".repeat(201);
     logic.plugins.draft.setTitle(longTitle);
 
@@ -231,10 +257,16 @@ describe("NoteEditLogic tests", () => {
 
     expect(logic.state.saveState).toEqual("error");
     expect(logic.state.saveError).toEqual("The request is invalid");
+    expect(captures).toEqual([]);
     // This rule has no message of its own, so the message for its kind applies.
     expect(logic.state.saveFieldErrors).toEqual({
       title: "Use 200 characters or fewer",
     });
+    expect(notices).toEqual([]);
+    expect(errors.state.errors).toEqual([]);
+    expect(
+      await backend.db.selectFrom("trackedError").selectAll().execute(),
+    ).toEqual([]);
     expect(logic.state.isDone).toEqual(false);
     expect(logic.plugins.draft.state.title).toEqual(longTitle);
     expect(frontend.browserStorage.getItem(draftKey)).toEqual(

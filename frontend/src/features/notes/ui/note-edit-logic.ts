@@ -5,6 +5,7 @@ import {
 } from "@app/common/features/core/logic/logic";
 import {
   encodeApiParam,
+  isReportableApiFailure,
   requireApiSuccess,
 } from "../../api/client/api-client.js";
 import type { AuthEvents } from "../../auth/types.js";
@@ -100,7 +101,7 @@ export class NoteEditLogic extends Logic<
         this.setState({ isDone: true });
         await this.deps.services.errorCapture.resolve("notes:save");
       } catch (failure) {
-        if (!this.signal.aborted) {
+        if (!this.signal.aborted && isReportableApiFailure(failure)) {
           await this.deps.services.errorCapture.capture({
             level: "error",
             key: "notes:save",
