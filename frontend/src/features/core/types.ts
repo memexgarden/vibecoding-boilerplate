@@ -3,7 +3,10 @@ import type { BackendApi } from "../api/client/api-client.js";
 import type { ApiAccessEvents } from "../api/client/access-events.js";
 import type { NotesDraftStorage } from "../notes/storage/notes-draft-storage.js";
 import type { WindowFocusServiceInterface } from "../window-focus/services/types.js";
-import type { ErrorCaptureServiceInterface } from "./services/types.js";
+import type {
+  ConnectionServiceInterface,
+  ErrorCaptureServiceInterface,
+} from "./services/types.js";
 
 export interface FrontendStorage {
   notesDrafts: NotesDraftStorage;
@@ -20,6 +23,7 @@ interface FrontendCoreServices {
 
 export interface FrontendServices extends FrontendCoreServices {
   windowFocus: WindowFocusServiceInterface;
+  connection: ConnectionServiceInterface;
 }
 
 export interface App {
