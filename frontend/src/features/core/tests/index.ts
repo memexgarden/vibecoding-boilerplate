@@ -1,4 +1,4 @@
-import { FakeConnectionService } from "../services/fake-connection-service.js";
+import { FakeConnectionService } from "../../connection/services/fake-connection-service.js";
 import { createApiClient } from "../../api/client/api-client.js";
 import type { App } from "../types.js";
 import { EventEmitter } from "@app/common/features/core/events/event-emitter";
