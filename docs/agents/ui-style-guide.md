@@ -8,6 +8,8 @@ same token and class for the same role, and invent no color, size, radius,
 shadow, or spacing. Classes with bracket values are left out, because own
 markup does not use them. `ui-components.md` has the rules.
 
+An inline waveform in a control row must not be taller than the controls of the row. `Waveform` and `LiveWaveform` are `h-8` by default. Do not give them a larger height in a row, because the row then grows when recording starts.
+
 ## Color tokens
 
 Use the Tailwind class of the role, such as `bg-card` or

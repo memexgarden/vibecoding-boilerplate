@@ -44,6 +44,8 @@ file, CSS module, or CSS-in-JS.
 
 ## Before you say that the work is done
 
+Read `horizontalOverflow` in each 390 px JSON of each state that the change touches. When a value is `true`, fix the overflow before you say that the work is done.
+
 Check each of these against the diff:
 
 - A new page uses the fitting coss parts, not handmade controls.

@@ -44,7 +44,9 @@ test("captures window errors and rejected promises without an outside error serv
     }),
   ).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Error history, 2 open", exact: true }),
+    page.getByRole("listitem").filter({
+      has: page.getByRole("button", { name: /^Error history, [1-9]\d* open$/ }),
+    }),
   ).toHaveText("2");
   await page
     .getByRole("button", { name: "Error history, 2 open", exact: true })

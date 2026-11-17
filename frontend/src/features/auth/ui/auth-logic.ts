@@ -218,7 +218,7 @@ export class AuthLogic extends Logic<AuthProps, AuthState, AuthEvent> {
     const signal = this.sessionChecks.start();
     try {
       const response = await this.deps.api.me.$get(undefined, {
-        init: { signal },
+        init: { signal, capture: this.state.isSignedIn },
       });
       await requireApiSuccess(response);
       if (response.status !== 200) {

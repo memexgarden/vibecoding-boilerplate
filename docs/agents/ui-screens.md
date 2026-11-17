@@ -127,3 +127,5 @@ theme, and one JSON file with the measurements of each picture:
 
 Capture each new transient state that the user can see (save in progress, failed
 save and its rollback), not only the settled state.
+
+For each optimistic save that a change adds, capture one state with a 5xx response (an error at the place of the change, one toast, value restored) and one with an expected 4xx (an error at the field or form, no toast).
