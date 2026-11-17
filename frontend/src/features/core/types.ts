@@ -1,3 +1,4 @@
+import type { ConnectionServiceInterface } from "../connection/services/types.js";
 import type { LoggerServiceInterface } from "@app/common/features/core/services/types";
 import type { BackendApi } from "../api/client/api-client.js";
 import type { ApiAccessEvents } from "../api/client/access-events.js";
@@ -20,6 +21,7 @@ interface FrontendCoreServices {
 
 export interface FrontendServices extends FrontendCoreServices {
   windowFocus: WindowFocusServiceInterface;
+  connection: ConnectionServiceInterface;
 }
 
 export interface App {

@@ -1,3 +1,4 @@
+import { BrowserConnectionService } from "../../connection/services/browser-connection-service.js";
 import {
   createApiClient,
   type ApiClientProps,
@@ -33,6 +34,7 @@ export function createApp({
   const services: FrontendServices = {
     errorCapture,
     logger: new ConsoleLoggerService({ minLevel: logLevel }),
+    connection: new BrowserConnectionService(),
     windowFocus: new BrowserWindowFocusService(),
   };
 

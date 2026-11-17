@@ -12,7 +12,11 @@ import type {
 import type { toastManager } from "../../coss/toast.js";
 import { isOpenError, retryLabel, type TrackedErrorView } from "./types.js";
 
-type ErrorsProps = FrontendLogicProps<never, "errorCapture", "errors"> & {
+type ErrorsProps = FrontendLogicProps<
+  never,
+  "errorCapture" | "connection",
+  "errors"
+> & {
   userId: string | null;
   notifications: Pick<typeof toastManager, "add" | "close">;
 };
@@ -49,6 +53,7 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
   private readonly serverIds = new Map<string, string>();
   private historyLoaded = false;
   private readonly earlyResolutions = new Set<string>();
+  private syncAfterReconnect = false;
   private syncPromise: Promise<void> | undefined;
 
   constructor(deps: ErrorsProps) {
@@ -71,6 +76,15 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
   }
 
   protected override async onInitialize(): Promise<void> {
+    this.registerCleanup(
+      this.deps.services.connection.listenOnline(() => {
+        if (this.state.syncState === "running") {
+          this.syncAfterReconnect = true;
+        } else {
+          void this.sync();
+        }
+      }),
+    );
     this.registerCleanup(
       this.deps.services.errorCapture.listen((event) => this.receive(event)),
     );
@@ -285,6 +299,10 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
             });
             continue;
           }
+          if (failure instanceof Error && failure.cause instanceof TypeError) {
+            this.closeToast("history-sync");
+            throw failure;
+          }
           const title =
             change.type === "capture"
               ? change.report.title
@@ -315,6 +333,11 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
       }
       if (!rejected) {
         this.closeToast("history-sync");
+      }
+    }).then(async () => {
+      if (this.syncAfterReconnect && !this.signal.aborted) {
+        this.syncAfterReconnect = false;
+        await this.sync();
       }
     });
     return this.syncPromise;

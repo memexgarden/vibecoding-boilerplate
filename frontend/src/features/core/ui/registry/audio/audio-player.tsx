@@ -1,5 +1,5 @@
 import { cn } from "../../coss/lib/utils.js";
-import type { KeyboardEvent } from "react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { Pause, Play } from "lucide-react";
 import { clamp } from "../../vendor/audiocn/lib/audio/decibels.js";
 import { formatTime } from "../../vendor/audiocn/lib/audio/time.js";
@@ -16,7 +16,10 @@ interface PlaybackProps {
   onSeek: (positionMs: number) => void;
 }
 
-export type AudioPlayerProps = WaveformProps & { stepMs?: number } & (
+export type AudioPlayerProps = WaveformProps & {
+  stepMs?: number;
+  timeLabel?: ReactNode;
+} & (
     | (PlaybackProps & { disabled?: false })
     | {
         disabled: true;
@@ -35,6 +38,7 @@ export function AudioPlayer({
   marks,
   playing,
   stepMs = 5000,
+  timeLabel,
   disabled = false,
   onToggle,
   onSeek,
@@ -97,7 +101,7 @@ export function AudioPlayer({
         />
         <TooltipPopup side="bottom">{action}</TooltipPopup>
       </Tooltip>
-      <div className="grid min-w-0 flex-1 gap-2" onKeyDownCapture={seekWithKey}>
+      <div className="grid flex-1 gap-2" onKeyDownCapture={seekWithKey}>
         <Waveform
           label={`${label} waveform`}
           bars={bars}
@@ -123,8 +127,15 @@ export function AudioPlayer({
           }
         />
       </div>
-      <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">
-        {formatTime(position / 1000)} / {formatTime(duration / 1000)}
+      <span
+        className={cn(
+          "text-xs text-muted-foreground tabular-nums",
+          timeLabel === undefined ? "whitespace-nowrap" : "min-w-0 text-end",
+        )}
+      >
+        {timeLabel === undefined
+          ? `${formatTime(position / 1000)} / ${formatTime(duration / 1000)}`
+          : timeLabel}
       </span>
     </div>
   );

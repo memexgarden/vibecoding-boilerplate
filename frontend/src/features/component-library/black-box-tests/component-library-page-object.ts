@@ -5,19 +5,37 @@ export class ComponentLibraryPageObject {
     return this.audioSection.getByText("Audio unavailable", { exact: true });
   }
 
+  get compactErrorHistory(): Locator {
+    return this.section("Compact error history");
+  }
+
   get audioSection(): Locator {
     return this.section("Audio");
   }
 
+  get defaultAudioPlayer(): Locator {
+    return this.audioSection.getByRole("region", {
+      name: "Audio player",
+      exact: true,
+    });
+  }
+
+  get customAudioPlayer(): Locator {
+    return this.audioSection.getByRole("region", {
+      name: "Audio player with a custom time label",
+      exact: true,
+    });
+  }
+
   get playAudio(): Locator {
-    return this.audioSection.getByRole("button", {
+    return this.defaultAudioPlayer.getByRole("button", {
       name: "Play the audio",
       exact: true,
     });
   }
 
   get pauseAudio(): Locator {
-    return this.audioSection.getByRole("button", {
+    return this.defaultAudioPlayer.getByRole("button", {
       name: "Pause the audio",
       exact: true,
     });

@@ -46,7 +46,7 @@ send does not throw into the caller or produce another report.
 Keys from all sources are limited to 500 characters at capture and resolution.
 A history report rejected with a 4xx response leaves the send queue so later
 changes can continue. A failed dismissal restores the row at its place and shows a live toast that
-names the error. It needs a new dismissal attempt. Failures of history writes
+names the error. It needs a new dismissal attempt. Failures of history writes, other than network failures,
 show a live toast only. They do not add a history row or change the open count.
 
 ## Automatic capture
@@ -113,6 +113,9 @@ exists only in the current browser session; the server never stores functions.
 The component library shows `ErrorHistory` with fake records for all levels.
 Both parts are in `registry.json`.
 
+`ErrorHistory` has no heading. A caller can put it in a `Frame` with a
+`FrameHeader` and `FrameTitle`. Set `emptyState="compact"` to show one muted line, with no card, when no rows show. With no errors, it also hides the filters. When filters hide all rows, the filters stay and the line says 'No errors match these filters'.
+
 ErrorsLogic keeps a local display ID when the server assigns the stored ID.
 ErrorHistory uses it as the row key so a send does not replace a focused control.
 
@@ -129,9 +132,10 @@ read them. They stay on the application's server and never go to an outside
 error service. The API responses use the same private, no-cache headers as
 other signed-in data. An account deletion removes its error history.
 
-An offline report stays in memory until a later capture, resolution, or reload
-of the list sends the pending changes. A live toast shows a failed save and lets
-the user try again. Closing the browser discards reports that the server has
+An offline report stays in memory. When the browser reports that the connection
+has returned, the list sends the pending changes again. A network failure adds
+no history-save toast. Other history API failures show a toast with Retry history.
+A later capture, resolution, or list reload also sends pending changes. Closing the browser discards reports that the server has
 not received. A project that needs durable offline delivery must choose its
 own local retention and privacy rules.
 
