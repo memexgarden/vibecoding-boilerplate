@@ -92,7 +92,12 @@ test("component gallery", async ({ page }) => {
           name: "Play the audio",
           action: "click",
         },
-        { role: "button", name: "Pause the audio", action: "waitFor" },
+        {
+          within: { role: "region", name: "Audio player" },
+          role: "button",
+          name: "Pause the audio",
+          action: "waitFor",
+        },
       ],
     },
     {
