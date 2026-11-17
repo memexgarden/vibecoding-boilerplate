@@ -26,7 +26,8 @@ test.describe("component library", () => {
       "aria-valuetext",
       "5 seconds",
     );
-    await expect(gallery.audioSection).toContainText("Session 35 / 90 s");
+    await expect(gallery.defaultAudioPlayer).toContainText("0:05 / 1:00");
+    await expect(gallery.customAudioPlayer).toContainText("Session 35 / 90 s");
     await gallery.seekAudio("End");
     await expect(gallery.audioPosition).toHaveAttribute("aria-valuenow", "60");
     await gallery.seekAudio("ArrowRight");
