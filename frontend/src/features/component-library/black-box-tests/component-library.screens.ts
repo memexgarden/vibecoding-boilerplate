@@ -12,6 +12,11 @@ test("component gallery", async ({ page }) => {
     GALLERY,
     {
       ...GALLERY,
+      state: "audio-time-label",
+      steps: [{ name: "Session 30 / 90 s", action: "waitFor" }],
+    },
+    {
+      ...GALLERY,
       state: "errors-details-focused",
       steps: [
         { role: "combobox", name: "Error level", action: "click" },
