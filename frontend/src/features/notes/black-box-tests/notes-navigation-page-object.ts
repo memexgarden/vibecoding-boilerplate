@@ -51,6 +51,13 @@ export class NotesNavigationPageObject {
     await this.heading.waitFor({ state: "hidden" });
   }
 
+  get saveFailureToast(): Locator {
+    return this.page.getByRole("dialog", {
+      name: "The note could not be saved",
+      exact: true,
+    });
+  }
+
   async saveNote(title: string): Promise<void> {
     await this.page
       .getByRole("textbox", { name: "Title", exact: true })

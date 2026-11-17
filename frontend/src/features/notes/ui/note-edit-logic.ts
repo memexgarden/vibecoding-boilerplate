@@ -11,7 +11,11 @@ import type { AuthEvents } from "../../auth/types.js";
 import type { FrontendLogicProps } from "../../core/logic/types.js";
 import { NoteDraftPlugin } from "./note-draft-plugin.js";
 
-type NoteEditProps = FrontendLogicProps<"notesDrafts", never, "notes"> & {
+type NoteEditProps = FrontendLogicProps<
+  "notesDrafts",
+  "errorCapture",
+  "notes"
+> & {
   /** The signed-in user, who owns the drafts in browser storage. */
   userId: string;
   authEvents: AuthEvents;
@@ -83,16 +87,31 @@ export class NoteEditLogic extends Logic<
   async save(): Promise<void> {
     await this.executeTask("save", async () => {
       const { title, body } = this.plugins.draft.state;
-      const response = await this.deps.api.notes[":noteId"].$put(
-        {
-          param: { noteId: encodeApiParam(this.deps.noteId) },
-          json: { title, body },
-        },
-        { init: { signal: this.signal } },
-      );
-      await requireApiSuccess(response);
-      this.plugins.draft.discard();
-      this.setState({ isDone: true });
+      try {
+        const response = await this.deps.api.notes[":noteId"].$put(
+          {
+            param: { noteId: encodeApiParam(this.deps.noteId) },
+            json: { title, body },
+          },
+          { init: { signal: this.signal, capture: false } },
+        );
+        await requireApiSuccess(response);
+        this.plugins.draft.discard();
+        this.setState({ isDone: true });
+        await this.deps.services.errorCapture.resolve("notes:save");
+      } catch (failure) {
+        if (!this.signal.aborted) {
+          await this.deps.services.errorCapture.capture({
+            level: "error",
+            key: "notes:save",
+            title: "The note could not be saved",
+            message:
+              failure instanceof Error ? failure.message : String(failure),
+            source: "frontend",
+          });
+        }
+        throw failure;
+      }
     });
   }
 
