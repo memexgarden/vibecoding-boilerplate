@@ -50,18 +50,22 @@ const DEPS = { storage: {}, services: {}, api: {} };
 
 export function ComponentLibraryPage({
   sections,
-  header = (
-    <header className="flex flex-wrap items-start justify-between gap-4">
-      <div className="min-w-0">
-        <h1>Component library</h1>
-        <p className="mt-1 text-muted-foreground">
-          The shared components of the app. A page composes these, and has no
-          styles of its own.
-        </p>
-      </div>
-    </header>
-  ),
+  header,
 }: { sections?: ReactNode; header?: ReactNode } = {}) {
+  const shownHeader =
+    header === undefined ? (
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h1>Component library</h1>
+          <p className="mt-1 text-muted-foreground">
+            The shared components of the app. A page composes these, and has no
+            styles of its own.
+          </p>
+        </div>
+      </header>
+    ) : (
+      header
+    );
   const emailSummaryId = useId();
   const textMessagesId = useId();
   const { logic, state } = useLogic({
@@ -71,7 +75,7 @@ export function ComponentLibraryPage({
 
   return (
     <>
-      {header}
+      {shownHeader}
 
       <section aria-label="Page layout">
         <Card>
