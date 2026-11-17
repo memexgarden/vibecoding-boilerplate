@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { NoteEditLogic } from "./note-edit-logic.js";
 import {
   setupLogicTest,
@@ -6,6 +6,9 @@ import {
   type LogicTestParams,
   type TestDatabase,
 } from "../../core/tests/full-application.js";
+
+import { ErrorsLogic } from "../../core/ui/registry/errors/errors-logic.js";
+import { toastManager } from "../../core/ui/coss/toast.js";
 
 const SAVED = { title: "Saved title", body: "Saved body" };
 const CHANGED = { title: "Changed title", body: "Changed body" };
@@ -216,7 +219,33 @@ describe("NoteEditLogic tests", () => {
   });
 
   it("should set a message at the title and keep the draft when the title is too long", async () => {
-    const { backend, frontend, logic, noteId, draftKey } = await setupTest();
+    const { backend, frontend, logic, noteId, draftKey, owner } =
+      await setupTest();
+    const errors = new ErrorsLogic({
+      ...frontend,
+      userId: owner.id,
+      notifications: toastManager,
+    });
+    onTestFinished(() => errors.cleanup());
+    await errors.initialize();
+    const notices: unknown[] = [];
+    onTestFinished(
+      toastManager[" subscribe"]((event) => {
+        if (event.action === "add") {
+          notices.push(event.options);
+        }
+      }),
+    );
+    const captures: string[] = [];
+    onTestFinished(
+      frontend.services.errorCapture.listen((event) => {
+        if (event.type === "capture") {
+          captures.push(event.report.key);
+        }
+      }),
+    );
+    expect(captures).toEqual([]);
+    expect(await readNotes(backend.db)).toEqual([{ id: noteId, ...SAVED }]);
     const longTitle = "x".repeat(201);
     logic.plugins.draft.setTitle(longTitle);
 
@@ -228,10 +257,16 @@ describe("NoteEditLogic tests", () => {
 
     expect(logic.state.saveState).toEqual("error");
     expect(logic.state.saveError).toEqual("The request is invalid");
+    expect(captures).toEqual([]);
     // This rule has no message of its own, so the message for its kind applies.
     expect(logic.state.saveFieldErrors).toEqual({
       title: "Use 200 characters or fewer",
     });
+    expect(notices).toEqual([]);
+    expect(errors.state.errors).toEqual([]);
+    expect(
+      await backend.db.selectFrom("trackedError").selectAll().execute(),
+    ).toEqual([]);
     expect(logic.state.isDone).toEqual(false);
     expect(logic.plugins.draft.state.title).toEqual(longTitle);
     expect(frontend.browserStorage.getItem(draftKey)).toEqual(
@@ -262,6 +297,14 @@ describe("NoteEditLogic tests", () => {
     const { backend, frontend, logic, noteId, draftKey, transport } =
       await setupTest();
     logic.plugins.draft.setTitle(CHANGED.title);
+    const captures: string[] = [];
+    onTestFinished(
+      frontend.services.errorCapture.listen((event) => {
+        if (event.type === "capture") {
+          captures.push(event.report.key);
+        }
+      }),
+    );
     transport.goOffline();
 
     expect(logic.state.saveState).toEqual("pristine");
@@ -270,6 +313,7 @@ describe("NoteEditLogic tests", () => {
     expect(logic.state.saveState).toEqual("running");
     await saveP;
 
+    expect(captures).toEqual(["notes:save"]);
     expect(logic.state.saveState).toEqual("error");
     expect(logic.state.saveError).toEqual(
       "No connection. Check your internet connection and try again.",
@@ -279,6 +323,112 @@ describe("NoteEditLogic tests", () => {
       JSON.stringify({ title: CHANGED.title, body: SAVED.body }),
     );
     expect(await readNotes(backend.db)).toEqual([{ id: noteId, ...SAVED }]);
+  });
+
+  it("reports a failed save once and resolves its operation key after success", async () => {
+    const { backend, frontend, logic, noteId, transport, owner } =
+      await setupTest();
+    const errors = new ErrorsLogic({
+      ...frontend,
+      userId: owner.id,
+      notifications: toastManager,
+    });
+    onTestFinished(() => errors.cleanup());
+    await errors.initialize();
+    const captures: string[] = [];
+    const notices: unknown[] = [];
+    onTestFinished(
+      frontend.services.errorCapture.listen((event) => {
+        if (event.type === "capture") {
+          captures.push(event.report.key);
+        }
+      }),
+    );
+    onTestFinished(
+      toastManager[" subscribe"]((event) => {
+        if (event.action === "add") {
+          notices.push(event.options);
+        }
+      }),
+    );
+    logic.plugins.draft.setTitle(CHANGED.title);
+    expect(logic.state.saveState).toEqual("pristine");
+    expect(errors.state.errors).toEqual([]);
+    expect(
+      await backend.db.selectFrom("trackedError").selectAll().execute(),
+    ).toEqual([]);
+    transport.failNextRequestAtGateway(503);
+    const saving = logic.save();
+    expect(logic.state.saveState).toEqual("running");
+    expect(logic.plugins.draft.state.title).toEqual(CHANGED.title);
+    expect(await readNotes(backend.db)).toEqual([{ id: noteId, ...SAVED }]);
+    await saving;
+    expect(logic.state.saveState).toEqual("error");
+    expect(logic.state.saveError).toEqual("Request failed with status 503");
+    expect(logic.state.isDone).toEqual(false);
+    expect(captures).toEqual(["notes:save"]);
+    expect(notices).toHaveLength(1);
+    expect(errors.state.errors).toMatchObject([
+      { key: "notes:save", count: 1 },
+    ]);
+    expect(await readNotes(backend.db)).toEqual([{ id: noteId, ...SAVED }]);
+    expect(
+      await backend.db
+        .selectFrom("trackedError")
+        .select(["key", "count", "resolvedAt"])
+        .execute(),
+    ).toEqual([{ key: "notes:save", count: 1, resolvedAt: null }]);
+    await logic.save();
+    expect(logic.state.saveState).toEqual("success");
+    expect(captures).toEqual(["notes:save"]);
+    expect(
+      await backend.db
+        .selectFrom("trackedError")
+        .select(["key", "count", "resolvedAt"])
+        .execute(),
+    ).toEqual([{ key: "notes:save", count: 1, resolvedAt: expect.any(Date) }]);
+    expect(await readNotes(backend.db)).toEqual([
+      { id: noteId, title: CHANGED.title, body: SAVED.body },
+    ]);
+  });
+
+  it("keeps automatic reporting for a request without the option", async () => {
+    const { backend, frontend, logic, transport, owner } = await setupTest();
+    const errors = new ErrorsLogic({
+      ...frontend,
+      userId: owner.id,
+      notifications: toastManager,
+    });
+    onTestFinished(() => errors.cleanup());
+    await errors.initialize();
+    const notices: unknown[] = [];
+    onTestFinished(
+      toastManager[" subscribe"]((event) => {
+        if (event.action === "add") {
+          notices.push(event.options);
+        }
+      }),
+    );
+    expect(errors.state.errors).toEqual([]);
+    expect(
+      await backend.db.selectFrom("trackedError").selectAll().execute(),
+    ).toEqual([]);
+    transport.failNextRequestAtGateway(503);
+    const loading = logic.load();
+    expect(logic.state.loadState).toEqual("running");
+    await loading;
+    expect(logic.state.loadState).toEqual("error");
+    expect(logic.state.loadError).toEqual("Request failed with status 503");
+    expect(notices).toHaveLength(1);
+    expect(errors.state.errors).toMatchObject([
+      { key: "request:GET:/api/notes/:id", count: 1 },
+    ]);
+    expect(
+      await backend.db
+        .selectFrom("trackedError")
+        .select(["key", "count"])
+        .execute(),
+    ).toEqual([{ key: "request:GET:/api/notes/:id", count: 1 }]);
   });
 
   it("should give up the unsaved changes on cancel", async () => {
