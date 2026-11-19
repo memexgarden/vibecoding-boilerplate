@@ -18,10 +18,14 @@ import { Form } from "../../core/ui/coss/form.js";
 import { Field, FieldError, FieldLabel } from "../../core/ui/coss/field.js";
 import { Input } from "../../core/ui/coss/input.js";
 import { Spinner } from "../../core/ui/coss/spinner.js";
+import { useLogicInstance } from "../../core/logic/use-logic.js";
 import { useAuth } from "./auth-context.js";
 
 export function SignUpPage() {
-  const { logic, state } = useAuth();
+  // The page reads most fields of the session's state, so it observes all of
+  // them.
+  const logic = useAuth();
+  const state = useLogicInstance(logic);
   if (state.isSignedIn) {
     return <Navigate to="/" replace />;
   }

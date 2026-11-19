@@ -12,6 +12,7 @@ import { FrontendAppProvider } from "./features/core/ui/frontend-app-context.js"
 import { AppRoutes } from "./features/core/ui/routes.js";
 import { createApp } from "./features/core/live/index.js";
 import { AuthProvider, useAuth } from "./features/auth/ui/auth-context.js";
+import { useLogicValue } from "./features/core/logic/use-logic.js";
 import {
   ErrorTrackingProvider,
   useErrors,
@@ -33,7 +34,7 @@ const { logger } = app.services;
 
 function TrackedApplication() {
   const errors = useErrors();
-  const { logic } = useAuth();
+  const logic = useAuth();
   return (
     <ErrorBoundary
       Fallback={AppErrorFallback}
@@ -48,9 +49,9 @@ function TrackedApplication() {
 }
 
 function Application() {
-  const { state } = useAuth();
+  const userId = useLogicValue(useAuth(), (state) => state.userId);
   return (
-    <ErrorTrackingProvider userId={state.userId}>
+    <ErrorTrackingProvider userId={userId}>
       <TrackedApplication />
     </ErrorTrackingProvider>
   );

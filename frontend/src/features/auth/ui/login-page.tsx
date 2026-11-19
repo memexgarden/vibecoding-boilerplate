@@ -14,10 +14,14 @@ import { Field, FieldError, FieldLabel } from "../../core/ui/coss/field.js";
 import { Input } from "../../core/ui/coss/input.js";
 import { Spinner } from "../../core/ui/coss/spinner.js";
 import { Form } from "../../core/ui/coss/form.js";
+import { useLogicInstance } from "../../core/logic/use-logic.js";
 import { useAuth } from "./auth-context.js";
 
 export function LoginPage() {
-  const { logic, state } = useAuth();
+  // The page reads most fields of the session's state, so it observes all of
+  // them.
+  const logic = useAuth();
+  const state = useLogicInstance(logic);
   const location = useLocation();
   const returnTo: unknown = location.state?.returnTo;
   const destination =

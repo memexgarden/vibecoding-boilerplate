@@ -2,14 +2,13 @@ import { createContext, useContext, type ReactNode } from "react";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import { useLogic } from "../../core/logic/use-logic.js";
 import { AuthLogic } from "./auth-logic.js";
-type AuthContextValue = {
-  logic: AuthLogic;
-  state: AuthLogic["state"];
-};
-const AuthContext = createContext<AuthContextValue | null>(null);
+// The context gives the Logic, which stays the same object. A value with the
+// state would be new on each state change, and each consumer would render
+// again.
+const AuthContext = createContext<AuthLogic | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const app = useFrontendApp();
-  const value = useLogic({
+  const { logic } = useLogic({
     LogicClass: AuthLogic,
     deps: {
       storage: {},
@@ -18,12 +17,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       apiAccessEvents: app.apiAccessEvents,
     },
   });
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={logic}>{children}</AuthContext.Provider>;
 }
-export function useAuth(): AuthContextValue {
-  const value = useContext(AuthContext);
-  if (!value) {
+/**
+ * The session's Logic. A component reads its state with `useLogicValue` for
+ * each field, or with `useLogicInstance` when it reads most of the fields.
+ */
+export function useAuth(): AuthLogic {
+  const logic = useContext(AuthContext);
+  if (!logic) {
     throw new Error("useAuth must be used inside AuthProvider");
   }
-  return value;
+  return logic;
 }
