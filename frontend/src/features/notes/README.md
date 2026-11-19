@@ -32,6 +32,12 @@ the rules.
 - The plugin loads nothing in `onInitialize()`. A page calls `ensureNotes()`
   or `ensureNote(id)` on the reader. Two `CachedLoad` objects hold the list and
   the notes that a page opens by ID.
+- The reader has two write methods. `removeNote(noteId)` removes the note
+  from the list at once, sends the DELETE request, and puts the note back at
+  its old position when the request fails. `createNote({ title, body })` sends
+  the POST request, because the backend gives the ID, and then puts the new
+  note at the top of the list without a reload. Both throw the error, and the
+  caller runs them in its own task.
 - A write to `/api/notes` reloads what the plugin holds, because the plugin
   listens to `apiWriteEvents`.
 - `NotesLogic` and `NoteEditLogic` keep only the form, the draft, and the

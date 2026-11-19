@@ -3,10 +3,6 @@ import {
   type TaskFieldErrors,
   type TaskState,
 } from "@app/common/features/core/logic/logic";
-import {
-  encodeApiParam,
-  requireApiSuccess,
-} from "../../api/client/api-client.js";
 import type { AuthEvents } from "../../auth/types.js";
 import type { FrontendLogicProps } from "../../core/logic/types.js";
 import { NoteDraftPlugin } from "./note-draft-plugin.js";
@@ -66,17 +62,7 @@ export class NotesLogic extends Logic<
   async create(): Promise<void> {
     await this.executeTask("create", async () => {
       const { title, body } = this.plugins.draft.state;
-      const response = await this.deps.api.notes.$post(
-        { json: { title, body } },
-        { init: { signal: this.signal } },
-      );
-      await requireApiSuccess(response);
-      if (response.status !== 201) {
-        throw new Error("Unexpected notes response");
-      }
-      // The write event has started the reload of the list. The form keeps
-      // its fields until the list shows the note.
-      await this.deps.notes.ensureNotes();
+      await this.deps.notes.createNote({ title, body });
       this.plugins.draft.discard();
     });
   }
@@ -84,12 +70,7 @@ export class NotesLogic extends Logic<
   /** Delete a note, and the unsaved changes to it in browser storage. */
   async remove(noteId: string): Promise<void> {
     await this.executeTask("remove", async () => {
-      const response = await this.deps.api.notes[":noteId"].$delete(
-        { param: { noteId: encodeApiParam(noteId) } },
-        { init: { signal: this.signal } },
-      );
-      await requireApiSuccess(response);
-      await this.deps.notes.ensureNotes();
+      await this.deps.notes.removeNote(noteId);
       this.deps.storage.notesDrafts.remove({
         userId: this.deps.userId,
         noteId,

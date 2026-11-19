@@ -207,6 +207,8 @@ describe("NotesLogic tests", () => {
     );
 
     const held = transport.holdNextRequest();
+    // The reload that the write starts. The note must show without it.
+    const heldReload = transport.holdNextRequest();
     const createP = logic.create();
     await held.reached;
     expect(logic.state.createState).toEqual("running");
@@ -217,6 +219,9 @@ describe("NotesLogic tests", () => {
     await createP;
 
     expect(logic.state.createState).toEqual("success");
+    await heldReload.reached;
+    expect(notes.state.loadNotesState).toEqual("running");
+    expect(notes.state.notes).toMatchObject([FIRST]);
     expect(logic.state.createError).toEqual(null);
     expect(notes.state.notes).toMatchObject([FIRST]);
     expect(draft.state).toEqual({ title: "", body: "", isRestored: false });
@@ -231,6 +236,9 @@ describe("NotesLogic tests", () => {
         subjectId: notes.state.notes?.[0]?.id,
       },
     ]);
+    heldReload.release();
+    await notes.reader.ensureNotes();
+    expect(notes.state.notes).toMatchObject([FIRST]);
   });
 
   it("should store neither the note nor its activity record when one of the two writes fails", async () => {
@@ -377,8 +385,9 @@ describe("NotesLogic tests", () => {
     const held = transport.holdNextRequest();
     const removeP = logic.remove(first.id);
     await held.reached;
+    // The list drops the note before the backend has the request.
     expect(logic.state.removeState).toEqual("running");
-    expect(notes.state.notes).toEqual([second, first]);
+    expect(notes.state.notes).toEqual([second]);
     expect(await readNotes(backend.db)).toHaveLength(2);
     held.release();
     await removeP;
@@ -418,5 +427,28 @@ describe("NotesLogic tests", () => {
     expect(await readNotes(backend.db)).toEqual([
       { id: first.id, userId: owner.id, ...FIRST },
     ]);
+  });
+
+  it("should put the note back at its position and set the error state when the backend no longer has it", async () => {
+    const app = await setupTest({ skipInitialization: true });
+    const { backend, logic, notes, transport } = app;
+    const first = await seedNote(app, FIRST);
+    const second = await seedNote(app, SECOND);
+    const third = await seedNote(app, { title: "Third", body: "The third" });
+    await logic.initialize();
+    await backend.db.deleteFrom("note").where("id", "=", second.id).execute();
+
+    expect(notes.state.notes).toEqual([third, second, first]);
+
+    const held = transport.holdNextRequest();
+    const removeP = logic.remove(second.id);
+    await held.reached;
+    expect(notes.state.notes).toEqual([third, first]);
+    held.release();
+    await removeP;
+
+    expect(logic.state.removeState).toEqual("error");
+    expect(logic.state.removeError).toEqual("This note does not exist");
+    expect(notes.state.notes).toEqual([third, second, first]);
   });
 });
