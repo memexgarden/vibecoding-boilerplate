@@ -13,9 +13,10 @@ import { AppRoutes } from "./features/core/ui/routes.js";
 import { createApp } from "./features/core/live/index.js";
 import {
   GlobalLogicProvider,
-  useGlobalPlugin,
+  useGlobalPluginLogic,
   useResetGlobalData,
 } from "./features/core/ui/global-logic-provider.js";
+import { useLogicValue } from "./features/core/logic/use-logic.js";
 import {
   ErrorTrackingProvider,
   useErrors,
@@ -37,7 +38,7 @@ const { logger } = app.services;
 
 function TrackedApplication() {
   const errors = useErrors();
-  const { logic } = useGlobalPlugin("auth");
+  const logic = useGlobalPluginLogic("auth");
   const resetGlobalData = useResetGlobalData();
   return (
     <ErrorBoundary
@@ -56,9 +57,12 @@ function TrackedApplication() {
 }
 
 function Application() {
-  const { state } = useGlobalPlugin("auth");
+  const userId = useLogicValue(
+    useGlobalPluginLogic("auth"),
+    (state) => state.userId,
+  );
   return (
-    <ErrorTrackingProvider userId={state.userId}>
+    <ErrorTrackingProvider userId={userId}>
       <TrackedApplication />
     </ErrorTrackingProvider>
   );

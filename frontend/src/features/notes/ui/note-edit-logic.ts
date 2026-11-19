@@ -98,6 +98,7 @@ export class NoteEditLogic extends Logic<
         await requireApiSuccess(response);
         this.plugins.draft.discard();
         this.setState({ isDone: true });
+        // oxlint-disable-next-line architecture/logic-signal -- The server saved the note, so the save error is resolved also after the page closed.
         await this.deps.services.errorCapture.resolve("notes:save");
       } catch (failure) {
         if (!this.signal.aborted && isReportableApiFailure(failure)) {

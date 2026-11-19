@@ -201,6 +201,7 @@ export class AuthGlobalPlugin extends LogicPlugin<
       if (userId !== null) {
         // Before the state change, which unmounts the pages whose Logic
         // listens.
+        // oxlint-disable-next-line architecture/logic-signal -- The server ended the session, so the listeners must drop the user's data.
         this.events.emitDetached({ type: "signedOut", userId });
       }
       this.setState({ ...SIGNED_OUT, password: "" });

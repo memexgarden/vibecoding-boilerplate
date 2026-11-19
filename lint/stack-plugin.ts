@@ -4,6 +4,9 @@
  * project with the same architecture but another stack would replace this
  * plugin's configuration, not the architecture rules.
  */
+import { contextLogicState } from "./context-logic-state.ts";
+import { effectReason } from "./effect-reason.ts";
+import { logicDeps } from "./logic-deps.ts";
 import { logicRenderReads } from "./logic-render-reads.ts";
 import { describeFile, importVisitors } from "./paths.ts";
 import type {
@@ -22,6 +25,7 @@ import type {
   VariableDeclarator,
   Vendor,
 } from "./plugin-types.ts";
+import { renderHandlerLogic } from "./render-handler-logic.ts";
 import { pageClasses, pageImports, cossTypography } from "./ui-rules.ts";
 
 const matches = (vendor: Vendor, source: string) =>
@@ -305,6 +309,10 @@ const plugin: Plugin = {
     "vendor-imports": vendorImports,
     "no-component-state": noComponentState,
     "logic-render-reads": logicRenderReads,
+    "logic-deps": logicDeps,
+    "effect-reason": effectReason,
+    "render-handler-logic": renderHandlerLogic,
+    "context-logic-state": contextLogicState,
     "encode-api-params": encodeApiParams,
     "page-imports": pageImports,
     "page-classes": pageClasses,
