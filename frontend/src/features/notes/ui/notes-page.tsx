@@ -4,7 +4,6 @@ import {
   AlertDescription,
 } from "../../core/ui/coss/alert.js";
 import { CircleXIcon, StickyNoteIcon } from "lucide-react";
-import { useMemo } from "react";
 import { Link } from "react-router";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import {
@@ -35,17 +34,16 @@ export function NotesPage() {
   const app = useFrontendApp();
   const user = useSignedInUser();
   const authEvents = useAuthEvents();
-  const deps = useMemo(
-    () => ({
+  const { logic, state } = useLogic({
+    LogicClass: NotesLogic,
+    deps: {
       storage: app.storage,
       services: app.services,
-      api: { notes: app.api.notes },
+      api: app.api,
       userId: user.id,
       authEvents,
-    }),
-    [app, user.id, authEvents],
-  );
-  const { logic, state } = useLogic({ LogicClass: NotesLogic, deps });
+    },
+  });
   const loading =
     state.loadState === "pristine" || state.loadState === "running";
   const creating = state.createState === "running";

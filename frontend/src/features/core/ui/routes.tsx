@@ -1,7 +1,6 @@
 import { Alert, AlertDescription } from "./coss/alert.js";
 import { CircleXIcon, LogOutIcon } from "lucide-react";
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
-import { useMemo } from "react";
 import { StickyNoteIcon } from "lucide-react";
 import {
   Link,
@@ -49,10 +48,10 @@ function ProtectedLayout() {
   const { setOpenMobile } = useSidebar();
   const signingOut = state.signOutState === "running";
   // The session gate renders this layout only for a signed-in user.
-  const pageContext = useMemo<ProtectedPageContext>(
-    () => ({ user: { id: state.userId ?? "" }, authEvents: logic.events }),
-    [state.userId, logic.events],
-  );
+  const pageContext: ProtectedPageContext = {
+    user: { id: state.userId ?? "" },
+    authEvents: logic.events,
+  };
   return (
     <>
       <Sidebar>

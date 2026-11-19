@@ -1,8 +1,9 @@
 import { statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
+import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
-import react from "@vitejs/plugin-react";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
@@ -99,6 +100,11 @@ export default defineConfig(({ mode }) => {
     plugins: [
       tailwindcss(),
       react(),
+      babel({
+        // By default the compiler skips a component that it cannot compile and
+        // gives no message. With "all_errors", that component fails the build.
+        presets: [reactCompilerPreset({ panicThreshold: "all_errors" })],
+      }),
       writeAppName(),
       holdApiRequestsUntilBackendAnswers(backendOrigin),
     ],
@@ -108,7 +114,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     test: {
-      // Logic tests need no browser. The one rendered test opts into jsdom.
+      // Logic tests need no browser. The rendered tests of `useLogic` opt into jsdom.
       environment: "node",
       include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
       // The first test of each file also starts the in-memory database engine,

@@ -232,9 +232,11 @@
     "stack/no-component-state": [
       "error",
       {
-        "hooks": ["useState", "useReducer", "useActionState", "useOptimistic"]
+        "hooks": ["useState", "useReducer", "useActionState", "useOptimistic"],
+        "memoHooks": ["useMemo"]
       }
     ],
+    "stack/logic-render-reads": "error",
     "stack/page-imports": "error",
     "stack/coss-typography": "error",
     "stack/page-classes": [
