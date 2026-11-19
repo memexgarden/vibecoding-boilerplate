@@ -118,6 +118,7 @@ export class NotesLogic extends Logic<
       this.setState({
         notes: this.state.notes.filter(({ id }) => id !== noteId),
       });
+      // oxlint-disable-next-line architecture/logic-signal -- The server deleted the note, so its draft must go also after the page closed.
       this.deps.storage.notesDrafts.remove({
         userId: this.deps.userId,
         noteId,
