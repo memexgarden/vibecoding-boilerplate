@@ -73,12 +73,10 @@ describe("NotesLogic tests", () => {
     expect(notes.state.loadNotesError).toEqual(null);
     expect(notes.state.notes).toEqual([second, first]);
 
-    // A later load keeps the list in state while it runs.
+    // The page holds the list, so the list is fresh and loads nothing.
     const loadP = notes.reader.ensureNotes();
-    expect(notes.state.loadNotesState).toEqual("running");
-    expect(notes.state.notes).toEqual([second, first]);
-    await loadP;
     expect(notes.state.loadNotesState).toEqual("success");
+    await loadP;
     expect(notes.state.notes).toEqual([second, first]);
   });
 
@@ -87,6 +85,8 @@ describe("NotesLogic tests", () => {
     const { global, logic, notes, owner, transport } = app;
     const first = await seedNote(app, FIRST);
     await logic.initialize();
+    // The first page closed, so its list is stale.
+    await logic.cleanup();
 
     const secondVisit = new NotesLogic({
       ...app.frontend,

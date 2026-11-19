@@ -69,6 +69,7 @@ export class NoteEditLogic extends Logic<
   }
 
   protected override async onInitialize(): Promise<void> {
+    this.registerCleanup(this.deps.notes.holdNote(this.deps.noteId));
     await this.load();
   }
 
