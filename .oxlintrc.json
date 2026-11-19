@@ -65,7 +65,8 @@
           "features/core/compose-app.ts",
           "features/core/types.ts",
           "features/core/server/http-app.ts",
-          "features/core/ui/routes.tsx"
+          "features/core/ui/routes.tsx",
+          "features/core/ui/global-plugins.ts"
         ]
       }
     ],
@@ -76,6 +77,7 @@
         "coreServiceFeatures": ["core"]
       }
     ],
+    "architecture/global-plugin-imports": "error",
     "architecture/service-implementations": [
       "error",
       {
@@ -87,7 +89,8 @@
           "features/core/compose-app.ts",
           "features/core/types.ts",
           "features/core/server/http-app.ts",
-          "features/core/ui/routes.tsx"
+          "features/core/ui/routes.tsx",
+          "features/core/ui/global-plugins.ts"
         ]
       }
     ],
@@ -102,7 +105,8 @@
           "features/core/compose-app.ts",
           "features/core/types.ts",
           "features/core/server/http-app.ts",
-          "features/core/ui/routes.tsx"
+          "features/core/ui/routes.tsx",
+          "features/core/ui/global-plugins.ts"
         ]
       }
     ],

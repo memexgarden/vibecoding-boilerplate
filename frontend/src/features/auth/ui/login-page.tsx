@@ -14,10 +14,10 @@ import { Field, FieldError, FieldLabel } from "../../core/ui/coss/field.js";
 import { Input } from "../../core/ui/coss/input.js";
 import { Spinner } from "../../core/ui/coss/spinner.js";
 import { Form } from "../../core/ui/coss/form.js";
-import { useAuth } from "./auth-context.js";
+import { useGlobalPlugin } from "../../core/ui/global-logic-provider.js";
 
 export function LoginPage() {
-  const { logic, state } = useAuth();
+  const { logic, state } = useGlobalPlugin("auth");
   const location = useLocation();
   const returnTo: unknown = location.state?.returnTo;
   const destination =

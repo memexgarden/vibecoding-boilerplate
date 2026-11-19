@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AuthLogic } from "./auth-logic.js";
+import { AuthGlobalPlugin } from "./auth-global-plugin.js";
 import {
   setupLogicTest,
   type LogicTestParams,
@@ -7,7 +7,7 @@ import {
 import type { ErrorCaptureEvent } from "../../core/services/types.js";
 
 function setupTest(params: LogicTestParams = {}) {
-  return setupLogicTest(params, (app) => new AuthLogic(app.frontend));
+  return setupLogicTest(params, (app) => new AuthGlobalPlugin(app.frontend));
 }
 
 describe("Session check errors", () => {

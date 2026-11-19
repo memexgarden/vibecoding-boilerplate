@@ -9,6 +9,7 @@
 import type { Plugin } from "./plugin-types.ts";
 import {
   featureBoundaries,
+  globalPluginImports,
   handlerDependencies,
   layerImports,
   noConstruction,
@@ -28,6 +29,7 @@ const plugin: Plugin = {
   rules: {
     "feature-boundaries": featureBoundaries,
     "layer-imports": layerImports,
+    "global-plugin-imports": globalPluginImports,
     "service-implementations": serviceImplementations,
     "no-construction": noConstruction,
     "own-storage": ownStorage,

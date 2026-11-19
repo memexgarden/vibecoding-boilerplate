@@ -1,8 +1,8 @@
 import {
-  Logic,
   type TaskFieldErrors,
   type TaskState,
 } from "@app/common/features/core/logic/logic";
+import { LogicPlugin } from "@app/common/features/core/logic/logic-plugin";
 import {
   ApiRequestError,
   requireApiSuccess,
@@ -10,6 +10,7 @@ import {
 import type { App } from "../../core/types.js";
 import type { FrontendLogicProps } from "../../core/logic/types.js";
 import { LatestRequest } from "../../core/logic/latest-request.js";
+import { createReader } from "../../core/logic/global-reader.js";
 import type { AuthEvent } from "../types.js";
 
 type AuthProps = FrontendLogicProps<
@@ -49,8 +50,13 @@ const SIGNED_OUT = {
   userName: null,
 } satisfies Partial<AuthState>;
 
-/** Owned by the session provider. The protected backend profile decides access. */
-export class AuthLogic extends Logic<AuthProps, AuthState, AuthEvent> {
+/** A plugin of GlobalLogic. The protected backend profile decides access. */
+export class AuthGlobalPlugin extends LogicPlugin<
+  AuthProps,
+  AuthState,
+  AuthEvent
+> {
+  readonly reader = createReader(this);
   private readonly sessionChecks = new LatestRequest(this.signal);
 
   constructor(deps: AuthProps) {
