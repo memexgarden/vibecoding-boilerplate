@@ -8,7 +8,8 @@ may discard a render. Use a state subscription to connect Logic to rendering;
 React must not replace the Logic instance's state methods.
 
 The owning hook is `useLogic({ LogicClass, deps })` in
-`features/core/logic/use-logic.ts`. It returns `{ logic, state }`. Pass `deps`
+`features/core/logic/use-logic.ts`. It returns `{ logic, state }`, and `state`
+is the tracked state of `useLogicState`, below. Pass `deps`
 as a plain object literal. The hook compares `deps` with the `deps` of the
 instance by value:
 
@@ -68,13 +69,25 @@ as `deps.initialInputs`, and the Logic never sees a later value. A component
 cannot give both.
 
 Other components observe an owned Logic and never initialize or clean it up.
-`useLogicInstance(logic)` returns the whole state, so the component renders
-again on each state change of that Logic. When a component needs only one
-field of a Logic that other components change, use
-`useLogicValue(logic, select)`. It renders again only when the selected value
-changes. `select` must return a value that the state holds already, such as
-`(state) => state.name`. A new object or array on each call breaks the snapshot
-rule of React's `useSyncExternalStore`.
+`useLogicState(logic)` returns the state in a proxy that records each field
+the component reads during render, to any depth, and the component renders
+again only when one of those fields changes. No code names a field a second
+time: a component that shows `state.user.name` does not render again for
+`state.user.email`, and one that reads no field never renders again for a
+state change. `useLogic` gives its `state` the same way, and `useGlobalPlugin`
+uses it. There is no hook that subscribes to the whole state or to a selected
+field. Compute a derived value with a plain function of the state during
+render, or keep it in the state.
+
+The record lasts as long as the component, so a read that React Compiler skips
+on a later render stays in it. A field that only a handler reads enters the
+record only when the handler first runs. Until then, a change to it does not
+render the component again, and in a component that the compiler does not
+compile, the handler sees the value of the last render. So a handler that needs a field calls a method of the
+Logic, which reads the field itself. The same object from the hooks of two
+components is not `===`, so compare ids, not objects, across components. The
+Logic must keep the objects of the state that did not change, as `setState`
+does for each field that it does not get.
 
 A provider that shares a Logic with a subtree gives the Logic in the context
 value, never its state. A value with the state is a new object on each state
@@ -83,10 +96,10 @@ field it reads. In a production app made from this template, one write to a
 global cache rendered about 735 components again. With a context value that
 stays the same and a subscription for each field, about 100 rendered again.
 `ErrorTrackingProvider` and `GlobalLogicProvider` give their Logic, and each
-consumer subscribes with `useLogicValue` or `useLogicInstance`. The lint rule
+consumer subscribes with `useLogicState`. The lint rule
 `stack/context-logic-state` stops a context value that holds the result of
-`useLogic`, the `state` from it, a value from `useLogicInstance` or
-`useLogicValue`, or a value made from one of these.
+`useLogic`, the `state` from it, a value from `useLogicState`, or a value made
+from one of these.
 
 A component reads the state of a Logic only through these hooks, never from
 the Logic during render. React Compiler keeps a value that a component computes
@@ -97,8 +110,7 @@ value with a plain function of the state that the hook returns, or keep the
 value in the state. A handler or an effect can call Logic methods, because it
 does not run during render. `stack/logic-render-reads` stops a read during
 render. It has no types, so it finds a Logic by the name `logic`, a name that
-ends in `Logic`, or a value that `useLogic`, `useLogicInstance`, or
-`useLogicValue` gives or takes.
+ends in `Logic`, or a value that `useLogic` or `useLogicState` gives or takes.
 
 An effect is the last choice in a component. Before you keep one, try these,
 in this order:
@@ -205,7 +217,8 @@ plugin has no `reader`, or when a plugin other than `auth` has no `reset()`.
 ### Hooks
 
 - `useGlobalPlugin(name)` returns `{ logic, state }` of one plugin. The
-  component renders again only when the state of that plugin changes. Use it
+  `state` is the tracked state of `useLogicState`, so the component renders
+  again only when a field of that plugin that it read changes. Use it
   to read global state in a component and to call the methods that change it.
 - `useGlobalReader(name)` returns the reader of a plugin. Use it to build the
   `deps` of a local Logic. It does not make the component render again.

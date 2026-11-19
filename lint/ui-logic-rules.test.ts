@@ -190,11 +190,11 @@ test("keeps the state of a Logic out of a context value", async (context) => {
       "  return <NotesContext value={value}>{children}</NotesContext>;",
     ]),
     [page("observed")]: provider([
-      "  const state = useLogicInstance(children.logic);",
+      "  const state = useLogicState(children.logic);",
       "  return <Notes.Provider value={state}>{children}</Notes.Provider>;",
     ]),
     [page("selected")]: provider([
-      "  const title = useLogicValue(children.logic, (state: any) => state.title);",
+      "  const title = useLogicState(children.logic).title;",
       "  return <Notes.Provider value={{ title }}>{children}</Notes.Provider>;",
     ]),
 

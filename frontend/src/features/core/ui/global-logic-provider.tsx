@@ -1,9 +1,9 @@
 import { createContext, useContext, type ReactNode } from "react";
+import { useLogic } from "../logic/use-logic.js";
 import {
-  useLogic,
-  useLogicInstance,
+  useLogicState,
   type LogicStateStore,
-} from "../logic/use-logic.js";
+} from "../logic/use-logic-state.js";
 import { useFrontendApp } from "./frontend-app-context.js";
 import { GlobalLogic } from "./global-logic.js";
 import type { GlobalPlugins } from "./global-plugins.js";
@@ -42,30 +42,22 @@ function useGlobalLogic(): GlobalLogic {
   return logic;
 }
 
-/** One plugin and its state. The component renders again only for that plugin. */
+/**
+ * One plugin and its state. The component renders again only when a field
+ * of the state that it read changes.
+ */
 export function useGlobalPlugin<Name extends keyof GlobalPlugins>(
   name: Name,
 ): {
   logic: GlobalPlugins[Name];
   state: Readonly<GlobalPlugins[Name]["state"]>;
 } {
-  const plugin = useGlobalPluginLogic(name);
+  const plugin: GlobalPlugins[Name] = useGlobalLogic().plugins[name];
   // TypeScript cannot resolve the state type of a plugin that `Name` picks.
-  const state = useLogicInstance(
+  const state = useLogicState(
     plugin as LogicStateStore<GlobalPlugins[Name]["state"]>,
   );
   return { logic: plugin, state };
-}
-
-/**
- * One plugin, without its state. A component reads the state with
- * `useLogicValue` for each field, and renders again only when one of those
- * fields changes.
- */
-export function useGlobalPluginLogic<Name extends keyof GlobalPlugins>(
-  name: Name,
-): GlobalPlugins[Name] {
-  return useGlobalLogic().plugins[name];
 }
 
 export function useGlobalReader<Name extends keyof GlobalPlugins>(

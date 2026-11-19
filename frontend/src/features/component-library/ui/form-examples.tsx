@@ -1,7 +1,7 @@
 import { Fieldset, FieldsetLegend } from "../../core/ui/coss/fieldset.js";
 import { Alert, AlertDescription } from "../../core/ui/coss/alert.js";
 import { CircleCheckIcon, SearchIcon } from "lucide-react";
-import { useLogicInstance } from "../../core/logic/use-logic.js";
+import { useLogicState } from "../../core/logic/use-logic-state.js";
 import {
   Card,
   CardPanel,
@@ -52,7 +52,7 @@ const CHANNELS = [
 ] as const;
 
 export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
-  const state = useLogicInstance(logic);
+  const state = useLogicState(logic);
   const query = state.search.trim();
   const example = "Invoice 1043 is overdue by nine days.";
   const matches = query
@@ -190,7 +190,7 @@ export function FieldExamples({ logic }: { logic: ComponentLibraryLogic }) {
 }
 
 export function FormExamples({ logic }: { logic: ComponentLibraryLogic }) {
-  const state = useLogicInstance(logic);
+  const state = useLogicState(logic);
   return (
     <section aria-label="Field, Fieldset, Form">
       <Card>

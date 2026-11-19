@@ -17,10 +17,9 @@ import { NoteEditPage } from "../../notes/ui/note-edit-page.js";
 import { ComponentLibraryPage } from "../../component-library/ui/component-library-page.js";
 import { NotesPage } from "../../notes/ui/notes-page.js";
 import {
-  useGlobalPluginLogic,
+  useGlobalPlugin,
   useResetGlobalData,
 } from "./global-logic-provider.js";
-import { useLogicValue } from "../logic/use-logic.js";
 import { SessionGate } from "../../auth/ui/session-gate.js";
 import { LoginPage } from "../../auth/ui/login-page.js";
 import { SignUpPage } from "../../auth/ui/sign-up-page.js";
@@ -47,18 +46,14 @@ import { useErrors } from "./registry/errors/error-tracking-provider.js";
 
 function ProtectedLayout() {
   const errors = useErrors();
-  const logic = useGlobalPluginLogic("auth");
-  const userId = useLogicValue(logic, (state) => state.userId);
-  const userName = useLogicValue(logic, (state) => state.userName);
-  const signOutState = useLogicValue(logic, (state) => state.signOutState);
-  const signOutError = useLogicValue(logic, (state) => state.signOutError);
+  const { logic, state } = useGlobalPlugin("auth");
   const resetGlobalData = useResetGlobalData();
   const location = useLocation();
   const { setOpenMobile } = useSidebar();
-  const signingOut = signOutState === "running";
+  const signingOut = state.signOutState === "running";
   // The session gate renders this layout only for a signed-in user.
   const pageContext: ProtectedPageContext = {
-    user: { id: userId ?? "" },
+    user: { id: state.userId ?? "" },
   };
   return (
     <>
@@ -85,7 +80,9 @@ function ProtectedLayout() {
           </SidebarContent>
           <SidebarFooter>
             <ErrorsSidebarEntry />
-            <p className="truncate text-sm text-muted-foreground">{userName}</p>
+            <p className="truncate text-sm text-muted-foreground">
+              {state.userName}
+            </p>
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton
@@ -116,10 +113,10 @@ function ProtectedLayout() {
           <span className="text-sm text-muted-foreground">{APP_NAME}</span>
         </div>
         <div className="ui-app-content mx-auto flex w-full min-w-0 max-w-(--width-content) flex-col gap-4 px-3 pb-8 md:px-8">
-          {signOutError && (
+          {state.signOutError && (
             <Alert variant="error">
               <CircleXIcon aria-hidden="true" />
-              <AlertDescription>{signOutError}</AlertDescription>
+              <AlertDescription>{state.signOutError}</AlertDescription>
             </Alert>
           )}
           <ErrorBoundary
