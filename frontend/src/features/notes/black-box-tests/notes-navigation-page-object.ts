@@ -21,6 +21,40 @@ export class NotesNavigationPageObject {
     });
   }
 
+  get editHeading(): Locator {
+    return this.page.getByRole("heading", {
+      name: "Edit note",
+      level: 1,
+      exact: true,
+    });
+  }
+
+  get loadingNotes(): Locator {
+    return this.page.getByRole("status", {
+      name: "Loading your notes…",
+      exact: true,
+    });
+  }
+
+  noteListItem(title: string): Locator {
+    return this.page
+      .getByRole("list", { name: "Your notes", exact: true })
+      .getByRole("listitem")
+      .filter({ hasText: title });
+  }
+
+  async openNotesList(): Promise<void> {
+    await this.notesLink.click();
+    await this.heading.waitFor();
+  }
+
+  async cancelEdit(): Promise<void> {
+    await this.page
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
+    await this.heading.waitFor();
+  }
+
   get formHeading(): Locator {
     return this.page.getByRole("heading", {
       name: "Add a note",

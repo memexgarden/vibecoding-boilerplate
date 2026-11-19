@@ -4,6 +4,7 @@ import type { App } from "../types.js";
 import { EventEmitter } from "@app/common/features/core/events/event-emitter";
 import { MemoryLoggerService } from "@app/common/features/core/services/memory-logger-service";
 import type { ApiAccessEvent } from "../../api/client/access-events.js";
+import type { ApiWriteEvent } from "../../api/client/write-events.js";
 import { NotesDraftStorage } from "../../notes/storage/notes-draft-storage.js";
 import { FakeWindowFocusService } from "../../window-focus/services/fake-window-focus-service.js";
 import { MemoryKeyValueStore } from "./memory-key-value-store.js";
@@ -31,6 +32,7 @@ export function createApp({
   baseUrl = "http://app.test",
 }: TestAppProps): TestApp {
   const apiAccessEvents = new EventEmitter<ApiAccessEvent>();
+  const apiWriteEvents = new EventEmitter<ApiWriteEvent>();
   const browserStorage = new MemoryKeyValueStore();
   const errorCapture = new BrowserErrorCaptureService();
   return {
@@ -45,12 +47,14 @@ export function createApp({
       windowFocus: new FakeWindowFocusService(),
     },
     apiAccessEvents,
+    apiWriteEvents,
     api: createApiClient({
       fetch,
       baseUrl,
       errorCapture,
       onSessionRejected: () =>
         apiAccessEvents.emitDetached({ type: "sessionRejected" }),
+      onWrite: (event) => apiWriteEvents.emitDetached(event),
     }),
   };
 }
