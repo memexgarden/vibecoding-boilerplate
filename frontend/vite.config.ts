@@ -1,8 +1,9 @@
 import { statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
+import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
-import react from "@vitejs/plugin-react";
+import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
@@ -99,6 +100,11 @@ export default defineConfig(({ mode }) => {
     plugins: [
       tailwindcss(),
       react(),
+      babel({
+        // By default the compiler skips a component that it cannot compile and
+        // gives no message. With "all_errors", that component fails the build.
+        presets: [reactCompilerPreset({ panicThreshold: "all_errors" })],
+      }),
       writeAppName(),
       holdApiRequestsUntilBackendAnswers(backendOrigin),
     ],
