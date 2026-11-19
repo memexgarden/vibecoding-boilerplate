@@ -4,7 +4,6 @@ import {
   AlertDescription,
 } from "../../core/ui/coss/alert.js";
 import { CircleXIcon } from "lucide-react";
-import { useMemo } from "react";
 import { Navigate, useParams } from "react-router";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import {
@@ -25,18 +24,17 @@ export function NoteEditPage() {
   const user = useSignedInUser();
   const authEvents = useAuthEvents();
   const { noteId = "" } = useParams();
-  const deps = useMemo(
-    () => ({
+  const { logic, state } = useLogic({
+    LogicClass: NoteEditLogic,
+    deps: {
       storage: app.storage,
       services: app.services,
-      api: { notes: app.api.notes },
+      api: app.api,
       userId: user.id,
       authEvents,
       noteId,
-    }),
-    [app, user.id, authEvents, noteId],
-  );
-  const { logic, state } = useLogic({ LogicClass: NoteEditLogic, deps });
+    },
+  });
   const saving = state.saveState === "running";
 
   if (state.isDone) {
