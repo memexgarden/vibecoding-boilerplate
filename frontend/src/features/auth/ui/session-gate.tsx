@@ -7,25 +7,17 @@ import { CircleXIcon } from "lucide-react";
 import { Spinner } from "../../core/ui/coss/spinner.js";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { Button } from "../../core/ui/coss/button.js";
-import { useLogicValue } from "../../core/logic/use-logic.js";
-import { useGlobalPluginLogic } from "../../core/ui/global-logic-provider.js";
+import { useGlobalPlugin } from "../../core/ui/global-logic-provider.js";
 export function SessionGate() {
-  const logic = useGlobalPluginLogic("auth");
-  const isSignedIn = useLogicValue(logic, (state) => state.isSignedIn);
-  const loadSessionState = useLogicValue(
-    logic,
-    (state) => state.loadSessionState,
-  );
-  const loadSessionError = useLogicValue(
-    logic,
-    (state) => state.loadSessionError,
-  );
-  const signOutState = useLogicValue(logic, (state) => state.signOutState);
+  const { logic, state } = useGlobalPlugin("auth");
   const location = useLocation();
-  if (isSignedIn) {
+  if (state.isSignedIn) {
     return <Outlet />;
   }
-  if (loadSessionState === "pristine" || loadSessionState === "running") {
+  if (
+    state.loadSessionState === "pristine" ||
+    state.loadSessionState === "running"
+  ) {
     return (
       <main className="ui-page-content">
         <output className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -35,7 +27,7 @@ export function SessionGate() {
       </main>
     );
   }
-  if (loadSessionState === "error") {
+  if (state.loadSessionState === "error") {
     return (
       <main className="ui-page-content">
         <header className="flex flex-wrap items-start justify-between gap-4">
@@ -45,7 +37,7 @@ export function SessionGate() {
         </header>
         <Alert variant="error">
           <CircleXIcon aria-hidden="true" />
-          <AlertDescription>{loadSessionError}</AlertDescription>
+          <AlertDescription>{state.loadSessionError}</AlertDescription>
           <AlertAction>
             <Button variant="outline" onClick={() => void logic.refresh()}>
               Try again
@@ -63,7 +55,7 @@ export function SessionGate() {
         // The sign-out makes the session end before its task ends, so a
         // running sign-out must not keep the page as the return address. A
         // failed sign-out keeps the session, so a later expiry keeps the page.
-        signOutState !== "running" && signOutState !== "success"
+        state.signOutState !== "running" && state.signOutState !== "success"
           ? { returnTo: location.pathname + location.search + location.hash }
           : undefined
       }
