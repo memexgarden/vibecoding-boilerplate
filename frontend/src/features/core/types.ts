@@ -5,6 +5,7 @@ import type { ApiAccessEvents } from "../api/client/access-events.js";
 import type { ApiChangeEvents } from "../api/client/change-events.js";
 import type { NotesDraftStorage } from "../notes/storage/notes-draft-storage.js";
 import type { WindowFocusServiceInterface } from "../window-focus/services/types.js";
+import type { WindowScrollServiceInterface } from "../window-scroll/services/types.js";
 import type { ErrorCaptureServiceInterface } from "./services/types.js";
 
 export interface FrontendStorage {
@@ -22,6 +23,7 @@ interface FrontendCoreServices {
 
 export interface FrontendServices extends FrontendCoreServices {
   windowFocus: WindowFocusServiceInterface;
+  windowScroll: WindowScrollServiceInterface;
   connection: ConnectionServiceInterface;
 }
 

@@ -7,6 +7,7 @@ import type { ApiAccessEvent } from "../../api/client/access-events.js";
 import type { ApiChangeEvent } from "../../api/client/change-events.js";
 import { NotesDraftStorage } from "../../notes/storage/notes-draft-storage.js";
 import { FakeWindowFocusService } from "../../window-focus/services/fake-window-focus-service.js";
+import { FakeWindowScrollService } from "../../window-scroll/services/fake-window-scroll-service.js";
 import { MemoryKeyValueStore } from "./memory-key-value-store.js";
 import { BrowserErrorCaptureService } from "../services/browser-error-capture-service.js";
 
@@ -16,6 +17,7 @@ export interface TestApp extends App {
     errorCapture: BrowserErrorCaptureService;
     logger: MemoryLoggerService;
     windowFocus: FakeWindowFocusService;
+    windowScroll: FakeWindowScrollService;
     connection: FakeConnectionService;
   };
 }
@@ -45,6 +47,7 @@ export function createApp({
       logger: new MemoryLoggerService(),
       connection: new FakeConnectionService(),
       windowFocus: new FakeWindowFocusService(),
+      windowScroll: new FakeWindowScrollService(),
     },
     apiAccessEvents,
     apiChangeEvents,
