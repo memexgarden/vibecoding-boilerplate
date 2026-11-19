@@ -1,6 +1,6 @@
 import { Alert, AlertDescription } from "../../core/ui/coss/alert.js";
 import { InfoIcon } from "lucide-react";
-import { useLogicInstance } from "../../core/logic/use-logic.js";
+import { useLogicState } from "../../core/logic/use-logic-state.js";
 import { Field, FieldError, FieldLabel } from "../../core/ui/coss/field.js";
 import { Input } from "../../core/ui/coss/input.js";
 import { Textarea } from "../../core/ui/coss/textarea.js";
@@ -13,7 +13,7 @@ interface NoteFormFieldsProps {
 }
 
 export function NoteFormFields({ draft, disabled }: NoteFormFieldsProps) {
-  const state = useLogicInstance(draft);
+  const state = useLogicState(draft);
 
   return (
     <>

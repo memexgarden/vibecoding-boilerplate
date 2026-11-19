@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
-import { useLogicInstance } from "../../core/logic/use-logic.js";
+import { useLogicState } from "../../core/logic/use-logic-state.js";
 import { Badge } from "../../core/ui/coss/badge.js";
 import { Button } from "../../core/ui/coss/button.js";
 import {
@@ -43,7 +43,7 @@ import {
 import type { ComponentLibraryLogic } from "./component-library-logic.js";
 
 export function OverlayExamples({ logic }: { logic: ComponentLibraryLogic }) {
-  const state = useLogicInstance(logic);
+  const state = useLogicState(logic);
   const keepEditing = useRef<HTMLButtonElement>(null);
 
   return (
