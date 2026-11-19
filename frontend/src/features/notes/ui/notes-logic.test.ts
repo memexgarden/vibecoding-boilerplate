@@ -429,7 +429,7 @@ describe("NotesLogic tests", () => {
     ]);
   });
 
-  it("should put the note back at its position and set the error state when the backend no longer has it", async () => {
+  it("should keep the note removed and set the error state when the backend no longer has it", async () => {
     const app = await setupTest({ skipInitialization: true });
     const { backend, logic, notes, transport } = app;
     const first = await seedNote(app, FIRST);
@@ -449,6 +449,6 @@ describe("NotesLogic tests", () => {
 
     expect(logic.state.removeState).toEqual("error");
     expect(logic.state.removeError).toEqual("This note does not exist");
-    expect(notes.state.notes).toEqual([third, second, first]);
+    expect(notes.state.notes).toEqual([third, first]);
   });
 });
