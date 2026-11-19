@@ -7,15 +7,39 @@ leaves with the example.
 
 ## What each file is a model of
 
-| To see                                         | Read                                                                                                 |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| A feature with its own table and pages         | `backend/src/features/notes/`, `frontend/src/features/notes/`                                        |
-| A LogicPlugin that two Logic classes share     | `frontend/src/features/notes/ui/note-draft-plugin.ts`                                                |
-| A Logic that reacts to another Logic's event   | `frontend/src/features/auth/ui/auth-logic.ts`, `frontend/src/features/notes/ui/note-draft-plugin.ts` |
-| A frontend Storage class                       | `frontend/src/features/notes/storage/notes-draft-storage.ts`                                         |
-| A write across two features in one transaction | `backend/src/features/notes/logic/notes-logic.ts`                                                    |
-| Queries limited to the signed-in user          | `backend/src/features/notes/storage/notes-storage.ts`                                                |
-| The check of the pages in a real browser       | `frontend/src/features/core/tests/browser/example-pages.spec.ts`                                     |
+| To see                                         | Read                                                                                                         |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| A feature with its own table and pages         | `backend/src/features/notes/`, `frontend/src/features/notes/`                                                |
+| A global plugin for server data                | `frontend/src/features/notes/ui/notes-global-plugin.ts`                                                      |
+| A LogicPlugin that two Logic classes share     | `frontend/src/features/notes/ui/note-draft-plugin.ts`                                                        |
+| A Logic that reacts to another Logic's event   | `frontend/src/features/auth/ui/auth-global-plugin.ts`, `frontend/src/features/notes/ui/note-draft-plugin.ts` |
+| A frontend Storage class                       | `frontend/src/features/notes/storage/notes-draft-storage.ts`                                                 |
+| A write across two features in one transaction | `backend/src/features/notes/logic/notes-logic.ts`                                                            |
+| Queries limited to the signed-in user          | `backend/src/features/notes/storage/notes-storage.ts`                                                        |
+| The check of the pages in a real browser       | `frontend/src/features/core/tests/browser/example-pages.spec.ts`                                             |
+
+## The global plugin
+
+`NotesGlobalPlugin` holds the user's notes for the life of the app, and is
+the model for server data that a user comes back to. It is listed in
+`frontend/src/features/core/ui/global-plugins.ts`.
+[UI Logic in React](../../../../docs/agents/ui-logic.md#global-ui-state) has
+the rules.
+
+- `notes` is `null` until the first load. The notes page shows the spinner
+  only while it is `null`. A later visit shows the cached list at once, and
+  the plugin reloads it in the background.
+- The plugin loads nothing in `onInitialize()`. A page calls `ensureNotes()`
+  or `ensureNote(id)` on the reader. Two `CachedLoad` objects hold the list and
+  the notes that a page opens by ID.
+- A write to `/api/notes` reloads what the plugin holds, because the plugin
+  listens to `apiWriteEvents`.
+- `NotesLogic` and `NoteEditLogic` keep only the form, the draft, and the
+  state of the write tasks. They get the reader, typed as `NotesReader` from
+  `types.ts`, in `deps`, and never import the plugin.
+- [`notes-global-plugin.test.ts`](ui/notes-global-plugin.test.ts) tests the
+  plugin. [`notes-logic.test.ts`](ui/notes-logic.test.ts) has a test that a
+  second visit has the notes before its first `await`.
 
 ## The model tests
 
@@ -41,7 +65,7 @@ of a LogicPlugin, and a test of what a Logic does when the user signs out.
   instance. Each user and each form has a separate entry, so one user does not
   get another user's draft on a shared browser.
 - **Sign-out removes that text, and a session that expires does not.**
-  `AuthLogic` sends a `signedOut` event, and the `NoteDraftPlugin` of the open
+  `AuthGlobalPlugin` sends a `signedOut` event, and the `NoteDraftPlugin` of the open
   page removes each draft of that user. A user who signs out on a shared
   browser then leaves no text there. A session that the backend ends sends no
   event, so the text is there after the next sign-in. This is also the example
