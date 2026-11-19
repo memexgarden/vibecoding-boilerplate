@@ -12,7 +12,6 @@ import type { AuthEvents } from "../../auth/types.js";
 import type { FrontendLogicProps } from "../../core/logic/types.js";
 import { NoteDraftPlugin } from "./note-draft-plugin.js";
 import type { NotesReader } from "../types.js";
-import { findNote } from "../utils/find-note.js";
 
 type NoteEditProps = FrontendLogicProps<
   "notesDrafts",
@@ -77,8 +76,8 @@ export class NoteEditLogic extends Logic<
     await this.executeTask("load", async () => {
       const { notes, noteId } = this.deps;
       await notes.ensureNote(noteId);
-      const note = findNote(notes.state, noteId);
-      if (!note) {
+      const note = notes.state.openedNotes[noteId];
+      if (!note || notes.state.loadNoteState === "error") {
         throw new Error(notes.state.loadNoteError ?? "Unable to open the note");
       }
       this.plugins.draft.startFrom(note);
