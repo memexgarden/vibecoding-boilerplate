@@ -10,27 +10,16 @@ import {
 import type { AuthEvents } from "../../auth/types.js";
 import type { FrontendLogicProps } from "../../core/logic/types.js";
 import { NoteDraftPlugin } from "./note-draft-plugin.js";
+import type { NotesReader } from "../types.js";
 
 type NotesProps = FrontendLogicProps<"notesDrafts", never, "notes"> & {
   /** The signed-in user, who owns the drafts in browser storage. */
   userId: string;
   authEvents: AuthEvents;
+  notes: NotesReader;
 };
 
-interface Note {
-  id: string;
-  title: string;
-  body: string;
-  /** ISO 8601 timestamps, as the API sends them. */
-  createdAt: string;
-  updatedAt: string;
-}
-
 interface NotesState {
-  /** The user's notes, with the most recently changed one first. */
-  notes: Note[];
-  loadState: TaskState;
-  loadError: string | null;
   createState: TaskState;
   createError: string | null;
   createFieldErrors: TaskFieldErrors | null;
@@ -39,8 +28,9 @@ interface NotesState {
 }
 
 /**
- * The notes page: the user's list of notes, and the form that creates one. The
- * form's fields are in the `draft` plugin.
+ * The notes page: the form that creates a note, and the changes to the list.
+ * The list is in the global `notes` plugin, and the form's fields are in the
+ * `draft` plugin.
  */
 export class NotesLogic extends Logic<
   NotesProps,
@@ -52,9 +42,6 @@ export class NotesLogic extends Logic<
     super({
       deps,
       initialState: {
-        notes: [],
-        loadState: "pristine",
-        loadError: null,
         createState: "pristine",
         createError: null,
         createFieldErrors: null,
@@ -73,21 +60,7 @@ export class NotesLogic extends Logic<
   }
 
   protected override async onInitialize(): Promise<void> {
-    await this.load();
-  }
-
-  async load(): Promise<void> {
-    await this.executeTask("load", async () => {
-      const response = await this.deps.api.notes.$get(undefined, {
-        init: { signal: this.signal },
-      });
-      await requireApiSuccess(response);
-      if (response.status !== 200) {
-        throw new Error("Unexpected notes response");
-      }
-      const { notes } = await response.json();
-      this.setState({ notes });
-    });
+    await this.deps.notes.ensureNotes();
   }
 
   async create(): Promise<void> {
@@ -101,8 +74,9 @@ export class NotesLogic extends Logic<
       if (response.status !== 201) {
         throw new Error("Unexpected notes response");
       }
-      const { note } = await response.json();
-      this.setState({ notes: [note, ...this.state.notes] });
+      // The write event has started the reload of the list. The form keeps
+      // its fields until the list shows the note.
+      await this.deps.notes.ensureNotes();
       this.plugins.draft.discard();
     });
   }
@@ -115,9 +89,7 @@ export class NotesLogic extends Logic<
         { init: { signal: this.signal } },
       );
       await requireApiSuccess(response);
-      this.setState({
-        notes: this.state.notes.filter(({ id }) => id !== noteId),
-      });
+      await this.deps.notes.ensureNotes();
       this.deps.storage.notesDrafts.remove({
         userId: this.deps.userId,
         noteId,

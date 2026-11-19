@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { NotesLogic } from "./notes-logic.js";
 import {
   setupLogicTest,
@@ -8,15 +8,17 @@ import {
 } from "../../core/tests/full-application.js";
 
 function setupTest(params: LogicTestParams = {}) {
-  return setupLogicTest(
-    params,
-    (app) =>
-      new NotesLogic({
-        ...app.frontend,
-        userId: app.owner.id,
-        authEvents: app.auth.events,
-      }),
-  );
+  return setupLogicTest(params, async (app) => {
+    // The plugin listens to the API's write events only after it starts. In
+    // the app, the global Logic starts it.
+    await app.global.plugins.notes.initialize();
+    return new NotesLogic({
+      ...app.frontend,
+      userId: app.owner.id,
+      authEvents: app.global.plugins.auth.reader.events,
+      notes: app.global.plugins.notes.reader,
+    });
+  }).then((test) => ({ ...test, notes: test.global.plugins.notes }));
 }
 
 function readNotes(db: TestDatabase) {
@@ -57,79 +59,107 @@ const SECOND = { title: "Second", body: "The second note" };
 describe("NotesLogic tests", () => {
   it("should load the user's notes, the most recently changed one first", async () => {
     const app = await setupTest({ skipInitialization: true });
-    const { logic } = app;
+    const { logic, notes } = app;
     const first = await seedNote(app, FIRST);
     const second = await seedNote(app, SECOND);
 
-    expect(logic.state.loadState).toEqual("pristine");
-    expect(logic.state.loadError).toEqual(null);
-    expect(logic.state.notes).toEqual([]);
+    expect(notes.state.loadNotesState).toEqual("pristine");
+    expect(notes.state.loadNotesError).toEqual(null);
+    expect(notes.state.notes).toEqual(null);
 
-    const initializeP = logic.initialize();
-    await initializeP;
+    await logic.initialize();
 
-    expect(logic.state.loadState).toEqual("success");
-    expect(logic.state.loadError).toEqual(null);
-    expect(logic.state.notes).toEqual([second, first]);
+    expect(notes.state.loadNotesState).toEqual("success");
+    expect(notes.state.loadNotesError).toEqual(null);
+    expect(notes.state.notes).toEqual([second, first]);
 
-    // A later load shows the running state at once.
-    const loadP = logic.load();
-    expect(logic.state.loadState).toEqual("running");
+    // A later load keeps the list in state while it runs.
+    const loadP = notes.reader.ensureNotes();
+    expect(notes.state.loadNotesState).toEqual("running");
+    expect(notes.state.notes).toEqual([second, first]);
     await loadP;
-    expect(logic.state.loadState).toEqual("success");
-    expect(logic.state.notes).toEqual([second, first]);
+    expect(notes.state.loadNotesState).toEqual("success");
+    expect(notes.state.notes).toEqual([second, first]);
+  });
+
+  it("should have the notes in state at once when a second page opens", async () => {
+    const app = await setupTest({ skipInitialization: true });
+    const { global, logic, notes, owner, transport } = app;
+    const first = await seedNote(app, FIRST);
+    await logic.initialize();
+
+    const secondVisit = new NotesLogic({
+      ...app.frontend,
+      userId: owner.id,
+      authEvents: global.plugins.auth.reader.events,
+      notes: notes.reader,
+    });
+    onTestFinished(() => secondVisit.cleanup());
+    const held = transport.holdNextRequest();
+    const initializeP = secondVisit.initialize();
+
+    // Before the first await of the second visit, the list is there.
+    expect(notes.state.notes).toEqual([first]);
+    await held.reached;
+    expect(notes.state.loadNotesState).toEqual("running");
+    expect(notes.state.notes).toEqual([first]);
+    held.release();
+    await initializeP;
+    expect(notes.state.loadNotesState).toEqual("success");
   });
 
   it("should set the error state when the connection fails, then load on the next attempt", async () => {
     const app = await setupTest({ skipInitialization: true });
-    const { logic, transport } = app;
+    const { logic, notes, transport } = app;
     const first = await seedNote(app, FIRST);
     transport.goOffline();
 
     await logic.initialize();
 
-    expect(logic.state.loadState).toEqual("error");
-    expect(logic.state.loadError).toEqual(
+    expect(notes.state.loadNotesState).toEqual("error");
+    expect(notes.state.loadNotesError).toEqual(
       "No connection. Check your internet connection and try again.",
     );
-    expect(logic.state.notes).toEqual([]);
+    expect(notes.state.notes).toEqual(null);
 
     transport.goOnline();
-    const loadP = logic.load();
-    expect(logic.state.loadState).toEqual("running");
-    expect(logic.state.loadError).toEqual(null);
+    const loadP = notes.reader.ensureNotes();
+    expect(notes.state.loadNotesState).toEqual("running");
+    expect(notes.state.loadNotesError).toEqual(null);
     await loadP;
 
-    expect(logic.state.loadState).toEqual("success");
-    expect(logic.state.notes).toEqual([first]);
+    expect(notes.state.loadNotesState).toEqual("success");
+    expect(notes.state.notes).toEqual([first]);
   });
 
   it("should set the error state when nobody is signed in", async () => {
-    const { logic } = await setupTest({ authenticated: false });
+    const { notes } = await setupTest({ authenticated: false });
 
-    expect(logic.state.loadState).toEqual("error");
-    expect(logic.state.loadError).toEqual("Sign in to continue");
-    expect(logic.state.notes).toEqual([]);
+    expect(notes.state.loadNotesState).toEqual("error");
+    expect(notes.state.loadNotesError).toEqual("Sign in to continue");
+    expect(notes.state.notes).toEqual(null);
   });
 
   it("should set the error state when a gateway answers in place of the backend", async () => {
     const app = await setupTest({ skipInitialization: true });
-    const { logic, transport } = app;
+    const { logic, notes, transport } = app;
     await seedNote(app, FIRST);
     transport.failNextRequestAtGateway(503);
 
-    expect(logic.state.loadState).toEqual("pristine");
+    expect(notes.state.loadNotesState).toEqual("pristine");
 
     await logic.initialize();
 
     // The gateway's answer is plain text, so the message names the status.
-    expect(logic.state.loadState).toEqual("error");
-    expect(logic.state.loadError).toEqual("Request failed with status 503");
-    expect(logic.state.notes).toEqual([]);
+    expect(notes.state.loadNotesState).toEqual("error");
+    expect(notes.state.loadNotesError).toEqual(
+      "Request failed with status 503",
+    );
+    expect(notes.state.notes).toEqual(null);
   });
 
   it("should not load a note that belongs to another user, and should not delete it", async () => {
-    const { backend, logic } = await setupTest();
+    const { backend, logic, notes } = await setupTest();
     // No route lets a second user sign in, so the trusted setup operation and
     // a direct row create this condition.
     const other = await backend.services.auth.createAccount({
@@ -143,9 +173,9 @@ describe("NotesLogic tests", () => {
       .returning("id")
       .executeTakeFirstOrThrow();
 
-    await logic.load();
-    expect(logic.state.loadState).toEqual("success");
-    expect(logic.state.notes).toEqual([]);
+    await notes.reader.ensureNotes();
+    expect(notes.state.loadNotesState).toEqual("success");
+    expect(notes.state.notes).toEqual([]);
 
     const removeP = logic.remove(foreign.id);
     expect(logic.state.removeState).toEqual("running");
@@ -161,7 +191,7 @@ describe("NotesLogic tests", () => {
 
   it("should afford creating a note from the draft, and empty the draft", async () => {
     const app = await setupTest();
-    const { backend, frontend, logic, owner, transport } = app;
+    const { backend, frontend, logic, notes, owner, transport } = app;
     const { draft } = logic.plugins;
     draft.setTitle(FIRST.title);
     draft.setBody(FIRST.body);
@@ -169,7 +199,7 @@ describe("NotesLogic tests", () => {
     expect(logic.state.createState).toEqual("pristine");
     expect(logic.state.createError).toEqual(null);
     expect(logic.state.createFieldErrors).toEqual(null);
-    expect(logic.state.notes).toEqual([]);
+    expect(notes.state.notes).toEqual([]);
     expect(await readNotes(backend.db)).toEqual([]);
     expect(await readActivity(backend.db)).toEqual([]);
     expect(frontend.browserStorage.getItem(newNoteDraftKey(app))).toEqual(
@@ -180,7 +210,7 @@ describe("NotesLogic tests", () => {
     const createP = logic.create();
     await held.reached;
     expect(logic.state.createState).toEqual("running");
-    expect(logic.state.notes).toEqual([]);
+    expect(notes.state.notes).toEqual([]);
     expect(await readNotes(backend.db)).toEqual([]);
     expect(await readActivity(backend.db)).toEqual([]);
     held.release();
@@ -188,23 +218,23 @@ describe("NotesLogic tests", () => {
 
     expect(logic.state.createState).toEqual("success");
     expect(logic.state.createError).toEqual(null);
-    expect(logic.state.notes).toMatchObject([FIRST]);
+    expect(notes.state.notes).toMatchObject([FIRST]);
     expect(draft.state).toEqual({ title: "", body: "", isRestored: false });
     expect(frontend.browserStorage.getItem(newNoteDraftKey(app))).toEqual(null);
     expect(await readNotes(backend.db)).toEqual([
-      { id: logic.state.notes[0]?.id, userId: owner.id, ...FIRST },
+      { id: notes.state.notes?.[0]?.id, userId: owner.id, ...FIRST },
     ]);
     expect(await readActivity(backend.db)).toEqual([
       {
         userId: owner.id,
         action: "note.created",
-        subjectId: logic.state.notes[0]?.id,
+        subjectId: notes.state.notes?.[0]?.id,
       },
     ]);
   });
 
   it("should store neither the note nor its activity record when one of the two writes fails", async () => {
-    const { backend, logic } = await setupTest();
+    const { backend, logic, notes } = await setupTest();
     // Without its table, the activity write fails after the note write.
     await backend.db.schema.dropTable("activity").execute();
     logic.plugins.draft.setTitle(FIRST.title);
@@ -219,13 +249,13 @@ describe("NotesLogic tests", () => {
 
     expect(logic.state.createState).toEqual("error");
     expect(logic.state.createError).toEqual("Internal server error");
-    expect(logic.state.notes).toEqual([]);
+    expect(notes.state.notes).toEqual([]);
     expect(await readNotes(backend.db)).toEqual([]);
   });
 
   it("should set the error state and store nothing when the new title is empty", async () => {
     const app = await setupTest();
-    const { backend, frontend, logic } = app;
+    const { backend, frontend, logic, notes } = app;
     const { draft } = logic.plugins;
     draft.setTitle("   ");
     draft.setBody(FIRST.body);
@@ -240,7 +270,7 @@ describe("NotesLogic tests", () => {
     expect(logic.state.createState).toEqual("error");
     expect(logic.state.createError).toEqual("The request is invalid");
     expect(logic.state.createFieldErrors).toEqual({ title: "Enter a title" });
-    expect(logic.state.notes).toEqual([]);
+    expect(notes.state.notes).toEqual([]);
     // The draft keeps what the user typed.
     expect(draft.state).toMatchObject({ title: "   ", body: FIRST.body });
     expect(frontend.browserStorage.getItem(newNoteDraftKey(app))).toEqual(
@@ -250,7 +280,7 @@ describe("NotesLogic tests", () => {
   });
 
   it("should set the error state and store nothing when the session has expired", async () => {
-    const { backend, logic } = await setupTest();
+    const { backend, logic, notes } = await setupTest();
     await backend.db
       .updateTable("session")
       .set({ expiresAt: new Date(0) })
@@ -265,13 +295,13 @@ describe("NotesLogic tests", () => {
 
     expect(logic.state.createState).toEqual("error");
     expect(logic.state.createError).toEqual("Sign in to continue");
-    expect(logic.state.notes).toEqual([]);
+    expect(notes.state.notes).toEqual([]);
     expect(await readNotes(backend.db)).toEqual([]);
   });
 
   it("should set the error state and keep the draft when the connection fails, then create the note on the next attempt", async () => {
     const app = await setupTest();
-    const { backend, frontend, logic, transport } = app;
+    const { backend, frontend, logic, notes, transport } = app;
     const { draft } = logic.plugins;
     draft.setTitle(FIRST.title);
     draft.setBody(FIRST.body);
@@ -288,7 +318,7 @@ describe("NotesLogic tests", () => {
       "No connection. Check your internet connection and try again.",
     );
     expect(logic.state.createFieldErrors).toEqual(null);
-    expect(logic.state.notes).toEqual([]);
+    expect(notes.state.notes).toEqual([]);
     expect(draft.state).toMatchObject(FIRST);
     expect(frontend.browserStorage.getItem(newNoteDraftKey(app))).toEqual(
       JSON.stringify(FIRST),
@@ -302,13 +332,13 @@ describe("NotesLogic tests", () => {
     await retriedP;
 
     expect(logic.state.createState).toEqual("success");
-    expect(logic.state.notes).toMatchObject([FIRST]);
+    expect(notes.state.notes).toMatchObject([FIRST]);
     expect(frontend.browserStorage.getItem(newNoteDraftKey(app))).toEqual(null);
     expect(await readNotes(backend.db)).toMatchObject([FIRST]);
   });
 
   it("should create one note when create is called again while it runs", async () => {
-    const { backend, logic, transport } = await setupTest();
+    const { backend, logic, notes, transport } = await setupTest();
     logic.plugins.draft.setTitle(FIRST.title);
     logic.plugins.draft.setBody(FIRST.body);
     const held = transport.holdNextRequest();
@@ -323,13 +353,13 @@ describe("NotesLogic tests", () => {
     await Promise.all([firstP, secondP]);
 
     expect(logic.state.createState).toEqual("success");
-    expect(logic.state.notes).toMatchObject([FIRST]);
+    expect(notes.state.notes).toMatchObject([FIRST]);
     expect(await readNotes(backend.db)).toMatchObject([FIRST]);
   });
 
   it("should afford deleting a note, and forget the unsaved changes to it", async () => {
     const app = await setupTest({ skipInitialization: true });
-    const { backend, frontend, logic, owner, transport } = app;
+    const { backend, frontend, logic, notes, owner, transport } = app;
     const first = await seedNote(app, FIRST);
     const second = await seedNote(app, SECOND);
     await logic.initialize();
@@ -342,20 +372,20 @@ describe("NotesLogic tests", () => {
 
     expect(logic.state.removeState).toEqual("pristine");
     expect(logic.state.removeError).toEqual(null);
-    expect(logic.state.notes).toEqual([second, first]);
+    expect(notes.state.notes).toEqual([second, first]);
 
     const held = transport.holdNextRequest();
     const removeP = logic.remove(first.id);
     await held.reached;
     expect(logic.state.removeState).toEqual("running");
-    expect(logic.state.notes).toEqual([second, first]);
+    expect(notes.state.notes).toEqual([second, first]);
     expect(await readNotes(backend.db)).toHaveLength(2);
     held.release();
     await removeP;
 
     expect(logic.state.removeState).toEqual("success");
     expect(logic.state.removeError).toEqual(null);
-    expect(logic.state.notes).toEqual([second]);
+    expect(notes.state.notes).toEqual([second]);
     expect(frontend.browserStorage.getItem(editDraftKey)).toEqual(null);
     expect(await readNotes(backend.db)).toEqual([
       { id: second.id, userId: owner.id, ...SECOND },
@@ -369,7 +399,7 @@ describe("NotesLogic tests", () => {
 
   it("should set the error state and keep the note when the connection fails", async () => {
     const app = await setupTest({ skipInitialization: true });
-    const { backend, logic, owner, transport } = app;
+    const { backend, logic, notes, owner, transport } = app;
     const first = await seedNote(app, FIRST);
     await logic.initialize();
     transport.goOffline();
@@ -384,7 +414,7 @@ describe("NotesLogic tests", () => {
     expect(logic.state.removeError).toEqual(
       "No connection. Check your internet connection and try again.",
     );
-    expect(logic.state.notes).toEqual([first]);
+    expect(notes.state.notes).toEqual([first]);
     expect(await readNotes(backend.db)).toEqual([
       { id: first.id, userId: owner.id, ...FIRST },
     ]);

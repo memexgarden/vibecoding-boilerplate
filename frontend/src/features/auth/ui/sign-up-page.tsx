@@ -18,10 +18,10 @@ import { Form } from "../../core/ui/coss/form.js";
 import { Field, FieldError, FieldLabel } from "../../core/ui/coss/field.js";
 import { Input } from "../../core/ui/coss/input.js";
 import { Spinner } from "../../core/ui/coss/spinner.js";
-import { useAuth } from "./auth-context.js";
+import { useGlobalPlugin } from "../../core/ui/global-logic-provider.js";
 
 export function SignUpPage() {
-  const { logic, state } = useAuth();
+  const { logic, state } = useGlobalPlugin("auth");
   if (state.isSignedIn) {
     return <Navigate to="/" replace />;
   }

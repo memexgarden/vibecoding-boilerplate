@@ -7,9 +7,10 @@ import { CircleXIcon, StickyNoteIcon } from "lucide-react";
 import { Link } from "react-router";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
 import {
-  useAuthEvents,
-  useSignedInUser,
-} from "../../core/ui/signed-in-user.js";
+  useGlobalPlugin,
+  useGlobalReader,
+} from "../../core/ui/global-logic-provider.js";
+import { useSignedInUser } from "../../core/ui/signed-in-user.js";
 import { useLogic } from "../../core/logic/use-logic.js";
 import { Button } from "../../core/ui/coss/button.js";
 import {
@@ -33,7 +34,9 @@ import { NotesLogic } from "./notes-logic.js";
 export function NotesPage() {
   const app = useFrontendApp();
   const user = useSignedInUser();
-  const authEvents = useAuthEvents();
+  const { events: authEvents } = useGlobalReader("auth");
+  const notesReader = useGlobalReader("notes");
+  const { state: notesState } = useGlobalPlugin("notes");
   const { logic, state } = useLogic({
     LogicClass: NotesLogic,
     deps: {
@@ -42,10 +45,11 @@ export function NotesPage() {
       api: app.api,
       userId: user.id,
       authEvents,
+      notes: notesReader,
     },
   });
-  const loading =
-    state.loadState === "pristine" || state.loadState === "running";
+  const notes = notesState.notes;
+  const loading = notes === null && notesState.loadNotesState !== "error";
   const creating = state.createState === "running";
   const removing = state.removeState === "running";
 
@@ -101,12 +105,15 @@ export function NotesPage() {
           <Skeleton className="h-16 w-full" aria-hidden="true" />
         </output>
       )}
-      {state.loadError && (
+      {notesState.loadNotesError && (
         <Alert variant="error">
           <CircleXIcon aria-hidden="true" />
-          <AlertDescription>{state.loadError}</AlertDescription>
+          <AlertDescription>{notesState.loadNotesError}</AlertDescription>
           <AlertAction>
-            <Button variant="outline" onClick={() => void logic.load()}>
+            <Button
+              variant="outline"
+              onClick={() => void notesReader.ensureNotes()}
+            >
               Try again
             </Button>
           </AlertAction>
@@ -118,10 +125,10 @@ export function NotesPage() {
           <AlertDescription>{state.removeError}</AlertDescription>
         </Alert>
       )}
-      {(state.loadState === "success" || state.notes.length > 0) && (
+      {notes !== null && (
         <Card>
           <CardPanel>
-            {state.notes.length === 0 && (
+            {notes.length === 0 && (
               <Empty>
                 <EmptyHeader>
                   <EmptyMedia variant="icon">
@@ -132,9 +139,9 @@ export function NotesPage() {
               </Empty>
             )}
 
-            {state.notes.length > 0 && (
+            {notes.length > 0 && (
               <ul className="divide-y" aria-label="Your notes">
-                {state.notes.map((note) => (
+                {notes.map((note) => (
                   <li
                     key={note.id}
                     className="flex flex-wrap items-center gap-3 py-3"

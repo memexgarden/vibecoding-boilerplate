@@ -7,9 +7,9 @@ import { CircleXIcon } from "lucide-react";
 import { Spinner } from "../../core/ui/coss/spinner.js";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { Button } from "../../core/ui/coss/button.js";
-import { useAuth } from "./auth-context.js";
+import { useGlobalPlugin } from "../../core/ui/global-logic-provider.js";
 export function SessionGate() {
-  const { logic, state } = useAuth();
+  const { logic, state } = useGlobalPlugin("auth");
   const location = useLocation();
   if (state.isSignedIn) {
     return <Outlet />;

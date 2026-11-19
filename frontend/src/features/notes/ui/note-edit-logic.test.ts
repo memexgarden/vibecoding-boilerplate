@@ -34,11 +34,14 @@ async function setupTest({
 } = {}) {
   let noteId = "";
   const test = await setupLogicTest(params, async (app) => {
+    // The plugin listens to the API's write events only after it starts.
+    await app.global.plugins.notes.initialize();
     noteId = await seed(app);
     return new NoteEditLogic({
       ...app.frontend,
       userId: app.owner.id,
-      authEvents: app.auth.events,
+      authEvents: app.global.plugins.auth.reader.events,
+      notes: app.global.plugins.notes.reader,
       noteId,
     });
   });
@@ -393,7 +396,9 @@ describe("NoteEditLogic tests", () => {
   });
 
   it("keeps automatic reporting for a request without the option", async () => {
-    const { backend, frontend, logic, transport, owner } = await setupTest();
+    const { backend, frontend, logic, transport, owner } = await setupTest({
+      skipInitialization: true,
+    });
     const errors = new ErrorsLogic({
       ...frontend,
       userId: owner.id,
@@ -414,8 +419,7 @@ describe("NoteEditLogic tests", () => {
       await backend.db.selectFrom("trackedError").selectAll().execute(),
     ).toEqual([]);
     transport.failNextRequestAtGateway(503);
-    const loading = logic.load();
-    expect(logic.state.loadState).toEqual("running");
+    const loading = logic.initialize();
     await loading;
     expect(logic.state.loadState).toEqual("error");
     expect(logic.state.loadError).toEqual("Request failed with status 503");

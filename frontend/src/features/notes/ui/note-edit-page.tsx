@@ -6,10 +6,8 @@ import {
 import { CircleXIcon } from "lucide-react";
 import { Navigate, useParams } from "react-router";
 import { useFrontendApp } from "../../core/ui/frontend-app-context.js";
-import {
-  useAuthEvents,
-  useSignedInUser,
-} from "../../core/ui/signed-in-user.js";
+import { useGlobalReader } from "../../core/ui/global-logic-provider.js";
+import { useSignedInUser } from "../../core/ui/signed-in-user.js";
 import { useLogic } from "../../core/logic/use-logic.js";
 import { Card, CardPanel } from "../../core/ui/coss/card.js";
 import { Link } from "react-router";
@@ -22,7 +20,8 @@ import { NoteFormFields } from "./note-form-fields.js";
 export function NoteEditPage() {
   const app = useFrontendApp();
   const user = useSignedInUser();
-  const authEvents = useAuthEvents();
+  const { events: authEvents } = useGlobalReader("auth");
+  const notes = useGlobalReader("notes");
   const { noteId = "" } = useParams();
   const { logic, state } = useLogic({
     LogicClass: NoteEditLogic,
@@ -33,6 +32,7 @@ export function NoteEditPage() {
       userId: user.id,
       authEvents,
       noteId,
+      notes,
     },
   });
   const saving = state.saveState === "running";

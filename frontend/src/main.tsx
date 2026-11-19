@@ -11,7 +11,10 @@ import { AppErrorFallback } from "./features/core/ui/error-fallbacks.js";
 import { FrontendAppProvider } from "./features/core/ui/frontend-app-context.js";
 import { AppRoutes } from "./features/core/ui/routes.js";
 import { createApp } from "./features/core/live/index.js";
-import { AuthProvider, useAuth } from "./features/auth/ui/auth-context.js";
+import {
+  GlobalLogicProvider,
+  useGlobalPlugin,
+} from "./features/core/ui/global-logic-provider.js";
 import {
   ErrorTrackingProvider,
   useErrors,
@@ -33,7 +36,7 @@ const { logger } = app.services;
 
 function TrackedApplication() {
   const errors = useErrors();
-  const { logic } = useAuth();
+  const { logic } = useGlobalPlugin("auth");
   return (
     <ErrorBoundary
       Fallback={AppErrorFallback}
@@ -48,7 +51,7 @@ function TrackedApplication() {
 }
 
 function Application() {
-  const { state } = useAuth();
+  const { state } = useGlobalPlugin("auth");
   return (
     <ErrorTrackingProvider userId={state.userId}>
       <TrackedApplication />
@@ -86,9 +89,9 @@ createRoot(rootElement, {
     <FrontendAppProvider app={app}>
       <TooltipProvider>
         <ToastProvider portalProps={{ className: "wrap-anywhere" }}>
-          <AuthProvider>
+          <GlobalLogicProvider>
             <Application />
-          </AuthProvider>
+          </GlobalLogicProvider>
         </ToastProvider>
       </TooltipProvider>
     </FrontendAppProvider>
