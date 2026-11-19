@@ -45,7 +45,10 @@ async function seedNote(
   if (response.status !== 201) {
     throw new Error("Seeding a note failed");
   }
-  const { note } = await response.json();
+  const note = (await response.json()).changes.notes?.upsert?.[0];
+  if (!note) {
+    throw new Error("The created note is not in the changes");
+  }
   return note;
 }
 
@@ -207,8 +210,6 @@ describe("NotesLogic tests", () => {
     );
 
     const held = transport.holdNextRequest();
-    // The reload that the write starts. The note must show without it.
-    const heldReload = transport.holdNextRequest();
     const createP = logic.create();
     await held.reached;
     expect(logic.state.createState).toEqual("running");
@@ -219,8 +220,8 @@ describe("NotesLogic tests", () => {
     await createP;
 
     expect(logic.state.createState).toEqual("success");
-    await heldReload.reached;
-    expect(notes.state.loadNotesState).toEqual("running");
+    // The response's changes put the note in the list, with no reload.
+    expect(notes.state.loadNotesState).toEqual("success");
     expect(notes.state.notes).toMatchObject([FIRST]);
     expect(logic.state.createError).toEqual(null);
     expect(notes.state.notes).toMatchObject([FIRST]);
@@ -236,7 +237,6 @@ describe("NotesLogic tests", () => {
         subjectId: notes.state.notes?.[0]?.id,
       },
     ]);
-    heldReload.release();
     await notes.reader.ensureNotes();
     expect(notes.state.notes).toMatchObject([FIRST]);
   });

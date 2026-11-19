@@ -1,6 +1,10 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AuthEnvironment } from "../../auth/handlers/types.js";
+import {
+  respondWithChanges,
+  returnsChanges,
+} from "../../core/handlers/change-envelope.js";
 import { validator } from "../../core/handlers/validator.js";
 import type { BackendLogic } from "../../core/types.js";
 
@@ -22,13 +26,23 @@ export function createNotesHandlers({ logic }: NotesHandlerProps) {
       const notes = await logic.notes.list({ user: context.get("auth").user });
       return context.json({ notes });
     })
-    .post("/", validator("json", noteSchema), async (context) => {
-      const note = await logic.notes.create({
-        ...context.req.valid("json"),
-        user: context.get("auth").user,
-      });
-      return context.json({ note }, 201);
-    })
+    .post(
+      "/",
+      returnsChanges,
+      validator("json", noteSchema),
+      async (context) => {
+        const note = await logic.notes.create({
+          ...context.req.valid("json"),
+          user: context.get("auth").user,
+        });
+        return respondWithChanges(
+          context,
+          { noteId: note.id },
+          { notes: { upsert: [note] } },
+          201,
+        );
+      },
+    )
     .get("/:noteId", validator("param", noteParamsSchema), async (context) => {
       const note = await logic.notes.get({
         id: context.req.valid("param").noteId,
@@ -38,6 +52,7 @@ export function createNotesHandlers({ logic }: NotesHandlerProps) {
     })
     .put(
       "/:noteId",
+      returnsChanges,
       validator("param", noteParamsSchema),
       validator("json", noteSchema),
       async (context) => {
@@ -46,18 +61,24 @@ export function createNotesHandlers({ logic }: NotesHandlerProps) {
           id: context.req.valid("param").noteId,
           user: context.get("auth").user,
         });
-        return context.json({ note });
+        return respondWithChanges(context, null, {
+          notes: { upsert: [note] },
+        });
       },
     )
     .delete(
       "/:noteId",
+      returnsChanges,
       validator("param", noteParamsSchema),
       async (context) => {
+        const { noteId } = context.req.valid("param");
         await logic.notes.delete({
-          id: context.req.valid("param").noteId,
+          id: noteId,
           user: context.get("auth").user,
         });
-        return context.body(null, 204);
+        return respondWithChanges(context, null, {
+          notes: { remove: [noteId] },
+        });
       },
     );
 }

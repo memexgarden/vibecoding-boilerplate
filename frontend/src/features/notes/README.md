@@ -32,15 +32,16 @@ the rules.
 - The plugin loads nothing in `onInitialize()`. A page calls `ensureNotes()`
   or `ensureNote(id)` on the reader. Two `CachedLoad` objects hold the list and
   the notes that a page opens by ID.
-- The reader has two write methods. `removeNote(noteId)` removes the note
+- The reader has three write methods. `removeNote(noteId)` removes the note
   from the list at once, sends the DELETE request, and puts the note back at
   its old position when the request fails, unless the backend answers that the
-  note does not exist. `createNote({ title, body })` sends
-  the POST request, because the backend gives the ID, and then puts the new
-  note at the top of the list without a reload. Both throw the error, and the
-  caller runs them in its own task.
-- A write to `/api/notes` reloads what the plugin holds, because the plugin
-  listens to `apiWriteEvents`.
+  note does not exist. `saveNote(noteId, { title, body })` shows the new text
+  at once, and puts the saved version back when the request fails.
+  `createNote({ title, body })` sends the POST request, because the backend
+  gives the ID. Each throws the error, and the caller runs it in its own task.
+- Each write route of `/api/notes` returns a change envelope. The plugin
+  merges the `notes` changes from `apiChangeEvents`, so the new note shows at
+  the top of the list with no reload, and no write starts a load.
 - `NotesLogic` and `NoteEditLogic` keep only the form, the draft, and the
   state of the write tasks. They get the reader, typed as `NotesReader` from
   `types.ts`, in `deps`, and never import the plugin.

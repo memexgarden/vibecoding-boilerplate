@@ -8,7 +8,7 @@ import { EventEmitter } from "@app/common/features/core/events/event-emitter";
 import { ConsoleLoggerService } from "@app/common/features/core/services/console-logger-service";
 import type { LogLevel } from "@app/common/features/core/services/types";
 import type { ApiAccessEvent } from "../../api/client/access-events.js";
-import type { ApiWriteEvent } from "../../api/client/write-events.js";
+import type { ApiChangeEvent } from "../../api/client/change-events.js";
 import { NotesDraftStorage } from "../../notes/storage/notes-draft-storage.js";
 import { BrowserWindowFocusService } from "../../window-focus/services/browser-window-focus-service.js";
 import type { BrowserKeyValueStore } from "../storage/types.js";
@@ -40,18 +40,18 @@ export function createApp({
   };
 
   const apiAccessEvents = new EventEmitter<ApiAccessEvent>();
-  const apiWriteEvents = new EventEmitter<ApiWriteEvent>();
+  const apiChangeEvents = new EventEmitter<ApiChangeEvent>();
   return {
     storage,
     services,
     apiAccessEvents,
-    apiWriteEvents,
+    apiChangeEvents,
     api: createApiClient({
       ...apiProps,
       errorCapture,
       onSessionRejected: () =>
         apiAccessEvents.emitDetached({ type: "sessionRejected" }),
-      onWrite: (event) => apiWriteEvents.emitDetached(event),
+      onChanges: (event) => apiChangeEvents.emitDetached(event),
     }),
   };
 }

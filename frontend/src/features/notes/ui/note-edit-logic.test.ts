@@ -18,7 +18,10 @@ async function seedNote({ frontend }: FullApplication): Promise<string> {
   if (response.status !== 201) {
     throw new Error("Seeding a note failed");
   }
-  const { note } = await response.json();
+  const note = (await response.json()).changes.notes?.upsert?.[0];
+  if (!note) {
+    throw new Error("The created note is not in the changes");
+  }
   return note.id;
 }
 

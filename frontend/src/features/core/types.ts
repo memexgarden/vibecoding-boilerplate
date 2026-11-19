@@ -2,7 +2,7 @@ import type { ConnectionServiceInterface } from "../connection/services/types.js
 import type { LoggerServiceInterface } from "@app/common/features/core/services/types";
 import type { BackendApi } from "../api/client/api-client.js";
 import type { ApiAccessEvents } from "../api/client/access-events.js";
-import type { ApiWriteEvents } from "../api/client/write-events.js";
+import type { ApiChangeEvents } from "../api/client/change-events.js";
 import type { NotesDraftStorage } from "../notes/storage/notes-draft-storage.js";
 import type { WindowFocusServiceInterface } from "../window-focus/services/types.js";
 import type { ErrorCaptureServiceInterface } from "./services/types.js";
@@ -28,7 +28,8 @@ export interface FrontendServices extends FrontendCoreServices {
 export interface App {
   api: BackendApi;
   apiAccessEvents: ApiAccessEvents;
-  apiWriteEvents: ApiWriteEvents;
+  /** The changes of each write, for the global plugins to merge. */
+  apiChangeEvents: ApiChangeEvents;
   storage: FrontendStorage;
   services: FrontendServices;
 }
