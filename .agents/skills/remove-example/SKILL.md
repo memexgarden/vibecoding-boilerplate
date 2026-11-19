@@ -52,6 +52,7 @@ file from the template, so a later sync has no conflict in those files.
    `frontend/src/features/core/`:
    - In `types.ts`, `live/index.ts`, and `tests/index.ts`, remove
      `notesDrafts`, and its import.
+   - In `ui/global-plugins.ts`, remove the `notes` entry and its import.
    - In `ui/routes.tsx`, remove the two routes, the navigation link, and the
      two imports. Give the start path and the link of the "Page not found"
      section the page that the person named. With no such page, `/` shows an
@@ -62,7 +63,7 @@ file from the template, so a later sync has no conflict in those files.
      `BackendTransactionProps`.
    - `browserStorage` in the frontend's `live/index.ts`.
 
-   Keep `encodeApiParam`, `useSignedInUser`, and `useAuthEvents` as public
+   Keep `encodeApiParam`, `useSignedInUser`, and `useGlobalReader` as public
    template API. A later project feature can use them.
 
    For the other names above, keep each one that a project feature uses.

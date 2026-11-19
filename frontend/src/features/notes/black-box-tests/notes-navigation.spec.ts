@@ -19,6 +19,25 @@ for (const path of ["/notes", "/notes/missing", "/NOTES"]) {
   });
 }
 
+test("should show the list at once when the user comes back to it", async ({
+  page,
+  context,
+}) => {
+  const navigation = new NotesNavigationPageObject(page);
+  await navigation.goto("/notes");
+  await navigation.addNote("Shopping list");
+  await navigation.editNote("Shopping list");
+  await expect(navigation.editHeading).toBeVisible();
+
+  // Offline, the list cannot load again. Only the list that the first visit
+  // loaded can be on the page.
+  await context.setOffline(true);
+  await navigation.openNotesList();
+
+  await expect(navigation.noteListItem("Shopping list")).toBeVisible();
+  await expect(navigation.loadingNotes).toBeHidden();
+});
+
 test("should not mark Notes as current for a similar path prefix", async ({
   page,
 }) => {

@@ -8,9 +8,9 @@ import { Spinner } from "../../core/ui/coss/spinner.js";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { Button } from "../../core/ui/coss/button.js";
 import { useLogicValue } from "../../core/logic/use-logic.js";
-import { useAuth } from "./auth-context.js";
+import { useGlobalPluginLogic } from "../../core/ui/global-logic-provider.js";
 export function SessionGate() {
-  const logic = useAuth();
+  const logic = useGlobalPluginLogic("auth");
   const isSignedIn = useLogicValue(logic, (state) => state.isSignedIn);
   const loadSessionState = useLogicValue(
     logic,
