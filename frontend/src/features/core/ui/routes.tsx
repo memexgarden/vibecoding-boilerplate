@@ -16,7 +16,10 @@ import {
 import { NoteEditPage } from "../../notes/ui/note-edit-page.js";
 import { ComponentLibraryPage } from "../../component-library/ui/component-library-page.js";
 import { NotesPage } from "../../notes/ui/notes-page.js";
-import { useGlobalPlugin } from "./global-logic-provider.js";
+import {
+  useGlobalPlugin,
+  useResetGlobalData,
+} from "./global-logic-provider.js";
 import { SessionGate } from "../../auth/ui/session-gate.js";
 import { LoginPage } from "../../auth/ui/login-page.js";
 import { SignUpPage } from "../../auth/ui/sign-up-page.js";
@@ -44,6 +47,7 @@ import { useErrors } from "./registry/errors/error-tracking-provider.js";
 function ProtectedLayout() {
   const errors = useErrors();
   const { logic, state } = useGlobalPlugin("auth");
+  const resetGlobalData = useResetGlobalData();
   const location = useLocation();
   const { setOpenMobile } = useSidebar();
   const signingOut = state.signOutState === "running";
@@ -118,6 +122,7 @@ function ProtectedLayout() {
           <ErrorBoundary
             resetKey={location.key}
             Fallback={PageErrorFallback}
+            beforeReset={async () => resetGlobalData()}
             capture={errors}
             errorKey={`render:${matchRoutes(routeDefinitions, location)?.at(-1)?.route.path ?? "*"}`}
             path={location.pathname}

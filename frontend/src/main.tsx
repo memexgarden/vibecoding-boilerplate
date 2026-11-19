@@ -14,6 +14,7 @@ import { createApp } from "./features/core/live/index.js";
 import {
   GlobalLogicProvider,
   useGlobalPlugin,
+  useResetGlobalData,
 } from "./features/core/ui/global-logic-provider.js";
 import {
   ErrorTrackingProvider,
@@ -37,10 +38,14 @@ const { logger } = app.services;
 function TrackedApplication() {
   const errors = useErrors();
   const { logic } = useGlobalPlugin("auth");
+  const resetGlobalData = useResetGlobalData();
   return (
     <ErrorBoundary
       Fallback={AppErrorFallback}
-      beforeReset={() => logic.refresh()}
+      beforeReset={async () => {
+        resetGlobalData();
+        await logic.refresh();
+      }}
       capture={errors}
     >
       <BrowserRouter>
