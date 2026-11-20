@@ -121,6 +121,22 @@ interface LogicOwner {
   initializationAttempted: boolean;
   initialization?: Promise<void>;
   reportedErrors: WeakSet<object>;
+  /** The hook cleaned up the Logic, and a later commit can start it again. */
+  stopped: boolean;
+}
+
+function initializeLogic(logic: OwnedLogic<object>, owner: LogicOwner): void {
+  try {
+    owner.initialization = logic.initialize();
+    void owner.initialization.catch((error: unknown) => {
+      // Unmounting before initialization finishes is expected.
+      if (!(error instanceof InitializationCancelledError)) {
+        reportError(error, owner);
+      }
+    });
+  } catch (error) {
+    reportError(error, owner);
+  }
 }
 
 function reportDefaultError(error: unknown, owner: LogicOwner): void {
@@ -305,8 +321,8 @@ function createLogic<Instance extends OwnedLogic<object>>(
 /**
  * Create and own one Logic instance for the lifetime of the current class and
  * dependency values. Constructors and plugin factories must be pure.
- * Keep this hook above React trees that disconnect effects for delayed periods,
- * such as a hidden Activity. The Logic lifecycle cannot restart after cleanup.
+ * A hidden Activity cleans up the Logic and keeps its state. When the Activity
+ * shows again, the same instance initializes again.
  */
 export function useLogic<Deps, Instance extends OwnedLogic<object>>(
   options: UseLogicOptions<Deps, Instance>,
@@ -345,15 +361,22 @@ export function useLogic<Instance extends OwnedLogic<object>>(
   const hasInputs = "inputs" in options;
   const inputs = hasInputs ? options.inputs : undefined;
   // Effect: gives the inputs of each commit to the Logic before paint. It has
-  // no dependency list, so that no commit is missed.
+  // no dependency list, so that no commit is missed. It first starts a Logic
+  // that a hidden Activity stopped, because a stopped Logic takes no inputs
+  // and no subscriptions, and the observers subscribe after layout effects.
   useLayoutEffect(() => {
+    const owner = ownersRef.current.get(logic);
+    if (owner?.stopped) {
+      owner.stopped = false;
+      initializeLogic(logic, owner);
+    }
     if (hasInputs) {
       (logic as Instance & InputsReceiver<unknown>).receiveInputs(inputs);
     }
   });
 
   // Effect: initializes the Logic after commit, and cleans it up after
-  // unmount or when a new Logic replaces it.
+  // unmount, when a new Logic replaces it, or when an Activity hides it.
   useEffect(() => {
     const owners = ownersRef.current;
     let owner = owners.get(logic);
@@ -364,6 +387,7 @@ export function useLogic<Instance extends OwnedLogic<object>>(
         logger,
         initializationAttempted: false,
         reportedErrors: new WeakSet<object>(),
+        stopped: false,
       };
       owners.set(logic, owner);
     }
@@ -373,27 +397,19 @@ export function useLogic<Instance extends OwnedLogic<object>>(
 
     if (!owner.initializationAttempted) {
       owner.initializationAttempted = true;
-      try {
-        owner.initialization = logic.initialize();
-        void owner.initialization.catch((error: unknown) => {
-          // Unmounting before initialization finishes is expected.
-          if (!(error instanceof InitializationCancelledError)) {
-            reportError(error, owner);
-          }
-        });
-      } catch (error) {
-        reportError(error, owner);
-      }
+      initializeLogic(logic, owner);
     }
 
     return () => {
       owner.activeEffects -= 1;
+      // Strict Mode runs the effect again before this microtask, so the
+      // Logic is not cleaned up. Unmount and a hidden Activity clean it up.
       queueMicrotask(() => {
-        if (owner.activeEffects !== 0) {
+        if (owner.activeEffects !== 0 || owner.stopped) {
           return;
         }
 
-        owners.delete(logic);
+        owner.stopped = true;
         try {
           void logic.cleanup().catch((error: unknown) => {
             reportError(error, owner);

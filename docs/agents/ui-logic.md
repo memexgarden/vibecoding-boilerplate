@@ -154,8 +154,14 @@ handler that it reports. When a handler must stay, such as in a
 presentational part that has no Logic, give it a disable comment with the
 reason.
 
-Keep the owner above any boundary that disconnects effects for long periods,
-because a Logic cannot restart after cleanup.
+A hidden `<Activity>` keeps the state of its subtree and runs the cleanup of
+its effects, so `useLogic` cleans up the Logic: the `signal` aborts, and the
+callbacks of `registerCleanup`, `onCleanup`, and the plugins run. When the
+Activity shows again, the hook initializes the same instance again, with the
+state that it kept, a new `signal`, and the inputs of that commit. So
+`onInitialize` can run more than once, and it must start again what cleanup
+stopped. A task that the cleanup interrupted gets back the task fields from
+before it started, and its end records nothing. Unmount cleans up for good.
 
 Cleanup aborts `this.signal`, and `setState` does nothing after that. But
 async code that waits at an `await` runs on when the wait ends. So after an
