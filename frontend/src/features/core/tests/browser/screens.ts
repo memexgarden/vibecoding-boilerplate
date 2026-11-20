@@ -17,6 +17,12 @@ export interface Screen {
   /** Tells two screens of one route apart, such as `empty`. */
   state?: string | undefined;
   offlineBeforeSteps?: boolean;
+  /**
+   * The page loads with no fake response, and the responses start before the
+   * steps. So only a later load fails, such as the load again of a cached
+   * page when the steps come back to it.
+   */
+  responsesBeforeSteps?: boolean;
   responses?: readonly {
     url: string;
     status: number;
@@ -104,42 +110,50 @@ export async function captureScreens(
         const releases: (() => void)[] = [];
         const reached: Promise<void>[] = [];
         const completed: Promise<void>[] = [];
-        for (const response of screen.responses ?? []) {
-          const gate = response.hold
-            ? new Promise<void>((resolve) => releases.push(resolve))
-            : Promise.resolve();
-          let markReached: (() => void) | undefined;
-          let markCompleted: (() => void) | undefined;
-          if (response.hold) {
-            completed.push(
-              new Promise<void>((resolve) => {
-                markCompleted = resolve;
-              }),
-            );
-            reached.push(
-              new Promise<void>((resolve) => {
-                markReached = resolve;
-              }),
-            );
+        const addResponses = async () => {
+          for (const response of screen.responses ?? []) {
+            const gate = response.hold
+              ? new Promise<void>((resolve) => releases.push(resolve))
+              : Promise.resolve();
+            let markReached: (() => void) | undefined;
+            let markCompleted: (() => void) | undefined;
+            if (response.hold) {
+              completed.push(
+                new Promise<void>((resolve) => {
+                  markCompleted = resolve;
+                }),
+              );
+              reached.push(
+                new Promise<void>((resolve) => {
+                  markReached = resolve;
+                }),
+              );
+            }
+            await page.route(response.url, async (route) => {
+              markReached?.();
+              await gate;
+              await route
+                .fulfill({
+                  status: response.status,
+                  headers: CROSS_ORIGIN_HEADERS,
+                  json: response.json,
+                })
+                .catch(() => undefined);
+              markCompleted?.();
+            });
           }
-          await page.route(response.url, async (route) => {
-            markReached?.();
-            await gate;
-            await route
-              .fulfill({
-                status: response.status,
-                headers: CROSS_ORIGIN_HEADERS,
-                json: response.json,
-              })
-              .catch(() => undefined);
-            markCompleted?.();
-          });
+        };
+        if (!screen.responsesBeforeSteps) {
+          await addResponses();
         }
         await page.goto(screen.url);
         await page.waitForLoadState("networkidle");
         await page.evaluate(() => document.fonts.ready);
         if (screen.offlineBeforeSteps) {
           await page.context().setOffline(true);
+        }
+        if (screen.responsesBeforeSteps) {
+          await addResponses();
         }
         try {
           await runScreenSteps(page, screen.steps ?? [], size.name);

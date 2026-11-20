@@ -45,7 +45,9 @@ route pattern of the route table and the address to open. A screen with a
 
 When a change keeps a page or its data between visits, add a state that
 opens the page, goes to another page, and comes back with `steps`. Add a
-state that comes back while the reload fails with a 5xx response.
+state that comes back while the reload fails with a 5xx response. Give that
+state `responsesBeforeSteps: true`, so that the page loads with no fake
+response and only the load after the steps fails.
 
 Use `steps` to open, focus, or drag a control before capture. Each step has an
 action: `click`, `focus`, `waitFor`, `fill`, or `drag`. A `fill` step supplies its text in `value`. It finds its control with one of
