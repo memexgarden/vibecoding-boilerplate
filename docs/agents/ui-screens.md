@@ -43,6 +43,10 @@ then calls `captureScreens()` from `core/tests/browser/screens.ts` with each
 route pattern of the route table and the address to open. A screen with a
 `state`, such as `empty`, is one more picture of the same route.
 
+When a change keeps a page or its data between visits, add a state that
+opens the page, goes to another page, and comes back with `steps`. Add a
+state that comes back while the reload fails with a 5xx response.
+
 Use `steps` to open, focus, or drag a control before capture. Each step has an
 action: `click`, `focus`, `waitFor`, `fill`, or `drag`. A `fill` step supplies its text in `value`. It finds its control with one of
 the locators below. Without a role, `name` is the exact visible text to find. The `focus`
@@ -99,7 +103,8 @@ paired images for them. Report this limit. Do not change the base's commits.
 Measure the page content root independently of portal elements. Routes without
 a `main` element must set `contentRoot` to an explicit CSS selector, such as
 `#root`. Opening a menu, dialog, or tooltip must not change which element
-supplies `column`, `blocks`, or `gaps`.
+supplies `column`, `blocks`, or `gaps`. A route that a keep-alive outlet hides is not
+rendered, so the measure skips it.
 Signed-in pages set `contentRoot` to `.ui-app-content`. The sidebar inset
 also has a trigger row, which is not part of the page content column.
 

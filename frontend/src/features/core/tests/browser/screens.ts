@@ -220,10 +220,20 @@ function measurePage(contentRoot?: string) {
     throw new Error("A screen without main must set contentRoot.");
   }
   // The content column is the first element under `main` that has more than
-  // one child. Its children are the blocks of the page.
+  // one rendered child. Its children are the blocks of the page. A route that
+  // a keep-alive outlet hides is not rendered, so it does not count.
+  // oxlint-disable-next-line unicorn/consistent-function-scoping -- Playwright sends only the source of measurePage to the page, so a helper outside it does not exist there.
+  const rendered = (element: Element) =>
+    [...element.children].filter(
+      (child) => getComputedStyle(child).display !== "none",
+    );
   let column: Element = root;
-  while (column.children.length === 1 && column.firstElementChild) {
-    column = column.firstElementChild;
+  for (
+    let children = rendered(column);
+    children.length === 1 && children[0];
+    children = rendered(column)
+  ) {
+    column = children[0];
   }
   const blocks = [...column.children].filter(isVisible).map((element) => ({
     tag: element.tagName.toLowerCase(),
