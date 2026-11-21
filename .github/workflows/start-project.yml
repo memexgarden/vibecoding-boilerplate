@@ -68,9 +68,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Record the source for the starter check
-        run: echo "TEMPLATE_SYNC_VERIFY_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-
       - name: Turn the clone into a project
         run: >-
           pnpm exec node scripts/start-project.ts prepare
