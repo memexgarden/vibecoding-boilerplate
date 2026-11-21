@@ -27,8 +27,10 @@ the model for server data that a user comes back to. It is listed in
 the rules.
 
 - `notes` is `null` until the first load. The notes page shows the spinner
-  only while it is `null`. A later visit shows the cached list at once, and
-  the plugin reloads it in the background.
+  only while it is `null`. A later visit shows the cached list at once. While
+  a page holds the list, the plugin does not load it again, because the
+  changes of the writes keep it current. A list that no page holds loads
+  again in the background at the next visit.
 - The plugin loads nothing in `onInitialize()`. A page calls `ensureNotes()`
   or `ensureNote(id)` on the reader. Two `CachedLoad` objects hold the list and
   the notes that a page opens by ID.
@@ -77,7 +79,9 @@ of a LogicPlugin, and a test of what a Logic does when the user signs out.
   page removes each draft of that user. A user who signs out on a shared
   browser then leaves no text there. A session that the backend ends sends no
   event, so the text is there after the next sign-in. This is also the example
-  of one Logic that reacts to another through an event. Only a Logic on the
-  open page hears the event. The "Page not found" page behind the session gate
-  has no note form, so a sign-out from that page keeps the drafts. A project
-  with other pages must listen in a Logic that lives as long as the session.
+  of one Logic that reacts to another through an event. Only a mounted note
+  form hears the event: the form of the open page, or of a page that
+  `KeepAliveOutlet` keeps hidden. A sign-out from a page with no mounted note
+  form, such as "Page not found" before a visit to the notes, keeps the
+  drafts. A project with other pages must listen in a Logic that lives as long
+  as the session.
