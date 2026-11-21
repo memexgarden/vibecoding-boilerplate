@@ -22,11 +22,12 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { STARTER_REASONS } from "./check-starter.ts";
+import { STARTER_REASONS, writeBaseline } from "./check-starter.ts";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
+  BASELINE_FILE,
   PATHS_FILE,
   VERSION_FILE,
   fail,
@@ -342,6 +343,7 @@ async function prepare(): Promise<void> {
     root,
     version: { template: templateUrl, commit: base.stdout, skipped: [] },
   });
+  await writeBaseline({ root, commit: base.stdout });
 
   const starter = (
     JSON.parse(readText(PATHS_FILE)) as { sharedStarter: string[] }
@@ -393,6 +395,7 @@ function finish(): void {
   read("add", "--update");
   read("add", "--", VERSION_FILE);
   read("add", "--", STARTER_REASONS);
+  read("add", "--", BASELINE_FILE);
   // The commit removes the two files. They stay on the disk until the end.
   read(
     "rm",
@@ -409,7 +412,7 @@ function finish(): void {
       `Start ${name} from the template\n\n` +
       "- Set the package name, the product name, and the database name.\n" +
       "- Remove the files that only the template needs.\n" +
-      `- Record the template commit ${version.commit.slice(0, 7)} in ${VERSION_FILE}.\n`,
+      `- Record the template commit ${version.commit.slice(0, 7)} in ${VERSION_FILE}, and its shared starter files in ${BASELINE_FILE}.\n`,
   });
   for (const file of KEPT_UNTIL_FINISH) {
     rmSync(path.join(root, file), { force: true });
