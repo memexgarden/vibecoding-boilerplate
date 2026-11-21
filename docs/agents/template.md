@@ -106,6 +106,14 @@ that commit. `git log --first-parent` hides the template's commits.
    }
    ```
 
+   Then run `pnpm exec node scripts/check-starter.ts --write-baseline`. It
+   writes `template-baseline.json`, the list of the shared starter files at
+   that commit, which `pnpm run check` reads. Commit the list in the merge
+   too. The command then checks the reasons, as `pnpm run check` does. It
+   fails while `docs/agents/project/template-changes.json` has no reason for
+   a shared starter file that the project changes. See
+   [Files that come from the template](sync.md#files-that-come-from-the-template).
+
    After the merge, a project that replaces a template path, such as the
    database files on another engine, takes it over with
    `pnpm run template:sync own`. See
