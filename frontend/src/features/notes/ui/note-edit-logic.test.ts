@@ -1,4 +1,4 @@
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { NoteEditLogic } from "./note-edit-logic.js";
 import {
   setupLogicTest,
@@ -125,6 +125,23 @@ describe("NoteEditLogic tests", () => {
     expect(logic.state.loadState).toEqual("error");
     expect(logic.state.loadError).toEqual("This note does not exist");
     expect(logic.plugins.draft.state).toMatchObject({ title: "", body: "" });
+  });
+
+  it("should load a failed note again when its kept page shows again", async () => {
+    const { logic, transport } = await setupTest({ skipInitialization: true });
+    transport.goOffline();
+    await logic.initialize();
+    expect(logic.state.loadState).toEqual("error");
+
+    logic.receiveActive(false);
+    transport.goOnline();
+    logic.receiveActive(true);
+
+    expect(logic.state.loadState).toEqual("running");
+    await vi.waitFor(() => {
+      expect(logic.state.loadState).toEqual("success");
+    });
+    expect(logic.plugins.draft.state).toEqual({ ...SAVED, isRestored: false });
   });
 
   it("should reach the note route when the ID has reserved characters", async () => {

@@ -69,6 +69,14 @@ export class NoteEditLogic extends Logic<
     await this.load();
   }
 
+  // A kept route does not initialize again when it shows, so a failed load
+  // would stay on the page with no way back but a full reload.
+  protected override onActiveChange(active: boolean): void {
+    if (active && this.state.loadState === "error") {
+      void this.load();
+    }
+  }
+
   async load(): Promise<void> {
     await this.executeTask("load", async () => {
       const { notes, noteId } = this.deps;
