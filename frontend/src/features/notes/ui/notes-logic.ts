@@ -56,6 +56,7 @@ export class NotesLogic extends Logic<
   }
 
   protected override async onInitialize(): Promise<void> {
+    this.registerCleanup(this.deps.notes.holdNotes());
     await this.deps.notes.ensureNotes();
   }
 

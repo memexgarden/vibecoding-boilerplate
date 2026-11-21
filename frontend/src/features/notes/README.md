@@ -27,20 +27,23 @@ the model for server data that a user comes back to. It is listed in
 the rules.
 
 - `notes` is `null` until the first load. The notes page shows the spinner
-  only while it is `null`. A later visit shows the cached list at once, and
-  the plugin reloads it in the background.
+  only while it is `null`. A later visit shows the cached list at once. While
+  a page holds the list, the plugin does not load it again, because the
+  changes of the writes keep it current. A list that no page holds loads
+  again in the background at the next visit.
 - The plugin loads nothing in `onInitialize()`. A page calls `ensureNotes()`
   or `ensureNote(id)` on the reader. Two `CachedLoad` objects hold the list and
   the notes that a page opens by ID.
-- The reader has two write methods. `removeNote(noteId)` removes the note
+- The reader has three write methods. `removeNote(noteId)` removes the note
   from the list at once, sends the DELETE request, and puts the note back at
   its old position when the request fails, unless the backend answers that the
-  note does not exist. `createNote({ title, body })` sends
-  the POST request, because the backend gives the ID, and then puts the new
-  note at the top of the list without a reload. Both throw the error, and the
-  caller runs them in its own task.
-- A write to `/api/notes` reloads what the plugin holds, because the plugin
-  listens to `apiWriteEvents`.
+  note does not exist. `saveNote(noteId, { title, body })` shows the new text
+  at once, and puts the saved version back when the request fails.
+  `createNote({ title, body })` sends the POST request, because the backend
+  gives the ID. Each throws the error, and the caller runs it in its own task.
+- Each write route of `/api/notes` returns a change envelope. The plugin
+  merges the `notes` changes from `apiChangeEvents`, so the new note shows at
+  the top of the list with no reload, and no write starts a load.
 - `NotesLogic` and `NoteEditLogic` keep only the form, the draft, and the
   state of the write tasks. They get the reader, typed as `NotesReader` from
   `types.ts`, in `deps`, and never import the plugin.
@@ -76,7 +79,9 @@ of a LogicPlugin, and a test of what a Logic does when the user signs out.
   page removes each draft of that user. A user who signs out on a shared
   browser then leaves no text there. A session that the backend ends sends no
   event, so the text is there after the next sign-in. This is also the example
-  of one Logic that reacts to another through an event. Only a Logic on the
-  open page hears the event. The "Page not found" page behind the session gate
-  has no note form, so a sign-out from that page keeps the drafts. A project
-  with other pages must listen in a Logic that lives as long as the session.
+  of one Logic that reacts to another through an event. Only a mounted note
+  form hears the event: the form of the open page, or of a page that
+  `KeepAliveOutlet` keeps hidden. A sign-out from a page with no mounted note
+  form, such as "Page not found" before a visit to the notes, keeps the
+  drafts. A project with other pages must listen in a Logic that lives as long
+  as the session.

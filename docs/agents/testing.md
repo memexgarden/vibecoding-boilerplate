@@ -190,9 +190,9 @@ A few files that are not Logic classes have tests of their own:
   check, and its base URL, which each fixture sets to one value. The UI Logic
   tests cover its other behavior.
 - `latest-request.test.ts` tests a small helper that has no I/O.
-- The `use-logic*.test.tsx` files are the only Vitest tests that render
-  components, because the hook's lifecycle is only in React. Add no other
-  rendered Vitest tests; UI components hold no logic of their own.
+- The `use-logic*.test.tsx` and `keep-alive-outlet.test.tsx` files are the
+  only Vitest tests that render components, because what they test is only in
+  React. Add no other rendered Vitest tests.
 - `backend-http.test.ts` covers backend behavior that no UI Logic reaches: the
   list of public routes, the health routes, the security headers, the request
   ID and request log, the request size limit, and the answer to an unexpected
@@ -330,7 +330,7 @@ How to write a page object:
   goal, such as `signIn()`, not after the elements that it uses.
 - A locator is a field or a method that returns a Playwright `Locator`, for the
   checks of a test, such as `heading` or `userName(name)`.
-- Find elements with `getByRole`, `getByLabel`, or `getByText`. Do not use CSS,
+- Find elements with `getByRole`, which skips hidden routes. Do not use CSS,
   XPath, or test IDs. When an element has no accessible name, give it one in
   the component, such as a label. A screen reader needs it too.
 - A page object imports no application code, also not the product name. Find

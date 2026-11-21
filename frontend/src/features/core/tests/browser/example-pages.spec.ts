@@ -37,8 +37,12 @@ test("should keep a new note across a reload", async () => {
   ).toBeVisible();
   await expect(page.getByText("You have no notes yet.")).toBeVisible();
 
-  await page.getByLabel("Title").fill(NOTE.title);
-  await page.getByLabel("Note", { exact: true }).fill(NOTE.body);
+  await page
+    .getByRole("textbox", { name: "Title", exact: true })
+    .fill(NOTE.title);
+  await page
+    .getByRole("textbox", { name: "Note", exact: true })
+    .fill(NOTE.body);
   await page.getByRole("button", { name: "Add note" }).click();
 
   await expect(note).toContainText(NOTE.body);
@@ -54,7 +58,9 @@ test("should open a note from its link", async () => {
 
   await expect(page).toHaveURL(/\/notes\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: "Edit note" })).toBeVisible();
-  await expect(page.getByLabel("Title")).toHaveValue(NOTE.title);
+  await expect(
+    page.getByRole("textbox", { name: "Title", exact: true }),
+  ).toHaveValue(NOTE.title);
   expect(visit.uncaughtErrors).toEqual([]);
 });
 
@@ -71,7 +77,8 @@ test("should show a fallback in place of a page that fails to render", async () 
     }),
   );
 
-  await page.getByRole("link", { name: "Notes", exact: true }).click();
+  // A new visit loads the list. A click on the link shows the kept list.
+  await page.goto("/notes");
 
   await expect(
     page.getByRole("heading", { name: "This page failed to load" }),
@@ -113,7 +120,7 @@ test("keeps a failed page open in history without its retry after navigation", a
       },
     }),
   );
-  await page.getByRole("link", { name: "Notes", exact: true }).click();
+  await page.goto("/notes");
   await expect(
     page.getByRole("heading", { name: "This page failed to load" }),
   ).toBeVisible();
@@ -143,7 +150,9 @@ test("keeps a failed page open in history without its retry after navigation", a
 test("should forget the unsaved text at sign-out", async () => {
   // The Logic of the page hears the sign-out from the Logic of the header.
   // Only the route table connects the two, and no UI Logic test runs it.
-  await page.getByLabel("Title").fill("Unsaved text");
+  await page
+    .getByRole("textbox", { name: "Title", exact: true })
+    .fill("Unsaved text");
   await expect.poll(readDraftKeys).toHaveLength(1);
 
   await page.getByRole("button", { name: "Sign out" }).click();

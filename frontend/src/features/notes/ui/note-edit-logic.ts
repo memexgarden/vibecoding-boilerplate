@@ -3,11 +3,7 @@ import {
   type TaskFieldErrors,
   type TaskState,
 } from "@app/common/features/core/logic/logic";
-import {
-  encodeApiParam,
-  isReportableApiFailure,
-  requireApiSuccess,
-} from "../../api/client/api-client.js";
+import { isReportableApiFailure } from "../../api/client/api-client.js";
 import type { AuthEvents } from "../../auth/types.js";
 import type { FrontendLogicProps } from "../../core/logic/types.js";
 import { NoteDraftPlugin } from "./note-draft-plugin.js";
@@ -69,7 +65,16 @@ export class NoteEditLogic extends Logic<
   }
 
   protected override async onInitialize(): Promise<void> {
+    this.registerCleanup(this.deps.notes.holdNote(this.deps.noteId));
     await this.load();
+  }
+
+  // A kept route does not initialize again when it shows, so a failed load
+  // would stay on the page with no way back but a full reload.
+  protected override onActiveChange(active: boolean): void {
+    if (active && this.state.loadState === "error") {
+      void this.load();
+    }
   }
 
   async load(): Promise<void> {
@@ -88,14 +93,7 @@ export class NoteEditLogic extends Logic<
     await this.executeTask("save", async () => {
       const { title, body } = this.plugins.draft.state;
       try {
-        const response = await this.deps.api.notes[":noteId"].$put(
-          {
-            param: { noteId: encodeApiParam(this.deps.noteId) },
-            json: { title, body },
-          },
-          { init: { signal: this.signal, capture: false } },
-        );
-        await requireApiSuccess(response);
+        await this.deps.notes.saveNote(this.deps.noteId, { title, body });
         this.plugins.draft.discard();
         this.setState({ isDone: true });
         // oxlint-disable-next-line architecture/logic-signal -- The server saved the note, so the save error is resolved also after the page closed.

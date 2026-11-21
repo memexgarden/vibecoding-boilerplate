@@ -39,6 +39,7 @@ import {
   useSidebar,
 } from "./coss/sidebar.js";
 import { ErrorBoundary } from "./error-boundary.js";
+import { KeepAliveOutlet } from "./keep-alive-outlet.js";
 import { PageErrorFallback } from "./error-fallbacks.js";
 import type { ProtectedPageContext } from "./signed-in-user.js";
 import { ErrorsSidebarEntry } from "./registry/errors/errors-sidebar-entry.js";
@@ -127,7 +128,7 @@ function ProtectedLayout() {
             errorKey={`render:${matchRoutes(routeDefinitions, location)?.at(-1)?.route.path ?? "*"}`}
             path={location.pathname}
           >
-            <Outlet context={pageContext} />
+            <KeepAliveOutlet context={pageContext} />
           </ErrorBoundary>
         </div>
       </SidebarInset>

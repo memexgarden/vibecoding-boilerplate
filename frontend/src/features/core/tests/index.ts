@@ -4,9 +4,10 @@ import type { App } from "../types.js";
 import { EventEmitter } from "@app/common/features/core/events/event-emitter";
 import { MemoryLoggerService } from "@app/common/features/core/services/memory-logger-service";
 import type { ApiAccessEvent } from "../../api/client/access-events.js";
-import type { ApiWriteEvent } from "../../api/client/write-events.js";
+import type { ApiChangeEvent } from "../../api/client/change-events.js";
 import { NotesDraftStorage } from "../../notes/storage/notes-draft-storage.js";
 import { FakeWindowFocusService } from "../../window-focus/services/fake-window-focus-service.js";
+import { FakeWindowScrollService } from "../../window-scroll/services/fake-window-scroll-service.js";
 import { MemoryKeyValueStore } from "./memory-key-value-store.js";
 import { BrowserErrorCaptureService } from "../services/browser-error-capture-service.js";
 
@@ -16,6 +17,7 @@ export interface TestApp extends App {
     errorCapture: BrowserErrorCaptureService;
     logger: MemoryLoggerService;
     windowFocus: FakeWindowFocusService;
+    windowScroll: FakeWindowScrollService;
     connection: FakeConnectionService;
   };
 }
@@ -32,7 +34,7 @@ export function createApp({
   baseUrl = "http://app.test",
 }: TestAppProps): TestApp {
   const apiAccessEvents = new EventEmitter<ApiAccessEvent>();
-  const apiWriteEvents = new EventEmitter<ApiWriteEvent>();
+  const apiChangeEvents = new EventEmitter<ApiChangeEvent>();
   const browserStorage = new MemoryKeyValueStore();
   const errorCapture = new BrowserErrorCaptureService();
   return {
@@ -45,16 +47,17 @@ export function createApp({
       logger: new MemoryLoggerService(),
       connection: new FakeConnectionService(),
       windowFocus: new FakeWindowFocusService(),
+      windowScroll: new FakeWindowScrollService(),
     },
     apiAccessEvents,
-    apiWriteEvents,
+    apiChangeEvents,
     api: createApiClient({
       fetch,
       baseUrl,
       errorCapture,
       onSessionRejected: () =>
         apiAccessEvents.emitDetached({ type: "sessionRejected" }),
-      onWrite: (event) => apiWriteEvents.emitDetached(event),
+      onChanges: (event) => apiChangeEvents.emitDetached(event),
     }),
   };
 }
