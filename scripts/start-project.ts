@@ -15,19 +15,11 @@
 // `prepare` checks everything before its first change. When it fails, the
 // clone is as it was.
 import { randomUUID } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { STARTER_REASONS, writeBaseline } from "./check-starter.ts";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
-  BASELINE_FILE,
   PATHS_FILE,
   VERSION_FILE,
   fail,
@@ -343,39 +335,6 @@ async function prepare(): Promise<void> {
     root,
     version: { template: templateUrl, commit: base.stdout, skipped: [] },
   });
-  await writeBaseline({ root, commit: base.stdout });
-
-  const starter = (
-    JSON.parse(readText(PATHS_FILE)) as { sharedStarter: string[] }
-  ).sharedStarter;
-  const reasons = Object.fromEntries(
-    files
-      .filter((file) =>
-        starter.some((entry) =>
-          entry.endsWith("/") ? file.startsWith(entry) : file === entry,
-        ),
-      )
-      .filter((file) => read("diff", base.stdout, "--", file) !== "")
-      .map((file) => [
-        file,
-        file === SWAMP_MARKER
-          ? "Give the project its own Swamp repository ID."
-          : file === "common/src/features/core/utils/app-name.ts"
-            ? "Use the project's product name."
-            : file === ".env.example"
-              ? "Use the project's database name and account mode."
-              : file === "package.json"
-                ? "Use the project's package name."
-                : "Run browser tests in the project's account mode.",
-      ]),
-  );
-  const reasonFile = path.join(root, STARTER_REASONS);
-  mkdirSync(path.dirname(reasonFile), { recursive: true });
-  writeFileSync(
-    reasonFile,
-    await formatted({ file: reasonFile, text: JSON.stringify(reasons) }),
-  );
-
   console.log(
     `This clone is now the project "${options.projectName}".\n` +
       `  template  ${templateUrl}\n` +
@@ -394,8 +353,6 @@ function finish(): void {
 
   read("add", "--update");
   read("add", "--", VERSION_FILE);
-  read("add", "--", STARTER_REASONS);
-  read("add", "--", BASELINE_FILE);
   // The commit removes the two files. They stay on the disk until the end.
   read(
     "rm",
@@ -412,7 +369,7 @@ function finish(): void {
       `Start ${name} from the template\n\n` +
       "- Set the package name, the product name, and the database name.\n" +
       "- Remove the files that only the template needs.\n" +
-      `- Record the template commit ${version.commit.slice(0, 7)} in ${VERSION_FILE}, and its shared starter files in ${BASELINE_FILE}.\n`,
+      `- Record the template commit ${version.commit.slice(0, 7)} in ${VERSION_FILE}.\n`,
   });
   for (const file of KEPT_UNTIL_FINISH) {
     rmSync(path.join(root, file), { force: true });

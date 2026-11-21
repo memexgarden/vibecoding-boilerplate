@@ -106,14 +106,6 @@ that commit. `git log --first-parent` hides the template's commits.
    }
    ```
 
-   Then run `pnpm exec node scripts/check-starter.ts --write-baseline`. It
-   writes `template-baseline.json`, the list of the shared starter files at
-   that commit, which `pnpm run check` reads. Commit the list in the merge
-   too. The command then checks the reasons, as `pnpm run check` does. It
-   fails while `docs/agents/project/template-changes.json` has no reason for
-   a shared starter file that the project changes. See
-   [Files that come from the template](sync.md#files-that-come-from-the-template).
-
    After the merge, a project that replaces a template path, such as the
    database files on another engine, takes it over with
    `pnpm run template:sync own`. See
@@ -204,12 +196,12 @@ workflow file, run `swamp workflow validate`.
   each project.
 - Keep the application runnable and its checks passing. The checks are what
   make automatic dependency updates safe.
-- Declare every tracked template file in `scripts/template-paths.json`.
-  `pnpm run check:template-paths` rejects an undeclared file or overlapping
-  declarations, including tracked symlinks. `sharedStarter` names editable
-  starter files. A sync offers their changes through its normal three-way
-  merge, without the template-owned approval rule. A consumer can add its
-  own files without declaring them as template files.
+- Declare a template file in `scripts/template-paths.json` only when a sync or
+  a check must treat it differently. A file with no declaration is editable
+  starter code, and a sync merges its changes normally.
+  `pnpm run check:template-paths` rejects a file in two groups, including
+  tracked symlinks. A consumer can add its own files without declaring them
+  as template files.
 - When you add a file that only the template needs, add it to `templateOnly`
   in [`scripts/template-paths.json`](../../scripts/template-paths.json), in
   the same commit. Add a new migration of the notes example to `withExample`
