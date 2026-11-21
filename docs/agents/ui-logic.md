@@ -302,7 +302,7 @@ comes back to shows at once, with its state and its window scroll position.
   back to it. A page that ends its flow, such as a form after a save,
   navigates with `replace`.
 - Inside a kept route, `useLogic` cleans up a Logic only when the outlet drops
-  the route. The `KeepAliveScope` of the route holds the cleanup back while the
+  the route. The `KeepAliveScopeLogic` of the route holds the cleanup back while the
   route is hidden.
 - `useLogic` tells the Logic when the route hides and shows. The Logic reads
   `isActive`, overrides `onActiveChange(active)`, and gives the value to its
