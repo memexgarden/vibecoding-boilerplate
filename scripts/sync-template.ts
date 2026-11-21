@@ -16,8 +16,7 @@
 //       Run one check. It does nothing when the project took no commit.
 //   pnpm run template:sync finish
 //       Compare the template-owned files with the template, then commit the
-//       lockfile, the new template version, and the baseline list. It stops
-//       at a difference.
+//       lockfile and the new template version. It stops at a difference.
 //
 // Each command reads the state from Git and from `template-version.json`, so
 // a command that stopped can run again. The `sync-template` workflow runs
@@ -217,7 +216,6 @@ function verify(name: string | undefined) {
     const { status, error } = spawnSync(command, args, {
       cwd: root,
       stdio: "inherit",
-      env: { ...process.env, TEMPLATE_SYNC_VERIFY_COMMIT: plan.tip },
     });
     if (error) {
       fail(`Could not run ${command}: ${error.message}`);

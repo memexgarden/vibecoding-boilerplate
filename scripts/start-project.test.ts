@@ -199,7 +199,6 @@ test("turns a new clone of the template into a project", async (context) => {
       "package.json",
       "README.md",
       "template-version.json",
-      "template-baseline.json",
       "common/src/features/core/utils/app-name.ts",
     ],
     { cwd: clone },
@@ -210,20 +209,9 @@ test("turns a new clone of the template into a project", async (context) => {
   assert.equal(finished.status, 0, finished.output);
   assert.equal(
     git(clone, "log", "-1", "--format=%B"),
-    `Start trial-project from the template\n\n- Set the package name, the product name, and the database name.\n- Remove the files that only the template needs.\n- Record the template commit ${start.slice(0, 7)} in template-version.json, and its shared starter files in template-baseline.json.`,
+    `Start trial-project from the template\n\n- Set the package name, the product name, and the database name.\n- Remove the files that only the template needs.\n- Record the template commit ${start.slice(0, 7)} in template-version.json.`,
   );
   assert.equal(changes(clone), "");
-  assert.equal(
-    JSON.parse(await readClone(clone, "template-baseline.json")).commit,
-    start,
-  );
-  const checked = run({
-    clone,
-    script: "check-starter.ts",
-    args: [],
-    environment: { TEMPLATE_SYNC_VERIFY_COMMIT: "" },
-  });
-  assert.equal(checked.status, 0, checked.output);
   for (const file of [
     ...TEMPLATE_ONLY_FILES,
     "scripts/start-project.ts",
@@ -373,53 +361,4 @@ test("refuses a clone that is not new", async (context) => {
   const again = run({ clone, args: PREPARE });
   assert.equal(again.status, 1);
   assert.match(again.output, /it is a project already/);
-});
-
-test("keeps the main sync base and checks starter changes against the source branch", async (context) => {
-  const { clone } = await cloneTemplate(context);
-  const base = git(clone, "rev-parse", "HEAD");
-  git(clone, "switch", "--quiet", "-c", "feature/template-change");
-  const file = ".gitignore";
-  const original = await readClone(clone, file);
-  await writeFile(path.join(clone, file), original + "\nbranch-output/\n");
-  git(
-    clone,
-    "commit",
-    "--quiet",
-    "--all",
-    "--message",
-    "Change the template branch",
-  );
-  const start = git(clone, "rev-parse", "HEAD");
-  const prepared = run({ clone, args: PREPARE });
-  assert.equal(prepared.status, 0, prepared.output);
-  assert.equal(
-    JSON.parse(await readClone(clone, "template-version.json")).commit,
-    base,
-  );
-  const environment = { TEMPLATE_SYNC_VERIFY_COMMIT: start };
-  const checked = run({
-    clone,
-    script: "check-starter.ts",
-    args: [],
-    environment,
-  });
-  assert.equal(checked.status, 0, checked.output);
-  const finished = run({ clone, args: ["finish"] });
-  assert.equal(finished.status, 0, finished.output);
-  const plan = run({ clone, script: "sync-template.mjs", args: ["plan"] });
-  assert.equal(plan.status, 0, plan.output);
-  assert.match(plan.output, /up to date with the template/);
-  await writeFile(path.join(clone, file), original + "\nproject-output/\n");
-  const changed = run({
-    clone,
-    script: "check-starter.ts",
-    args: [],
-    environment,
-  });
-  assert.equal(changed.status, 1, changed.output);
-  assert.match(
-    changed.output,
-    /Record why the project changes this sharedStarter file/,
-  );
 });

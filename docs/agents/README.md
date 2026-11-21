@@ -39,8 +39,7 @@ local parts. [UI components](ui-components.md) has the rules.
 - [Decisions](decisions.md): the choices of the template and their reasons.
   Read before changing a framework, authentication, the API transport, or test
   setup.
-- [Template sync](sync.md): shared starter reasons, protected files, and project
-  configuration.
+- [Template sync](sync.md): protected files and project configuration.
 - [Testing decisions](decisions/testing.md): reasons for the test setup.
 - [Tooling decisions](decisions/tooling.md): reasons for tools and template sync.
 - [TypeScript decisions](decisions/typescript.md): naming and lint choices.
@@ -75,8 +74,10 @@ local parts. [UI components](ui-components.md) has the rules.
 ## A project's own documents
 
 A project made from the template keeps its own text in `docs/agents/project/`.
-The template has no such files, and a sync never changes them. A project adds
-a file when it needs one:
+The template has no such files, and a sync does not change them. The one
+exception is `template-changes.json`, the record of a check that the template
+removed. A sync's `finish` step deletes it. A project adds a file when it
+needs one:
 
 - `rules.md`: rules that apply to each task in this project. `AGENTS.md` makes
   Codex and Claude Code read this file when it exists. A note for a skill goes
