@@ -199,6 +199,7 @@ test("turns a new clone of the template into a project", async (context) => {
       "package.json",
       "README.md",
       "template-version.json",
+      "template-baseline.json",
       "common/src/features/core/utils/app-name.ts",
     ],
     { cwd: clone },
@@ -209,9 +210,20 @@ test("turns a new clone of the template into a project", async (context) => {
   assert.equal(finished.status, 0, finished.output);
   assert.equal(
     git(clone, "log", "-1", "--format=%B"),
-    `Start trial-project from the template\n\n- Set the package name, the product name, and the database name.\n- Remove the files that only the template needs.\n- Record the template commit ${start.slice(0, 7)} in template-version.json.`,
+    `Start trial-project from the template\n\n- Set the package name, the product name, and the database name.\n- Remove the files that only the template needs.\n- Record the template commit ${start.slice(0, 7)} in template-version.json, and its shared starter files in template-baseline.json.`,
   );
   assert.equal(changes(clone), "");
+  assert.equal(
+    JSON.parse(await readClone(clone, "template-baseline.json")).commit,
+    start,
+  );
+  const checked = run({
+    clone,
+    script: "check-starter.ts",
+    args: [],
+    environment: { TEMPLATE_SYNC_VERIFY_COMMIT: "" },
+  });
+  assert.equal(checked.status, 0, checked.output);
   for (const file of [
     ...TEMPLATE_ONLY_FILES,
     "scripts/start-project.ts",
