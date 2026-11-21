@@ -232,7 +232,6 @@ export abstract class Logic<
     this.onActiveChange(active);
   }
 
-  /** Called after each change of `isActive`. */
   protected onActiveChange(_active: boolean): void {}
 
   /**
