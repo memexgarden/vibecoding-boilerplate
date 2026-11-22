@@ -26,7 +26,7 @@ test("takes each screen into the current folder by default", () => {
   const { plan: result } = plan();
   assert.equal(
     result.request.outputDirectory,
-    path.join(root, "frontend/.browser-test/screens/current"),
+    path.join(root, "client/.browser-test/screens/current"),
   );
   assert.deepEqual(result.request.routes, []);
   assert.equal(result.ref, null);

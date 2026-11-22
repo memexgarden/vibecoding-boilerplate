@@ -10,14 +10,14 @@ shows only fake rows, never a real database. Its options are in
   in a temporary worktree. That commit must have the script.
 - `--name <name>` names the output folder.
 
-The files go to `frontend/.browser-test/screens/<name>/`, which Git ignores.
+The files go to `client/.browser-test/screens/<name>/`, which Git ignores.
 `swamp workflow run ui-screens` runs the same command.
 
 Capture login with sign-up closed and open. Capture a visible skeleton and
 an open toast on /components. Check animation names in the browser before
 the screenshot stops motion.
 
-From frontend, run the animation check before captures:
+From `client/`, run the animation check before captures:
 `pnpm exec playwright test src/features/core/tests/browser/coss-css.spec.ts`.
 
 ## Review workflow

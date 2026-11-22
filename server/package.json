@@ -1,5 +1,5 @@
 {
-  "name": "backend",
+  "name": "server",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -14,16 +14,16 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "dev": "pnpm --filter backend... run build && node ../scripts/dev-database.ts --migrate -- pnpm run watch",
+    "dev": "pnpm --filter server... run build && node ../scripts/dev-database.ts --migrate -- pnpm run watch",
     "watch": "pnpm run \"/^watch:/\"",
     "watch:common": "pnpm --filter @app/common run dev",
     "watch:build": "tsc -p tsconfig.json --watch --preserveWatchOutput",
     "watch:server": "node --watch --watch-preserve-output --env-file-if-exists=../.env dist/features/core/server/start.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node --env-file-if-exists=../.env dist/features/core/server/start.js",
-    "db:migrate": "pnpm --filter backend... run build && node --env-file-if-exists=../.env dist/features/core/scripts/migrate.js",
-    "auth:setup-owner": "pnpm --filter backend... run build && node --env-file-if-exists=../.env dist/features/auth/scripts/setup-owner.js",
-    "auth:reset-password": "pnpm --filter backend... run build && node --env-file-if-exists=../.env dist/features/auth/scripts/reset-password.js"
+    "db:migrate": "pnpm --filter server... run build && node --env-file-if-exists=../.env dist/features/core/scripts/migrate.js",
+    "auth:setup-owner": "pnpm --filter server... run build && node --env-file-if-exists=../.env dist/features/auth/scripts/setup-owner.js",
+    "auth:reset-password": "pnpm --filter server... run build && node --env-file-if-exists=../.env dist/features/auth/scripts/reset-password.js"
   },
   "dependencies": {
     "@hono/node-server": "2.1.8",

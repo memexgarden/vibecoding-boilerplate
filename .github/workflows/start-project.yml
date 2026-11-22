@@ -23,9 +23,9 @@ on:
       - .env.example
       - README.md
       - common/src/features/core/utils/app-name.ts
-      - frontend/src/features/core/tests/browser/built-app.spec.ts
-      - frontend/src/features/core/tests/browser/built-app-visit.ts
-      - frontend/src/features/core/black-box-tests/black-box-test.ts
+      - client/src/features/core/tests/browser/built-app.spec.ts
+      - client/src/features/core/tests/browser/built-app-visit.ts
+      - client/src/features/core/black-box-tests/black-box-test.ts
   pull_request:
     paths:
       - .github/workflows/start-project.yml
@@ -37,9 +37,9 @@ on:
       - .env.example
       - README.md
       - common/src/features/core/utils/app-name.ts
-      - frontend/src/features/core/tests/browser/built-app.spec.ts
-      - frontend/src/features/core/tests/browser/built-app-visit.ts
-      - frontend/src/features/core/black-box-tests/black-box-test.ts
+      - client/src/features/core/tests/browser/built-app.spec.ts
+      - client/src/features/core/tests/browser/built-app-visit.ts
+      - client/src/features/core/black-box-tests/black-box-test.ts
 
 permissions:
   contents: read

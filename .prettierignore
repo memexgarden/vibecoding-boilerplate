@@ -13,7 +13,7 @@ pnpm-lock.yaml
 .swamp/
 .swamp.yaml
 # The generation check compares these files with the CLI output, byte for byte.
-frontend/src/features/core/ui/coss/
-frontend/src/features/core/ui/vendor/
-frontend/src/features/core/ui/coss.css
+client/src/features/core/ui/coss/
+client/src/features/core/ui/vendor/
+client/src/features/core/ui/coss.css
 docs/agents/ui-style-guide.md

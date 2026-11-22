@@ -19,7 +19,7 @@
       ],
       "project": [".agents/hooks/**/*.ts", "lint/**/*.ts"],
     },
-    "backend": {
+    "server": {
       "entry": [
         "src/features/core/live/index.ts",
         "src/features/core/tests/index.ts",
@@ -32,7 +32,7 @@
         "src/features/core/scripts/eval-command.ts",
       ],
     },
-    "frontend": {
+    "client": {
       "entry": [
         "src/features/core/live/index.ts",
         "src/features/core/tests/index.ts",

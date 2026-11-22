@@ -1,8 +1,5 @@
 import type { Browser, Page } from "@playwright/test";
-import {
-  createDatabaseTemplate,
-  startTestBackendServer,
-} from "backend/testing";
+import { createDatabaseTemplate, startTestBackendServer } from "server/testing";
 import { TEST_OWNER_CREDENTIALS } from "../test-owner.js";
 import { BACKEND_PORT, FRONTEND_ORIGIN } from "./origins.js";
 
