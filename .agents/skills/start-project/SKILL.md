@@ -49,11 +49,10 @@ runs.
      --project-name <project name> --product-name "<product name>" \
      --origin-url <project URL> --account-mode <account mode>
    pnpm run check
-   pnpm run test:browser:install
-   pnpm run test:browser
-   pnpm run test:live-start
    pnpm exec node scripts/start-project.ts finish
    ```
+   Browser, E2E, and live-start checks run in CI after authorized publication.
+   Setup does not require local browser execution or claim remote proof.
 3. Tell the person the four steps that are left. The first is to create
    `.env`, as `docs/agents/setup.md` describes. The second is to push, with
    the command that the last step prints. Push only when the person asks for

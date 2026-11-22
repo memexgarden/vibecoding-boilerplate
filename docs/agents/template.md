@@ -123,9 +123,9 @@ that commit. `git log --first-parent` hides the template's commits.
 11. Write the new hook with `pnpm exec simple-git-hooks`. For each rule of the
     hook, stage a file that the rule must refuse, and check that the commit
     stops.
-12. Run `pnpm run check`, `pnpm run test:browser:install`,
-    `pnpm run test:browser`, `pnpm run test:live-start`, and
-    `pnpm run template:sync plan`. Run the old app's tests too. It now runs on
+12. Run `pnpm run check` and `pnpm run template:sync plan`. Run the old app's
+    affected fast tests. Collect browser, E2E, and live-start evidence in CI
+    after authorized publication, not as a local prerequisite. The app runs on
     the template's Node version, and an indirect dependency can have a new
     version.
 13. Set the maintainers and the label, as
