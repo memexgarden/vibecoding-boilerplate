@@ -10,7 +10,7 @@ shows only fake rows, never a real database. Its options are in
   in a temporary worktree. That commit must have the script.
 - `--name <name>` names the output folder.
 
-The files go to `frontend/.browser-test/screens/<name>/`, which Git ignores.
+The files go to `client/.browser-test/screens/<name>/`, which Git ignores.
 `swamp workflow run ui-screens` runs the same command.
 
 Capture login with sign-up closed and open. Capture a visible skeleton and

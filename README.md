@@ -7,7 +7,7 @@ changes.
 
 ## What is in it
 
-- **Three workspaces.** `backend`, `frontend`, and `common`, with one
+- **Three workspaces.** `server`, `client`, and `common`, with one
   architecture and lint rules that enforce it.
 - **Authentication.** Better Auth behind our own routes, with two account
   modes: one owner, or open sign-up.

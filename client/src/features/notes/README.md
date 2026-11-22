@@ -7,22 +7,22 @@ leaves with the example.
 
 ## What each file is a model of
 
-| To see                                         | Read                                                                                                         |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| A feature with its own table and pages         | `backend/src/features/notes/`, `frontend/src/features/notes/`                                                |
-| A global plugin for server data                | `frontend/src/features/notes/ui/notes-global-plugin.ts`                                                      |
-| A LogicPlugin that two Logic classes share     | `frontend/src/features/notes/ui/note-draft-plugin.ts`                                                        |
-| A Logic that reacts to another Logic's event   | `frontend/src/features/auth/ui/auth-global-plugin.ts`, `frontend/src/features/notes/ui/note-draft-plugin.ts` |
-| A frontend Storage class                       | `frontend/src/features/notes/storage/notes-draft-storage.ts`                                                 |
-| A write across two features in one transaction | `backend/src/features/notes/logic/notes-logic.ts`                                                            |
-| Queries limited to the signed-in user          | `backend/src/features/notes/storage/notes-storage.ts`                                                        |
-| The check of the pages in a real browser       | `frontend/src/features/core/tests/browser/example-pages.spec.ts`                                             |
+| To see                                         | Read                                                                                                     |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| A feature with its own table and pages         | `server/src/features/notes/`, `client/src/features/notes/`                                               |
+| A global plugin for server data                | `client/src/features/notes/ui/notes-global-plugin.ts`                                                    |
+| A LogicPlugin that two Logic classes share     | `client/src/features/notes/ui/note-draft-plugin.ts`                                                      |
+| A Logic that reacts to another Logic's event   | `client/src/features/auth/ui/auth-global-plugin.ts`, `client/src/features/notes/ui/note-draft-plugin.ts` |
+| A frontend Storage class                       | `client/src/features/notes/storage/notes-draft-storage.ts`                                               |
+| A write across two features in one transaction | `server/src/features/notes/logic/notes-logic.ts`                                                         |
+| Queries limited to the signed-in user          | `server/src/features/notes/storage/notes-storage.ts`                                                     |
+| The check of the pages in a real browser       | `client/src/features/core/tests/browser/example-pages.spec.ts`                                           |
 
 ## The global plugin
 
 `NotesGlobalPlugin` holds the user's notes for the life of the app, and is
 the model for server data that a user comes back to. It is listed in
-`frontend/src/features/core/ui/global-plugins.ts`.
+`client/src/features/core/ui/global-plugins.ts`.
 [UI Logic in React](../../../../docs/agents/ui-logic.md#global-ui-state) has
 the rules.
 

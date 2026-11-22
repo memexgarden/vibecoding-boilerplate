@@ -50,7 +50,7 @@ takes the template with a merge, and it is then a project like any other. A
 person makes these changes, because each conflict needs judgment.
 
 The template takes the whole repository. `AGENTS.md`, CI, and lint expect
-`backend`, `frontend`, and `common`, so a project cannot take only the rules.
+`server`, `client`, and `common`, so a project cannot take only the rules.
 The old app moves to a workspace of its own, and keeps running until new code
 replaces it. These steps call that workspace `legacy`.
 
@@ -265,8 +265,8 @@ Small weekly updates replace one large update each year. The rules are in
 - `oxlint`, `better-auth`, `typescript`, and `@beads/bd` always wait for a
   person. The `lint/` rules use oxlint's JS plugin support, which oxlint marks
   as alpha. A Better Auth update can change its schema, so compare
-  `AuthTables` in `backend/src/features/auth/storage/types.ts` and the column
-  maps in `backend/src/features/auth/services/better-auth-service.ts` with the
+  `AuthTables` in `server/src/features/auth/storage/types.ts` and the column
+  maps in `server/src/features/auth/services/better-auth-service.ts` with the
   new schema. A `bd` update can change the issue database, and an older `bd` then
   refuses it, so each person runs `pnpm install` after the sync.
 - The updates of these two kinds go into one pull request each week, named

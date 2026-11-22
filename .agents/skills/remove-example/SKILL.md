@@ -27,20 +27,20 @@ file from the template, so a later sync has no conflict in those files.
 
 1. Name the new model feature. In `docs/agents/project/rules.md`, add a section
    with the feature's name, and copy the table of
-   `frontend/src/features/notes/README.md`, with the project's own files in it.
+   `client/src/features/notes/README.md`, with the project's own files in it.
    A project with no feature yet leaves this out, and adds the section with
    its first feature.
 2. Delete the three directories in `example`, and each entry of `withExample`
    except this skill. Both lists are in `scripts/template-paths.json`. Keep the
    migration `create-set-updated-at-function`. The `withExample` list includes
-   `frontend/src/features/core/black-box-tests/errors*`, because these tests
+   `client/src/features/core/black-box-tests/errors*`, because these tests
    and captures use notes and its navigation. Then write the list of
    migrations again:
    ```sh
    pnpm run db:migration:create --sync
    ```
 3. Remove the example from the backend's composition, in
-   `backend/src/features/core/`:
+   `server/src/features/core/`:
    - In `database/database.ts`, remove the two imports, and the two names
      after `extends`.
    - In `database/standard-columns.ts`, remove `"activity"` from
@@ -49,7 +49,7 @@ file from the template, so a later sync has no conflict in those files.
      and their imports.
    - In `server/http-app.ts`, remove the `/notes` route, and its import.
 4. Remove the example from the frontend's composition, in
-   `frontend/src/features/core/`:
+   `client/src/features/core/`:
    - In `types.ts`, `live/index.ts`, and `tests/index.ts`, remove
      `notesDrafts`, and its import.
    - In `ui/global-plugins.ts`, remove the `notes` entry and its import.

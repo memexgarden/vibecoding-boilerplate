@@ -7,7 +7,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const fixture = await readFile(
-  new URL("../backend/src/features/core/tests/api.ts", import.meta.url),
+  new URL("../server/src/features/core/tests/api.ts", import.meta.url),
   "utf8",
 );
 

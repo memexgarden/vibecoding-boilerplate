@@ -128,7 +128,7 @@ async function expectStatus({
 /** Close every other connection to the database, as a database restart does. */
 async function closeDatabaseConnections(): Promise<void> {
   // The driver is a dependency of the backend, not of the repository root.
-  const { Client } = createRequire(path.join(root, "backend/package.json"))(
+  const { Client } = createRequire(path.join(root, "server/package.json"))(
     "pg",
   ) as {
     Client: new (options: {
@@ -207,14 +207,14 @@ async function checkServer({ server, exited }: ServerHandle): Promise<void> {
 async function checkDatabaseUrlIsOutOfTheSharedSettings(): Promise<void> {
   const { DATABASE_URL: _databaseUrl, ...environment } = process.env;
   const { readLiveConfig } = (await import(
-    pathToFileURL(path.join(root, "backend/dist/features/core/live/config.js"))
+    pathToFileURL(path.join(root, "server/dist/features/core/live/config.js"))
       .href
   )) as { readLiveConfig: (environment: NodeJS.ProcessEnv) => unknown };
   readLiveConfig(environment);
 
   const result = spawnSync(
     process.execPath,
-    ["backend/dist/features/core/server/start.js"],
+    ["server/dist/features/core/server/start.js"],
     // The time limit of `runCheck` is a timer, which cannot fire while
     // `spawnSync` waits, so a server that does not stop needs its own limit.
     { cwd: root, env: environment, encoding: "utf8", timeout: TIME_LIMIT_MS },
@@ -229,7 +229,7 @@ async function checkDatabaseUrlIsOutOfTheSharedSettings(): Promise<void> {
 async function runCheck(): Promise<void> {
   const server = spawn(
     process.execPath,
-    ["backend/dist/features/core/server/start.js"],
+    ["server/dist/features/core/server/start.js"],
     { cwd: root, stdio: ["ignore", "pipe", "inherit"] },
   );
   const exited = new Promise<number | null>((resolve) =>

@@ -12,7 +12,7 @@ description: >-
 version: 1
 jobs:
   - name: capture
-    description: Take each screen into frontend/.browser-test/screens/current/.
+    description: Take each screen into client/.browser-test/screens/current/.
     steps:
       - name: capture
         task:

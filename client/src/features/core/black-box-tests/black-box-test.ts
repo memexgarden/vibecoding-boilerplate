@@ -8,7 +8,7 @@ import {
   createDatabaseTemplate,
   startTestBackendServer,
   type DatabaseTemplate,
-} from "backend/testing";
+} from "server/testing";
 import { TEST_OWNER_CREDENTIALS } from "../tests/test-owner.js";
 import {
   BACKEND_ORIGIN,

@@ -35,7 +35,7 @@ const LOCAL_HOSTS = ["localhost", "127.0.0.1", "::1"];
 // The built migrate script, run directly because the caller built the backend.
 const MIGRATE_ARGUMENTS = [
   "--env-file-if-exists=.env",
-  "backend/dist/features/core/scripts/migrate.js",
+  "server/dist/features/core/scripts/migrate.js",
 ];
 
 function fail(message: string): never {

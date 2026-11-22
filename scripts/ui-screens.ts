@@ -2,14 +2,14 @@
 //
 //   pnpm run ui:screens [--name <name>] [--route <route>]... [--ref <commit>]
 //
-// - Each `*.screens.ts` file in `frontend/src/features` lists the screens of
+// - Each `*.screens.ts` file in `client/src/features` lists the screens of
 //   its feature, and seeds fake rows in the test backend first. The app runs
 //   on the browser-test harness, so no real database is read.
 // - `--route` takes only the screens of that route pattern, such as
 //   `/notes/:noteId`. With no `--route`, it takes each screen.
 // - `--ref` takes the screens of another commit, such as a baseline, in a
 //   temporary worktree. That commit must have this script.
-// - The files go to `frontend/.browser-test/screens/<name>/`. Git ignores
+// - The files go to `client/.browser-test/screens/<name>/`. Git ignores
 //   that directory. The default name is `current`, or the `--ref` with each
 //   "/" as "-".
 // - `--dry-run` prints the plan as JSON and runs nothing.
@@ -22,7 +22,7 @@ import { parseArgs } from "node:util";
 import { checkScreenCoverage } from "./ui-screens-coverage.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const SCREENS = "frontend/.browser-test/screens";
+const SCREENS = "client/.browser-test/screens";
 
 const { values } = parseArgs({
   options: {
@@ -44,11 +44,11 @@ if (!/^\w[\w.-]*$/.test(name)) {
 const outputDirectory = path.join(root, SCREENS, name);
 const request = { outputDirectory, routes: values.route };
 const captureCommands = [
-  ["pnpm", "--filter", "backend...", "run", "build"],
+  ["pnpm", "--filter", "server...", "run", "build"],
   [
     "pnpm",
     "--filter",
-    "frontend",
+    "client",
     "exec",
     "playwright",
     "test",
@@ -120,7 +120,7 @@ async function capture(): Promise<void> {
       await rm(worktree, { recursive: true, force: true });
     }
   } else {
-    // `frontend/src/features/core/tests/browser/screens.ts` reads this file.
+    // `client/src/features/core/tests/browser/screens.ts` reads this file.
     await mkdir(path.join(root, SCREENS), { recursive: true });
     await writeFile(
       path.join(root, SCREENS, "request.json"),
