@@ -115,10 +115,11 @@ the page as a person's data would: a long title, an empty field, and enough
 rows to show the list.
 
 A screens file checks nothing, so `pnpm run test:browser` does not run it.
-Because it checks nothing, it may seed rows through the API, which a black
-box test may not do. The `testing/black-box-tests` lint rule lets only a
-screens file import the screens helper, and keeps the other rules of a black
-box test: it takes `test` from the fixture and finds no element.
+It can seed data through the screens helper. Black box tests can also prepare
+prerequisites programmatically, but must perform the tested action through
+the client. The `testing/black-box-tests` rule requires screens files to take
+`test` from the fixture. Only screens files may import the screens helper.
+Accessible locators are permitted.
 
 ## What each screen gives
 

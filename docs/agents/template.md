@@ -5,8 +5,9 @@ records that commit, so that the project can take later template changes with
 cherry-picks.
 
 The template is a runnable application: auth, the notes example feature, and
-their tests. A passing `pnpm run check` is therefore the evidence that a
-dependency update is safe.
+their tests. `pnpm run check` validates the local deterministic checks.
+Dependency updates also need the applicable application, browser, and E2E
+results from CI. The local check alone does not verify application behavior.
 
 The repository is private and only for use in the company, so it has no
 license file. Add a license before the repository becomes public or goes to a
