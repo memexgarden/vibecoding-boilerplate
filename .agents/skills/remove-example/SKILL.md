@@ -69,12 +69,12 @@ file from the template, so a later sync has no conflict in those files.
    For the other names above, keep each one that a project feature uses.
    Remove each one that no code uses. The template's history has it, for a
    feature that needs it later.
-6. Run every check:
+6. Run the local checks:
    ```sh
    pnpm run check
-   pnpm run test:browser
-   pnpm run test:live-start
    ```
+   Collect the affected browser, E2E, and live-start evidence in CI after
+   authorized draft publication. Do not require those suites locally.
 7. Delete this skill: `.agents/skills/remove-example/` and the symlink
    `.claude/skills/remove-example`.
 

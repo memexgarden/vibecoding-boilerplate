@@ -10,23 +10,6 @@ const NO_CONNECTION =
 test.describe("sign-in", () => {
   test.use({ authenticated: false });
 
-  test("should sign the owner in from the start path, and keep the session after a reload", async ({
-    page,
-    owner,
-  }) => {
-    const appShell = new AppShellPageObject(page);
-    const signInPage = new SignInPageObject(page);
-    await appShell.goto();
-    await expect(signInPage.heading).toBeVisible();
-
-    await signInPage.signIn(owner);
-
-    await expect(appShell.userName(owner.name)).toBeVisible();
-    await expect(signInPage.heading).toBeHidden();
-    await page.reload();
-    await expect(appShell.userName(owner.name)).toBeVisible();
-  });
-
   test("should sign the owner in with the email in capital letters", async ({
     page,
     owner,

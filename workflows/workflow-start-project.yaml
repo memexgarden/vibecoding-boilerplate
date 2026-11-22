@@ -78,7 +78,7 @@ jobs:
               ACCOUNT_MODE: ${{ inputs.accountMode }}
               RENOVATE: ${{ inputs.renovate }}
   - name: verify
-    description: Run each check that CI runs, on the new project.
+    description: Run local checks. Remote browser evidence follows authorized publication.
     dependsOn:
       - job: prepare
         condition:
@@ -92,42 +92,6 @@ jobs:
           methodName: execute
           inputs:
             run: pnpm run check
-      - name: install-browser
-        dependsOn:
-          - step: check
-            condition:
-              type: succeeded
-        task:
-          type: model_method
-          modelType: command/shell
-          modelName: start-project-install-browser
-          methodName: execute
-          inputs:
-            run: pnpm run test:browser:install
-      - name: browser-tests
-        dependsOn:
-          - step: install-browser
-            condition:
-              type: succeeded
-        task:
-          type: model_method
-          modelType: command/shell
-          modelName: start-project-browser-tests
-          methodName: execute
-          inputs:
-            run: pnpm run test:browser
-      - name: live-start
-        dependsOn:
-          - step: browser-tests
-            condition:
-              type: succeeded
-        task:
-          type: model_method
-          modelType: command/shell
-          modelName: start-project-live-start
-          methodName: execute
-          inputs:
-            run: pnpm run test:live-start
   - name: finish
     description: Commit the project. The person pushes it.
     dependsOn:

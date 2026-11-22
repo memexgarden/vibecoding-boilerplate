@@ -180,3 +180,8 @@ vite.config.ts.timestamp-*
 
 # The agent review writes the open issues of the earlier review here.
 .agent-review/
+
+testing/e2e/.artifacts/
+testing/e2e/.proof/
+frontend/.e2e-build/
+*.mutated.e2e.ts
