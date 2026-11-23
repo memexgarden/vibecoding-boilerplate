@@ -13,6 +13,7 @@ import type {
   SessionChange,
   SessionRequest,
 } from "../services/types.js";
+import { TWO_FACTOR_LOCK_SECONDS } from "../types.js";
 
 type AuthSessionProps = BackendLogicProps<never, "auth">;
 
@@ -52,7 +53,8 @@ const secondFactorErrors: Record<
   locked: new AppError({
     code: "RATE_LIMITED",
     message:
-      "Too many wrong codes. The account accepts no code for 15 minutes.",
+      "Too many wrong codes. The account accepts no code for up to 15 minutes.",
+    retryAfterSeconds: TWO_FACTOR_LOCK_SECONDS,
   }),
   untrustedOrigin: new AppError(signInErrors.untrustedOrigin),
 };

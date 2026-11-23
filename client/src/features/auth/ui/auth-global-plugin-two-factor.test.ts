@@ -94,6 +94,32 @@ describe("AuthGlobalPlugin two-factor sign-in tests", () => {
     expect(await readSessionUserIds(backend.db)).toEqual([owner.id]);
   });
 
+  it("should refuse even the correct code while the account is locked", async () => {
+    const { backend, logic, owner, setupKey } =
+      await setupSignedOutWithTwoFactor();
+    await logic.signIn();
+    // Ten wrong codes lock the account, but they need new sign-ins, and the
+    // sign-in rate limit makes that take minutes. So the test writes the lock.
+    await backend.db
+      .updateTable("twoFactor")
+      .set({
+        failedVerificationCount: 10,
+        lockedUntil: new Date(Date.now() + 60_000),
+      })
+      .where("userId", "=", owner.id)
+      .execute();
+    logic.setSecondFactorCode(backend.authenticator.totpCode(setupKey));
+
+    await logic.verifySecondFactor();
+
+    expect(logic.state.verifySecondFactorState).toEqual("error");
+    expect(logic.state.verifySecondFactorError).toEqual(
+      "Too many wrong codes. The account accepts no code for up to 15 minutes.",
+    );
+    expect(logic.state.isSignedIn).toEqual(false);
+    expect(await readSessionUserIds(backend.db)).toEqual([]);
+  });
+
   it("should sign in once with each backup code", async () => {
     const { backend, logic, owner, backupCodes } =
       await setupSignedOutWithTwoFactor();

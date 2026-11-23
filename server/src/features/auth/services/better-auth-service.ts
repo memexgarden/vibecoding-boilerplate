@@ -8,6 +8,7 @@ import { getMigrations } from "better-auth/db/migration";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import type { Database } from "../../core/database/database.js";
 import { DatabaseNames } from "../../core/database/database-names.js";
+import { TWO_FACTOR_LOCK_SECONDS } from "../types.js";
 import {
   cookieHeaders,
   errorCode,
@@ -94,6 +95,7 @@ export class BetterAuthService implements AuthServiceInterface {
         twoFactor({
           issuer: APP_NAME,
           trustDeviceMaxAge: TRUST_DEVICE_SECONDS,
+          accountLockout: { durationSeconds: TWO_FACTOR_LOCK_SECONDS },
           schema: {
             user: { fields: columns(["twoFactorEnabled"]) },
             twoFactor: {

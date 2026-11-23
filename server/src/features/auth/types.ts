@@ -10,6 +10,10 @@
 export type AccountPolicy =
   { mode: "singleOwner"; ownerEmail: string } | { mode: "openSignUp" };
 
+// The SDK keeps the end of a lock in a row that the second step finds only
+// through its signed cookie. So a refusal gives this full time as the wait.
+export const TWO_FACTOR_LOCK_SECONDS = 15 * 60;
+
 export const TWO_FACTOR_MODES = ["off", "optional", "required"] as const;
 
 /**
