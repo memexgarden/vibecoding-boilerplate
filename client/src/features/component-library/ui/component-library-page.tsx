@@ -45,6 +45,7 @@ import { IconExamples } from "./icon-examples.js";
 import { StandardPartExamples } from "./standard-part-examples.js";
 import { ErrorHistoryExamples } from "./error-history-examples.js";
 import { AudioExamples } from "./audio-examples.js";
+import { EmptyStateExamples } from "./empty-state-examples.js";
 
 const DEPS = { storage: {}, services: {}, api: {} };
 
@@ -235,6 +236,7 @@ export function ComponentLibraryPage({
       <IconExamples />
       <StandardPartExamples logic={logic} />
       <AudioExamples logic={logic} />
+      <EmptyStateExamples />
       <ErrorHistoryExamples />
       {sections}
     </>
