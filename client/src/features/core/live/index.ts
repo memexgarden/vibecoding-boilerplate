@@ -10,6 +10,7 @@ import type { LogLevel } from "@app/common/features/core/services/types";
 import type { ApiAccessEvent } from "../../api/client/access-events.js";
 import type { ApiChangeEvent } from "../../api/client/change-events.js";
 import { NotesDraftStorage } from "../../notes/storage/notes-draft-storage.js";
+import { BrowserClipboardService } from "../../clipboard/services/browser-clipboard-service.js";
 import { BrowserWindowFocusService } from "../../window-focus/services/browser-window-focus-service.js";
 import { BrowserWindowScrollService } from "../../window-scroll/services/browser-window-scroll-service.js";
 import type { BrowserKeyValueStore } from "../storage/types.js";
@@ -37,6 +38,7 @@ export function createApp({
     errorCapture,
     logger: new ConsoleLoggerService({ minLevel: logLevel }),
     connection: new BrowserConnectionService(),
+    clipboard: new BrowserClipboardService(),
     windowFocus: new BrowserWindowFocusService(),
     windowScroll: new BrowserWindowScrollService(),
   };
