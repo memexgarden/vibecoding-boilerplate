@@ -22,12 +22,7 @@ import {
 import { Form } from "../../core/ui/coss/form.js";
 import { Spinner } from "../../core/ui/coss/spinner.js";
 import { Skeleton } from "../../core/ui/coss/skeleton.js";
-import {
-  Empty,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "../../core/ui/coss/empty.js";
+import { MessagePanel } from "../../core/ui/registry/message-panel/message-panel.js";
 import { NoteFormFields } from "./note-form-fields.js";
 import { NotesLogic } from "./notes-logic.js";
 
@@ -129,14 +124,10 @@ export function NotesPage() {
         <Card>
           <CardPanel>
             {notes.length === 0 && (
-              <Empty>
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <StickyNoteIcon aria-hidden="true" />
-                  </EmptyMedia>
-                  <EmptyTitle>You have no notes yet.</EmptyTitle>
-                </EmptyHeader>
-              </Empty>
+              <MessagePanel
+                icon={<StickyNoteIcon aria-hidden="true" />}
+                title="You have no notes yet."
+              />
             )}
 
             {notes.length > 0 && (
