@@ -1,6 +1,6 @@
 import { CheckIcon, CircleX, CopyIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Link, Navigate } from "react-router";
+import { Navigate } from "react-router";
 import { useLogic } from "../../core/logic/use-logic.js";
 import {
   Alert,
@@ -58,12 +58,12 @@ function TwoFactorContent({ required }: { required: boolean }) {
   const { logic, state } = useLogic({ LogicClass: TwoFactorSetupLogic, deps });
   const enabled = auth.state.twoFactorEnabled;
   return (
-    <div className="flex w-full max-w-md flex-col gap-4">
+    <div className="flex w-full flex-col gap-4">
       <header className="min-w-0">
         <h1>
           {enabled
-            ? "Two-factor authentication"
-            : "Set up two-factor authentication"}
+            ? "Two‑factor authentication"
+            : "Set up two‑factor authentication"}
         </h1>
         <p className="mt-1 text-muted-foreground">
           {enabled
@@ -112,11 +112,6 @@ function TwoFactorContent({ required }: { required: boolean }) {
           )}
         </CardPanel>
       </Card>
-      {!required && (
-        <p className="text-sm">
-          <Link to="/">{"Back to the app"}</Link>
-        </p>
-      )}
     </div>
   );
 }
@@ -145,7 +140,7 @@ function PasswordForm({
   const error = state[`${action}Error`];
   return (
     <Form
-      className="flex w-full flex-col gap-6"
+      className="flex w-full flex-col gap-4"
       noValidate
       errors={fieldErrors ?? {}}
       onSubmit={(event) => {
@@ -181,12 +176,7 @@ function PasswordForm({
           {secondAction}
         </div>
       ) : (
-        <Button
-          type="submit"
-          loading={running}
-
-          className="self-start"
-        >
+        <Button type="submit" loading={running}>
           {label}
         </Button>
       )}
@@ -248,7 +238,7 @@ function ConfirmSetup({
   const confirming = state.confirmState === "running";
   return (
     <Form
-      className="flex w-full flex-col gap-8"
+      className="flex w-full flex-col gap-4"
       noValidate
       errors={state.confirmFieldErrors ?? {}}
       onSubmit={(event) => {

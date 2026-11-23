@@ -48,10 +48,24 @@ export function LoginPage() {
         <CardTitle>
           <h1>
             {secondStep
-              ? "Two-factor authentication"
+              ? "Two‑factor authentication"
               : `Sign in to ${APP_NAME}`}
           </h1>
         </CardTitle>
+        {secondStep && (
+          <CardAction>
+            <Button
+              type="button"
+              variant="link"
+              size="xs"
+              className="text-muted-foreground"
+              disabled={state.verifySecondFactorState === "running"}
+              onClick={() => logic.cancelSecondFactor()}
+            >
+              {"Back"}
+            </Button>
+          </CardAction>
+        )}
         {!secondStep && state.isSignUpOpen && (
           <CardAction>
             <Link

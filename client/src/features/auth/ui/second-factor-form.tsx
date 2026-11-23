@@ -1,10 +1,6 @@
 import { CircleX } from "lucide-react";
 import { useId } from "react";
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "../../core/ui/coss/alert.js";
+import { Alert, AlertDescription } from "../../core/ui/coss/alert.js";
 import { Button } from "../../core/ui/coss/button.js";
 import { Checkbox } from "../../core/ui/coss/checkbox.js";
 import {
@@ -67,7 +63,7 @@ export function SecondFactorForm() {
   const backupCode = state.secondFactorMethod === "backupCode";
   return (
     <Form
-      className="flex w-full flex-col gap-6"
+      className="flex w-full flex-col gap-4"
       noValidate
       errors={state.verifySecondFactorFieldErrors ?? {}}
       onSubmit={(event) => {
@@ -124,7 +120,6 @@ export function SecondFactorForm() {
         !state.verifySecondFactorFieldErrors && (
           <Alert variant="error" role="alert">
             <CircleX aria-hidden="true" />
-            <AlertTitle>Sign-in failed</AlertTitle>
             <AlertDescription>{state.verifySecondFactorError}</AlertDescription>
           </Alert>
         )}
@@ -142,15 +137,6 @@ export function SecondFactorForm() {
           }
         >
           {backupCode ? "Use the app" : "Use a backup code"}
-        </Button>
-        <Button
-          type="button"
-          disabled={verifying}
-
-          variant="ghost"
-          onClick={() => logic.cancelSecondFactor()}
-        >
-          {"Back"}
         </Button>
       </div>
     </Form>

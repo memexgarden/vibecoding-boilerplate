@@ -39,7 +39,11 @@ test.describe("sign-in page", () => {
       { label: "Email", action: "fill", value: owner.email },
       { label: "Password", action: "fill", value: "a-password" },
       { role: "button", name: "Sign in", action: "click" },
-      { role: "heading", name: "Two-factor authentication", action: "waitFor" },
+      {
+        role: "heading",
+        name: "Two‑factor authentication",
+        action: "waitFor",
+      },
     ] as const;
     const askForCode = {
       url: "**/api/session",
@@ -126,7 +130,7 @@ test.describe("sign-in page", () => {
             },
           },
         ],
-        steps: [...backupCode, { name: "Sign-in failed", action: "waitFor" }],
+        steps: [...backupCode, { role: "alert", name: "", action: "waitFor" }],
       },
     ]);
   });
@@ -243,13 +247,13 @@ test.describe("two-factor page", () => {
       {
         route: "/two-factor",
         url: "/two-factor",
-        contentRoot: "#root",
+        contentRoot: ".ui-app-content",
         responses: [profile],
       },
       {
         route: "/two-factor",
         url: "/two-factor",
-        contentRoot: "#root",
+        contentRoot: ".ui-app-content",
         state: "wrong-password",
         responses: [
           profile,
@@ -276,7 +280,7 @@ test.describe("two-factor page", () => {
       {
         route: "/two-factor",
         url: "/two-factor",
-        contentRoot: "#root",
+        contentRoot: ".ui-app-content",
         state: "start-unavailable",
         responses: [
           profile,
@@ -306,7 +310,7 @@ test.describe("two-factor page", () => {
       {
         route: "/two-factor",
         url: "/two-factor",
-        contentRoot: "#root",
+        contentRoot: ".ui-app-content",
         state: "setup",
         responses: [profile, setupResponse],
         steps: [...start],
@@ -314,7 +318,7 @@ test.describe("two-factor page", () => {
       {
         route: "/two-factor",
         url: "/two-factor",
-        contentRoot: "#root",
+        contentRoot: ".ui-app-content",
         state: "setup-copied",
         responses: [profile, setupResponse],
         steps: [
@@ -330,7 +334,7 @@ test.describe("two-factor page", () => {
       {
         route: "/two-factor",
         url: "/two-factor",
-        contentRoot: "#root",
+        contentRoot: ".ui-app-content",
         state: "setup-wrong-code",
         responses: [
           profile,
@@ -356,7 +360,7 @@ test.describe("two-factor page", () => {
       {
         route: "/two-factor",
         url: "/two-factor",
-        contentRoot: "#root",
+        contentRoot: ".ui-app-content",
         state: "setup-unavailable",
         responses: [
           profile,
@@ -386,14 +390,35 @@ test.describe("two-factor page", () => {
       {
         route: "/two-factor",
         url: "/two-factor",
-        contentRoot: "#root",
+        contentRoot: ".ui-app-content",
+        state: "navigation-toggled",
+        responses: [me(owner, { enabled: false, setupRequired: false })],
+        steps: [
+          { role: "button", name: "Toggle Sidebar", action: "click" },
+          {
+            role: "dialog",
+            name: "Sidebar",
+            action: "waitFor",
+            width: "phone",
+          },
+          {
+            role: "link",
+            name: "Two-factor authentication",
+            action: "waitFor",
+          },
+        ],
+      },
+      {
+        route: "/two-factor",
+        url: "/two-factor",
+        contentRoot: ".ui-app-content",
         state: "enabled",
         responses: [me(owner, { enabled: true, setupRequired: false })],
       },
       {
         route: "/two-factor",
         url: "/two-factor",
-        contentRoot: "#root",
+        contentRoot: ".ui-app-content",
         state: "new-backup-codes",
         responses: [
           me(owner, { enabled: true, setupRequired: false }),
@@ -412,7 +437,7 @@ test.describe("two-factor page", () => {
       {
         route: "/two-factor",
         url: "/notes",
-        contentRoot: "#root",
+        contentRoot: "main.ui-page-content",
         state: "required",
         responses: [
           me(owner, { mode: "required", enabled: false, setupRequired: true }),
@@ -420,7 +445,7 @@ test.describe("two-factor page", () => {
         steps: [
           {
             role: "heading",
-            name: "Set up two-factor authentication",
+            name: "Set up two‑factor authentication",
             action: "waitFor",
           },
         ],
@@ -428,7 +453,7 @@ test.describe("two-factor page", () => {
       {
         route: "/two-factor",
         url: "/two-factor",
-        contentRoot: "#root",
+        contentRoot: ".ui-app-content",
         state: "new-backup-codes-unavailable",
         responses: [
           me(owner, { enabled: true, setupRequired: false }),
