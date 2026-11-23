@@ -1,5 +1,5 @@
 import { Alert, AlertDescription } from "./coss/alert.js";
-import { CircleXIcon, LogOutIcon } from "lucide-react";
+import { CircleXIcon, LogOutIcon, ShieldCheckIcon } from "lucide-react";
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import { StickyNoteIcon } from "lucide-react";
 import {
@@ -23,6 +23,7 @@ import {
 import { SessionGate } from "../../auth/ui/session-gate.js";
 import { LoginPage } from "../../auth/ui/login-page.js";
 import { SignUpPage } from "../../auth/ui/sign-up-page.js";
+import { TwoFactorPage } from "../../auth/ui/two-factor-page.js";
 import { Button } from "./coss/button.js";
 import {
   Sidebar,
@@ -51,6 +52,7 @@ function ProtectedLayout() {
   const resetGlobalData = useResetGlobalData();
   const location = useLocation();
   const { setOpenMobile } = useSidebar();
+  const twoFactorMatch = useMatch({ path: "/two-factor", end: true });
   const signingOut = state.signOutState === "running";
   // The session gate renders this layout only for a signed-in user.
   const pageContext: ProtectedPageContext = {
@@ -85,6 +87,23 @@ function ProtectedLayout() {
               {state.userName}
             </p>
             <SidebarMenu>
+              {state.twoFactorMode !== "off" && (
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={Boolean(twoFactorMatch)}
+                    onClick={() => setOpenMobile(false)}
+                    render={
+                      <Link
+                        to="/two-factor"
+                        aria-current={twoFactorMatch ? "page" : undefined}
+                      />
+                    }
+                  >
+                    <ShieldCheckIcon aria-hidden="true" />
+                    Two-factor authentication
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )}
               <SidebarMenuItem>
                 <SidebarMenuButton
                   render={
@@ -191,6 +210,7 @@ function routeElements() {
           <Route path="/" element={<Navigate to="/notes" replace />} />
           <Route path="/notes" element={<NotesPage />} />
           <Route path="/notes/:noteId" element={<NoteEditPage />} />
+          <Route path="/two-factor" element={<TwoFactorPage />} />
           <Route
             path="*"
             element={

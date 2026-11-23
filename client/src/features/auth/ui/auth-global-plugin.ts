@@ -16,14 +16,29 @@ import type { AuthEvent } from "../types.js";
 type AuthProps = FrontendLogicProps<
   never,
   "windowFocus",
-  "me" | "session" | "sign-up"
+  "me" | "session" | "sign-up" | "two-factor"
 > &
   Pick<App, "apiAccessEvents">;
+
+/** A code from an authenticator app, or one of the account's backup codes. */
+export type SecondFactorMethod = "totp" | "backupCode";
+
 interface AuthState {
   isSignedIn: boolean;
   userId: string | null;
   userEmail: string | null;
   userName: string | null;
+  /** What the server setting `APP_TWO_FACTOR` allows. */
+  twoFactorMode: "off" | "optional" | "required";
+  twoFactorEnabled: boolean;
+  /** The account opens only the two-factor setup until it turns it on. */
+  twoFactorSetupRequired: boolean;
+  /** After a correct password, an account with two-factor authentication gives a code. */
+  signInStep: "password" | "secondFactor";
+  secondFactorMethod: SecondFactorMethod;
+  secondFactorCode: string;
+  /** A later sign-in on this browser asks for no code for 30 days. */
+  trustDevice: boolean;
   /** The fields that the sign-in form and the sign-up form share. */
   email: string;
   password: string;
@@ -36,6 +51,9 @@ interface AuthState {
   signInState: TaskState;
   signInError: string | null;
   signInFieldErrors: TaskFieldErrors | null;
+  verifySecondFactorState: TaskState;
+  verifySecondFactorError: string | null;
+  verifySecondFactorFieldErrors: TaskFieldErrors | null;
   signUpState: TaskState;
   signUpError: string | null;
   signUpFieldErrors: TaskFieldErrors | null;
@@ -48,6 +66,13 @@ const SIGNED_OUT = {
   userId: null,
   userEmail: null,
   userName: null,
+  twoFactorMode: "off",
+  twoFactorEnabled: false,
+  twoFactorSetupRequired: false,
+  // A session that ends, or a second step that expires, starts again at the
+  // password.
+  signInStep: "password",
+  secondFactorCode: "",
 } satisfies Partial<AuthState>;
 
 /** A plugin of GlobalLogic. The protected backend profile decides access. */
@@ -56,7 +81,12 @@ export class AuthGlobalPlugin extends LogicPlugin<
   AuthState,
   AuthEvent
 > {
-  readonly reader = createReader(this);
+  readonly reader = createReader(this, {
+    startTwoFactorSetup: (password: string) =>
+      this.startTwoFactorSetup(password),
+    confirmTwoFactorSetup: (code: string) => this.confirmTwoFactorSetup(code),
+    replaceBackupCodes: (password: string) => this.replaceBackupCodes(password),
+  });
   private readonly sessionChecks = new LatestRequest(this.signal);
 
   constructor(deps: AuthProps) {
@@ -75,6 +105,11 @@ export class AuthGlobalPlugin extends LogicPlugin<
         signInState: "pristine",
         signInError: null,
         signInFieldErrors: null,
+        secondFactorMethod: "totp",
+        trustDevice: false,
+        verifySecondFactorState: "pristine",
+        verifySecondFactorError: null,
+        verifySecondFactorFieldErrors: null,
         signUpState: "pristine",
         signUpError: null,
         signUpFieldErrors: null,
@@ -112,6 +147,38 @@ export class AuthGlobalPlugin extends LogicPlugin<
     this.setState({ signUpName });
   }
 
+  setSecondFactorCode(secondFactorCode: string): void {
+    this.setState({ secondFactorCode });
+  }
+
+  setSecondFactorMethod(secondFactorMethod: SecondFactorMethod): void {
+    this.setState({
+      secondFactorMethod,
+      secondFactorCode: "",
+      verifySecondFactorState: "pristine",
+      verifySecondFactorError: null,
+      verifySecondFactorFieldErrors: null,
+    });
+  }
+
+  setTrustDevice(trustDevice: boolean): void {
+    this.setState({ trustDevice });
+  }
+
+  /** Go back to the password, such as to sign in with another account. */
+  cancelSecondFactor(): void {
+    if (this.state.verifySecondFactorState === "running") {
+      return;
+    }
+    this.setState({
+      signInStep: "password",
+      secondFactorCode: "",
+      verifySecondFactorState: "pristine",
+      verifySecondFactorError: null,
+      verifySecondFactorFieldErrors: null,
+    });
+  }
+
   async refresh(): Promise<void> {
     if (this.isChangingSession()) {
       return;
@@ -125,6 +192,12 @@ export class AuthGlobalPlugin extends LogicPlugin<
     }
     await this.executeTask("signIn", async () => {
       this.sessionChecks.cancel();
+      // An error of an earlier second step must not stay beside a new password.
+      this.setState({
+        verifySecondFactorState: "pristine",
+        verifySecondFactorError: null,
+        verifySecondFactorFieldErrors: null,
+      });
       try {
         const response = await this.deps.api.session.$post(
           {
@@ -136,6 +209,15 @@ export class AuthGlobalPlugin extends LogicPlugin<
           { init: { signal: this.signal } },
         );
         await requireApiSuccess(response);
+        const body = await response.json();
+        if ("secondFactorRequired" in body) {
+          this.setState({
+            signInStep: "secondFactor",
+            secondFactorMethod: "totp",
+            secondFactorCode: "",
+          });
+          return;
+        }
         await this.checkSession();
         if (!this.state.isSignedIn) {
           throw new Error("Sign-in did not start a session");
@@ -144,6 +226,76 @@ export class AuthGlobalPlugin extends LogicPlugin<
         this.setState({ password: "" });
       }
     });
+  }
+
+  async verifySecondFactor(): Promise<void> {
+    if (this.isChangingSession() || this.state.signInStep !== "secondFactor") {
+      return;
+    }
+    await this.executeTask("verifySecondFactor", async () => {
+      this.sessionChecks.cancel();
+      const response = await this.deps.api.session["second-factor"].$post(
+        {
+          json: {
+            method: this.state.secondFactorMethod,
+            code: this.state.secondFactorCode.trim(),
+            trustDevice: this.state.trustDevice,
+          },
+        },
+        { init: { signal: this.signal } },
+      );
+      await requireApiSuccess(response);
+      await this.checkSession();
+      if (!this.state.isSignedIn) {
+        throw new Error("Sign-in did not start a session");
+      }
+      this.setState({ signInStep: "password", secondFactorCode: "" });
+    });
+  }
+
+  /**
+   * Make a new authenticator secret and backup codes. The account asks for
+   * no code until `confirmTwoFactorSetup`. It throws on a refusal, for the
+   * task of the caller.
+   */
+  private async startTwoFactorSetup(
+    password: string,
+  ): Promise<{ totpUri: string; backupCodes: string[] }> {
+    const response = await this.deps.api["two-factor"].setup.$post(
+      { json: { password } },
+      { init: { signal: this.signal } },
+    );
+    await requireApiSuccess(response);
+    if (response.status !== 200) {
+      throw new Error("Unexpected setup response");
+    }
+    return response.json();
+  }
+
+  /** Turn two-factor authentication on with the first code from the app. */
+  private async confirmTwoFactorSetup(code: string): Promise<void> {
+    const response = await this.deps.api["two-factor"].setup.confirm.$post(
+      { json: { code } },
+      { init: { signal: this.signal } },
+    );
+    await requireApiSuccess(response);
+    // The backend now admits the account to each page that it may open.
+    this.setState({ twoFactorEnabled: true, twoFactorSetupRequired: false });
+    await this.executeTask("loadSession", () => this.checkSession());
+  }
+
+  /** Replace the backup codes. The old codes stop working. */
+  private async replaceBackupCodes(password: string): Promise<string[]> {
+    const response = await this.deps.api["two-factor"]["backup-codes"].$post(
+      { json: { password } },
+      { init: { signal: this.signal } },
+    );
+    await requireApiSuccess(response);
+    if (response.status !== 200) {
+      throw new Error("Unexpected backup codes response");
+    }
+    const { backupCodes } = await response.json();
+    return backupCodes;
   }
 
   async loadSignUpStatus(): Promise<void> {
@@ -212,6 +364,7 @@ export class AuthGlobalPlugin extends LogicPlugin<
   private isChangingSession(): boolean {
     return (
       this.state.signInState === "running" ||
+      this.state.verifySecondFactorState === "running" ||
       this.state.signUpState === "running" ||
       this.state.signOutState === "running"
     );
@@ -231,7 +384,7 @@ export class AuthGlobalPlugin extends LogicPlugin<
       if (response.status !== 200) {
         throw new Error("Unexpected session response");
       }
-      const { user } = await response.json();
+      const { user, twoFactor } = await response.json();
       if (signal.aborted) {
         return;
       }
@@ -242,6 +395,9 @@ export class AuthGlobalPlugin extends LogicPlugin<
         userId: user.id,
         userEmail: user.email,
         userName: user.name,
+        twoFactorMode: twoFactor.mode,
+        twoFactorEnabled: twoFactor.enabled,
+        twoFactorSetupRequired: twoFactor.setupRequired,
       });
     } catch (error) {
       if (signal.aborted) {
