@@ -5,8 +5,15 @@ import type {
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import { betterAuth } from "better-auth";
 import { getMigrations } from "better-auth/db/migration";
+import { twoFactor } from "better-auth/plugins/two-factor";
 import type { Database } from "../../core/database/database.js";
 import { DatabaseNames } from "../../core/database/database-names.js";
+import {
+  cookieHeaders,
+  errorCode,
+  rateLimited,
+  unexpected,
+} from "../utils/better-auth-responses.js";
 import type {
   AuthConfiguration,
   AuthServiceInterface,
@@ -14,8 +21,13 @@ import type {
   PasswordResetResult,
   PasswordSignInResult,
   PasswordSignUpResult,
+  BackupCodesResult,
+  SecondFactorMethod,
+  SecondFactorResult,
   SessionChange,
   SessionRequest,
+  TwoFactorConfirmResult,
+  TwoFactorSetupResult,
 } from "./types.js";
 
 interface BetterAuthServiceDeps extends AuthConfiguration {
@@ -43,6 +55,18 @@ const columns = (fields: string[]) =>
 
 const EMAIL_TAKEN_CODE = "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL";
 
+/** A browser that the user trusts asks for no code for this time. */
+const TRUST_DEVICE_SECONDS = 30 * 24 * 60 * 60;
+
+// The SDK keeps each trusted browser as a verification row with this prefix
+// in its identifier, and the user's ID as its value.
+const TRUST_DEVICE_PREFIX = "trust-device-";
+
+const SECOND_FACTOR_PATHS: Record<SecondFactorMethod, string> = {
+  totp: "/two-factor/verify-totp",
+  backupCode: "/two-factor/verify-backup-code",
+};
+
 /** Embedded authentication. Better Auth owns its auth-table persistence. */
 export class BetterAuthService implements AuthServiceInterface {
   private auth?: ReturnType<BetterAuthService["createInstance"]>;
@@ -66,6 +90,24 @@ export class BetterAuthService implements AuthServiceInterface {
       appName: APP_NAME,
       database: this.database(),
       user: { fields: columns(["emailVerified", "createdAt", "updatedAt"]) },
+      plugins: [
+        twoFactor({
+          issuer: APP_NAME,
+          trustDeviceMaxAge: TRUST_DEVICE_SECONDS,
+          schema: {
+            user: { fields: columns(["twoFactorEnabled"]) },
+            twoFactor: {
+              modelName: names.inDatabase("twoFactor"),
+              fields: columns([
+                "backupCodes",
+                "userId",
+                "failedVerificationCount",
+                "lockedUntil",
+              ]),
+            },
+          },
+        }),
+      ],
       session: {
         fields: columns([
           "userId",
@@ -134,7 +176,22 @@ export class BetterAuthService implements AuthServiceInterface {
     if (!headers.get("cookie")) {
       return null;
     }
-    return this.instance().api.getSession({ headers });
+    const found = await this.instance().api.getSession({ headers });
+    if (!found) {
+      return null;
+    }
+    const { user, session } = found;
+    return {
+      user: { id: user.id, email: user.email, name: user.name },
+      session: {
+        id: session.id,
+        userId: session.userId,
+        expiresAt: session.expiresAt,
+      },
+      // The SDK's type of the user leaves out the fields of its plugins.
+      twoFactorEnabled:
+        "twoFactorEnabled" in user && user.twoFactorEnabled === true,
+    };
   }
 
   async signInWithPassword({
@@ -150,7 +207,16 @@ export class BetterAuthService implements AuthServiceInterface {
       body: { email, password },
     });
     if (response.ok) {
-      const { user } = (await response.json()) as { user: AuthUser };
+      const body = (await response.json()) as
+        { user: AuthUser } | { twoFactorRedirect: true };
+      if ("twoFactorRedirect" in body) {
+        return {
+          ok: true,
+          secondFactorRequired: true,
+          responseHeaders: cookieHeaders(response),
+        };
+      }
+      const { user } = body;
       return {
         ok: true,
         user: { id: user.id, email: user.email, name: user.name },
@@ -208,6 +274,134 @@ export class BetterAuthService implements AuthServiceInterface {
       }
     }
     throw new Error(`Sign-up failed with status ${response.status}`);
+  }
+
+  async verifySecondFactor({
+    method,
+    code,
+    trustDevice,
+    ...request
+  }: SessionRequest & {
+    method: SecondFactorMethod;
+    code: string;
+    trustDevice: boolean;
+  }): Promise<SecondFactorResult> {
+    const response = await this.dispatch(SECOND_FACTOR_PATHS[method], {
+      ...request,
+      body: { code, trustDevice },
+    });
+    if (response.ok) {
+      const { user } = (await response.json()) as { user: AuthUser };
+      return {
+        ok: true,
+        user: { id: user.id, email: user.email, name: user.name },
+        responseHeaders: cookieHeaders(response),
+      };
+    }
+    const refusal = await errorCode(response);
+    if (refusal === "INVALID_CODE" || refusal === "INVALID_BACKUP_CODE") {
+      return { ok: false, reason: "invalidCode" };
+    }
+    if (
+      refusal === "INVALID_TWO_FACTOR_COOKIE" ||
+      refusal === "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE" ||
+      // The account has no confirmed authenticator. Only a new sign-in can
+      // change that.
+      refusal === "TOTP_NOT_ENABLED"
+    ) {
+      return { ok: false, reason: "challengeEnded" };
+    }
+    if (refusal === "ACCOUNT_TEMPORARILY_LOCKED") {
+      return { ok: false, reason: "locked" };
+    }
+    if (response.status === 429) {
+      return rateLimited(response);
+    }
+    if (response.status === 403) {
+      return { ok: false, reason: "untrustedOrigin" };
+    }
+    throw unexpected("Second-factor check", response);
+  }
+
+  async startTwoFactorSetup({
+    password,
+    ...request
+  }: SessionRequest & { password: string }): Promise<TwoFactorSetupResult> {
+    const response = await this.dispatch("/two-factor/enable", {
+      ...request,
+      body: { password, method: "totp" },
+    });
+    if (response.ok) {
+      const { totpURI, backupCodes } = (await response.json()) as {
+        totpURI: string;
+        backupCodes: string[];
+      };
+      return { ok: true, totpUri: totpURI, backupCodes };
+    }
+    const refusal = await errorCode(response);
+    if (refusal === "INVALID_PASSWORD" || refusal === "PASSWORD_TOO_LONG") {
+      return { ok: false, reason: "invalidPassword" };
+    }
+    if (refusal === "TOTP_ALREADY_ENABLED") {
+      return { ok: false, reason: "alreadyEnabled" };
+    }
+    if (response.status === 429) {
+      return rateLimited(response);
+    }
+    throw unexpected("Two-factor setup", response);
+  }
+
+  async confirmTwoFactorSetup({
+    code,
+    ...request
+  }: SessionRequest & { code: string }): Promise<TwoFactorConfirmResult> {
+    // With a session, the SDK checks the code against the new secret, turns
+    // the account's two-factor authentication on, and replaces the session.
+    const response = await this.dispatch(SECOND_FACTOR_PATHS.totp, {
+      ...request,
+      body: { code },
+    });
+    if (response.ok) {
+      return { ok: true, responseHeaders: cookieHeaders(response) };
+    }
+    const refusal = await errorCode(response);
+    if (refusal === "INVALID_CODE") {
+      return { ok: false, reason: "invalidCode" };
+    }
+    if (refusal === "TOTP_NOT_ENABLED") {
+      return { ok: false, reason: "notStarted" };
+    }
+    if (response.status === 429) {
+      return rateLimited(response);
+    }
+    throw unexpected("Two-factor confirmation", response);
+  }
+
+  async replaceBackupCodes({
+    password,
+    ...request
+  }: SessionRequest & { password: string }): Promise<BackupCodesResult> {
+    const response = await this.dispatch("/two-factor/generate-backup-codes", {
+      ...request,
+      body: { password },
+    });
+    if (response.ok) {
+      const { backupCodes } = (await response.json()) as {
+        backupCodes: string[];
+      };
+      return { ok: true, backupCodes };
+    }
+    const refusal = await errorCode(response);
+    if (refusal === "INVALID_PASSWORD" || refusal === "PASSWORD_TOO_LONG") {
+      return { ok: false, reason: "invalidPassword" };
+    }
+    if (refusal === "TWO_FACTOR_NOT_ENABLED") {
+      return { ok: false, reason: "notEnabled" };
+    }
+    if (response.status === 429) {
+      return rateLimited(response);
+    }
+    throw unexpected("Backup code replacement", response);
   }
 
   async signOut(request: SessionRequest): Promise<SessionChange> {
@@ -320,24 +514,43 @@ export class BetterAuthService implements AuthServiceInterface {
       user: { id: user.id, email: user.email, name: user.name },
     };
   }
-}
 
-function rateLimited(response: Response) {
-  // Without this check, a missing header gives "Try again in 0 seconds".
-  const seconds = Number(response.headers.get("x-retry-after") ?? undefined);
-  return {
-    ok: false,
-    reason: "rateLimited",
-    retryAfterSeconds:
-      Number.isInteger(seconds) && seconds > 0 ? seconds : undefined,
-  } as const;
-}
-
-/** Keep only the session cookies the SDK set; the response body stays private. */
-function cookieHeaders(response: Response): Headers {
-  const headers = new Headers();
-  for (const cookie of response.headers.getSetCookie()) {
-    headers.append("set-cookie", cookie);
+  async resetTwoFactor({
+    email,
+  }: {
+    email: string;
+  }): Promise<
+    { ok: true; user: AuthUser } | { ok: false; reason: "noAccount" }
+  > {
+    const context = await this.instance().$context;
+    // See `resetPassword`.
+    await context.checkSchema?.();
+    const { internalAdapter, adapter } = context;
+    const found = await internalAdapter.findUserByEmail(email.toLowerCase());
+    if (!found) {
+      return { ok: false, reason: "noAccount" };
+    }
+    const { user } = found;
+    await adapter.delete({
+      model: "twoFactor",
+      where: [{ field: "userId", value: user.id }],
+    });
+    await adapter.deleteMany({
+      model: "verification",
+      where: [
+        { field: "value", value: user.id },
+        {
+          field: "identifier",
+          operator: "starts_with",
+          value: TRUST_DEVICE_PREFIX,
+        },
+      ],
+    });
+    await internalAdapter.updateUser(user.id, { twoFactorEnabled: false });
+    await internalAdapter.deleteUserSessions(user.id);
+    return {
+      ok: true,
+      user: { id: user.id, email: user.email, name: user.name },
+    };
   }
-  return headers;
 }

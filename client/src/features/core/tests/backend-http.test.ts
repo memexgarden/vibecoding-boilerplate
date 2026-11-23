@@ -14,6 +14,7 @@ const PUBLIC_ROUTES = [
   "GET /health",
   "GET /health/ready",
   "POST /api/session",
+  "POST /api/session/second-factor",
   "DELETE /api/session",
   "GET /api/sign-up",
   "POST /api/sign-up",

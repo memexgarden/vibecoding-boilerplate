@@ -9,7 +9,7 @@ export function requireSession({
   logic,
 }: {
   services: Pick<BackendServices, "auth">;
-  logic: Pick<BackendLogic, "authAccess">;
+  logic: Pick<BackendLogic, "authAccess" | "authTwoFactor">;
 }) {
   return createMiddleware<AuthEnvironment>(async (context, next) => {
     let auth: AuthSession | null;
@@ -42,6 +42,7 @@ export function requireSession({
     }
 
     context.set("auth", auth);
+    context.set("twoFactor", logic.authTwoFactor.stateOf({ auth }));
     await next();
   });
 }

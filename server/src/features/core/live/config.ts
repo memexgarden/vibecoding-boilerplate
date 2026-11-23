@@ -2,7 +2,11 @@ import type { LogLevel } from "@app/common/features/core/services/types";
 import { LOG_LEVELS } from "@app/common/features/core/utils/log-level";
 import { z } from "zod";
 import type { AuthConfiguration } from "../../auth/services/types.js";
-import type { AccountPolicy } from "../../auth/types.js";
+import {
+  TWO_FACTOR_MODES,
+  type AccountPolicy,
+  type TwoFactorMode,
+} from "../../auth/types.js";
 
 // The settings of any root. A setting of one engine or one host is apart from
 // these, so a root on another engine does not need it. See docs/agents/hosting.md.
@@ -37,6 +41,14 @@ const environmentVariablesSchema = z.object({
     .optional()
     .transform((value) => value || undefined)
     .pipe(z.email().optional()),
+  // Whether users can, or must, sign in with a code from an authenticator
+  // app. An empty value counts as unset, which is `off`. See `TwoFactorMode`.
+  APP_TWO_FACTOR: z
+    .string()
+    .trim()
+    .optional()
+    .transform((value) => value || "off")
+    .pipe(z.enum(TWO_FACTOR_MODES)),
   // Set it only behind a proxy. An empty value counts as unset.
   APP_CLIENT_ADDRESS_HEADER: z
     .string()
@@ -77,6 +89,7 @@ const environmentSchema = environmentVariablesSchema.transform(
 export interface LiveConfig {
   auth: AuthConfiguration;
   accountPolicy: AccountPolicy;
+  twoFactor: TwoFactorMode;
   server: {
     host: string;
     port: number;
@@ -97,6 +110,7 @@ export function readLiveConfig(
       allowSignUp: parsed.accountPolicy.mode === "openSignUp",
     },
     accountPolicy: parsed.accountPolicy,
+    twoFactor: parsed.APP_TWO_FACTOR,
     server: {
       host: parsed.HOST,
       port: parsed.PORT,

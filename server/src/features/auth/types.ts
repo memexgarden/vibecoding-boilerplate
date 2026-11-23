@@ -9,3 +9,16 @@
  */
 export type AccountPolicy =
   { mode: "singleOwner"; ownerEmail: string } | { mode: "openSignUp" };
+
+export const TWO_FACTOR_MODES = ["off", "optional", "required"] as const;
+
+/**
+ * Whether users sign in with a code from an authenticator app.
+ *
+ * - `off`: nobody can set it up. An account that set it up earlier still
+ *   gets the code step at sign-in.
+ * - `optional`: each user chooses.
+ * - `required`: an account without it reaches only the routes that
+ *   `requireTwoFactorSetup` leaves open, until it sets it up.
+ */
+export type TwoFactorMode = (typeof TWO_FACTOR_MODES)[number];

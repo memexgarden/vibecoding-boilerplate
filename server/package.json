@@ -23,7 +23,8 @@
     "start": "node --env-file-if-exists=../.env dist/features/core/server/start.js",
     "db:migrate": "pnpm --filter server... run build && node --env-file-if-exists=../.env dist/features/core/scripts/migrate.js",
     "auth:setup-owner": "pnpm --filter server... run build && node --env-file-if-exists=../.env dist/features/auth/scripts/setup-owner.js",
-    "auth:reset-password": "pnpm --filter server... run build && node --env-file-if-exists=../.env dist/features/auth/scripts/reset-password.js"
+    "auth:reset-password": "pnpm --filter server... run build && node --env-file-if-exists=../.env dist/features/auth/scripts/reset-password.js",
+    "auth:reset-two-factor": "pnpm --filter server... run build && node --env-file-if-exists=../.env dist/features/auth/scripts/reset-two-factor.js"
   },
   "dependencies": {
     "@hono/node-server": "2.1.8",

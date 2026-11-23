@@ -18,6 +18,11 @@ describe("typed API client", () => {
     }>();
     expectTypeOf<InferResponseType<GetProfile, 200>>().toEqualTypeOf<{
       user: { id: string; email: string; name: string };
+      twoFactor: {
+        mode: "off" | "optional" | "required";
+        enabled: boolean;
+        setupRequired: boolean;
+      };
     }>();
     expectTypeOf<InferResponseType<SignOut, 404>>().toEqualTypeOf<{
       error: {

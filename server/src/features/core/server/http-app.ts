@@ -3,10 +3,12 @@ import { cors } from "hono/cors";
 import { requestId } from "hono/request-id";
 import { secureHeaders } from "hono/secure-headers";
 import { requireSession } from "../../auth/handlers/require-session.js";
+import { requireTwoFactorSetup } from "../../auth/handlers/require-two-factor-setup.js";
 import { requireTrustedOrigin } from "../../auth/handlers/require-trusted-origin.js";
 import { createProfileHandlers } from "../../auth/handlers/profile-handlers.js";
 import { createSessionHandlers } from "../../auth/handlers/session-handlers.js";
 import { createSignUpHandlers } from "../../auth/handlers/sign-up-handlers.js";
+import { createTwoFactorHandlers } from "../../auth/handlers/two-factor-handlers.js";
 import type { AuthEnvironment } from "../../auth/handlers/types.js";
 import { defaultBodyLimit } from "../handlers/body-limit.js";
 import { resolveClientAddress } from "../handlers/client-address.js";
@@ -36,11 +38,18 @@ interface HttpAppProps extends ApiHttpAppProps {
 
 /** Every business route, including future routes, shares the authentication gate. */
 function createBusinessHttpApp({ app }: ApiHttpAppProps) {
-  return new Hono<AuthEnvironment>()
-    .use("*", requireSession({ services: app.services, logic: app.logic }))
-    .route("/me", createProfileHandlers())
-    .route("/errors", createErrorsHandlers({ logic: app.logic }))
-    .route("/notes", createNotesHandlers({ logic: app.logic }));
+  return (
+    new Hono<AuthEnvironment>()
+      .use("*", requireSession({ services: app.services, logic: app.logic }))
+      .route("/me", createProfileHandlers())
+      .route("/two-factor", createTwoFactorHandlers({ logic: app.logic }))
+      .route("/errors", createErrorsHandlers({ logic: app.logic }))
+      // Order matters. An account that must still set up two-factor
+      // authentication reaches only the routes above. A route that a project
+      // adds below this line is closed to it, without any code in that route.
+      .use("*", requireTwoFactorSetup())
+      .route("/notes", createNotesHandlers({ logic: app.logic }))
+  );
 }
 
 /**

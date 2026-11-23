@@ -4,9 +4,10 @@ import { AuthAccessLogic } from "../auth/logic/auth-access-logic.js";
 import { AuthPasswordResetLogic } from "../auth/logic/auth-password-reset-logic.js";
 import { AuthSessionLogic } from "../auth/logic/auth-session-logic.js";
 import { AuthSignUpLogic } from "../auth/logic/auth-sign-up-logic.js";
+import { AuthTwoFactorLogic } from "../auth/logic/auth-two-factor-logic.js";
 import { OwnerSetupLogic } from "../auth/logic/owner-setup-logic.js";
 import { AuthStorage } from "../auth/storage/auth-storage.js";
-import type { AccountPolicy } from "../auth/types.js";
+import type { AccountPolicy, TwoFactorMode } from "../auth/types.js";
 import { HealthLogic } from "../health/logic/health-logic.js";
 import { HealthStorage } from "../health/storage/health-storage.js";
 import { NotesLogic } from "../notes/logic/notes-logic.js";
@@ -28,6 +29,8 @@ interface ComposeAppProps {
   db: Database;
   services: BackendServices;
   accountPolicy: AccountPolicy;
+  /** Whether users can, or must, turn on an authenticator app. */
+  twoFactor: TwoFactorMode;
 }
 
 /** Every Storage class around one database, or around one transaction on it. */
@@ -50,6 +53,7 @@ export function composeApp({
   db,
   services,
   accountPolicy,
+  twoFactor,
 }: ComposeAppProps): App {
   const storage = createStorage(db);
   const transaction: RunTransaction = (run) =>
@@ -71,6 +75,12 @@ export function composeApp({
     }),
     authSession: new AuthSessionLogic({ storage: {}, services }),
     authSignUp: new AuthSignUpLogic({ storage: {}, services, accountPolicy }),
+    authTwoFactor: new AuthTwoFactorLogic({
+      storage: {},
+      services,
+      accountPolicy,
+      twoFactor,
+    }),
     ownerSetup: new OwnerSetupLogic({ storage, services, accountPolicy }),
     health: new HealthLogic({ storage, services }),
     migration: new MigrationLogic({ storage, services }),
