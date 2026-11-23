@@ -137,7 +137,6 @@ export class TwoFactorSetupLogic extends Logic<
     });
   }
 
-  /** Replace the backup codes of an account that has two-factor authentication. */
   async replaceBackupCodes(): Promise<void> {
     if (this.isBusy()) {
       return;

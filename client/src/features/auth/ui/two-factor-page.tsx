@@ -73,6 +73,14 @@ function TwoFactorContent({ required }: { required: boolean }) {
               : "A sign-in then asks for a code from an authenticator app, in addition to your password."}
         </p>
       </header>
+      {/* The signed-in layout shows this error on each other page, but the
+          required setup renders without that layout. */}
+      {required && auth.state.signOutError && (
+        <Alert variant="error" role="alert">
+          <CircleX aria-hidden="true" />
+          <AlertDescription>{auth.state.signOutError}</AlertDescription>
+        </Alert>
+      )}
       <Card>
         <CardPanel>
           {state.backupCodes.length > 0 && enabled ? (

@@ -272,7 +272,6 @@ export class AuthGlobalPlugin extends LogicPlugin<
     return response.json();
   }
 
-  /** Turn two-factor authentication on with the first code from the app. */
   private async confirmTwoFactorSetup(code: string): Promise<void> {
     const response = await this.deps.api["two-factor"].setup.confirm.$post(
       { json: { code } },

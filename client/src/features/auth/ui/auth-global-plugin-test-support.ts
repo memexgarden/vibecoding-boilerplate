@@ -97,7 +97,6 @@ export async function readTwoFactor(db: TestDatabase, userId: string) {
   return { enabled: user.twoFactorEnabled === true, secrets };
 }
 
-/** The browsers that the user trusts, as the SDK stores them. */
 export async function countTrustedBrowsers(db: TestDatabase, userId: string) {
   const rows = await db
     .selectFrom("verification")
