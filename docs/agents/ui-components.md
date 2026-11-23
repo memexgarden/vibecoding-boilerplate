@@ -1,8 +1,10 @@
 # UI components
 
 Use stock coss UI on Base UI. Pages import its defining files directly, with
-stock props, variants, and sizes. Do not add a wrapper layer or edit generated
-files. Use plain Tailwind markup for page layout. /components shows the parts.
+stock props, variants, and sizes. Do not add a pass-through wrapper around one
+coss part or edit generated files. Shared composites of several coss parts
+belong in `registry/` (for example `MessagePanel`). Use plain Tailwind markup
+for page layout. /components shows the parts.
 
 ## Foundation
 
@@ -101,6 +103,16 @@ An empty waveform shows a 1 px border-color baseline.
 An unavailable player shows only the border-color baseline and the text 'Audio unavailable'.
 It has no seek slider and no time readout. Use the audiocn player hook in an audio Service
 or an approved registry integration when the app needs media playback.
+
+For an empty state, an error, an upsell, or another panel that stands in for
+content, use `MessagePanel` from `core/ui/registry/message-panel/message-panel.tsx`.
+Do not compose the coss `Empty` parts by hand. It takes `title` and optional
+`icon`, `subtitle`, `primaryAction`, `secondaryAction`, `children`, `size`,
+and `className`. Each action is `{ label, onClick, loading?, disabled? }`.
+The primary action is a default Button and the secondary action is an outline
+Button, side by side. `children` shows under the buttons. The subtitle wraps
+anywhere, so a long error identifier stays inside. Set `size="compact"` for
+side panels, lists, and other small surfaces.
 
 `ErrorHistory` has no heading. A caller can supply a `FrameHeader` and
 `FrameTitle`. Set `emptyState="compact"` to show one muted line, with no card, when no rows show. With no errors, it also hides the filters. When filters hide all rows, the filters stay and the line says 'No errors match these filters'.

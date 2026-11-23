@@ -67,6 +67,19 @@
       ]
     },
     {
+      "name": "message-panel",
+      "type": "registry:ui",
+      "title": "Message panel",
+      "description": "A centred message with an optional icon, subtitle, up to two actions, and a compact size, for empty states, errors, upsells, and other panels that stand in for content.",
+      "registryDependencies": ["@coss/button", "@coss/empty", "@coss/utils"],
+      "files": [
+        {
+          "path": "client/src/features/core/ui/registry/message-panel/message-panel.tsx",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
       "name": "sortable-list",
       "type": "registry:ui",
       "title": "Sortable list",

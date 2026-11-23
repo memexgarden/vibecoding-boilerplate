@@ -257,7 +257,11 @@ Reduced motion limits paint frequency.
 
 ## Frontend
 
-- **Stock coss on Base UI.** Pages use coss parts directly, no wrapper. Base
+- **Stock coss on Base UI.** Pages use coss parts directly. Do not wrap a
+  single coss part to rename it, preset its props or restyle it. A composite is
+  allowed when it combines several coss parts into a pattern that repeats
+  across screens, exposes its own smaller API, adds no visual overrides beyond
+  layout, and lives in `registry/` with a `/components` example. Base
   UI only; shadcn after coss. Frontend turns exactOptionalPropertyTypes
   off so generated files compile without edits. Backend and common keep it on.
 - **React with Vite.** Chosen for a browser app beside a separate Hono API, and
