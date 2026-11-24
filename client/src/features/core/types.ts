@@ -4,6 +4,7 @@ import type { BackendApi } from "../api/client/api-client.js";
 import type { ApiAccessEvents } from "../api/client/access-events.js";
 import type { ApiChangeEvents } from "../api/client/change-events.js";
 import type { NotesDraftStorage } from "../notes/storage/notes-draft-storage.js";
+import type { ClipboardServiceInterface } from "../clipboard/services/types.js";
 import type { WindowFocusServiceInterface } from "../window-focus/services/types.js";
 import type { WindowScrollServiceInterface } from "../window-scroll/services/types.js";
 import type { ErrorCaptureServiceInterface } from "./services/types.js";
@@ -22,6 +23,7 @@ interface FrontendCoreServices {
 }
 
 export interface FrontendServices extends FrontendCoreServices {
+  clipboard: ClipboardServiceInterface;
   windowFocus: WindowFocusServiceInterface;
   windowScroll: WindowScrollServiceInterface;
   connection: ConnectionServiceInterface;

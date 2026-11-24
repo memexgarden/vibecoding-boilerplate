@@ -27,6 +27,7 @@
         "src/features/core/scripts/migrate.ts",
         "src/features/auth/scripts/setup-owner.ts",
         "src/features/auth/scripts/reset-password.ts",
+        "src/features/auth/scripts/reset-two-factor.ts",
         // The eval script of a project calls the eval harness. The template
         // has no eval of its own.
         "src/features/core/scripts/eval-command.ts",

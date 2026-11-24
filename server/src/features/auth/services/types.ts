@@ -7,6 +7,8 @@ export interface AuthUser {
 export interface AuthSession {
   user: AuthUser;
   session: { id: string; userId: string; expiresAt: Date };
+  /** The account asks for a code from an authenticator app at each sign-in. */
+  twoFactorEnabled: boolean;
 }
 
 export interface AuthConfiguration {
@@ -36,7 +38,50 @@ interface RateLimited {
 
 export type PasswordSignInResult =
   | ({ ok: true; user: AuthUser } & SessionChange)
+  /**
+   * The password was correct, and the account has two-factor
+   * authentication. The headers hold the cookie of the second step, and no
+   * session.
+   */
+  | ({ ok: true; secondFactorRequired: true } & SessionChange)
   | { ok: false; reason: "invalidCredentials" | "untrustedOrigin" }
+  | RateLimited;
+
+/** A code from an authenticator app, or one of the account's backup codes. */
+export type SecondFactorMethod = "totp" | "backupCode";
+
+export type SecondFactorResult =
+  | ({ ok: true; user: AuthUser } & SessionChange)
+  | {
+      ok: false;
+      /**
+       * `invalidCode`: the code is wrong, and the user can try again.
+       * `challengeEnded`: the second step has expired, or had too many wrong
+       * codes, so the user must give the password again. `locked`: the
+       * account had too many wrong codes, and refuses each code for a time.
+       */
+      reason: "invalidCode" | "challengeEnded" | "locked" | "untrustedOrigin";
+    }
+  | RateLimited;
+
+export type TwoFactorSetupResult =
+  | {
+      ok: true;
+      /** The `otpauth://` address that an authenticator app reads. */
+      totpUri: string;
+      backupCodes: string[];
+    }
+  | { ok: false; reason: "invalidPassword" | "alreadyEnabled" }
+  | RateLimited;
+
+export type TwoFactorConfirmResult =
+  | ({ ok: true } & SessionChange)
+  | { ok: false; reason: "invalidCode" | "notStarted" }
+  | RateLimited;
+
+export type BackupCodesResult =
+  | { ok: true; backupCodes: string[] }
+  | { ok: false; reason: "invalidPassword" | "notEnabled" }
   | RateLimited;
 
 export type PasswordSignUpResult =
@@ -75,6 +120,34 @@ export interface AuthServiceInterface {
   signUpWithPassword(
     props: SessionRequest & { email: string; name: string; password: string },
   ): Promise<PasswordSignUpResult>;
+  /**
+   * The second step of a sign-in. The request headers carry the cookie that
+   * `signInWithPassword` set. With `trustDevice`, a later sign-in on this
+   * browser asks for no code for 30 days.
+   */
+  verifySecondFactor(
+    props: SessionRequest & {
+      method: SecondFactorMethod;
+      code: string;
+      trustDevice: boolean;
+    },
+  ): Promise<SecondFactorResult>;
+  /**
+   * Make a new authenticator secret and backup codes for the caller's
+   * account. The account asks for a code at sign-in only after
+   * `confirmTwoFactorSetup`.
+   */
+  startTwoFactorSetup(
+    props: SessionRequest & { password: string },
+  ): Promise<TwoFactorSetupResult>;
+  /** Turn on two-factor authentication with a first code from the app. */
+  confirmTwoFactorSetup(
+    props: SessionRequest & { code: string },
+  ): Promise<TwoFactorConfirmResult>;
+  /** Replace the caller's backup codes. The old codes stop working. */
+  replaceBackupCodes(
+    props: SessionRequest & { password: string },
+  ): Promise<BackupCodesResult>;
   /** End the caller's session. Succeeds when there is no session. */
   signOut(props: SessionRequest): Promise<SessionChange>;
   migrate(): Promise<void>;
@@ -96,4 +169,14 @@ export interface AuthServiceInterface {
     email: string;
     password: string;
   }): Promise<PasswordResetResult>;
+  /**
+   * Trusted operator code only, for a user who lost the authenticator app
+   * and the backup codes. It turns off two-factor authentication, forgets
+   * each trusted browser, and ends each session of the account.
+   */
+  resetTwoFactor(props: {
+    email: string;
+  }): Promise<
+    { ok: true; user: AuthUser } | { ok: false; reason: "noAccount" }
+  >;
 }

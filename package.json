@@ -33,6 +33,7 @@
     "db:reset": "node scripts/dev-database.ts --reset",
     "auth:setup-owner": "node scripts/dev-database.ts -- pnpm --filter server run auth:setup-owner",
     "auth:reset-password": "node scripts/dev-database.ts -- pnpm --filter server run auth:reset-password",
+    "auth:reset-two-factor": "node scripts/dev-database.ts -- pnpm --filter server run auth:reset-two-factor",
     "db:migration:create": "node scripts/create-migration.ts",
     "template:sync": "node scripts/sync-template.ts",
     "issues:init": "node scripts/issues-init.ts",

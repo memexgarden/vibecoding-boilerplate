@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { MemoryLoggerService } from "@app/common/features/core/services/memory-logger-service";
 import { BetterAuthService } from "../../auth/services/better-auth-service.js";
 import type { AuthUser } from "../../auth/services/types.js";
-import type { AccountPolicy } from "../../auth/types.js";
+import type { AccountPolicy, TwoFactorMode } from "../../auth/types.js";
 import { composeApp } from "../compose-app.js";
 import type { Database } from "../database/database.js";
 import type { DatabaseMigration } from "../database/migration.js";
@@ -16,6 +16,7 @@ import {
 import { findStandardColumnProblems } from "../database/standard-columns.js";
 import { createHttpApp } from "../server/http-app.js";
 import type { App, BackendServices } from "../types.js";
+import { totpCode, wrongTotpCode } from "./totp-codes.js";
 
 // `api.ts` comes from the template, and takes the test database and the test
 // sign-in from this file. So a project on another engine or sign-in method
@@ -32,6 +33,11 @@ export interface TestApp extends App {
   };
   /** What a test gives `logic.migration.migrate`. */
   migrations: DatabaseMigration[];
+  /** The codes of an authenticator app, for the tests of two-factor authentication. */
+  authenticator: {
+    totpCode: typeof totpCode;
+    wrongTotpCode: typeof wrongTotpCode;
+  };
 }
 
 export type AccountMode = AccountPolicy["mode"];
@@ -50,12 +56,15 @@ export function createApp({
   authBaseUrl = "http://app.test",
   trustedOrigins = [],
   accountMode = "singleOwner",
+  twoFactor = "off",
   secret = randomBytes(32).toString("base64"),
 }: {
   db: Database;
   authBaseUrl?: string;
   trustedOrigins?: string[];
   accountMode?: AccountMode;
+  /** Off by default, so that the owner of the other tests enters at once. */
+  twoFactor?: TwoFactorMode;
   /** The auth secret. A session cookie is valid only with the secret that signed it. */
   secret?: string;
 }): TestApp {
@@ -76,13 +85,14 @@ export function createApp({
       allowSignUp: accountPolicy.mode === "openSignUp",
     }),
   };
-  const app = composeApp({ db, accountPolicy, services });
+  const app = composeApp({ db, accountPolicy, services, twoFactor });
   return {
     ...app,
     db,
     services,
     schemaTools: { findStandardColumnProblems, recordMigrationHash },
     migrations,
+    authenticator: { totpCode, wrongTotpCode },
   };
 }
 

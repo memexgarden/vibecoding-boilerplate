@@ -46,6 +46,7 @@ import { StandardPartExamples } from "./standard-part-examples.js";
 import { ErrorHistoryExamples } from "./error-history-examples.js";
 import { AudioExamples } from "./audio-examples.js";
 import { MessagePanelExamples } from "./message-panel-examples.js";
+import { QrCodeExamples } from "./qr-code-examples.js";
 
 const DEPS = { storage: {}, services: {}, api: {} };
 
@@ -237,6 +238,7 @@ export function ComponentLibraryPage({
       <StandardPartExamples logic={logic} />
       <AudioExamples logic={logic} />
       <MessagePanelExamples />
+      <QrCodeExamples />
       <ErrorHistoryExamples />
       {sections}
     </>

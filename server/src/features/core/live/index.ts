@@ -18,6 +18,7 @@ export function createApp({
   return composeApp({
     db,
     accountPolicy: config.accountPolicy,
+    twoFactor: config.twoFactor,
     services: {
       logger,
       auth: new BetterAuthService({ db, logger, ...config.auth }),

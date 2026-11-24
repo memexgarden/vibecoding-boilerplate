@@ -81,6 +81,7 @@ test("should show a fallback in place of the app when the header fails to render
           email: TEST_OWNER_CREDENTIALS.email,
           name: { not: "text" },
         },
+        twoFactor: { mode: "off", enabled: false, setupRequired: false },
       },
     }),
   );

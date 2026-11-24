@@ -5,6 +5,9 @@ import type { AuthEnvironment } from "./types.js";
 export function createProfileHandlers() {
   return new Hono<AuthEnvironment>().get("/", (context) => {
     const { id, email, name } = context.get("auth").user;
-    return context.json({ user: { id, email, name } });
+    return context.json({
+      user: { id, email, name },
+      twoFactor: context.get("twoFactor"),
+    });
   });
 }

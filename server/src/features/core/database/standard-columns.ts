@@ -35,6 +35,7 @@ export const SDK_TABLES = [
   "account",
   "verification",
   "rateLimit",
+  "twoFactor",
 ] as const satisfies readonly (keyof AuthTables)[];
 
 /** Application tables whose records never change. See `AppendOnlyTable`. */

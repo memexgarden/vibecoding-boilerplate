@@ -11,8 +11,25 @@ export interface AuthTables {
     email: string;
     emailVerified: boolean;
     image: string | null;
+    /** The SDK sets it when the user confirms an authenticator app. */
+    twoFactorEnabled: boolean | null;
     createdAt: Date;
     updatedAt: Date;
+  };
+  /**
+   * The authenticator secret and the backup codes of one user, both
+   * encrypted with the auth secret. `verified` is false until the user
+   * confirms the app with a first code.
+   */
+  twoFactor: {
+    id: string;
+    userId: string;
+    secret: string;
+    backupCodes: string;
+    verified: boolean | null;
+    /** Wrong codes in a row. The SDK locks the account at 10 for 15 minutes. */
+    failedVerificationCount: number | null;
+    lockedUntil: Date | null;
   };
   session: {
     id: string;

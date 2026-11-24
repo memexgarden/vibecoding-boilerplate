@@ -1,6 +1,10 @@
 import { AuthGlobalPlugin } from "./auth-global-plugin.js";
 import type { AuthEvent } from "../types.js";
-import { type TestDatabase } from "../../core/tests/full-application.js";
+import {
+  type FullApplication,
+  type TestDatabase,
+} from "../../core/tests/full-application.js";
+import { TEST_OWNER_CREDENTIALS } from "../../core/tests/test-owner.js";
 
 export function readUser(db: TestDatabase, email: string) {
   return db
@@ -59,4 +63,46 @@ export function fillSignUpForm(
   logic.setSignUpName(fields.name);
   logic.setEmail(fields.email);
   logic.setPassword(fields.password);
+}
+
+/**
+ * Turn on two-factor authentication for the signed-in owner, through the
+ * routes of the setup page. Returns the setup key and the backup codes.
+ */
+export async function turnOnTwoFactor(
+  app: Pick<FullApplication, "global" | "backend">,
+) {
+  const { auth } = app.global.plugins;
+  const { totpUri, backupCodes } = await auth.reader.startTwoFactorSetup(
+    TEST_OWNER_CREDENTIALS.password,
+  );
+  const setupKey = new URL(totpUri).searchParams.get("secret") ?? "";
+  await auth.reader.confirmTwoFactorSetup(
+    app.backend.authenticator.totpCode(setupKey),
+  );
+  return { setupKey, backupCodes };
+}
+
+export async function readTwoFactor(db: TestDatabase, userId: string) {
+  const user = await db
+    .selectFrom("user")
+    .select("twoFactorEnabled")
+    .where("id", "=", userId)
+    .executeTakeFirstOrThrow();
+  const secrets = await db
+    .selectFrom("twoFactor")
+    .select(["verified", "backupCodes"])
+    .where("userId", "=", userId)
+    .execute();
+  return { enabled: user.twoFactorEnabled === true, secrets };
+}
+
+export async function countTrustedBrowsers(db: TestDatabase, userId: string) {
+  const rows = await db
+    .selectFrom("verification")
+    .select("id")
+    .where("value", "=", userId)
+    .where("identifier", "like", "trust-device-%")
+    .execute();
+  return rows.length;
 }

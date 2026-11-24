@@ -6,6 +6,7 @@ import { MemoryLoggerService } from "@app/common/features/core/services/memory-l
 import type { ApiAccessEvent } from "../../api/client/access-events.js";
 import type { ApiChangeEvent } from "../../api/client/change-events.js";
 import { NotesDraftStorage } from "../../notes/storage/notes-draft-storage.js";
+import { FakeClipboardService } from "../../clipboard/services/fake-clipboard-service.js";
 import { FakeWindowFocusService } from "../../window-focus/services/fake-window-focus-service.js";
 import { FakeWindowScrollService } from "../../window-scroll/services/fake-window-scroll-service.js";
 import { MemoryKeyValueStore } from "./memory-key-value-store.js";
@@ -16,6 +17,7 @@ export interface TestApp extends App {
   services: {
     errorCapture: BrowserErrorCaptureService;
     logger: MemoryLoggerService;
+    clipboard: FakeClipboardService;
     windowFocus: FakeWindowFocusService;
     windowScroll: FakeWindowScrollService;
     connection: FakeConnectionService;
@@ -46,6 +48,7 @@ export function createApp({
       errorCapture,
       logger: new MemoryLoggerService(),
       connection: new FakeConnectionService(),
+      clipboard: new FakeClipboardService(),
       windowFocus: new FakeWindowFocusService(),
       windowScroll: new FakeWindowScrollService(),
     },

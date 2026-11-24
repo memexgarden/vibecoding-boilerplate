@@ -8,10 +8,20 @@ import { Spinner } from "../../core/ui/coss/spinner.js";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { Button } from "../../core/ui/coss/button.js";
 import { useGlobalPlugin } from "../../core/ui/global-logic-provider.js";
+import { TwoFactorPage } from "./two-factor-page.js";
 export function SessionGate() {
   const { logic, state } = useGlobalPlugin("auth");
   const location = useLocation();
   if (state.isSignedIn) {
+    // The backend refuses each other route until the setup ends, so the page
+    // shows only the setup.
+    if (state.twoFactorSetupRequired) {
+      return (
+        <main className="ui-page-content">
+          <TwoFactorPage required />
+        </main>
+      );
+    }
     return <Outlet />;
   }
   if (
