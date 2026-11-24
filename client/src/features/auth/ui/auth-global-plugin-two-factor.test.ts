@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { AuthGlobalPlugin } from "./auth-global-plugin.js";
 import {
   setupLogicTest,
@@ -26,6 +26,12 @@ async function setupSignedOutWithTwoFactor() {
   app.logic.setEmail(TEST_OWNER_CREDENTIALS.email);
   app.logic.setPassword(TEST_OWNER_CREDENTIALS.password);
   return { ...app, ...seeded };
+}
+
+// The SDK allows 3 sign-in and 3 code requests in 10 seconds for one caller.
+// A test with a fake clock moves past each window, so it needs no wait.
+function nextWindow() {
+  vi.setSystemTime(Date.now() + 11_000);
 }
 
 describe("AuthGlobalPlugin two-factor sign-in tests", () => {
@@ -94,20 +100,34 @@ describe("AuthGlobalPlugin two-factor sign-in tests", () => {
     expect(await readSessionUserIds(backend.db)).toEqual([owner.id]);
   });
 
-  it("should refuse even the correct code while the account is locked", async () => {
+  it("should lock the account after ten wrong codes and refuse the correct code", async () => {
     const { backend, logic, owner, setupKey } =
       await setupSignedOutWithTwoFactor();
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
+
+    // A second step takes 5 wrong codes, so the 10 wrong codes of the lock
+    // need two sign-ins.
+    for (let step = 0; step < 2; step++) {
+      nextWindow();
+      // The first step empties the password field.
+      logic.setPassword(TEST_OWNER_CREDENTIALS.password);
+      await logic.signIn();
+      for (let attempt = 0; attempt < 5; attempt++) {
+        nextWindow();
+        logic.setSecondFactorCode(
+          backend.authenticator.wrongTotpCode(setupKey),
+        );
+        await logic.verifySecondFactor();
+        expect(logic.state.verifySecondFactorFieldErrors).toEqual({
+          code: "The code is not correct",
+        });
+      }
+    }
+    nextWindow();
+    logic.setPassword(TEST_OWNER_CREDENTIALS.password);
     await logic.signIn();
-    // Ten wrong codes lock the account, but they need new sign-ins, and the
-    // sign-in rate limit makes that take minutes. So the test writes the lock.
-    await backend.db
-      .updateTable("twoFactor")
-      .set({
-        failedVerificationCount: 10,
-        lockedUntil: new Date(Date.now() + 60_000),
-      })
-      .where("userId", "=", owner.id)
-      .execute();
+    nextWindow();
     logic.setSecondFactorCode(backend.authenticator.totpCode(setupKey));
 
     await logic.verifySecondFactor();
@@ -118,6 +138,12 @@ describe("AuthGlobalPlugin two-factor sign-in tests", () => {
     );
     expect(logic.state.isSignedIn).toEqual(false);
     expect(await readSessionUserIds(backend.db)).toEqual([]);
+    const lock = await backend.db
+      .selectFrom("twoFactor")
+      .select("lockedUntil")
+      .where("userId", "=", owner.id)
+      .executeTakeFirstOrThrow();
+    expect(lock.lockedUntil).not.toEqual(null);
   });
 
   it("should sign in once with each backup code", async () => {
