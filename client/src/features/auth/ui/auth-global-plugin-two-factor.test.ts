@@ -146,6 +146,29 @@ describe("AuthGlobalPlugin two-factor sign-in tests", () => {
     expect(lock.lockedUntil).not.toEqual(null);
   });
 
+  it("should not sign out while the confirmation of a setup runs", async () => {
+    const { backend, logic, owner, transport } = await setupTest();
+    const { totpUri } = await logic.reader.startTwoFactorSetup(
+      TEST_OWNER_CREDENTIALS.password,
+    );
+    const setupKey = new URL(totpUri).searchParams.get("secret") ?? "";
+    const held = transport.holdNextResponse();
+
+    const confirmP = logic.reader.confirmTwoFactorSetup(
+      backend.authenticator.totpCode(setupKey),
+    );
+    await held.reached;
+    await logic.signOut();
+
+    expect(logic.state.signOutState).toEqual("pristine");
+    held.release();
+    await confirmP;
+
+    expect(logic.state.isSignedIn).toEqual(true);
+    expect(logic.state.twoFactorEnabled).toEqual(true);
+    expect(await readSessionUserIds(backend.db)).toEqual([owner.id]);
+  });
+
   it("should sign in once with each backup code", async () => {
     const { backend, logic, owner, backupCodes } =
       await setupSignedOutWithTwoFactor();
@@ -200,12 +223,11 @@ describe("AuthGlobalPlugin two-factor sign-in tests", () => {
 
   it("should go back to the password when the second step expired", async () => {
     const { backend, logic, setupKey } = await setupSignedOutWithTwoFactor();
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
     await logic.signIn();
-    // The SDK keeps the second step for 10 minutes in these rows.
-    await backend.db
-      .deleteFrom("verification")
-      .where("identifier", "like", "2fa-%")
-      .execute();
+    // The SDK keeps the second step for 10 minutes.
+    vi.setSystemTime(Date.now() + 11 * 60_000);
     logic.setSecondFactorCode(backend.authenticator.totpCode(setupKey));
 
     await logic.verifySecondFactor();

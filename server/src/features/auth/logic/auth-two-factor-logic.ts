@@ -140,7 +140,11 @@ export class AuthTwoFactorLogic extends Logic<
    * the backup codes. It is never an HTTP endpoint. In single-owner mode
    * with no `email`, it resets the owner's account.
    */
-  async reset({ email }: { email?: string | undefined }): Promise<AuthUser> {
+  async reset({
+    email,
+  }: {
+    email?: string | undefined;
+  }): Promise<{ user: AuthUser; mode: TwoFactorMode }> {
     const { accountPolicy } = this.deps;
     const accountEmail =
       email?.trim().toLowerCase() ||
@@ -154,6 +158,6 @@ export class AuthTwoFactorLogic extends Logic<
     if (!result.ok) {
       throw new Error(`No account has the email address ${accountEmail}`);
     }
-    return result.user;
+    return { user: result.user, mode: this.deps.twoFactor };
   }
 }

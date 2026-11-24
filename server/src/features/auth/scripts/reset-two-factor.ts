@@ -4,11 +4,15 @@ try {
   const app = createApp();
   try {
     await app.logic.authTwoFactor.initialize();
-    const user = await app.logic.authTwoFactor.reset({
+    const { user, mode } = await app.logic.authTwoFactor.reset({
       email: process.argv[2],
     });
+    const next =
+      mode === "required"
+        ? "At the next sign-in, the user must set up an authenticator app again."
+        : "The next sign-in asks for no code.";
     console.log(
-      `Two-factor authentication of ${user.email} is off, each trusted browser is forgotten, and each session of the account is ended. At the next sign-in, the user sets up an authenticator app again.`,
+      `Two-factor authentication of ${user.email} is off, each trusted browser is forgotten, and each session of the account is ended. ${next}`,
     );
   } finally {
     await app.close();

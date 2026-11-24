@@ -88,6 +88,7 @@ export class AuthGlobalPlugin extends LogicPlugin<
     replaceBackupCodes: (password: string) => this.replaceBackupCodes(password),
   });
   private readonly sessionChecks = new LatestRequest(this.signal);
+  private confirmingTwoFactorSetup = false;
 
   constructor(deps: AuthProps) {
     super({
@@ -273,11 +274,19 @@ export class AuthGlobalPlugin extends LogicPlugin<
   }
 
   private async confirmTwoFactorSetup(code: string): Promise<void> {
-    const response = await this.deps.api["two-factor"].setup.confirm.$post(
-      { json: { code } },
-      { init: { signal: this.signal } },
-    );
-    await requireApiSuccess(response);
+    if (this.isChangingSession()) {
+      throw new Error("The session is changing. Try again.");
+    }
+    this.confirmingTwoFactorSetup = true;
+    try {
+      const response = await this.deps.api["two-factor"].setup.confirm.$post(
+        { json: { code } },
+        { init: { signal: this.signal } },
+      );
+      await requireApiSuccess(response);
+    } finally {
+      this.confirmingTwoFactorSetup = false;
+    }
     // The backend now admits the account to each page that it may open.
     this.setState({ twoFactorEnabled: true, twoFactorSetupRequired: false });
     await this.executeTask("loadSession", () => this.checkSession());
@@ -359,9 +368,15 @@ export class AuthGlobalPlugin extends LogicPlugin<
     });
   }
 
-  /** Sign-in, sign-up, and sign-out each replace the session, so none overlaps another. */
+  /**
+   * Sign-in, sign-up, sign-out, and the confirmation of a two-factor setup
+   * each replace the session, so none overlaps another. A sign-out that ends
+   * before a confirmation answers would get the new session cookie of the
+   * confirmation and sign the user in again.
+   */
   private isChangingSession(): boolean {
     return (
+      this.confirmingTwoFactorSetup ||
       this.state.signInState === "running" ||
       this.state.verifySecondFactorState === "running" ||
       this.state.signUpState === "running" ||

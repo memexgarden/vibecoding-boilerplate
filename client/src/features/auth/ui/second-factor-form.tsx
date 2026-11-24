@@ -55,7 +55,6 @@ export function AppCodeInput({
   );
 }
 
-/** The second step of the sign-in page, for an account with two-factor authentication. */
 export function SecondFactorForm() {
   const { logic, state } = useGlobalPlugin("auth");
   const trustId = useId();
