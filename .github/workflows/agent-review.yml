@@ -5,9 +5,11 @@ name: Agent review
 # `.agents/review/prompt.md`, and a project adds its own in
 # `.agents/review/project-rules.md`. The first review posts a master comment
 # with each issue, and each later review edits it and posts a summary. The
-# "Agent review" job fails while a rule violation is open. A maintainer can
-# accept only findings whose rules permit approval. Fix-required findings and
-# failed review jobs cannot be accepted.
+# "Agent review" job fails while a rule violation is open. A maintainer
+# accepts a finding with its checkbox, but only when its rule permits
+# approval. The label `agent-review-accepted` makes the verdict read the boxes
+# again, with no model run. Fix-required findings and failed review jobs
+# cannot be accepted.
 # `scripts/agent-review.ts` has the logic, and `docs/agents/agent-review.md`
 # the secrets of a project.
 #
@@ -47,7 +49,10 @@ jobs:
     # verdict job needs the same condition, because it fails when the plan did
     # not succeed, and a skipped plan did not succeed.
     if: vars.AGENT_REVIEW != 'off' && !github.event.pull_request.draft && github.event.pull_request.user.login != 'renovate[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
-    runs-on: ubuntu-latest
+    # This job gets only tokens that read, and no secret, so it can use the CI
+    # runner. The other jobs stay on GitHub's runners, because they get a
+    # secret or a token that can write. docs/agents/ci.md gives the reason.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     # The plan reads the master comment of the earlier reviews.
     permissions:

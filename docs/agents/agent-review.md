@@ -68,7 +68,7 @@ The check works as follows:
   models, which say for each one if it is addressed. The models also get what
   a maintainer wrote about the issue: a reply to its line comment, or a comment
   on the pull request that names its ID. Only comments from persons in
-  `TEMPLATE_MAINTAINERS` count, as with checkboxes and the acceptance label.
+  `TEMPLATE_MAINTAINERS` count, as with checkboxes.
   GitHub's author association does not grant this authority.
   Replies help the models locate and verify fixes or incorrect findings.
   They cannot approve a violation, even for a rule that permits approval.
@@ -95,8 +95,9 @@ The check works as follows:
   made it. So the review counts only a box that a person in
   `TEMPLATE_MAINTAINERS` checked or cleared after the newest edit of the
   review. An issue that is fixed is addressed, also when a maintainer
-  accepted it. A box changes the check at the next review, so to pass the
-  check now, a maintainer adds the label.
+  accepted it. A box changes the check at the next review. To pass the
+  check now, a maintainer adds the label, which reads the boxes with no model
+  run.
 - The master comment also stores the newest commit that each model read.
   When the pull request only adds commits after it, the models look for new
   problems only in those commits, and the summary links to them. The models
@@ -111,9 +112,8 @@ The check works as follows:
   fails. An issue on other lines is only in the master comment. When a later
   review verifies a fix, it removes the acceptance box from the line comment
   and adds the reason. Only accepted issues have checked boxes. A person
-  resolves the conversation, because
-  GitHub can refuse that to the token of a workflow. GitHub sends the lines
-  around a line comment by email, so an issue in a file with a `secret` or
+  can resolve the conversation, and a merge does not wait for it. GitHub
+  sends the lines around a line comment by email, so an issue in a file with a `secret` or
   `private-data` rule violation gets no line comment.
 - The rules `secret` and `private-data` look at each commit, not only at the
   diff, because a value that a later commit deletes stays on GitHub. The
@@ -125,12 +125,20 @@ The check works as follows:
   of the title or the description does not start a review, so the models
   read the new text at the next push.
 - The job fails while a rule violation is open, and when a configured model
-  fails. A configured maintainer can add `agent-review-accepted` to accept
-  approval-permitted findings for the reviewed head. Findings that require a
-  fix and failed review jobs still fail the check. The label does not change
-  stored issue statuses. A later review with open findings removes it.
-  Checkboxes keep eligible issues accepted across reviews. A review without
-  stored issue details must run again before the label can accept findings.
+  fails. A maintainer accepts a finding with its checkbox. Adding
+  `agent-review-accepted` makes the verdict read the boxes now, with no model
+  run. Only findings whose boxes a maintainer checked are accepted, and the
+  others stay open. The run removes the label, so a maintainer can add it
+  again after more box changes. The next review saves the acceptances.
+  Findings that require a fix and failed review jobs still fail the check.
+  Any person can add the label, because only the boxes of maintainers count.
+  A review without stored issue details must run again before the label can
+  read the boxes.
+- `pnpm run review:approve [--pr <number>] <IDs>` checks the boxes of those
+  findings with the login of `gh`, and adds the label. It refuses an ID that
+  is unknown, fixed, or requires a fix. It also refuses a review that has not
+  finished for the head, and a login that is not in `TEMPLATE_MAINTAINERS`.
+  It writes nothing when it refuses an ID.
 - A pull request with a comment of a review from before the master comment
   gets a master comment at its next review. That review takes the open
   findings of the newest old comment, and gives them the IDs `F1` and up. A
@@ -227,14 +235,13 @@ access to the repository can make them. The commands use `R=<owner>/<repo>`.
   ```sh
   gh variable set TEMPLATE_MAINTAINERS --repo $R --body "<login>,<login>"
   gh label create agent-review-accepted --repo $R --color 0e8a16 \
-    --description "A maintainer accepted the findings of the agent review"
+    --description "Makes the agent review read the checkboxes of its findings again"
   ```
 
 - **A ruleset that requires the "Agent review" check on `main`.** Without it,
   a failed review does not stop a merge. On the GitHub Free plan, a private
   repository cannot require a check. The template's ruleset also requires "CI
-  passed" and "Template-owned files", and a resolved conversation for each
-  line comment before a merge. This command makes the same ruleset:
+  passed" and "Template-owned files". This command makes the same ruleset:
 
   ```sh
   gh api --method POST repos/$R/rulesets --input - <<'EOF'
@@ -256,7 +263,7 @@ access to the repository can make them. The commands use `R=<owner>/<repo>`.
           "require_code_owner_review": false,
           "require_last_push_approval": false,
           "required_approving_review_count": 0,
-          "required_review_thread_resolution": true
+          "required_review_thread_resolution": false
         }
       },
       {

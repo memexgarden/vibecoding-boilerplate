@@ -83,7 +83,8 @@ met or the PR merges, 1 when it needs you (a required check failed, conflicts,
 unresolved threads, PR closed), and 2 on bad input.
 
 - `ready` (default): required checks green, Greptile or Macroscope reviewed the
-  head, and no unresolved threads. Use this to babysit.
+  head, and no unresolved threads. A conversation of an agent review finding
+  does not count, because its check reports the finding. Use this to babysit.
 - `green`: required checks only. Use it when the repo has no Greptile or
   Macroscope.
 - `any-change`: exit on the first event.
@@ -125,9 +126,11 @@ wait for it and never hold a merge for it.
 
 If a review bot leaves feedback you believe is not worth addressing, reply with
 a written reason and resolve the comment. A finding of the "Agent review"
-check is different: leave its line conversation open until a later review
-verifies the fix or records the approval of a maintainer, as AGENTS.md says. Use
-the `leaving-pr-comments` skill for every comment posted on the user's behalf.
+check is different. Do not dismiss it with a reply. Fix it, or, when its rule
+permits approval, explain it to the user and ask. After the user approves it,
+run `pnpm run review:approve <IDs>`, as AGENTS.md says. Resolving its line
+conversation is optional. Use the `leaving-pr-comments` skill for every comment
+posted on the user's behalf.
 
 Screenshots and videos help as well, when you have a way to upload them.
 

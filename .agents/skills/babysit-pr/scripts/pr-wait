@@ -12,7 +12,8 @@ Progress and errors that do not end the run go to stderr.
   green       required checks passed on the current head (every CI check when
               the base branch requires none)
   ready      green, Greptile or Macroscope reviewed the current head, and no
-              review thread is unresolved (default)
+              review thread is unresolved, except the conversations of agent
+              review findings (default)
   any-change  stop after the first poll that prints an event
 
 Exit codes
@@ -241,7 +242,9 @@ class Watcher:
         unresolved: list[str] = []
         for thread in threads:
             nodes = thread["comments"]["nodes"]
-            if not thread["isResolved"] and nodes:
+            # A merge does not wait for the conversation of an agent review
+            # finding. Its check reports the finding.
+            if not thread["isResolved"] and nodes and "<!-- agent-review-line " not in (nodes[0]["body"] or ""):
                 unresolved.append(nodes[0]["url"])
             where = f"{thread['path']}:{thread['line']}" if thread["line"] else thread["path"]
             for index, comment in enumerate(nodes):

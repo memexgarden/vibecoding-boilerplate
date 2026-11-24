@@ -57,6 +57,7 @@
     "test:hooks": "node --test .agents/hooks/*.test.ts",
     "test:lint-rules": "node --test lint/*.test.ts",
     "review:local": "node scripts/agent-review-local.ts",
+    "review:approve": "node scripts/agent-review-approve.ts",
     "test:scripts": "node --test scripts/*.test.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
