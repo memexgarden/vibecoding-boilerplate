@@ -69,13 +69,21 @@ by hand.
   request then has one migration for each new table or group of tables, and
   no migration that changes them again. `pnpm run check` fails on a migration
   that changes a table that another migration of the branch creates.
-- After the merge, do not change, rename, or delete a migration. A database
-  that already ran it does not get the change. Write a new migration. The
-  exception is a project with no deployed database. Its `hasDeployedDatabase`
+- After the merge, do not change the SQL of a migration, rename it, or delete
+  it. A database that already ran it does not get the change. Write a new
+  migration. A change that sends the same SQL is allowed, as the next point
+  says. The other exception is a project with no deployed database. Its `hasDeployedDatabase`
   in `core/database/deployment.json` is `false`, and the check then allows a
   change to a merged migration. Each developer then runs `pnpm run db:reset`.
   Set the value to `true` before the first deploy of a database with data.
   `pnpm run check` then fails on such a change.
+- A change to the file of a merged migration that sends the same SQL is
+  allowed, also after a deploy. An example is a new comment in the code. The
+  check runs `up` of the file on `main` and of the file in the working tree
+  against a driver that sends nothing, the same way as the hash of the
+  database, and compares the statements and their parameters. A comment inside
+  the SQL text is part of the statement, so it is a change. When one of the two
+  files does not load, the check counts the file as changed.
 - A database keeps a hash of the SQL of each migration that it ran. The
   migration of a database stops, and applies nothing, when the file of one of
   those migrations changed or is gone.
