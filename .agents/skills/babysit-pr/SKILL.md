@@ -11,9 +11,12 @@ right.
 ## Local checks, then remote evidence
 
 Run `pnpm run pr:ready draft` for local checks. Publish the finalized head as
-a draft when authorized, then collect its Railway browser and E2E evidence.
-Use `pnpm run pr:ready evidence` to check that evidence. Pending evidence is
-not a failure to repair with a local browser run.
+a draft when authorized, then collect its Railway browser and live-start
+evidence. Use `pnpm run pr:ready evidence` to check that evidence. Pending
+evidence is not a failure to repair with a local browser run. When `pr:ready`
+or the sticky PR comment warns about missing or `unstable` black box coverage
+or an open `black-box-failure` issue on `main`, surface that warning to the
+user without blocking the PR.
 
 Run `pnpm run pr:ship` (or `swamp workflow run pr-ship`) in the PR's checkout.
 It stops at the first failure, and its last message says what to do. It runs
@@ -34,8 +37,9 @@ marks the PR ready, and prints the PR URL.
   finalized head, not reuse of an earlier pass.
 - Failure because the local review did not finish: run it again one time. If
   it fails again, stop and report the output.
-- "E2E evidence pending: publish an open draft pull request first.": publish
-  a draft PR when authorized, then run it again after CI supplies evidence.
+- "Remote browser evidence pending: publish an open draft pull request first.":
+  publish a draft PR when authorized, then run it again after CI supplies
+  evidence.
 - The command ends with the PR URL: the PR is pushed and ready. Continue with
   the sections below, on GitHub. When CI finds something, fix it, and run
   `pnpm run pr:ship` again before you push.

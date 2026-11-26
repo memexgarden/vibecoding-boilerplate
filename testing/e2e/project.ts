@@ -3,6 +3,10 @@ import { pathToFileURL } from "node:url";
 import type { CommandConfig, TargetApp } from "e2e";
 import { TEST_OWNER_CREDENTIALS } from "../../client/src/features/core/tests/test-owner.ts";
 
+export interface ResetApplicationOptions {
+  accountMode?: "singleOwner" | "openSignUp";
+}
+
 export const owner = TEST_OWNER_CREDENTIALS;
 export const verifyDeployedRevision:
   ((revision: string) => Promise<void>) | undefined = undefined;
@@ -34,7 +38,7 @@ export const webApp: TargetApp = {
   },
 };
 
-export async function createApplication(origin: string) {
+export async function createApplicationFactory(origin: string) {
   const appRoot = process.env.E2E_APP_ROOT ?? process.cwd();
   const api = pathToFileURL(
     path.join(appRoot, "server/dist/features/core/tests/api.js"),
@@ -43,9 +47,20 @@ export async function createApplication(origin: string) {
     api.href
   )) as typeof import("../../server/dist/features/core/tests/api.js");
   const template = await createDatabaseTemplate(owner);
-  return createTestBackend({
-    template,
-    baseUrl: origin,
-    trustedOrigins: [origin],
-  });
+  return {
+    create(options?: ResetApplicationOptions) {
+      return createTestBackend({
+        template,
+        baseUrl: origin,
+        trustedOrigins: [origin],
+        ...(options?.accountMode ? { accountMode: options.accountMode } : {}),
+      });
+    },
+  };
+}
+
+// Preserved so existing callers of the pre-factory contract continue to work.
+export async function createApplication(origin: string) {
+  const factory = await createApplicationFactory(origin);
+  return factory.create();
 }
