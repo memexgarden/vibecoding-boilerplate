@@ -233,7 +233,7 @@ function fileEdits({
           `${line}\n${indent}accountMode: "openSignUp",`,
       },
       {
-        file: "client/src/features/core/black-box-tests/black-box-test.ts",
+        file: "client/src/features/core/tests/browser/browser-test.ts",
         find: /^( *)accountMode: \["singleOwner", \{ option: true \}\],$/gm,
         replace: (_line, indent) =>
           `${indent}accountMode: ["openSignUp", { option: true }],`,

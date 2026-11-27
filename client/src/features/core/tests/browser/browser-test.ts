@@ -9,14 +9,10 @@ import {
   startTestBackendServer,
   type DatabaseTemplate,
 } from "server/testing";
-import { TEST_OWNER_CREDENTIALS } from "../tests/test-owner.js";
-import {
-  BACKEND_ORIGIN,
-  BACKEND_PORT,
-  FRONTEND_ORIGIN,
-} from "../tests/browser/origins.js";
+import { TEST_OWNER_CREDENTIALS } from "../test-owner.js";
+import { BACKEND_ORIGIN, BACKEND_PORT, FRONTEND_ORIGIN } from "./origins.js";
 
-interface BlackBoxOptions {
+interface BrowserTestOptions {
   /** Sign the owner in before the test starts. Defaults to true. */
   authenticated: boolean;
   /**
@@ -27,24 +23,24 @@ interface BlackBoxOptions {
   accountMode: "singleOwner" | "openSignUp";
 }
 
-interface BlackBoxFixtures {
-  failDismissal: () => Promise<() => void>;
+interface BrowserTestFixtures {
   /** The email, name, and password of the owner account. */
   owner: typeof TEST_OWNER_CREDENTIALS;
 }
 
-interface BlackBoxWorkerFixtures {
+interface BrowserTestWorkerFixtures {
   databaseTemplate: DatabaseTemplate;
 }
 
 /**
- * The `test` function of every black box test. Each test gets its own
- * backend, with a database that holds only the owner account, and a page that
- * has not opened the app yet. Set the options with `test.use()`.
+ * The `test` function of the Playwright build checks and screen captures.
+ * Each test gets its own backend, with a database that holds only the owner
+ * account, and a page that has not opened the app yet. Set the options with
+ * `test.use()`.
  */
 export const test = base.extend<
-  BlackBoxOptions & BlackBoxFixtures,
-  BlackBoxWorkerFixtures
+  BrowserTestOptions & BrowserTestFixtures,
+  BrowserTestWorkerFixtures
 >({
   authenticated: [true, { option: true }],
   accountMode: ["singleOwner", { option: true }],
@@ -56,29 +52,6 @@ export const test = base.extend<
     },
     { scope: "worker" },
   ],
-  failDismissal: async ({ page }, provide) => {
-    await provide(async () => {
-      let release!: () => void;
-      const held = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      await page.route(
-        "**/api/errors/*/dismiss",
-        async (route) => {
-          await held;
-          await route.fulfill({
-            status: 500,
-            contentType: "application/json",
-            body: JSON.stringify({
-              error: { code: "UNAVAILABLE", message: "Try again later." },
-            }),
-          });
-        },
-        { times: 1 },
-      );
-      return release;
-    });
-  },
   owner: async ({}, provide) => {
     await provide(TEST_OWNER_CREDENTIALS);
   },

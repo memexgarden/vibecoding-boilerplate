@@ -6,6 +6,7 @@ import baseConfig from "./playwright.config.js";
 // takes pictures and checks nothing.
 export default defineConfig({
   ...baseConfig,
-  testMatch: "**/*.screens.ts",
+  testDir: "src/features",
+  testMatch: "**/screens/*.screens.ts",
   outputDir: ".browser-test/screens-results",
 });

@@ -9,8 +9,9 @@ import {
 const BUILD_DIRECTORY = ".browser-test/dist";
 
 export default defineConfig({
-  // The build checks in `core/tests/browser/`, and the black box tests in each
-  // feature's `black-box-tests/` directory.
+  // The build checks are in `core/tests/browser/`. The whole features
+  // directory stays the root, so that a project that keeps its old
+  // `black-box-tests/*.spec.ts` files still runs them.
   testDir: "src/features",
   testMatch: "**/*.spec.ts",
   outputDir: ".browser-test/results",

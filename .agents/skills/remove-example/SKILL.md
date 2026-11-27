@@ -33,9 +33,8 @@ file from the template, so a later sync has no conflict in those files.
 2. Delete the three directories in `example`, and each entry of `withExample`
    except this skill. Both lists are in `scripts/template-paths.json`. Keep the
    migration `create-set-updated-at-function`. The `withExample` list includes
-   `client/src/features/core/black-box-tests/errors*`, because these tests
-   and captures use notes and its navigation. Then write the list of
-   migrations again:
+   `client/src/features/core/screens/errors.screens.ts`, because its captures
+   use notes and its navigation. Then write the list of migrations again:
    ```sh
    pnpm run db:migration:create --sync
    ```

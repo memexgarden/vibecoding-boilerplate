@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { test } from "../../core/black-box-tests/black-box-test.js";
+import { test } from "./browser-test.js";
 import { ComponentLibraryPageObject } from "./component-library-page-object.js";
 
 test.use({ authenticated: false });

@@ -271,7 +271,7 @@ test("sets the open sign-up mode for the server and for the browser tests", asyn
   assert.match(
     await readClone(
       clone,
-      "client/src/features/core/black-box-tests/black-box-test.ts",
+      "client/src/features/core/tests/browser/browser-test.ts",
     ),
     /\n {2}accountMode: \["openSignUp", \{ option: true \}\],\n/,
   );
