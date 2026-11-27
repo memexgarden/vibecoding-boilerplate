@@ -156,7 +156,6 @@ test("turns a new clone of the template into a project", async (context) => {
     await readClone(clone, ".env.example"),
     /^APP_ACCOUNT_MODE=single-owner$/m,
   );
-  // The template runs the suite two days a week, and a project each day.
   assert.match(
     await readClone(template, ".github/workflows/black-box-schedule.yml"),
     /^ {4}- cron: "0 0 \* \* 1,4"$/m,

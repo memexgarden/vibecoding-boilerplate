@@ -7,7 +7,6 @@ export interface SignUpFields {
   password: string;
 }
 
-/** The page where a visitor makes an account, or reads that sign-up is closed. */
 export class SignUpPageObject {
   readonly #app: WebApp;
   readonly #screen: Screen;
@@ -21,7 +20,7 @@ export class SignUpPageObject {
     await this.#app.open("/sign-up");
   }
 
-  /** The heading of the form. Each project puts its own product name in it. */
+  // Each project puts its own product name in this heading.
   get heading(): Locator {
     return this.#screen.getByRole("heading", {
       name: /^Create your .+ account$/,
@@ -44,12 +43,10 @@ export class SignUpPageObject {
     return this.#screen.getByLabel("Password");
   }
 
-  /** The message below a field that the form refused. */
   fieldMessage(message: string): Locator {
     return this.#screen.getByText(message, { exact: true });
   }
 
-  /** The messages about the last attempt below the form. */
   get messages(): Locator {
     return this.#screen.getByRole("alert");
   }
@@ -61,7 +58,6 @@ export class SignUpPageObject {
     await this.createAccount();
   }
 
-  /** Sends the form with the values that are in its fields now. */
   async createAccount(): Promise<void> {
     await this.#screen.getByRole("button", { name: "Create account" }).click();
   }
