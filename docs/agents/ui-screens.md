@@ -38,7 +38,7 @@ fix. These captures never use a real database or real user data.
 ## A screens file for each feature
 
 Each feature with a page has a `<feature>.screens.ts` file in its
-`black-box-tests/` directory. It seeds fake rows with `seedThroughApi()`,
+`screens/` directory, and that directory holds nothing else. It seeds fake rows with `seedThroughApi()`,
 then calls `captureScreens()` from `core/tests/browser/screens.ts` with each
 route pattern of the route table and the address to open. A screen with a
 `state`, such as `empty`, is one more picture of the same route.
@@ -115,11 +115,11 @@ the page as a person's data would: a long title, an empty field, and enough
 rows to show the list.
 
 A screens file checks nothing, so `pnpm run test:browser` does not run it.
-It can seed data through the screens helper. Black box tests can also prepare
-prerequisites programmatically, but must perform the tested action through
-the client. The `testing/black-box-tests` rule requires screens files to take
-`test` from the fixture. Only screens files may import the screens helper.
-Accessible locators are permitted.
+`client/playwright.screens.config.ts` runs only `screens/*.screens.ts`. A
+screens file can seed data through the screens helper. The
+`testing/black-box-tests` rule requires screens files to take `test` from
+`core/tests/browser/browser-test.ts`, and to import nothing else but the
+screens helper. Accessible locators are permitted.
 
 ## What each screen gives
 
