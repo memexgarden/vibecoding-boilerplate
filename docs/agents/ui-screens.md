@@ -1,7 +1,7 @@
 # Screens for the UI review
 
 The `ui-review` skill compares pages from their screenshots and measurements.
-`pnpm run ui:screens` takes them on the black box fixture, so each picture
+`pnpm run ui:screens` takes them on the browser test fixture, so each picture
 shows only fake rows, never a real database. Its options are in
 `scripts/ui-screens.ts`:
 
