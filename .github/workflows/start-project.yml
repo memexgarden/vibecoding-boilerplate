@@ -26,6 +26,7 @@ on:
       - client/src/features/core/tests/browser/built-app.spec.ts
       - client/src/features/core/tests/browser/built-app-visit.ts
       - client/src/features/core/tests/browser/browser-test.ts
+      - .github/workflows/black-box-schedule.yml
   pull_request:
     paths:
       - .github/workflows/start-project.yml
@@ -40,6 +41,7 @@ on:
       - client/src/features/core/tests/browser/built-app.spec.ts
       - client/src/features/core/tests/browser/built-app-visit.ts
       - client/src/features/core/tests/browser/browser-test.ts
+      - .github/workflows/black-box-schedule.yml
 
 permissions:
   contents: read
