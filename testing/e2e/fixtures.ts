@@ -158,3 +158,38 @@ export async function signInAsOwner(
   }
   await browser.setCookies(active);
 }
+
+const API_REQUESTS = "**/api/**";
+
+// Aborting only API requests leaves the page and its assets loaded, as a lost
+// connection does.
+export async function goOffline(browser: Browser): Promise<void> {
+  await browser.route(API_REQUESTS, (route) => route.abort());
+}
+
+export async function goOnline(browser: Browser): Promise<void> {
+  await browser.unroute(API_REQUESTS);
+}
+
+export async function holdFailedErrorDismissal(
+  browser: Browser,
+): Promise<() => void> {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let used = false;
+  await browser.route("**/api/errors/*/dismiss", async (route) => {
+    if (used) {
+      await route.fallback();
+      return;
+    }
+    used = true;
+    await held;
+    await route.fulfill({
+      status: 500,
+      json: { error: { code: "UNAVAILABLE", message: "Try again later." } },
+    });
+  });
+  return release;
+}

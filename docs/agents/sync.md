@@ -208,6 +208,9 @@ file has the template's rules. Each key is optional:
   Three lint rules skip such a file.
 - `sharedFeatures`: features that each feature may import. Such a feature
   imports only `core` and `api`.
+- `sharedRoles`: role directories whose files may import the same role of each
+  feature, such as `["black-box-tests"]` for old page objects that a test of
+  another feature uses.
 - `noCacheRoutes`: write routes that change no cached data, each with its
   reason. It adds to the template's list in `lint/api-route-lists.json`.
 - `localLoads`: frontend files whose Logic loads server data itself, each
@@ -265,6 +268,40 @@ a maintainer or the label for a pull request that changes it. To give a path
 back, delete its entry. Later template changes then reach the path, and the
 changes that the project left out do not, so copy the file from the template
 first.
+
+### Old black box tests of a project
+
+The template removed its Playwright black box specs from
+`client/src/features/*/black-box-tests/` and the `legacy` status of
+`testing/e2e/black-box-coverage.json`. Its black box tests are now only in
+`testing/e2e/scenarios/`. The template moved the Playwright fixture to
+`client/src/features/core/tests/browser/browser-test.ts`, each `*.screens.ts`
+file to its feature's `screens/`, and the component library specs to
+`core/tests/browser/`.
+
+A project that keeps its old Playwright specs for a time runs them outside the
+template's black box coverage check:
+
+- `pnpm run test:browser` still runs every `*.spec.ts` under
+  `client/src/features/`.
+- `check:black-box-coverage` ignores `black-box-tests/` directories and stops
+  on `"legacy"` manifest entries, so old specs count for 0% coverage.
+- `testing/black-box-tests` checks only `testing/e2e/` and `screens/`, so it
+  ignores old specs and page objects automatically. Listing
+  `"black-box-tests"` in `roles` and `sharedRoles` of `lint.project.json`
+  satisfies `architecture/file-layout` and `architecture/feature-boundaries`
+  for those old directories and cross-feature page objects.
+- `browser-test.ts` is starter code, and lint allows `server/testing` imports
+  only in `core/tests/browser/`.
+
+The `sync-template` skill gives the sync procedure for projects that keep old
+Playwright specs.
+
+The project owns `.github/workflows/black-box-schedule.yml`, which calls the
+template's `black-box-suite.yml`. The schedule file can change its `cron` line
+or be deleted to stop scheduled runs. Its job needs `contents: read` and
+`issues: write` for the suite's `notify` job, and no `concurrency` group
+because the suite declares one.
 
 ### Rename of the workspace roots
 

@@ -207,6 +207,13 @@ function fileEdits({
       find: /^(DATABASE_URL=\S+\/)[^/\s]+$/gm,
       replace: (_line, start) => `${start}${projectName}`,
     },
+    // The template runs its black box suite two days a week. A project runs
+    // it each day, so that a failure shows on the next morning.
+    {
+      file: ".github/workflows/black-box-schedule.yml",
+      find: /^( *)- cron: "0 0 \* \* 1,4"$/gm,
+      replace: (_line, indent) => `${indent}- cron: "0 0 * * *"`,
+    },
   ];
   if (existsSync(path.join(root, SWAMP_MARKER))) {
     // A project is a repository of its own for Swamp, with its own ID. Swamp
@@ -233,7 +240,7 @@ function fileEdits({
           `${line}\n${indent}accountMode: "openSignUp",`,
       },
       {
-        file: "client/src/features/core/black-box-tests/black-box-test.ts",
+        file: "client/src/features/core/tests/browser/browser-test.ts",
         find: /^( *)accountMode: \["singleOwner", \{ option: true \}\],$/gm,
         replace: (_line, indent) =>
           `${indent}accountMode: ["openSignUp", { option: true }],`,
@@ -368,6 +375,7 @@ function finish(): void {
     input:
       `Start ${name} from the template\n\n` +
       "- Set the package name, the product name, and the database name.\n" +
+      "- Run the black box suite each day.\n" +
       "- Remove the files that only the template needs.\n" +
       `- Record the template commit ${version.commit.slice(0, 7)} in ${VERSION_FILE}.\n`,
   });

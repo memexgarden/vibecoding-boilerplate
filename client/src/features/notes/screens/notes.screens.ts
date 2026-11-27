@@ -1,4 +1,4 @@
-import { test } from "../../core/black-box-tests/black-box-test.js";
+import { test } from "../../core/tests/browser/browser-test.js";
 import {
   captureScreens,
   seedThroughApi,

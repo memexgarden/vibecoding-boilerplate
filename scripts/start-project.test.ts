@@ -156,6 +156,16 @@ test("turns a new clone of the template into a project", async (context) => {
     await readClone(clone, ".env.example"),
     /^APP_ACCOUNT_MODE=single-owner$/m,
   );
+  assert.match(
+    await readClone(template, ".github/workflows/black-box-schedule.yml"),
+    /^ {4}- cron: "0 0 \* \* 1,4"$/m,
+  );
+  const schedule = await readClone(
+    clone,
+    ".github/workflows/black-box-schedule.yml",
+  );
+  assert.match(schedule, /^ {4}- cron: "0 0 \* \* \*"$/m);
+  assert.doesNotMatch(schedule, /1,4/);
   assert.match(await readClone(clone, "README.md"), /^# Trial Project\n/);
   assert.match(await readClone(clone, "README.md"), /^You need pnpm\./m);
   // The project has its own ID for Swamp, and the rest of the marker stays.
@@ -200,6 +210,7 @@ test("turns a new clone of the template into a project", async (context) => {
       "README.md",
       "template-version.json",
       "common/src/features/core/utils/app-name.ts",
+      ".github/workflows/black-box-schedule.yml",
     ],
     { cwd: clone },
   );
@@ -209,7 +220,7 @@ test("turns a new clone of the template into a project", async (context) => {
   assert.equal(finished.status, 0, finished.output);
   assert.equal(
     git(clone, "log", "-1", "--format=%B"),
-    `Start trial-project from the template\n\n- Set the package name, the product name, and the database name.\n- Remove the files that only the template needs.\n- Record the template commit ${start.slice(0, 7)} in template-version.json.`,
+    `Start trial-project from the template\n\n- Set the package name, the product name, and the database name.\n- Run the black box suite each day.\n- Remove the files that only the template needs.\n- Record the template commit ${start.slice(0, 7)} in template-version.json.`,
   );
   assert.equal(changes(clone), "");
   for (const file of [
@@ -271,7 +282,7 @@ test("sets the open sign-up mode for the server and for the browser tests", asyn
   assert.match(
     await readClone(
       clone,
-      "client/src/features/core/black-box-tests/black-box-test.ts",
+      "client/src/features/core/tests/browser/browser-test.ts",
     ),
     /\n {2}accountMode: \["openSignUp", \{ option: true \}\],\n/,
   );
