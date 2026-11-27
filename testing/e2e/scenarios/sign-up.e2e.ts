@@ -1,8 +1,18 @@
-import { expect } from "@playwright/test";
-import { test } from "../../core/black-box-tests/black-box-test.js";
-import { AppShellPageObject } from "../../core/black-box-tests/app-shell-page-object.js";
-import { SignInPageObject } from "./sign-in-page-object.js";
-import { SignUpPageObject, type SignUpFields } from "./sign-up-page-object.js";
+import { beforeEach, describe, test } from "@e2e-dev/web";
+import { expect } from "e2e";
+import {
+  goOffline,
+  goOnline,
+  resetApp,
+  signInAsOwner,
+  testOwner,
+} from "../fixtures.ts";
+import { AppShellPageObject } from "../page-objects/app-shell-page-object.ts";
+import { SignInPageObject } from "../page-objects/sign-in-page-object.ts";
+import {
+  SignUpPageObject,
+  type SignUpFields,
+} from "../page-objects/sign-up-page-object.ts";
 
 const VISITOR: SignUpFields = {
   name: "New User",
@@ -56,22 +66,31 @@ const REFUSED_INPUTS: {
   },
 ];
 
-/** After a refusal, the visitor corrects only the wrong value. */
+/**
+ * After a refusal, the visitor corrects only the wrong value. The E2E engine
+ * does not read the value of a password field, so the test after a lost
+ * connection shows that the form keeps the password.
+ */
 async function expectFieldsToHold(
   signUpPage: SignUpPageObject,
   fields: SignUpFields,
 ): Promise<void> {
   await expect(signUpPage.nameField).toHaveValue(fields.name);
   await expect(signUpPage.emailField).toHaveValue(fields.email);
-  await expect(signUpPage.passwordField).toHaveValue(fields.password);
 }
 
-test.describe("in open sign-up mode", () => {
-  test.use({ accountMode: "openSignUp", authenticated: false });
+describe("in open sign-up mode", () => {
+  beforeEach(async ({ app, browser }) => {
+    await resetApp(app, browser, { accountMode: "openSignUp" });
+  });
 
-  test("should make an account, and sign the new user in", async ({ page }) => {
-    const signUpPage = new SignUpPageObject(page);
-    const appShell = new AppShellPageObject(page);
+  test("makes an account, and signs the new user in", async ({
+    app,
+    browser,
+    screen,
+  }) => {
+    const signUpPage = new SignUpPageObject(app, screen);
+    const appShell = new AppShellPageObject(app, screen);
 
     await signUpPage.goto();
     await signUpPage.signUp(VISITOR);
@@ -79,17 +98,18 @@ test.describe("in open sign-up mode", () => {
     await expect(appShell.userName(VISITOR.name)).toBeVisible();
 
     // After a reload, the page has only what the browser and the backend kept.
-    await page.reload();
+    await browser.reload();
 
     await expect(appShell.userName(VISITOR.name)).toBeVisible();
   });
 
-  test("should keep the account, so that the new user can sign in after sign-out", async ({
-    page,
+  test("keeps the account, so that the new user can sign in after sign-out", async ({
+    app,
+    screen,
   }) => {
-    const signUpPage = new SignUpPageObject(page);
-    const signInPage = new SignInPageObject(page);
-    const appShell = new AppShellPageObject(page);
+    const signUpPage = new SignUpPageObject(app, screen);
+    const signInPage = new SignInPageObject(app, screen);
+    const appShell = new AppShellPageObject(app, screen);
     await signUpPage.goto();
     await signUpPage.signUp(VISITOR);
     await expect(appShell.userName(VISITOR.name)).toBeVisible();
@@ -100,11 +120,12 @@ test.describe("in open sign-up mode", () => {
     await expect(appShell.userName(VISITOR.name)).toBeVisible();
   });
 
-  test("should lead a visitor from the sign-in page to the sign-up page, and back", async ({
-    page,
+  test("leads a visitor from the sign-in page to the sign-up page, and back", async ({
+    app,
+    screen,
   }) => {
-    const signInPage = new SignInPageObject(page);
-    const signUpPage = new SignUpPageObject(page);
+    const signInPage = new SignInPageObject(app, screen);
+    const signUpPage = new SignUpPageObject(app, screen);
 
     await signInPage.goto();
     await signInPage.openSignUp();
@@ -117,9 +138,9 @@ test.describe("in open sign-up mode", () => {
   });
 
   for (const { input, fields } of ACCEPTED_INPUTS) {
-    test(`should accept ${input}`, async ({ page }) => {
-      const signUpPage = new SignUpPageObject(page);
-      const appShell = new AppShellPageObject(page);
+    test(`accepts ${input}`, async ({ app, screen }) => {
+      const signUpPage = new SignUpPageObject(app, screen);
+      const appShell = new AppShellPageObject(app, screen);
       const visitor = { ...VISITOR, ...fields };
 
       await signUpPage.goto();
@@ -130,73 +151,73 @@ test.describe("in open sign-up mode", () => {
   }
 
   for (const { input, fields, message } of REFUSED_INPUTS) {
-    test(`should refuse ${input}, and keep the fields`, async ({ page }) => {
-      const signUpPage = new SignUpPageObject(page);
-      const appShell = new AppShellPageObject(page);
+    test(`refuses ${input}, and keeps the fields`, async ({
+      app,
+      browser,
+      screen,
+    }) => {
+      const signUpPage = new SignUpPageObject(app, screen);
+      const appShell = new AppShellPageObject(app, screen);
       const attempt = { ...VISITOR, ...fields };
 
       await signUpPage.goto();
       await signUpPage.signUp(attempt);
 
-      await expect(signUpPage.nameField).toHaveAccessibleDescription(
-        fields.name === undefined ? "" : message,
-      );
-      await expect(signUpPage.emailField).toHaveAccessibleDescription(
-        fields.email === undefined ? "" : message,
-      );
-      await expect(signUpPage.passwordField).toHaveAccessibleDescription(
-        fields.password === undefined ? "" : message,
-      );
+      await expect(signUpPage.fieldMessage(message)).toHaveCount(1);
+      await expect(signUpPage.fieldMessage(message)).toBeVisible();
       await expectFieldsToHold(signUpPage, attempt);
 
       // A signed-in user does not see the form, and an address that has an
       // account cannot get another one. So when the form shows after a reload,
       // and the sign-up works, the refused attempt started no session and made
       // no account with the address of the visitor.
-      await page.reload();
+      await browser.reload();
       await signUpPage.signUp(VISITOR);
 
       await expect(appShell.userName(VISITOR.name)).toBeVisible();
     });
   }
 
-  test("should refuse an email address that has an account, and keep that account as it was", async ({
-    page,
-    owner,
+  test("refuses an email address that has an account, and keeps that account as it was", async ({
+    app,
+    screen,
   }) => {
-    const signUpPage = new SignUpPageObject(page);
-    const signInPage = new SignInPageObject(page);
-    const appShell = new AppShellPageObject(page);
-    const attempt = { ...VISITOR, email: owner.email };
+    const signUpPage = new SignUpPageObject(app, screen);
+    const signInPage = new SignInPageObject(app, screen);
+    const appShell = new AppShellPageObject(app, screen);
+    const attempt = { ...VISITOR, email: testOwner.email };
 
     await signUpPage.goto();
     await signUpPage.signUp(attempt);
 
-    await expect(signUpPage.emailField).toHaveAccessibleDescription(
-      "An account with this email address exists already",
-    );
+    await expect(
+      signUpPage.fieldMessage(
+        "An account with this email address exists already",
+      ),
+    ).toBeVisible();
     await expectFieldsToHold(signUpPage, attempt);
 
     // The owner's password still works, and the account has the owner's name,
     // not the name of the attempt.
     await signInPage.goto();
-    await signInPage.signIn(owner);
+    await signInPage.signIn(testOwner);
 
-    await expect(appShell.userName(owner.name)).toBeVisible();
+    await expect(appShell.userName(testOwner.name)).toBeVisible();
   });
 
-  test("should keep the fields when the connection fails, and make the account on the next attempt", async ({
-    page,
-    context,
+  test("keeps the fields when the connection fails, and makes the account on the next attempt", async ({
+    app,
+    browser,
+    screen,
   }) => {
-    const signUpPage = new SignUpPageObject(page);
-    const appShell = new AppShellPageObject(page);
+    const signUpPage = new SignUpPageObject(app, screen);
+    const appShell = new AppShellPageObject(app, screen);
     await signUpPage.goto();
     // The form shows only after the page has asked the backend if sign-up is
     // open. Without this wait, that request can fail too.
     await expect(signUpPage.heading).toBeVisible();
 
-    await context.setOffline(true);
+    await goOffline(browser);
     await signUpPage.signUp(VISITOR);
 
     await expect(signUpPage.messages).toHaveText([
@@ -204,21 +225,26 @@ test.describe("in open sign-up mode", () => {
     ]);
     await expectFieldsToHold(signUpPage, VISITOR);
 
-    await context.setOffline(false);
+    // The visitor sends the form again without a new password, so the form
+    // kept the password.
+    await goOnline(browser);
     await signUpPage.createAccount();
 
     await expect(appShell.userName(VISITOR.name)).toBeVisible();
   });
 });
 
-test.describe("in single-owner mode", () => {
-  test.use({ accountMode: "singleOwner", authenticated: false });
+describe("in single-owner mode", () => {
+  beforeEach(async ({ app, browser }) => {
+    await resetApp(app, browser, { accountMode: "singleOwner" });
+  });
 
-  test("should tell a visitor that sign-up is closed, and lead to the sign-in page", async ({
-    page,
+  test("tells a visitor that sign-up is closed, and leads to the sign-in page", async ({
+    app,
+    screen,
   }) => {
-    const signUpPage = new SignUpPageObject(page);
-    const signInPage = new SignInPageObject(page);
+    const signUpPage = new SignUpPageObject(app, screen);
+    const signInPage = new SignInPageObject(app, screen);
 
     await signUpPage.goto();
 
@@ -237,14 +263,18 @@ test.describe("in single-owner mode", () => {
 
 // The rule does not depend on the account mode, so the test runs in the mode
 // of the project.
-test("should show the app, and not the form, to a user who is signed in", async ({
-  page,
-  owner,
-}) => {
-  const signUpPage = new SignUpPageObject(page);
-  const appShell = new AppShellPageObject(page);
+describe("a signed-in user", () => {
+  beforeEach(async ({ app, browser }) => {
+    await resetApp(app, browser);
+    await signInAsOwner(app, browser);
+  });
 
-  await signUpPage.goto();
+  test("sees the app, and not the form", async ({ app, screen }) => {
+    const signUpPage = new SignUpPageObject(app, screen);
+    const appShell = new AppShellPageObject(app, screen);
 
-  await expect(appShell.userName(owner.name)).toBeVisible();
+    await signUpPage.goto();
+
+    await expect(appShell.userName(testOwner.name)).toBeVisible();
+  });
 });

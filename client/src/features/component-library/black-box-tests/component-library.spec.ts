@@ -45,6 +45,25 @@ test.describe("component library", () => {
     );
   });
 
+  test("should filter the gallery errors by level, time, and state", async ({
+    page,
+  }) => {
+    const gallery = new ComponentLibraryPageObject(page);
+    await gallery.goto();
+    await expect(gallery.errorRows).toHaveCount(3);
+    await gallery.filterErrors("level", "Info");
+    await expect(gallery.errorRows).toHaveCount(1);
+    await expect(gallery.errorRows).toContainText("A newer copy is available");
+    await gallery.filterErrors("level", "Warning");
+    await expect(gallery.errorRows).toContainText("The connection is slow");
+    await gallery.filterErrors("level", "Error");
+    await expect(gallery.errorRows).toContainText("Notes could not load");
+    await gallery.filterErrors("time", "Last 24 hours");
+    await expect(gallery.errorRows).toHaveCount(1);
+    await gallery.filterErrors("state", "Resolved");
+    await expect(gallery.noMatchingErrors).toBeVisible();
+  });
+
   test("should show the core page parts with one page heading", async ({
     page,
   }) => {

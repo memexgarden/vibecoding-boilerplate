@@ -9,6 +9,28 @@ export class ComponentLibraryPageObject {
     return this.section("Compact error history");
   }
 
+  get errorRows(): Locator {
+    return this.page
+      .getByRole("list", { name: "Tracked errors", exact: true })
+      .getByRole("listitem");
+  }
+
+  get noMatchingErrors(): Locator {
+    return this.page.getByText("No errors match these filters", {
+      exact: true,
+    });
+  }
+
+  async filterErrors(
+    name: "level" | "state" | "time",
+    value: string,
+  ): Promise<void> {
+    await this.page
+      .getByRole("combobox", { name: `Error ${name}`, exact: true })
+      .click();
+    await this.page.getByRole("option", { name: value, exact: true }).click();
+  }
+
   get audioSection(): Locator {
     return this.section("Audio");
   }

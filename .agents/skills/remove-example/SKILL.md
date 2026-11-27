@@ -58,7 +58,15 @@ file from the template, so a later sync has no conflict in those files.
      section the page that the person named. With no such page, `/` shows an
      `h1` with `APP_NAME`, and the link goes to `/`.
    - In `testing/e2e/black-box-coverage.json`, remove the `"notes"` entry.
-5. Run `pnpm run check`. It names code that only the example used. In the
+5. Remove the black box tests of the example. The project owns
+   `testing/e2e/`, so `withExample` does not list them:
+   - Delete `testing/e2e/scenarios/notes.e2e.ts` and
+     `testing/e2e/page-objects/notes-page-object.ts`.
+   - Delete `testing/e2e/scenarios/error-history.e2e.ts` and
+     `testing/e2e/page-objects/error-history-page-object.ts`, because they
+     make the failed requests with notes. Ask the person if the project's own
+     feature must give the error history a scenario in their place.
+6. Run `pnpm run check`. It names code that only the example used. In the
    template these are:
    - `transaction` in `compose-app.ts`, `RunTransaction`, and
      `BackendTransactionProps`.
@@ -70,13 +78,13 @@ file from the template, so a later sync has no conflict in those files.
    For the other names above, keep each one that a project feature uses.
    Remove each one that no code uses. The template's history has it, for a
    feature that needs it later.
-6. Run the local checks:
+7. Run the local checks:
    ```sh
    pnpm run check
    ```
    Collect the affected browser, E2E, and live-start evidence in CI after
    authorized draft publication. Do not require those suites locally.
-7. Delete this skill: `.agents/skills/remove-example/` and the symlink
+8. Delete this skill: `.agents/skills/remove-example/` and the symlink
    `.claude/skills/remove-example`.
 
 ## Gotchas
