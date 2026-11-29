@@ -26,7 +26,7 @@ export function verifyLicense(content: string | Buffer) {
   }
 }
 const cssSeed =
-  '@import "tailwindcss";\n@import "tw-animate-css";\n@source "../../../";\n@custom-variant dark (&:is(.dark *));\n';
+  '@import "tailwindcss" source(none);\n@import "tw-animate-css";\n@custom-variant dark (&:is(.dark *));\n';
 
 export async function registryList(root: string) {
   const lists = await Promise.all(

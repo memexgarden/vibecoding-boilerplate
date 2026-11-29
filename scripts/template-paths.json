@@ -182,6 +182,7 @@
     "scripts/check-coss-css.test.ts",
     "client/src/features/core/tests/browser/coss-css.spec.ts",
     "client/src/features/core/tests/browser/coss-css-page.ts",
+    "client/build/",
     "scripts/check-coss.test.ts",
     "workflows/workflow-check-coss.yaml",
     "scripts/pr-ready.ts",

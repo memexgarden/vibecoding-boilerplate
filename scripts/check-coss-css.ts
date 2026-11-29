@@ -10,7 +10,6 @@ const root = path.resolve(
   values.root ?? fileURLToPath(new URL("..", import.meta.url)),
 );
 const output = await mkdtemp(path.join(os.tmpdir(), "coss-css-"));
-const probe = await mkdtemp(path.join(root, "client/src/.coss-breakpoints-"));
 
 async function files(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -39,22 +38,39 @@ try {
   if (!breakpoints.length) {
     throw new Error("The coss hook breakpoint map is empty.");
   }
+  const sources = (
+    await files(path.join(root, "client/src/features/core/ui/coss"))
+  ).filter((sourcePath) => /\.[jt]sx?$/.test(sourcePath));
+  const probe = path.join(output, "breakpoints.txt");
   await writeFile(
-    path.join(probe, "breakpoints.txt"),
+    probe,
     breakpoints
       .map(({ name }) => `${name}:[--coss-breakpoint-check:${name}]`)
       .join("\n"),
   );
-  const build = spawnSync(
+  // A build ships the utilities of the parts that its chunks bundle, so a
+  // build of the app does not have the classes of every coss part. The
+  // compiler of the build makes one sheet of all parts and the probe.
+  const compile = spawnSync(
     "pnpm",
-    ["--filter", "client", "exec", "vite", "build", "--outDir", output],
+    [
+      "--filter",
+      "client",
+      "exec",
+      "node",
+      "build/utility-css.ts",
+      "--outDir",
+      output,
+      ...sources,
+      probe,
+    ],
     {
       cwd: root,
       stdio: "inherit",
     },
   );
-  if (build.status !== 0) {
-    throw new Error("Cannot build the frontend CSS.");
+  if (compile.status !== 0) {
+    throw new Error("Cannot compile the coss CSS.");
   }
   const styles = (
     await Promise.all(
@@ -63,13 +79,8 @@ try {
         .map((filename) => readFile(filename, "utf8")),
     )
   ).join("\n");
-  const sources = await files(
-    path.join(root, "client/src/features/core/ui/coss"),
-  );
   const utilities = new Set<string>();
-  for (const filename of sources.filter((sourcePath) =>
-    /\.[jt]sx?$/.test(sourcePath),
-  )) {
+  for (const filename of sources) {
     const source = await readFile(filename, "utf8");
     for (const match of source.matchAll(
       /(?<![\w-])(?:animate|font)-[a-z][\w-]*/g,
@@ -83,7 +94,7 @@ try {
   );
   if (missing.length) {
     throw new Error(
-      `Built CSS has no coss utilities: ${missing.toSorted().join(", ")}`,
+      `Compiled CSS has no coss utilities: ${missing.toSorted().join(", ")}`,
     );
   }
   const checked = new Set<string>();
@@ -108,7 +119,7 @@ try {
         : undefined;
       if (!breakpoint || pixels !== breakpoint.pixels) {
         throw new Error(
-          `Built Tailwind breakpoint ${declaration[1]} is ${pixels === undefined ? "missing" : `${pixels}px`}; coss requires ${breakpoint ? `${breakpoint.pixels}px` : "no such breakpoint"}.`,
+          `Compiled Tailwind breakpoint ${declaration[1]} is ${pixels === undefined ? "missing" : `${pixels}px`}; coss requires ${breakpoint ? `${breakpoint.pixels}px` : "no such breakpoint"}.`,
         );
       }
       checked.add(breakpoint.name);
@@ -120,16 +131,15 @@ try {
   );
   if (missingBreakpoints.length) {
     throw new Error(
-      `Built CSS has no coss breakpoint probes: ${missingBreakpoints.map(({ name }) => name).join(", ")}`,
+      `Compiled CSS has no coss breakpoint probes: ${missingBreakpoints.map(({ name }) => name).join(", ")}`,
     );
   }
   console.log(
-    `Checked ${utilities.size} coss animation and font utilities in built CSS.`,
+    `Checked ${utilities.size} coss animation and font utilities in compiled CSS.`,
   );
   console.log(
-    `Checked ${checked.size} coss breakpoints in built Tailwind CSS.`,
+    `Checked ${checked.size} coss breakpoints in compiled Tailwind CSS.`,
   );
 } finally {
   await rm(output, { recursive: true, force: true });
-  await rm(probe, { recursive: true, force: true });
 }

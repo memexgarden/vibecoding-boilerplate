@@ -7,6 +7,7 @@ import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
+import { chunkUtilities } from "./build/chunk-utilities.ts";
 
 /**
  * Vitest splits the test files into shards by a hash of each path, so the
@@ -97,6 +98,9 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       tailwindcss(),
+      // After Tailwind: the dev server adds its utilities sheet to the
+      // compiled foundation. See build/chunk-utilities.ts.
+      ...chunkUtilities(),
       react(),
       babel({
         // By default the compiler skips a component that it cannot compile and
