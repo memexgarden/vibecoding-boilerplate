@@ -181,6 +181,24 @@ export function ComponentLibraryPage({
               >
                 Update toast
               </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  toastManager.add({
+                    id: "example-action-toast",
+                    title: "Note moved to the archive",
+                    description:
+                      "It no longer shows in your notes list or in search. You can bring it back from the archive at any time.",
+                    type: "info",
+                    actionProps: {
+                      children: "Undo",
+                      onClick: () => toastManager.close("example-action-toast"),
+                    },
+                  });
+                }}
+              >
+                Show toast with action
+              </Button>
             </div>
             <p className="text-sm text-muted-foreground">
               Written on 3 November

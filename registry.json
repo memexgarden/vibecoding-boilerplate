@@ -67,6 +67,19 @@
       ]
     },
     {
+      "name": "stacked-toast-provider",
+      "type": "registry:ui",
+      "title": "Stacked toast provider",
+      "description": "The coss toast viewport with the title, description and action stacked in one column, for toasts with more text. It shows the stock toastManager's toasts.",
+      "registryDependencies": ["@coss/button", "@coss/toast", "@coss/utils"],
+      "files": [
+        {
+          "path": "client/src/features/core/ui/registry/toast/stacked-toast-provider.tsx",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
       "name": "message-panel",
       "type": "registry:ui",
       "title": "Message panel",
