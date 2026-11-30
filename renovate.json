@@ -45,6 +45,16 @@
       "automerge": false
     },
     {
+      "description": "PGlite 0.6 runs PostgreSQL 19. Test databases must run the PostgreSQL major version of production, 18.",
+      "matchPackageNames": ["@electric-sql/pglite"],
+      "allowedVersions": "<0.6.0"
+    },
+    {
+      "description": "The development database must run the PostgreSQL major version of production, 18.",
+      "matchPackageNames": ["embedded-postgres"],
+      "allowedVersions": "<19.0.0-0"
+    },
+    {
       "matchPackageNames": ["oxlint", "better-auth", "typescript", "@beads/bd"],
       "groupName": "dependencies that need review",
       "automerge": false,
