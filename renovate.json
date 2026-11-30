@@ -59,6 +59,11 @@
       "groupName": "dependencies that need review",
       "automerge": false,
       "labels": ["review-upgrade"]
+    },
+    {
+      "description": "pnpm-workspace.yaml pins csstype, because csstype 3.2.4 breaks the MotionStyle types of motion. Remove this rule with that pin.",
+      "matchPackageNames": ["csstype"],
+      "enabled": false
     }
   ]
 }
