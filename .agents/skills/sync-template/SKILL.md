@@ -125,9 +125,19 @@ When the person keeps old Playwright specs:
    `"sharedRoles": ["black-box-tests"]` to `lint.project.json`.
 4. Remove each `"legacy"` entry from `testing/e2e/black-box-coverage.json` or
    mark it `"unstable"` with a beads issue.
-5. Keep `client/playwright.config.ts` rooted at `src/features` so
-   `pnpm run test:browser` continues to run the old specs alongside the build
-   checks.
+5. Ask the person where the old specs run:
+   - In `pnpm run test:browser`, on each pull request: keep
+     `client/playwright.config.ts` rooted at `src/features`.
+   - On the schedule only: set `testDir` of `client/playwright.config.ts` to
+     `src/features/core/tests/browser`. Add a config such as
+     `client/playwright.legacy.config.ts` that spreads the base config, with
+     `testDir: "src/features"`, `testMatch: "**/black-box-tests/*.spec.ts"`,
+     and its own `outputDir`. Add a `test:browser:legacy` script for it, and
+     a job that runs the script to `.github/workflows/black-box-schedule.yml`,
+     which the project owns. `check:types` checks the new config, because
+     `client/tsconfig.json` includes `playwright.*.config.ts`.
+   - A project that already made this choice keeps its own `testDir` when a
+     sync gives a conflict in `client/playwright.config.ts`.
 
 See [old black box tests of a project](../../../docs/agents/sync.md#old-black-box-tests-of-a-project)
 for the system facts behind these steps.
