@@ -28,6 +28,7 @@ on:
       - client/src/features/core/tests/browser/browser-test.ts
       - .github/workflows/black-box-schedule.yml
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - .github/workflows/start-project.yml
       - scripts/start-project.ts
@@ -53,6 +54,7 @@ concurrency:
 jobs:
   start-project:
     name: Start a project and check it
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
