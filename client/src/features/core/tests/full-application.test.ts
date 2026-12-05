@@ -37,4 +37,71 @@ describe("full application fixture", () => {
     });
     expect(session?.user.id).toEqual(owner.id);
   });
+
+  it("should refuse queries after destroy and restore golden rows for the next application", async () => {
+    const first = await createFullApplication();
+    await first.backend.db
+      .updateTable("user")
+      .set({ name: "Mutated" })
+      .execute();
+    await first.backend.db.destroy();
+
+    await expect(
+      first.backend.db.selectFrom("user").select("name").execute(),
+    ).rejects.toThrow();
+
+    const second = await createFullApplication();
+    const users = await second.backend.db
+      .selectFrom("user")
+      .select("name")
+      .execute();
+    expect(users).toEqual([{ name: TEST_OWNER_CREDENTIALS.name }]);
+  });
+
+  it("should advance database timestamps across statements inside one test", async () => {
+    const { backend, owner } = await createFullApplication();
+    const insertError = (key: string) =>
+      backend.db
+        .insertInto("trackedError")
+        .values({
+          userId: owner.id,
+          level: "error",
+          key,
+          title: key,
+          message: key,
+          source: "backend",
+          path: null,
+          details: null,
+          resolvedAt: null,
+          dismissedAt: null,
+        })
+        .returning("createdAt")
+        .executeTakeFirstOrThrow();
+
+    const first = await insertError("error-1");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const second = await insertError("error-2");
+
+    expect(second.createdAt.getTime()).toBeGreaterThan(
+      first.createdAt.getTime(),
+    );
+  });
+
+  it("should reboot a pooled database if a previous test changed the public schema", async () => {
+    const first = await createFullApplication();
+    await first.backend.db.schema
+      .createTable("temp_ddl_check")
+      .addColumn("id", "text")
+      .execute();
+    await first.backend.db.destroy();
+
+    const second = await createFullApplication();
+    expect(
+      await second.backend.schemaTools.findStandardColumnProblems(
+        second.backend.db,
+      ),
+    ).toEqual([]);
+    const tables = await second.backend.db.introspection.getTables();
+    expect(tables.map((table) => table.name)).not.toContain("temp_ddl_check");
+  });
 });
