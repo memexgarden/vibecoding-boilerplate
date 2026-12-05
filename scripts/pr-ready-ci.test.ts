@@ -247,7 +247,7 @@ test("required aggregation never accepts missing evidence or an unintended skip 
   assert.match(job(workflow, "browser"), /pnpm run test:browser --forbid-only/);
   assert.match(job(workflow, "checks"), /pnpm run ci:checks:fast/);
   assert.match(job(workflow, "scripts"), /pnpm run check:scripts/);
-  assert.match(job(workflow, "tests"), /shard: \[1, 2, 3, 4, 5\]/);
+  assert.match(job(workflow, "tests"), /shard: \[1, 2, 3\]/);
 });
 
 test("focused historical and mutation proof has a secret-free remote invocation path", () => {

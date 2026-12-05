@@ -4,7 +4,7 @@ name: CI
 # branch, a pull request runs every check two times.
 #
 # Draft pull requests run no jobs in this workflow. Ready pull requests and
-# pushes to `main` run fast checks, plus script tests, five app-test shards,
+# pushes to `main` run fast checks, plus script tests, three app-test shards,
 # browser build checks, and live-start verification whenever their input hash
 # has no passed marker. `scripts/ci-inputs.ts` defines the input file set of
 # each job so CI and local `pr:ready` share one source of truth.
@@ -219,12 +219,12 @@ jobs:
       - name: Run script tests
         run: pnpm run node-version:check && pnpm --filter server... run build && pnpm run check:scripts
 
-  # The tests run in five shards, balanced by test count and application setup.
+  # The tests run in three shards, balanced by test count and application setup.
   # GitHub's runner has one core with two threads, and one Vitest worker
   # already uses most of both, so a second worker in one job adds little. A
   # Railway runner has 4 vCPU, and it sets VITEST_MAX_WORKERS to 3.
   tests:
-    name: Tests ${{ matrix.shard }} of 5
+    name: Tests ${{ matrix.shard }} of 3
     needs: plan
     if: ${{ !github.event.pull_request.draft && needs.plan.outputs.passed != 'true' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -233,7 +233,7 @@ jobs:
       # Report the failures of each shard, not only of the first one.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -247,7 +247,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run tests
-        run: pnpm --filter client run test:shard --shard=${{ matrix.shard }}/5
+        run: pnpm --filter client run test:shard --shard=${{ matrix.shard }}/3
 
   browser:
     name: Browser tests and live start (${{ github.event.pull_request.head.sha || github.sha }})

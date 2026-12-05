@@ -53,13 +53,13 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   pinned Node with `actions/setup-node`. Their scripts are TypeScript, and the
   Node of the runner image can be too old to run them.
 - CI runs local fast checks (`ci:checks:fast`), a separate `Script tests` job,
-  and five fast app-test shards on ready pull requests. The shards balance
+  and three fast app-test shards on ready pull requests. The shards balance
   files by test count and application setup weight (heaviest first) and do not
   collect coverage. There is no coverage artifact merge or coverage quota in
   CI. `check:coss-css` compiles CSS directly through `@tailwindcss/vite`
   without bundling JavaScript or running React Compiler.
 - Draft pull requests run no jobs in `ci.yml`. Ready pull requests and pushes
-  to `main` run `Checks`, plus `Script tests`, five fast app-test shards, and
+  to `main` run `Checks`, plus `Script tests`, three fast app-test shards, and
   `Browser tests and live start` whenever their input hash has no passed marker.
   The "Template-owned files" check keeps its independent draft policy.
 - Pull requests also run `black-box-coverage.yml`: its read-only `analyze` job
