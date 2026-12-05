@@ -144,9 +144,7 @@ export async function createTestBackend({
   const restarted: TestApp[] = [];
   try {
     await initializeLogic({ logic: app.logic });
-    // The database opens at the first query, and closing a database that is
-    // not open yet has no effect. A test that closes the database, to see what
-    // fails then, needs it open.
+    // Initialize lazy database drivers and verify readiness before tests run.
     await app.logic.health.checkReadiness();
   } catch (error) {
     await app.close();

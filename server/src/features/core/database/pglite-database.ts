@@ -26,7 +26,7 @@ interface SequenceSeed {
 interface PooledSlot {
   snapshot: DatabaseSnapshot;
   pglite: PGlite;
-  publicTables: string[];
+  schemaFingerprint: string;
   deleteSql: string;
   restoreSql: string;
   sequences: SequenceSeed[];
@@ -35,13 +35,18 @@ interface PooledSlot {
   resets: number;
 }
 
+interface SnapshotPool {
+  slots: PooledSlot[];
+  pendingBoots: number;
+}
+
 const GOLDEN_SCHEMA = "_test_golden";
 const MAX_POOLED_SLOTS = 2;
 const VACUUM_INTERVAL = 100;
 
 const snapshotBytesByPath = new Map<string, Uint8Array<ArrayBuffer>>();
-const poolsByPath = new Map<string, PooledSlot[]>();
-const poolsByBuffer = new WeakMap<ArrayBuffer, PooledSlot[]>();
+const poolsByPath = new Map<string, SnapshotPool>();
+const poolsByBuffer = new WeakMap<ArrayBuffer, SnapshotPool>();
 
 function quoteIdent(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;
@@ -76,21 +81,77 @@ async function pgliteOptions(snapshot?: DatabaseSnapshot) {
   };
 }
 
-function poolFor(snapshot: DatabaseSnapshot): PooledSlot[] {
+function poolFor(snapshot: DatabaseSnapshot): SnapshotPool {
   if (snapshot instanceof ArrayBuffer) {
     let pool = poolsByBuffer.get(snapshot);
     if (!pool) {
-      pool = [];
+      pool = { slots: [], pendingBoots: 0 };
       poolsByBuffer.set(snapshot, pool);
     }
     return pool;
   }
   let pool = poolsByPath.get(snapshot.path);
   if (!pool) {
-    pool = [];
+    pool = { slots: [], pendingBoots: 0 };
     poolsByPath.set(snapshot.path, pool);
   }
   return pool;
+}
+
+const SCHEMA_FINGERPRINT_SQL = `
+  SELECT md5(
+    coalesce((
+      SELECT string_agg(concat_ws(':', c.relname, c.relkind::text), ',' ORDER BY c.relname)
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'i')
+    ), '') || '|' ||
+    coalesce((
+      SELECT string_agg(
+        concat_ws(':', c.relname, a.attname, a.atttypid::text, a.attnotnull::text, a.attgenerated::text),
+        ',' ORDER BY c.relname, a.attnum
+      )
+      FROM pg_attribute a
+      JOIN pg_class c ON c.oid = a.attrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped
+    ), '') || '|' ||
+    coalesce((
+      SELECT string_agg(
+        concat_ws(':', con.conname, con.contype::text, pg_get_constraintdef(con.oid)),
+        ',' ORDER BY con.conname
+      )
+      FROM pg_constraint con
+      JOIN pg_namespace n ON n.oid = con.connamespace
+      WHERE n.nspname = 'public'
+    ), '') || '|' ||
+    coalesce((
+      SELECT string_agg(
+        concat_ws(':', c.relname, t.tgname, t.tgenabled::text, pg_get_triggerdef(t.oid)),
+        ',' ORDER BY c.relname, t.tgname
+      )
+      FROM pg_trigger t
+      JOIN pg_class c ON c.oid = t.tgrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND NOT t.tgisinternal
+    ), '') || '|' ||
+    coalesce((
+      SELECT string_agg(
+        concat_ws(':', p.proname, p.proargtypes::text, p.prorettype::text, md5(coalesce(p.prosrc, ''))),
+        ',' ORDER BY p.proname, p.oid
+      )
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname = 'public' AND p.prokind = 'f'
+    ), '')
+  ) AS fingerprint
+`;
+
+async function readSchemaFingerprint(pglite: PGlite): Promise<string> {
+  const { rows } = await pglite.query<{ fingerprint: string }>(
+    SCHEMA_FINGERPRINT_SQL,
+  );
+  return rows[0]?.fingerprint ?? "";
 }
 
 async function listPublicTables(pglite: PGlite): Promise<string[]> {
@@ -161,10 +222,11 @@ async function bootSlot(snapshot: DatabaseSnapshot): Promise<PooledSlot> {
   const deleteSql = publicTables
     .map((table) => `DELETE FROM public.${quoteIdent(table)};`)
     .join("\n");
+  const schemaFingerprint = await readSchemaFingerprint(pglite);
   return {
     snapshot,
     pglite,
-    publicTables,
+    schemaFingerprint,
     deleteSql,
     restoreSql: restoreStatements.join("\n"),
     sequences,
@@ -172,13 +234,6 @@ async function bootSlot(snapshot: DatabaseSnapshot): Promise<PooledSlot> {
     usedOnce: true,
     resets: 0,
   };
-}
-
-function sameTableList(left: string[], right: string[]): boolean {
-  if (left.length !== right.length) {
-    return false;
-  }
-  return left.every((name, index) => name === right[index]);
 }
 
 async function resetOrRebootSlot(slot: PooledSlot): Promise<PooledSlot> {
@@ -190,8 +245,8 @@ async function resetOrRebootSlot(slot: PooledSlot): Promise<PooledSlot> {
     if (slot.pglite.closed) {
       return await bootSlot(slot.snapshot);
     }
-    const currentTables = await listPublicTables(slot.pglite);
-    if (!sameTableList(currentTables, slot.publicTables)) {
+    const currentFingerprint = await readSchemaFingerprint(slot.pglite);
+    if (currentFingerprint !== slot.schemaFingerprint) {
       await slot.pglite.close();
       return await bootSlot(slot.snapshot);
     }
@@ -352,13 +407,13 @@ export async function createDatabase({
   }
 
   const pool = poolFor(snapshot);
-  const idleIndex = pool.findIndex((slot) => !slot.inUse);
+  const idleIndex = pool.slots.findIndex((slot) => !slot.inUse);
   if (idleIndex !== -1) {
-    const existing = pool[idleIndex]!;
+    const existing = pool.slots[idleIndex]!;
     existing.inUse = true;
     const slot = await resetOrRebootSlot(existing);
     slot.inUse = true;
-    pool[idleIndex] = slot;
+    pool.slots[idleIndex] = slot;
     const { handle, release } = createScopedPGlite(slot.pglite, () => {
       slot.inUse = false;
     });
@@ -368,9 +423,15 @@ export async function createDatabase({
     });
   }
 
-  if (pool.length < MAX_POOLED_SLOTS) {
-    const slot = await bootSlot(snapshot);
-    pool.push(slot);
+  if (pool.slots.length + pool.pendingBoots < MAX_POOLED_SLOTS) {
+    pool.pendingBoots += 1;
+    let slot: PooledSlot;
+    try {
+      slot = await bootSlot(snapshot);
+      pool.slots.push(slot);
+    } finally {
+      pool.pendingBoots -= 1;
+    }
     const { handle, release } = createScopedPGlite(slot.pglite, () => {
       slot.inUse = false;
     });

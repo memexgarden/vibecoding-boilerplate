@@ -90,8 +90,8 @@ describe("full application fixture", () => {
   it("should reboot a pooled database if a previous test changed the public schema", async () => {
     const first = await createFullApplication();
     await first.backend.db.schema
-      .createTable("temp_ddl_check")
-      .addColumn("id", "text")
+      .alterTable("trackedError")
+      .addColumn("temp_ddl_col", "text")
       .execute();
     await first.backend.db.destroy();
 
@@ -102,6 +102,9 @@ describe("full application fixture", () => {
       ),
     ).toEqual([]);
     const tables = await second.backend.db.introspection.getTables();
-    expect(tables.map((table) => table.name)).not.toContain("temp_ddl_check");
+    const trackedError = tables.find((table) => table.name === "tracked_error");
+    expect(trackedError?.columns.map((column) => column.name)).not.toContain(
+      "temp_ddl_col",
+    );
   });
 });

@@ -56,10 +56,11 @@ Reduced motion limits paint frequency.
   request validation.
 - **Node through `@hono/node-server`.** Node is the default host, as a
   long-lived process. Another host has its own entry file and its own root.
-- **PostgreSQL through Kysely, with PGlite in tests.** Each test app gets its
-  own in-memory PostgreSQL database, so tests run real queries without a
-  database server and cannot affect each other. Kysely chosen for ease of
-  switching between real vs in-memory Postgres, without changing interfacing code (Storage classes).
+- **PostgreSQL through Kysely, with PGlite in tests.** Each worker runs
+  in-memory PGlite instances reset to the golden snapshot between tests behind
+  per-test handles, so tests run real queries without a database server and
+  stay isolated. Kysely chosen for ease of switching between real vs in-memory
+  Postgres, without changing interfacing code (Storage classes).
 - **One database engine for each project, chosen at the start.** Kysely gives
   portable queries, and not a portable database. Transactions, SQL dialects,
   migrations, and test databases differ between engines. So the template has
