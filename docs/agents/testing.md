@@ -163,15 +163,15 @@ its database and closes with that fixture.
 gets the database, account setup, and test app from the project's
 [`core/tests/index.ts`](../../server/src/features/core/tests/index.ts).
 
-| Export                                         | Responsibility                           |
-| ---------------------------------------------- | ---------------------------------------- |
-| `createDatabase({ snapshot })`                 | Give each test an isolated database.     |
-| `createDatabaseSnapshot({ from, prepare })`    | Prepare and snapshot a database.         |
-| `DatabaseSnapshot`                             | Serializable snapshot passed to workers. |
-| `migrateTestDatabase({ app })`                 | Apply the schema.                        |
-| `createTestOwner({ app, credentials })`        | Create the owner through trusted Logic.  |
-| `signInTestOwner({ app, owner, credentials })` | Obtain the owner's session cookies.      |
-| `attachTestServer({ server, fetch, app })`     | Start upgrade handlers; return a stop.   |
+| Export                                         | Responsibility                          |
+| ---------------------------------------------- | --------------------------------------- |
+| `createDatabase({ snapshot })`                 | Give each test an isolated DB handle.   |
+| `createDatabaseSnapshot(options)`              | Snapshot a DB to memory or a file.      |
+| `DatabaseSnapshot`                             | Snapshot buffer or path for workers.    |
+| `migrateTestDatabase({ app })`                 | Apply the schema.                       |
+| `createTestOwner({ app, credentials })`        | Create the owner through trusted Logic. |
+| `signInTestOwner({ app, owner, credentials })` | Obtain the owner's session cookies.     |
+| `attachTestServer({ server, fetch, app })`     | Start upgrade handlers; return a stop.  |
 
 `createApp` accepts `db`, `authBaseUrl`, `trustedOrigins`, `accountMode`,
 `twoFactor`, and `secret`. `twoFactor` is `off` by default; a test of the

@@ -65,10 +65,15 @@ The policy is in [testing](../testing.md). These decisions explain the boundarie
 - Real-app integration runs in one process through the real API client and
   HTTP handlers. It needs no listening server, while validation, auth,
   delegation, error mapping, and database behavior still run.
-- App tests own their application and isolated database. A migrated PGlite
-  snapshot avoids repeating schema setup and password hashing. A second
-  snapshot includes the owner session. Projects supply their own engine and
-  composition without changing the shared fixture lifecycle.
+- App tests own their application and isolated database state. A migrated
+  PGlite snapshot avoids repeating schema setup and password hashing, and a
+  second snapshot includes the owner session. `global-setup.ts` writes both
+  snapshots to temporary files and passes their paths to workers. Each worker
+  reuses a private PGlite instance per snapshot, resets `public` tables to a
+  golden copy before each reuse, and gives each test a scoped handle that
+  refuses queries after `destroy()`. Simultaneous handles in one worker use
+  separate instances. Projects supply their own engine and composition without
+  changing the shared fixture lifecycle.
 - The Vitest `unit` project has no database global setup. The `application`
   project retains snapshots and existing tests. Both run on Node unless the
   behavior requires a DOM or another runtime. Another backend host uses the

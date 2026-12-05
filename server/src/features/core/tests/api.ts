@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { join } from "node:path";
 import type { Duplex } from "node:stream";
 import { serve, type ServerType } from "@hono/node-server";
 import { createHttpApp } from "../server/http-app.js";
@@ -56,10 +57,13 @@ export interface DatabaseTemplate {
  */
 export async function createDatabaseTemplate(
   credentials: TestOwnerCredentials,
+  options: { snapshotDir?: string } = {},
 ): Promise<DatabaseTemplate> {
   const secret = randomBytes(32).toString("base64");
+  const { snapshotDir } = options;
   let owner!: TestOwner;
   const snapshot = await createDatabaseSnapshot({
+    ...(snapshotDir ? { filePath: join(snapshotDir, "base.snapshot") } : {}),
     prepare: async (db) => {
       const app = createApp({ db, secret });
       await migrateTestDatabase({ app });
@@ -69,6 +73,9 @@ export async function createDatabaseTemplate(
   let setCookies: string[] = [];
   const signedInSnapshot = await createDatabaseSnapshot({
     from: snapshot,
+    ...(snapshotDir
+      ? { filePath: join(snapshotDir, "signed-in.snapshot") }
+      : {}),
     prepare: async (db) => {
       const app = createApp({ db, secret });
       await initializeLogic({ logic: app.logic });
@@ -137,9 +144,7 @@ export async function createTestBackend({
   const restarted: TestApp[] = [];
   try {
     await initializeLogic({ logic: app.logic });
-    // The database opens at the first query, and closing a database that is
-    // not open yet has no effect. A test that closes the database, to see what
-    // fails then, needs it open.
+    // Initialize lazy database drivers and verify readiness before tests run.
     await app.logic.health.checkReadiness();
   } catch (error) {
     await app.close();
