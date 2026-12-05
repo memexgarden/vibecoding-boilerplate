@@ -101,20 +101,48 @@ function poolFor(snapshot: DatabaseSnapshot): SnapshotPool {
 const SCHEMA_FINGERPRINT_SQL = `
   SELECT md5(
     coalesce((
+      SELECT string_agg(n.nspname, ',' ORDER BY n.nspname)
+      FROM pg_namespace n
+      WHERE n.nspname !~ '^pg_' AND n.nspname NOT IN ('information_schema', '${GOLDEN_SCHEMA}')
+    ), '') || '|' ||
+    coalesce((
+      SELECT string_agg(concat_ws(':', e.extname, e.extversion), ',' ORDER BY e.extname)
+      FROM pg_extension e
+    ), '') || '|' ||
+    coalesce((
       SELECT string_agg(concat_ws(':', c.relname, c.relkind::text), ',' ORDER BY c.relname)
       FROM pg_class c
       JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'i')
+      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'i', 'c')
     ), '') || '|' ||
     coalesce((
       SELECT string_agg(
-        concat_ws(':', c.relname, a.attname, a.atttypid::text, a.attnotnull::text, a.attgenerated::text),
+        concat_ws(
+          ':',
+          c.relname,
+          a.attname,
+          a.atttypid::text,
+          a.attnotnull::text,
+          a.attgenerated::text,
+          coalesce(pg_get_expr(d.adbin, d.adrelid), '')
+        ),
         ',' ORDER BY c.relname, a.attnum
       )
       FROM pg_attribute a
       JOIN pg_class c ON c.oid = a.attrelid
       JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped
+      LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+      WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'c') AND a.attnum > 0 AND NOT a.attisdropped
+    ), '') || '|' ||
+    coalesce((
+      SELECT string_agg(
+        concat_ws(':', c.relname, pg_get_indexdef(i.indexrelid)),
+        ',' ORDER BY c.relname
+      )
+      FROM pg_index i
+      JOIN pg_class c ON c.oid = i.indexrelid
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public'
     ), '') || '|' ||
     coalesce((
       SELECT string_agg(
@@ -143,6 +171,24 @@ const SCHEMA_FINGERPRINT_SQL = `
       FROM pg_proc p
       JOIN pg_namespace n ON n.oid = p.pronamespace
       WHERE n.nspname = 'public' AND p.prokind = 'f'
+    ), '') || '|' ||
+    coalesce((
+      SELECT string_agg(
+        concat_ws(
+          ':',
+          t.typname,
+          t.typtype::text,
+          coalesce((
+            SELECT string_agg(e.enumlabel, '/' ORDER BY e.enumsortorder)
+            FROM pg_enum e
+            WHERE e.enumtypid = t.oid
+          ), '')
+        ),
+        ',' ORDER BY t.typname
+      )
+      FROM pg_type t
+      JOIN pg_namespace n ON n.oid = t.typnamespace
+      WHERE n.nspname = 'public' AND t.typtype IN ('e', 'd', 'r', 'm')
     ), '')
   ) AS fingerprint
 `;
@@ -245,6 +291,9 @@ async function resetOrRebootSlot(slot: PooledSlot): Promise<PooledSlot> {
     if (slot.pglite.closed) {
       return await bootSlot(slot.snapshot);
     }
+    // Reset session parameters, temp tables, prepared statements, listeners,
+    // and advisory locks; fails inside an open transaction so catch reboots.
+    await slot.pglite.exec("DISCARD ALL");
     const currentFingerprint = await readSchemaFingerprint(slot.pglite);
     if (currentFingerprint !== slot.schemaFingerprint) {
       await slot.pglite.close();

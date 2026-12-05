@@ -2,6 +2,18 @@ import { describe, expect, inject, it } from "vitest";
 import { createFullApplication } from "./full-application.js";
 import { TEST_OWNER_CREDENTIALS } from "./test-owner.js";
 
+function runSql<Row = Record<string, unknown>>(
+  db: Awaited<ReturnType<typeof createFullApplication>>["backend"]["db"],
+  statement: string,
+) {
+  return db.executeQuery<Row>({
+    sql: statement,
+    parameters: [],
+    query: { kind: "SelectQueryNode" },
+    queryId: { queryId: "test-sql" },
+  });
+}
+
 describe("full application fixture", () => {
   // This test builds two applications, and the default limit allows for one.
   it("should give each application its own database", async () => {
@@ -87,7 +99,7 @@ describe("full application fixture", () => {
     );
   });
 
-  it("should reboot a pooled database if a previous test changed the public schema", async () => {
+  it("should reboot a pooled database if a previous test changed the schema, defaults, indexes, or namespaces", async () => {
     const first = await createFullApplication();
     await first.backend.db.schema
       .alterTable("trackedError")
@@ -106,5 +118,69 @@ describe("full application fixture", () => {
     expect(trackedError?.columns.map((column) => column.name)).not.toContain(
       "temp_ddl_col",
     );
+
+    await runSql(
+      second.backend.db,
+      "ALTER TABLE tracked_error ALTER COLUMN level SET DEFAULT 'warning'",
+    );
+    await runSql(
+      second.backend.db,
+      "CREATE INDEX temp_ddl_idx ON tracked_error (level)",
+    );
+    await runSql(second.backend.db, "CREATE SCHEMA temp_extra_schema");
+    await second.backend.db.destroy();
+
+    const third = await createFullApplication();
+    const defaults = await runSql<{ columnDefault: string | null }>(
+      third.backend.db,
+      `SELECT column_default
+       FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'tracked_error' AND column_name = 'level'`,
+    );
+    expect(defaults.rows[0]?.columnDefault).toBeNull();
+    const tempIndexes = await runSql<{ indexname: string }>(
+      third.backend.db,
+      "SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'temp_ddl_idx'",
+    );
+    expect(tempIndexes.rows).toEqual([]);
+    const extraSchemas = await runSql<{ nspname: string }>(
+      third.backend.db,
+      "SELECT nspname FROM pg_namespace WHERE nspname = 'temp_extra_schema'",
+    );
+    expect(extraSchemas.rows).toEqual([]);
+  });
+
+  it("should reset session settings, temp tables, and uncommitted transactions between tests", async () => {
+    const first = await createFullApplication();
+    await runSql(first.backend.db, "SET timezone = 'America/New_York'");
+    await runSql(
+      first.backend.db,
+      "CREATE TEMP TABLE temp_session_leak (x int)",
+    );
+    await first.backend.db.destroy();
+
+    const second = await createFullApplication();
+    const tz = await runSql<{ TimeZone: string }>(
+      second.backend.db,
+      "SHOW timezone",
+    );
+    expect(tz.rows[0]?.TimeZone).toBe("UTC");
+    const tempTables = await runSql<{ count: string }>(
+      second.backend.db,
+      `SELECT count(*)::text AS count
+       FROM pg_tables
+       WHERE schemaname LIKE 'pg_temp%' AND tablename = 'temp_session_leak'`,
+    );
+    expect(tempTables.rows[0]?.count).toBe("0");
+
+    await runSql(second.backend.db, "BEGIN");
+    await second.backend.db.destroy();
+
+    const third = await createFullApplication();
+    const ping = await runSql<{ ok: number }>(
+      third.backend.db,
+      "SELECT 1 AS ok",
+    );
+    expect(ping.rows).toEqual([{ ok: 1 }]);
   });
 });
