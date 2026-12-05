@@ -57,7 +57,8 @@
     "registry.project.json",
     "scripts/baselines/",
     "scripts/coss-components.project.json",
-    "scripts/vendor-components.project.json"
+    "scripts/vendor-components.project.json",
+    "scripts/ci-inputs.project.json"
   ],
   "personOnly": [
     "docs/agents/project/reversals.md",
@@ -188,6 +189,9 @@
     "scripts/pr-ready.ts",
     "scripts/pr-ready-checks.ts",
     "scripts/pr-ready.test.ts",
+    "scripts/ci-inputs.ts",
+    "scripts/ci-inputs.test.ts",
+    "scripts/check-app-test-inputs.ts",
     "workflows/workflow-pr-ready.yaml",
     "scripts/pr-ship.test.ts",
     "workflows/workflow-pr-ship.yaml",
