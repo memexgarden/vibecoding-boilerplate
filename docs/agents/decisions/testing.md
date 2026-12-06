@@ -78,9 +78,23 @@ The policy is in [testing](../testing.md). These decisions explain the boundarie
   project retains snapshots and existing tests. Both run on Node unless the
   behavior requires a DOM or another runtime. Another backend host uses the
   same outcome rules and equivalent isolation.
+- `client/vite.config.ts` sets `isolate: false`, `restoreMocks: true`, and
+  `unstubGlobals: true` so Vitest workers reuse loaded modules and PGlite WASM
+  across files instead of re-importing everything per file. Each app test owns
+  its application and database handle. `WeightedBalancedSequencer` identifies
+  application files by `file.project.name === "application"` so split test
+  files keep their true shard weight.
 - App fixture cleanup uses `onTestFinished` in reverse registration order, so
   Logic stops before its database closes. App tests run serially within a
   file; separate files can run in parallel without sharing data.
+- `client/playwright.config.ts` splits static UI build checks into a
+  `chromium-static` project with `fullyParallel: true` and `needsBackend: false`
+  across up to 4 Chromium workers. Static specs abort requests to
+  `BACKEND_ORIGIN` so background API probes never reach another worker's server.
+  Backend specs share `BACKEND_PORT` across workers through
+  `acquireBackendPortLock()` in `origins.ts` and cache one database template per
+  worker. `client/playwright.screens.config.ts` overrides `workers: 1` and
+  `projects` so `pnpm run ui:screens` stays serial and runs only screen files.
 - React-only infrastructure, such as `useLogic` lifecycle and
   `KeepAliveOutlet`, retains rendered checks. Product behavior belongs in
   Logic or client E2E rather than another rendered component test.
@@ -119,3 +133,55 @@ The policy is in [testing](../testing.md). These decisions explain the boundarie
 - Shared policy and runner mechanics belong to the template. Application
   composition, provider captures, database provisioning, and native targets
   remain project-owned. Missing infrastructure blocks its required proof.
+
+## Test and CI performance patterns
+
+These patterns produced large test and CI speedups in Shadow and in this
+template. Reuse them across projects when test suites or CI pipelines slow down.
+
+- **Pool worker-private database instances from file-backed snapshots.** Write
+  migrated snapshots once in `global-setup.ts` to temporary files instead of
+  copying large snapshot buffers over worker IPC per file. Reuse 1 to 2
+  worker-private PGlite instances per snapshot, reset `public` tables in about
+  2 ms with `DISCARD ALL` plus golden-table and sequence restore, guard against
+  DDL changes with a full schema fingerprint, and close each test handle on
+  `destroy()`. In Shadow, this cut local `pnpm run test:app` from 53.3 s to
+  21.0 s, or 19.0 s warm, and cut the slowest Vitest file from 38.9 s to 5.5 s.
+- **Turn off Vitest per-file isolation when tests own their state.** Setting
+  `isolate: false` with `restoreMocks: true` and `unstubGlobals: true` stops
+  workers from re-importing application modules and recompiling WASM for every
+  file. In Shadow, this cut local `pnpm run test:app` from 85.9 s to 53.3 s and
+  cut average CI shard time from 96.6 s to 75.2 s.
+- **Balance shards by setup weight and keep shard count modest.** Weight files
+  by test count and `file.project.name === "application"`, and sort heaviest
+  files first so shards finish together. Once per-file runtime is fast, fewer
+  shards reduce repeated setup and runner queueing. Dropping from 5 shards to 3
+  cut billed Railway shard compute from 483 s to 210 s, down 57%, and lowered
+  template ready CI from 5m 52s to 1m 59s.
+- **Run static browser specs in parallel and lock the backend port.** Split
+  specs that render static routes into a `fullyParallel` project with
+  `needsBackend: false`, abort `BACKEND_ORIGIN` requests so probes do not hit
+  other workers, cap Chromium workers at 4, and serialize backend specs with a
+  local TCP lock socket (`acquireBackendPortLock()`). In Shadow, this cut local
+  `pnpm run test:browser` from 51.2 s to 23.1 s and CI browser runtime from
+  134 s to 77 s.
+- **Skip unchanged jobs with shared input hashes.** Hash the exact input files
+  of `appTests`, `scriptTests`, `browser`, and `liveStart` in
+  `scripts/ci-inputs.ts`, enforce the `appTests` exclusion list with
+  `check:app-test-inputs`, and reuse the same hashes in both CI and local
+  `pr:ready` loops. Docs, deploy, script, and UI-only pull requests then skip
+  unaffected jobs locally and on runners.
+- **Keep CI checks and pull request flow lean.** Run zero CI on draft pull
+  requests, sign off local agent reviews so CI skips model runs, install
+  Playwright without `--with-deps`, compile CSS directly through
+  `@tailwindcss/vite` in `check:coss-css`, move heavy non-app script suites into
+  path-filtered workflows, and run full black box E2E suites on a schedule.
+- **Write fast integration tests.** Use fake timers instead of real sleeps,
+  seed multi-record prerequisites through direct fixtures instead of serial
+  request loops, avoid fresh database boots for non-mutating checks, and split
+  oversized test files so workers stay balanced.
+
+Combined in Shadow across about 1,500 tests, these changes cut full ready CI
+from 7m 11s to 2m 03s, main branch push CI from 6m 20s to 1m 00s, local
+`pnpm run test:app` from 100.3 s to 21.0 s, and local `pnpm run test:browser`
+from 51.2 s to 23.1 s.
