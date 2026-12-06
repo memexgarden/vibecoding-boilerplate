@@ -277,7 +277,7 @@ test("sets the open sign-up mode for the server and for the browser tests", asyn
       clone,
       "client/src/features/core/tests/browser/built-app-visit.ts",
     ),
-    /\n {4}trustedOrigins: \[FRONTEND_ORIGIN\],\n {4}accountMode: "openSignUp",\n/,
+    /(\n +)trustedOrigins: \[FRONTEND_ORIGIN\],\1accountMode: "openSignUp",\n/,
   );
   assert.match(
     await readClone(

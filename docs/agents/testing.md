@@ -239,31 +239,31 @@ needs another runtime, such as a Cloudflare binding available only in
 
 ## Browser tests
 
-The full E2E black box suite defaults to scheduled Railway CI. PR preparation
-and sync do not require a local `pnpm run test:e2e` run, though anyone can run
-it locally (one scenario or the full suite) whenever useful.
+The full E2E black box suite defaults to scheduled Railway CI. PR work and sync
+do not require local `pnpm run test:e2e`, though it remains available.
 
 `pnpm run test:e2e` runs scenarios in `testing/e2e/scenarios/` through
 `@e2e-dev/web` and optional `@e2e-dev/mobile`. The project's
-`black-box-schedule.yml` runs the full suite of `black-box-suite.yml` on a
-schedule (daily at 00:00 UTC in a new project) and on manual dispatch.
-`pnpm run test:e2e:proof` and `pnpm run test:e2e:mutate` run through the
+`black-box-schedule.yml` runs `black-box-suite.yml` on a schedule (daily at
+00:00 UTC in a new project) and on manual dispatch. `pnpm run test:e2e:proof`
+and `pnpm run test:e2e:mutate` run through the
 [focused CI workflow](ci.md#focused-regression-proof). The root `e2e.config.ts`
 forwards to `testing/e2e/e2e.config.ts`.
 
-`pnpm run test:browser` runs the Playwright build checks. Both the local
-`pr:ready` loop (`pr:ready draft`, `pr:ship`, `pr:push`) and ready PR CI run
-`test:browser --forbid-only` and `test:live-start` whenever their input hashes
-in `scripts/ci-inputs.ts` have no passed marker, alongside checks and app
-tests, so PR failures are caught before pushing to paid CI. Product workflows
+`pnpm run test:browser` runs the Playwright build checks. Local `pr:ready`
+loops and ready PR CI run `test:browser --forbid-only` and `test:live-start`
+when their `scripts/ci-inputs.ts` hash has no passed marker. Product workflows
 belong in `testing/e2e/scenarios/`.
 
 ### Build checks
 
-`client/src/features/core/tests/browser/` checks built assets, route loading,
-cross-origin cookies, API base URLs, and error boundaries across separate
-origins against one backend address. Intercept a response only to trigger an
-unreachable build failure.
+`client/src/features/core/tests/browser/` checks built assets, routes,
+cross-origin cookies, API base URLs, and error boundaries across two origins.
+Static UI specs listed in `STATIC_SPECS` in `client/playwright.config.ts` run
+in parallel with `needsBackend: false` and abort `BACKEND_ORIGIN` requests.
+Backend specs run with `workers: 1` and take `acquireBackendPortLock()` before
+they bind `BACKEND_PORT`. Intercept other responses only for unreachable-build
+checks.
 
 ## Black box tests
 
@@ -327,8 +327,9 @@ Leave timing races and redundant permutations to integration or unit tests.
   and keep business logic and persistence real.
 
 Build checks and screen captures take `test` from
-`client/src/features/core/tests/browser/browser-test.ts` (`authenticated`
-defaults to true; `accountMode` selects `singleOwner` or `openSignUp`).
+`client/src/features/core/tests/browser/browser-test.ts` (`authenticated` and
+`needsBackend` default to true; `accountMode` selects `singleOwner` or
+`openSignUp`).
 
 ## The live start check
 

@@ -291,7 +291,9 @@ template's black box coverage check:
   that `test:browser` runs only the build checks. A config of its own, such
   as `client/playwright.legacy.config.ts` with a `test:browser:legacy`
   script, runs the old specs, and a job of its
-  `.github/workflows/black-box-schedule.yml` runs that script. A sync then
+  `.github/workflows/black-box-schedule.yml` runs that script. If that config
+  spreads `baseConfig`, it sets its own `projects` and `workers: 1`, as
+  `client/playwright.screens.config.ts` does. A sync then
   gives a conflict in `client/playwright.config.ts`. Keep the project's
   `testDir`. `client/tsconfig.json` includes `playwright.*.config.ts`, so
   `check:types` checks such a config.
