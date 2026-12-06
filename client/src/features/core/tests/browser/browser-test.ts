@@ -122,7 +122,8 @@ export const test = base.extend<BrowserTestOptions & BrowserTestFixtures>({
 let cachedTemplate: Promise<DatabaseTemplate> | null = null;
 
 // Migrating a database and hashing the owner's password takes more than a
-// second, so each worker process caches one template on demand and skips it for static specs.
+// second, so each worker process caches one template on demand and skips it
+// for static specs.
 function workerDatabaseTemplate(): Promise<DatabaseTemplate> {
   if (!cachedTemplate) {
     cachedTemplate = createDatabaseTemplate(TEST_OWNER_CREDENTIALS);
