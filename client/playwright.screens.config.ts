@@ -1,4 +1,4 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
 import baseConfig from "./playwright.config.js";
 
 // The screenshots for the UI review. `pnpm run ui:screens` runs this config;
@@ -6,7 +6,11 @@ import baseConfig from "./playwright.config.js";
 // takes pictures and checks nothing.
 export default defineConfig({
   ...baseConfig,
+  workers: 1,
   testDir: "src/features",
   testMatch: "**/screens/*.screens.ts",
   outputDir: ".browser-test/screens-results",
+  // Override baseConfig.projects so chromium-static's testMatch does not pull
+  // browser spec files into `pnpm run ui:screens`.
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
 });
