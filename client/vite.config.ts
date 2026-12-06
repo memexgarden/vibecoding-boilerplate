@@ -9,15 +9,13 @@ import { defineConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
 
 const TEST_CASE_PATTERN = /\b(?:it|test)\s*\(/g;
-const APP_SETUP_PATTERN =
-  /\b(?:setupLogicTest|setupApplication|setupFullApplication|createTestBackend|createTestDatabase)\b/;
 
-function testWeight(moduleId: string): number {
-  const source = readFileSync(moduleId, "utf8");
+function testWeight(file: TestSpecification): number {
+  const source = readFileSync(file.moduleId, "utf8");
   const tests = Math.max(1, source.match(TEST_CASE_PATTERN)?.length ?? 0);
   // Application tests boot the in-memory database and app per test, so they
   // cost roughly an order of magnitude more than pure unit tests.
-  return APP_SETUP_PATTERN.test(source) ? tests * 10 + 15 : tests + 1;
+  return file.project.name === "application" ? tests * 10 + 15 : tests + 1;
 }
 
 /**
@@ -29,7 +27,7 @@ class WeightedBalancedSequencer extends BaseSequencer {
   private rank(files: TestSpecification[]) {
     return (
       files
-        .map((file) => ({ file, weight: testWeight(file.moduleId) }))
+        .map((file) => ({ file, weight: testWeight(file) }))
         // The path breaks a tie, so that each shard job makes the same split.
         .toSorted(
           (a, b) =>
@@ -135,6 +133,11 @@ export default defineConfig(({ mode }) => {
     test: {
       // Logic tests need no browser. The rendered tests of `useLogic` opt into jsdom.
       environment: "node",
+      // Reuse Vitest workers across files to skip per-file process start, module
+      // re-import, and WASM re-compilation. Each test owns its app and database.
+      isolate: false,
+      restoreMocks: true,
+      unstubGlobals: true,
       projects: [
         {
           extends: true,
@@ -153,7 +156,7 @@ export default defineConfig(({ mode }) => {
           },
         },
       ],
-      // The first test of each file also starts the in-memory database engine,
+      // The first test in a worker starts the in-memory database engine,
       // which takes several seconds on a slow CI machine.
       testTimeout: 20_000,
       // CI runs the tests in shards. See `.github/workflows/ci.yml`.
