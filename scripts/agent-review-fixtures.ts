@@ -164,7 +164,9 @@ export async function repository(context: TestContext): Promise<Repo> {
     path.join(directory, ".gitignore"),
     "bin/\nagent-review-codex/\nanswers.json\nevent.json\ncalls.txt\noutputs.txt\n",
   );
-  git(directory, "init", "--quiet");
+  // The tests make a branch named main, and Git 2.54 gives that name to the
+  // first branch of a new repository.
+  git(directory, "init", "--quiet", "--initial-branch=feature");
   git(directory, "add", ".");
   git(
     directory,
