@@ -27,8 +27,9 @@ export interface BrowserTestOptions {
    */
   accountMode: "singleOwner" | "openSignUp";
   /**
-   * Start a test backend for this test. When false, requests to BACKEND_ORIGIN
-   * are aborted so the page cannot reach another worker's backend.
+   * When false, no backend starts, `authenticated` has no effect, and requests
+   * to BACKEND_ORIGIN are aborted so the page cannot reach another worker's
+   * backend.
    */
   needsBackend: boolean;
 }
@@ -51,11 +52,7 @@ export const test = base.extend<BrowserTestOptions & BrowserTestFixtures>({
   owner: async ({}, provide) => {
     await provide(TEST_OWNER_CREDENTIALS);
   },
-  page: async (
-    { page, authenticated, accountMode, needsBackend },
-    provide,
-    testInfo,
-  ) => {
+  page: async ({ page, authenticated, accountMode, needsBackend }, provide) => {
     const uncaughtErrors: Error[] = [];
     page.on("pageerror", (error) => uncaughtErrors.push(error));
 
@@ -74,7 +71,7 @@ export const test = base.extend<BrowserTestOptions & BrowserTestFixtures>({
       return;
     }
 
-    const template = await workerDatabaseTemplate(testInfo.workerIndex);
+    const template = await workerDatabaseTemplate();
     const releaseLock = await acquireBackendPortLock();
     let server: Awaited<ReturnType<typeof startTestBackendServer>> | null =
       null;
@@ -122,17 +119,13 @@ export const test = base.extend<BrowserTestOptions & BrowserTestFixtures>({
   },
 });
 
-const templatesByWorker = new Map<number, Promise<DatabaseTemplate>>();
+let cachedTemplate: Promise<DatabaseTemplate> | null = null;
 
 // Migrating a database and hashing the owner's password takes more than a
-// second, so each worker caches one template on demand and skips it for static specs.
-function workerDatabaseTemplate(
-  workerIndex: number,
-): Promise<DatabaseTemplate> {
-  let template = templatesByWorker.get(workerIndex);
-  if (!template) {
-    template = createDatabaseTemplate(TEST_OWNER_CREDENTIALS);
-    templatesByWorker.set(workerIndex, template);
+// second, so each worker process caches one template on demand and skips it for static specs.
+function workerDatabaseTemplate(): Promise<DatabaseTemplate> {
+  if (!cachedTemplate) {
+    cachedTemplate = createDatabaseTemplate(TEST_OWNER_CREDENTIALS);
   }
-  return template;
+  return cachedTemplate;
 }

@@ -251,18 +251,19 @@ and `pnpm run test:e2e:mutate` run through the
 forwards to `testing/e2e/e2e.config.ts`.
 
 `pnpm run test:browser` runs the Playwright build checks. Local `pr:ready`
-loops (`pr:ready draft`, `pr:ship`, `pr:push`) and ready PR CI run
-`test:browser --forbid-only` and `test:live-start` when their
-`scripts/ci-inputs.ts` hash has no passed marker. Product workflows belong in
-`testing/e2e/scenarios/`.
+loops and ready PR CI run `test:browser --forbid-only` and `test:live-start`
+when their `scripts/ci-inputs.ts` hash has no passed marker. Product workflows
+belong in `testing/e2e/scenarios/`.
 
 ### Build checks
 
 `client/src/features/core/tests/browser/` checks built assets, routes,
 cross-origin cookies, API base URLs, and error boundaries across two origins.
-Static UI specs run in parallel with `needsBackend: false` and abort
-`BACKEND_ORIGIN` probes; backend specs serialize on `BACKEND_PORT`. Intercept
-other responses only to trigger an unreachable build failure.
+Static UI specs listed in `STATIC_SPECS` in `client/playwright.config.ts` run
+in parallel with `needsBackend: false` and abort `BACKEND_ORIGIN` requests.
+Backend specs run with `workers: 1` and take `acquireBackendPortLock()` before
+they bind `BACKEND_PORT`. Intercept other responses only for unreachable-build
+checks.
 
 ## Black box tests
 

@@ -12,9 +12,8 @@ export const FRONTEND_ORIGIN = `http://127.0.0.1:${FRONTEND_PORT}`;
 export const BACKEND_ORIGIN = `http://127.0.0.1:${BACKEND_PORT}`;
 
 /**
- * Serialize test backends on BACKEND_PORT across Playwright workers so static
- * browser specs can run in parallel without port collisions. The OS releases
- * the socket automatically if a worker exits unexpectedly.
+ * Lets backend specs run on several Playwright workers without two backends on
+ * BACKEND_PORT at the same time. The OS releases the socket if a worker stops.
  */
 export async function acquireBackendPortLock(): Promise<() => Promise<void>> {
   while (true) {

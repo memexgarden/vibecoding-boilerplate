@@ -16,11 +16,11 @@ const BUILD_DIRECTORY = ".browser-test/dist";
 // writes `.browser-test/screens/request.json`, so it stays in `chromium` where
 // tests within one file stay serial.
 const STATIC_SPECS = [
-  "**/component-library.spec.ts",
-  "**/containers.spec.ts",
-  "**/sortable-list.spec.ts",
-  "**/audio-rendering.spec.ts",
-  "**/coss-css.spec.ts",
+  "**/core/tests/browser/component-library.spec.ts",
+  "**/core/tests/browser/containers.spec.ts",
+  "**/core/tests/browser/sortable-list.spec.ts",
+  "**/core/tests/browser/audio-rendering.spec.ts",
+  "**/core/tests/browser/coss-css.spec.ts",
 ];
 
 // Cap concurrent Chromium workers so large or containerized runners do not
@@ -49,8 +49,9 @@ export default defineConfig<BrowserTestOptions>({
     {
       name: "chromium",
       testIgnore: STATIC_SPECS,
-      // Backend specs share BACKEND_PORT and wait on the port lock when several workers start at once.
-      timeout: 60_000,
+      // Backend specs share BACKEND_PORT, so keep this project serial to avoid
+      // port contention and protect legacy project specs that do not use the lock.
+      workers: 1,
       use: { ...devices["Desktop Chrome"] },
     },
     {

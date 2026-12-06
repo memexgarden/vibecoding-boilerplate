@@ -13,9 +13,9 @@ const TEST_CASE_PATTERN = /\b(?:it|test)\s*\(/g;
 function testWeight(file: TestSpecification): number {
   const source = readFileSync(file.moduleId, "utf8");
   const tests = Math.max(1, source.match(TEST_CASE_PATTERN)?.length ?? 0);
-  // Application tests boot the in-memory database and app per test, so they
+  // Non-unit projects boot the in-memory database and app per test, so they
   // cost roughly an order of magnitude more than pure unit tests.
-  return file.project.name === "application" ? tests * 10 + 15 : tests + 1;
+  return file.project.name !== "unit" ? tests * 10 + 15 : tests + 1;
 }
 
 /**
@@ -138,6 +138,7 @@ export default defineConfig(({ mode }) => {
       isolate: false,
       restoreMocks: true,
       unstubGlobals: true,
+      unstubEnvs: true,
       projects: [
         {
           extends: true,
