@@ -89,6 +89,12 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
 - A question alone is read-only. Explain or diagnose without editing files or
   running mutating commands unless the person also asks for a change.
   Cosmetic-only changes use visual checks, not incidental behavior tests.
+- Prefer established options over custom components, libraries, or
+  infrastructure unless a recorded decision says otherwise. Evaluate
+  build-versus-adopt on a spectrum instead of as a blank-slate choice. An option
+  that is well-run, battle-tested, and resource-conserving has more value in
+  that evaluation. When an external option is the better fit, propose it and ask
+  the person before you add a dependency.
 - Do not add any new dependencies without explicit user authorization.
 - Do not change the data model without the person's approval. A change to the
   data model is a new or changed migration, which implies a new or changed
