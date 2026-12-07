@@ -30,7 +30,7 @@
     "@hono/node-server": "2.1.11",
     "@hono/zod-validator": "0.9.1",
     "@app/common": "workspace:*",
-    "better-auth": "1.7.28",
+    "better-auth": "1.7.29",
     "hono": "4.13.23",
     "kysely": "0.29.9",
     "pg": "8.23.1",
