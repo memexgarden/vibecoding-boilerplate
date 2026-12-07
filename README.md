@@ -16,8 +16,9 @@ changes.
 - **A database with no setup.** `pnpm run dev` starts an embedded PostgreSQL.
 - **Checks.** Types, lint, tests against the full application, browser tests
   of the built frontend, and a start of the live server. CI runs all of them.
-- **Dependency updates.** Renovate opens the pull requests, and CI decides if
-  they merge.
+- **Dependency updates.** Renovate opens one pull request each week for a
+  person to review. The monthly lock file update merges by itself when CI
+  passes.
 - **Two workflows for the template.** One starts a project from a clone, and
   one takes later template changes into a project. Each one is a script with
   tests, and a [Swamp](https://github.com/swamp-club/swamp) workflow runs it.

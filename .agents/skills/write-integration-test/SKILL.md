@@ -32,9 +32,12 @@ layer for the same defect. There is no required test file per class or method.
 ## Build the focused regression
 
 Seed unrelated prerequisites through APIs or trusted fixtures. Do not create
-the expected result in setup. Keep handlers, Logic, Services, adapters,
-parsing, Storage, and events real. Substitute only raw external transport or
-deterministic runtime controls as the testing policy permits.
+the expected result in setup. Keep handlers, Logic, internal parsing, Storage,
+and events real. Provider adapter tests run the real adapter with
+`createExternalHttpReplay` and real redacted captures; app business-logic tests
+may use a fake external provider from the test composition root (such as
+`FakeAIService`) and deterministic runtime controls as the testing policy
+permits.
 
 Invoke the operation through the selected entry. Assert the relevant persisted
 records, relationships, events, projection, refusal, or recovery. Read the
@@ -62,8 +65,8 @@ pnpm run test:feature src/features/<feature>/<file>.test.ts
 ```
 
 New database-free tests use `*.unit.test.ts` in the `unit` project. Never load
-app fixtures there. Recurring browser proof belongs to CI through
-`test:e2e:proof`, not a local browser prerequisite. Follow task-specific
+app fixtures there. Recurring full E2E proof belongs to CI through
+`test:e2e:proof`, not a local `test:e2e` prerequisite. Follow task-specific
 validation timing if another agent owns final execution.
 
 Report the protected risk, entry, commands, before/after results, and unverified

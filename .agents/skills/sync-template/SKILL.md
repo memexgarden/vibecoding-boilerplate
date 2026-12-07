@@ -56,11 +56,13 @@ the target. [Sync](../../../docs/agents/sync.md) documents the persisted state.
    `git checkout <commit> -- <path>` with the commit that `finish` prints,
    commit the result, and run `finish` again. Use `own` only when no template
    input fits and the person agrees.
-6. Show the person the final commits and report remote verification pending.
+6. Show the person the final commits.
    `finish` must commit the lockfile and version before publication. Push and
-   publish a draft only when authorized. Draft publication does not need
-   prior remote browser evidence and does not authorize readiness.
-7. After publishing that final head, consume its remote evidence:
+   open a pull request only when authorized. Use `pnpm run pr:ship` to run
+   local checks, post local review sign-off, push, and mark the pull request
+   ready in one pass so CI collects browser and live-start evidence.
+7. After CI finishes on that ready pull request, you can consume its remote
+   evidence with:
    ```sh
    pnpm run template:sync verify evidence
    ```
@@ -68,7 +70,6 @@ the target. [Sync](../../../docs/agents/sync.md) documents the persisted state.
    source head and run URL. Pending, stale, missing, or failed evidence is not
    a pass. A later source commit requires another `finish`, publication, and
    evidence check. Do not add a source commit merely to record remote proof.
-   Making the pull request ready still needs explicit authority.
 
 ## Move project code out of newly owned files
 
@@ -125,9 +126,19 @@ When the person keeps old Playwright specs:
    `"sharedRoles": ["black-box-tests"]` to `lint.project.json`.
 4. Remove each `"legacy"` entry from `testing/e2e/black-box-coverage.json` or
    mark it `"unstable"` with a beads issue.
-5. Keep `client/playwright.config.ts` rooted at `src/features` so
-   `pnpm run test:browser` continues to run the old specs alongside the build
-   checks.
+5. Ask the person where the old specs run:
+   - In `pnpm run test:browser`, on each pull request: keep
+     `client/playwright.config.ts` rooted at `src/features`.
+   - On the schedule only: set `testDir` of `client/playwright.config.ts` to
+     `src/features/core/tests/browser`. Add a config such as
+     `client/playwright.legacy.config.ts` that spreads the base config, with
+     `testDir: "src/features"`, `testMatch: "**/black-box-tests/*.spec.ts"`,
+     and its own `outputDir`. Add a `test:browser:legacy` script for it, and
+     a job that runs the script to `.github/workflows/black-box-schedule.yml`,
+     which the project owns. `check:types` checks the new config, because
+     `client/tsconfig.json` includes `playwright.*.config.ts`.
+   - A project that already made this choice keeps its own `testDir` when a
+     sync gives a conflict in `client/playwright.config.ts`.
 
 See [old black box tests of a project](../../../docs/agents/sync.md#old-black-box-tests-of-a-project)
 for the system facts behind these steps.

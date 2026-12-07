@@ -5,49 +5,56 @@ Swamp workflow in `workflows/` runs the script. The skill keeps the steps
 that need judgment. [Setup](setup.md#swamp) explains Swamp.
 
 [Testing](testing.md) owns risk selection, regressions, setup, and proof.
-Script wrappers do not add coverage quotas or local browser prerequisites.
+Script wrappers do not add coverage quotas or require the full E2E black box
+suite locally.
 
 ## The workflows
 
-| Workflow        | Runs                                     | Run it in                          |
-| --------------- | ---------------------------------------- | ---------------------------------- |
-| `start-project` | `scripts/start-project.ts`, step by step | The template only                  |
-| `sync-template` | `pnpm run template:sync`, step by step   | A project                          |
-| `pr-ready`      | `pnpm run pr:ready`, step by step        | A published draft before readiness |
-| `pr-ship`       | `pnpm run pr:ship`, step by step         | A draft PR authorized to ship      |
-| `issues-join`   | `pnpm run issues:join`                   | The main checkout                  |
-| `ui-screens`    | `pnpm run ui:screens`                    | Explicit visual inspection         |
-| `check-coss`    | `pnpm run check:coss`                    | A checkout with component changes  |
+| Workflow        | Runs                                     | Run it in                            |
+| --------------- | ---------------------------------------- | ------------------------------------ |
+| `start-project` | `scripts/start-project.ts`, step by step | The template only                    |
+| `sync-template` | `pnpm run template:sync`, step by step   | A project                            |
+| `pr-ready`      | `pnpm run pr:ready`, step by step        | Checking local results and CI status |
+| `pr-ship`       | `pnpm run pr:ship`, step by step         | A PR authorized to ship              |
+| `issues-join`   | `pnpm run issues:join`                   | The main checkout                    |
+| `ui-screens`    | `pnpm run ui:screens`                    | Explicit visual inspection           |
+| `check-coss`    | `pnpm run check:coss`                    | A checkout with component changes    |
 
-An agent without Swamp can run the same commands. Keep recurring browser and
+An agent without Swamp can run the same commands. Keep full E2E black box and
 native execution in Railway CI, not in a local workflow wrapper.
 
-## Local checks and draft publication
+## Local checks and shipping
 
-`pnpm run check` uses `ci:checks` for the default local checks. It does not
-run the full product suite. Explicit app test commands remain available for
-focused regressions and CI fast checks, without mandatory coverage collection.
-Diagnostic coverage reports do not gate a change.
+`pnpm run check` uses `ci:checks` for the default quick checks during
+development and template sync. It does not run the app test suite, browser
+build checks, or live-start check. Explicit app test commands remain available
+for focused regressions, without mandatory coverage collection. Diagnostic
+coverage reports do not gate a change.
 
-Complete the applicable local checks and mechanical finalization before
-publishing the final draft head. Record the command, revision, result, and
-blockers. Draft publication is how CI can obtain that head's remote evidence;
-it does not require evidence that only a published head can produce.
+Draft pull requests run no CI. Complete the local CI loop and mechanical
+finalization before shipping a ready pull request.
 
-## Readiness and shipping
+`pr:ship` merges `origin/main`, runs `review:local`, and runs the local CI
+checks that mirror `ci.yml` (`ci:checks` or `ci:checks:fast`, plus `test:app`,
+`test:browser --forbid-only`, and `test:live-start` whenever their input hash
+in `scripts/ci-inputs.ts` differs from `origin/main` and earlier passed hashes,
+plus an optional `ci:local:project` script in `package.json`), reusing a pass
+of review or checks at the same head (and for review the same pull request
+title and description). It then surfaces non-blocking warnings for black box
+coverage gaps or open scheduled `black-box-failure` issues, posts the sign-off
+of the local review so CI skips its models for that head, pushes `HEAD`, and
+marks a draft pull request ready so CI runs checks, tests, and browser
+verification together in one pass. `pr:push` does the same for a new head on a
+pull request that is already ready. Neither command replaces CI verification as
+the merge gate.
 
-`pr:ready` consumes local results and the required remote browser proof
-for the current head, and surfaces non-blocking warnings for black box
-coverage gaps or open scheduled `black-box-failure` issues. `pr:ship` also
-requires the applicable agent review and explicit readiness authority. Neither
-command substitutes a local browser run for remote proof. Pending evidence
-stays pending. Missing, failed, stale, or empty required evidence cannot pass
-readiness.
-
-Keep results outside the source tree. Mechanical finalization can change the
-source revision, so complete it before remote proof. Later source commits
-invalidate earlier proof. Collecting evidence does not make a source commit.
-A finalized template sync is not yet remotely verified.
+`pr:ready evidence` remains available to read the CI browser proof of a
+published ready pull request. Pending evidence stays pending; missing, failed,
+stale, or empty evidence fails the command. Keep results outside the source
+tree. Mechanical finalization can change the source revision, so complete it
+before pushing. Later source commits invalidate earlier CI proof. Collecting
+evidence does not make a source commit. A finalized template sync is verified
+by CI once pushed as a ready pull request.
 
 ## E2E commands
 
@@ -67,9 +74,10 @@ Startup, setup, assertion, and device failures remain distinct. An unavailable
 capture or an empty required selection cannot count as a pass.
 
 Optional `test:e2e:mobile` uses a configured `DeviceProvider` and the actual
-app/device. A viewport is not native proof. Specialized Playwright build
-checks remain in `test:browser` and run recurrently in CI. Local browser
-execution is for explicit debugging, not development, PR, or sync gating.
+app/device. A viewport is not native proof. Specialized Playwright build checks
+remain in `test:browser`, run locally in the `pr:ready` loop, and run in CI on
+ready pull requests. Full `test:e2e` execution stays optional locally and runs
+on a schedule in CI.
 
 ## Other choices
 

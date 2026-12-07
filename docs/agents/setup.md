@@ -348,9 +348,13 @@ and retention rules. The logger keeps diagnostic output separate.
 | `pnpm run check:black-box-coverage`   | Validate `testing/e2e/black-box-coverage.json`.     |
 | `pnpm run test:live-start`            | Start the built backend on a real PostgreSQL.       |
 
-Recurring browser, E2E, and live-start runs default to CI. Local `test:e2e`
-runs are available for writing or debugging scenarios, and are not required
-for setup, PR readiness, or template sync.
+Full `test:e2e` black box runs default to scheduled CI and stay optional
+locally. The PR preparation commands (`pnpm run pr:ready draft`,
+`pnpm run pr:ship`, `pnpm run pr:push`) mirror `ci.yml` locally using the
+shared input hashes in `scripts/ci-inputs.ts` (`ci:checks` or `ci:checks:fast`,
+plus `test:app`, `test:browser --forbid-only`, and `test:live-start` whenever
+their inputs changed from `origin/main` and earlier passed hashes) before
+pushing to CI.
 
 Frontend development, type checks, and tests build the backend and `common`
 first, because the commands take the backend's API types and the shared code

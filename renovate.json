@@ -5,7 +5,7 @@
   "lockFileMaintenance": {
     "enabled": true,
     "automerge": true,
-    "schedule": ["* 0-11 * * 1"],
+    "schedule": ["* 0-11 1 * *"],
     "minimumReleaseAge": null
   },
   "minimumReleaseAge": "3 days",
@@ -36,19 +36,33 @@
     },
     {
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
-      "groupName": "minor and patch versions",
-      "automerge": true
+      "groupName": "dependencies"
     },
     {
       "matchCurrentVersion": "<1.0.0",
-      "groupName": "dependencies that need review",
+      "groupName": "dependencies",
       "automerge": false
     },
     {
+      "description": "PGlite 0.6 runs PostgreSQL 19. Test databases must run the PostgreSQL major version of production, 18.",
+      "matchPackageNames": ["@electric-sql/pglite"],
+      "allowedVersions": "<0.6.0"
+    },
+    {
+      "description": "The development database must run the PostgreSQL major version of production, 18.",
+      "matchPackageNames": ["embedded-postgres"],
+      "allowedVersions": "<19.0.0-0"
+    },
+    {
       "matchPackageNames": ["oxlint", "better-auth", "typescript", "@beads/bd"],
-      "groupName": "dependencies that need review",
+      "groupName": "dependencies",
       "automerge": false,
       "labels": ["review-upgrade"]
+    },
+    {
+      "description": "pnpm-workspace.yaml pins csstype, because csstype 3.2.4 breaks the MotionStyle types of motion. Remove this rule with that pin.",
+      "matchPackageNames": ["csstype"],
+      "enabled": false
     }
   ]
 }

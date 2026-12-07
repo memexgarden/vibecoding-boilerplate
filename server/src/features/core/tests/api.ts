@@ -1,7 +1,10 @@
 import { randomBytes } from "node:crypto";
+import { join } from "node:path";
+import type { Duplex } from "node:stream";
 import { serve, type ServerType } from "@hono/node-server";
 import { createHttpApp } from "../server/http-app.js";
 import {
+  attachTestServer,
   createApp,
   createDatabase,
   createDatabaseSnapshot,
@@ -21,6 +24,10 @@ import { cleanupLogic, initializeLogic } from "../logic/lifecycle.js";
 export { routeBodyLimit } from "../handlers/body-limit.js";
 // The route contract test finds the envelope routes by this marker.
 export { returnsChanges } from "../handlers/change-envelope.js";
+export {
+  createExternalHttpReplay,
+  type ExternalHttpCapture,
+} from "./external-http-replay.js";
 
 /**
  * A migrated database that already holds the owner account, as plain data that
@@ -50,10 +57,13 @@ export interface DatabaseTemplate {
  */
 export async function createDatabaseTemplate(
   credentials: TestOwnerCredentials,
+  options: { snapshotDir?: string } = {},
 ): Promise<DatabaseTemplate> {
   const secret = randomBytes(32).toString("base64");
+  const { snapshotDir } = options;
   let owner!: TestOwner;
   const snapshot = await createDatabaseSnapshot({
+    ...(snapshotDir ? { filePath: join(snapshotDir, "base.snapshot") } : {}),
     prepare: async (db) => {
       const app = createApp({ db, secret });
       await migrateTestDatabase({ app });
@@ -63,6 +73,9 @@ export async function createDatabaseTemplate(
   let setCookies: string[] = [];
   const signedInSnapshot = await createDatabaseSnapshot({
     from: snapshot,
+    ...(snapshotDir
+      ? { filePath: join(snapshotDir, "signed-in.snapshot") }
+      : {}),
     prepare: async (db) => {
       const app = createApp({ db, secret });
       await initializeLogic({ logic: app.logic });
@@ -131,9 +144,7 @@ export async function createTestBackend({
   const restarted: TestApp[] = [];
   try {
     await initializeLogic({ logic: app.logic });
-    // The database opens at the first query, and closing a database that is
-    // not open yet has no effect. A test that closes the database, to see what
-    // fails then, needs it open.
+    // Initialize lazy database drivers and verify readiness before tests run.
     await app.logic.health.checkReadiness();
   } catch (error) {
     await app.close();
@@ -228,17 +239,53 @@ export async function startTestBackendServer({
     await backend.close();
     throw error;
   }
+  // `closeAllConnections` leaves out the sockets after an upgrade, and a
+  // polite close of a WebSocket waits for the browser.
+  const upgraded = new Set<Duplex>();
+  server.on("upgrade", (_request, socket: Duplex) => {
+    upgraded.add(socket);
+    socket.once("close", () => upgraded.delete(socket));
+  });
+  // The project starts on the server what its production server starts, such
+  // as a handler of WebSocket upgrades.
+  const detach = attachTestServer({
+    server,
+    fetch: backend.httpApp.fetch,
+    app: backend.app,
+  });
 
   return {
     close: async () => {
-      await new Promise<void>((resolve) => {
-        server.close(() => resolve());
-        // A browser keeps its connections open, and `close` waits for them.
-        if ("closeAllConnections" in server) {
-          server.closeAllConnections();
-        }
-      });
-      await backend.close();
+      // Each step runs when an earlier one fails, so no port, socket, or
+      // database stays open. The first error is thrown at the end.
+      const errors: unknown[] = [];
+      try {
+        detach();
+      } catch (error) {
+        errors.push(error);
+      }
+      for (const socket of upgraded) {
+        socket.destroy();
+      }
+      try {
+        await new Promise<void>((resolve) => {
+          server.close(() => resolve());
+          // A browser keeps its connections open, and `close` waits for them.
+          if ("closeAllConnections" in server) {
+            server.closeAllConnections();
+          }
+        });
+      } catch (error) {
+        errors.push(error);
+      }
+      try {
+        await backend.close();
+      } catch (error) {
+        errors.push(error);
+      }
+      if (errors.length > 0) {
+        throw errors[0];
+      }
     },
   };
 }

@@ -57,7 +57,8 @@
     "registry.project.json",
     "scripts/baselines/",
     "scripts/coss-components.project.json",
-    "scripts/vendor-components.project.json"
+    "scripts/vendor-components.project.json",
+    "scripts/ci-inputs.project.json"
   ],
   "personOnly": [
     "docs/agents/project/reversals.md",
@@ -74,7 +75,7 @@
     "scripts/external-http-replay.test.ts",
     "scripts/pr-ready-ci.test.ts",
     "scripts/sync-template-target.test.ts",
-    "client/src/features/core/tests/external-http-replay.ts",
+    "server/src/features/core/tests/external-http-replay.ts",
     "client/src/features/core/tests/external-http-replay.unit.test.ts",
     "docs/agents/decisions/",
     "docs/agents/sync.md",
@@ -145,6 +146,7 @@
     "server/src/features/core/tests/api.ts",
     "server/src/features/core/tests/browser-transport.ts",
     "client/src/features/core/tests/full-application.ts",
+    "client/src/features/core/tests/test-backend-server.test.ts",
     "client/src/features/core/tests/global-setup.ts",
     "client/src/features/core/tests/browser/screen-steps.ts",
     "client/src/features/core/tests/browser/screen-capture.spec.ts",
@@ -186,7 +188,11 @@
     "scripts/check-coss.test.ts",
     "workflows/workflow-check-coss.yaml",
     "scripts/pr-ready.ts",
+    "scripts/pr-ready-checks.ts",
     "scripts/pr-ready.test.ts",
+    "scripts/ci-inputs.ts",
+    "scripts/ci-inputs.test.ts",
+    "scripts/check-app-test-inputs.ts",
     "workflows/workflow-pr-ready.yaml",
     "scripts/pr-ship.test.ts",
     "workflows/workflow-pr-ship.yaml",

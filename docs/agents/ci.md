@@ -52,13 +52,16 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   and the template-owned files check install nothing, so they set up the
   pinned Node with `actions/setup-node`. Their scripts are TypeScript, and the
   Node of the runner image can be too old to run them.
-- CI runs local checks and four fast app-test shards on ready pull requests.
-  The shards do not collect coverage. There is no coverage artifact merge or
-  coverage quota in CI.
-- Draft pull requests run the secret-free browser and live-start job on
-  `opened`, `synchronize`, and `reopened`, as well as readiness events. A
-  workflow dispatch is not needed to bootstrap a new workflow on a feature
-  branch. The "Template-owned files" check keeps its independent draft policy.
+- CI runs local fast checks (`ci:checks:fast`), a separate `Script tests` job,
+  and three fast app-test shards on ready pull requests. The shards balance
+  files by test count and application setup weight (heaviest first) and do not
+  collect coverage. There is no coverage artifact merge or coverage quota in
+  CI. `check:coss-css` compiles CSS directly through `@tailwindcss/vite`
+  without bundling JavaScript or running React Compiler.
+- Draft pull requests run no jobs in `ci.yml`. Ready pull requests and pushes
+  to `main` run `Checks`, plus `Script tests`, three fast app-test shards, and
+  `Browser tests and live start` whenever their input hash has no passed marker.
+  The "Template-owned files" check keeps its independent draft policy.
 - Pull requests also run `black-box-coverage.yml`: its read-only `analyze` job
   runs on `vars.CI_RUNNER` (falling back to `ubuntu-latest`) with trusted base
   scripts, and its `comment` job runs on GitHub's `ubuntu-latest` runner with
@@ -82,43 +85,101 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   with `issues: write`) opens or updates one tracking GitHub issue labeled
   `black-box-failure` with run artifacts and a pasteable agent fix prompt.
   When the suite passes again, the job closes that issue.
-- A passed file-tree cache can skip app shards, never browser evidence.
-  The key excludes Markdown outside `client`, `server`, and `common`.
-  The checks job still runs on ready pull requests. A second run attempt
-  ignores the marker. "CI passed" fails on unintended skips, cancellation,
-  or failure, and stays blocked on a draft while full checks are deferred.
+- **One shared input-hash script drives selective skipping in both CI and local
+  `pr:ready`.** `scripts/ci-inputs.ts` uses only Node built-in modules, so `plan`
+  runs it with the pinned Node and no dependency install. It computes SHA-256
+  input hashes from Git's file entries for four jobs:
+  - `appTests` (`ci-passed-<hash>`): excludes Markdown outside `client`,
+    `server`, and `common`, non-app tool directories, Playwright specs and screen
+    captures, and `.tsx` and `.css` files under `client/src` except `*.test.tsx`
+    and the six core UI files that Vitest loads at runtime. `check:app-test-inputs`
+    in `ci:checks:fast` walks the transitive runtime import graph from every
+    Vitest entry point and fails if any Vitest test loads an excluded file.
+  - `scriptTests` (`scripts-passed-<hash>`): excludes feature `src/` and E2E
+    scenario/page-object files while keeping `server/src/features/core/`,
+    `client/src/features/core/tests/`, and coss CSS sources.
+  - `browser` (`browser-passed-<hash>`): includes `client` except Vitest
+    `*.test.ts` and `*.test.tsx` files, `server`, `common`, and shared root
+    workflow and toolchain files.
+  - `liveStart` (`live-start-passed-<hash>`): includes `server`, `common`,
+    `.env.example`, `scripts/check-live-start.ts`, `scripts/dev-database.ts`,
+    and shared root workflow and toolchain files.
+
+  A project can extend these lists through an optional project-owned
+  `scripts/ci-inputs.project.json` with `exclude` and `include` path lists per
+  job. Always-included workflow and lockfile paths stay in every job's hash.
+  The `Checks` job (`ci:checks:fast`, which includes `check:server-imports` and
+  `check:app-test-inputs`) always runs on ready pull requests. A second run
+  attempt ignores all four markers. "CI passed" runs on ready pull requests and
+  pushes to `main`, and fails on unintended skips, cancellation, or failure.
+
+- **Browser tests and live start run conditionally inside one job, guarded
+  against failed manual re-runs.** The `browser` job runs on the pull request's
+  merge checkout so its tree matches the `browser` and `liveStart` hashes from
+  `plan`. It runs `test:browser --forbid-only` only when `browser-passed` is not
+  `true`, and `test:live-start` only when `live-start-passed` is not `true`, so
+  a client-only edit skips `test:live-start` without paying a separate runner
+  setup. Because a cache marker stays after a failed manual re-run of the same
+  head, `plan` checks the newest non-skipped `Browser tests and live start` job
+  of `head.sha` through the read-only Actions API whenever either marker hits,
+  and blocks the skip if that job failed or if the API read fails. On a push to
+  `main`, `passed` saves all four markers so later pull requests inherit them.
 
 ## Draft publication and readiness
 
 Use `pnpm run pr:ready draft` for local preparation, or `report-local` after
-the merge and check steps. These commands permit draft publication without
-remote evidence. They do not make a pull request ready. `pnpm run check`
-runs non-product checks (including `check:black-box-coverage`), not the
-complete app suite.
+the merge, review, and check steps. `draft` runs the local agent review
+(`pnpm run review:local`) before the local CI checks, so that review findings
+come before the first push. Each push to a ready pull request starts CI on paid
+runners, so a branch loops on the local CI checks until it passes and is then
+shipped one time.
 
-After publishing the final draft head, `pnpm run pr:ready evidence` uses the
-person's authenticated `gh` CLI with read-only `GET` requests. It compares
-local `HEAD` with the open pull request's `head.sha`, selects its latest
-`ci.yml` pull-request run, and requires the completed successful job:
+The `check` step of `scripts/pr-ready.ts` uses `scripts/ci-inputs.ts` to compare
+each job's input hash against `origin/main` and against earlier passed hashes
+stored in `.git/pr-ready.json`:
 
-- `Browser tests and live start (<full source HEAD SHA>)`
+- `pnpm run ci:checks` when `scriptTests` inputs changed, or
+  `pnpm run ci:checks:fast` when `scriptTests` inputs match `origin/main` or an
+  earlier passed hash.
+- `pnpm run test:app` when `appTests` inputs changed.
+- `pnpm run test:browser --forbid-only` when `browser` inputs changed.
+- `pnpm run test:live-start` when `liveStart` inputs changed.
+- The optional `ci:local:project` script in `package.json` when a project
+  defines one for extra path-filtered PR workflows outside `ci.yml`.
 
-It also prints non-blocking warnings when `testing/e2e/black-box-coverage.json`
-has uncovered or `unstable` features or when an open `black-box-failure` issue
-exists on `main`.
+On a new commit or after a partial failure, `pr:ready check` reuses earlier
+passed hashes for unchanged jobs so a late UI edit skips `test:app` and
+`test:live-start` locally. An explicit `pr:ready check` rerun on a `HEAD` that
+already passed re-verifies against `origin/main`.
 
-The workflow checks out that source SHA explicitly. Its run or check can
-refer to GitHub's merge commit, which is not the source head. The consumer
-does not substitute a merge SHA for the source SHA. Missing, pending, failed,
-cancelled, skipped, stale, and unreadable evidence exit nonzero. A later run
-cannot borrow a pass from an earlier run.
+`pnpm run check` stays fast (`pnpm run ci:checks`) for quick checks during
+development and template sync.
 
-The consumer records `head`, `checks.evidence.sourceHead`, `runId`, and
-`runUrl` in the Git directory's `pr-ready.json`. `report` and `ship` read
-remote evidence again rather than trusting a saved pass. `browser` is a
-compatibility name for `evidence`, not a local browser run. Only an explicit
-`pnpm run pr:ship` or `ship` step can mark a draft ready. If a merge or fix
-adds a commit, publish that new draft head before asking for readiness again.
+Draft pull requests run no CI. To ship a pull request ready for review with
+local sign-off, open a draft pull request (zero CI) and run `pnpm run pr:ship`.
+`pr:ship` and the Swamp workflow `pr-ship` merge `origin/main`, run
+`review:local` and the local CI checks (skipping either when `pr-ready.json`
+already holds a pass for `HEAD`, and for review the same pull request number,
+title, and description), print any non-blocking black box coverage or open
+`black-box-failure` warnings, post the sign-off of the local review (which
+[the agent review](agent-review.md#sign-off-of-a-local-review) reads), push
+`HEAD`, wait for GitHub to reflect a newly pushed draft commit and (up to 30
+seconds, warning and continuing on timeout) finish its draft `ci.yml`
+synchronize run, and mark a draft ready so CI runs `Checks` plus any uncached
+jobs together in one wave.
+
+`pnpm run pr:ready evidence` (and its compatibility alias `browser`) remains
+available to verify remote browser status on a published ready pull request
+using read-only `gh` `GET` requests. It compares local `HEAD` with the open
+pull request's `head.sha`, reads the newest ten `ci.yml` runs of the pull
+request, and requires `Browser tests and live start (<full source HEAD SHA>)`
+to be complete and successful, or skipped on a run where `CI passed` succeeded
+(or on a head whose earlier run succeeded). A later run that failed cannot
+borrow an earlier pass. Missing, pending, failed, cancelled, unverified skipped,
+stale, and unreadable evidence exit nonzero. The consumer records `head`,
+`checks.evidence.sourceHead`, `runId`, and `runUrl` in the Git directory's
+`pr-ready.json`, and `report` re-reads remote evidence rather than trusting a
+saved pass.
 
 `pnpm run test:e2e` runs the full black box scenario suite with the official
 runner in `black-box-suite.yml`. That job uses one worker, a run-specific temporary

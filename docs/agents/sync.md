@@ -20,18 +20,20 @@ finish at a clean checkpoint. A branch-only commit is not a valid target.
 Sync has two phases. First apply the changes, install dependencies, run local
 checks, then run `finish`. That step checks ownership and commits any changed
 lockfile and the template version. It records the final source head beside
-the target and reports remote verification pending. Local finalization is
+the target and instructs shipping the ready pull request with
+`pnpm run pr:ship` when authorized. Local finalization is
 not remote verification, and cannot require proof for a commit it has yet
 to create.
 
-After authorized publication of that final head as a draft, run
-`pnpm run template:sync verify evidence`. It invokes the same authenticated,
-read-only `gh` consumer as `pnpm run pr:ready evidence`, described in
-[CI](ci.md#draft-publication-and-readiness). The compatibility command
-`verify browser` also consumes remote evidence, never local E2E. Pending,
-failed, skipped, and stale evidence fail verification. The consumer changes
-no source file and creates no commit. A later source commit or lockfile
-change requires another `finish` and evidence for the resulting head.
+After authorized publication of that final head as a ready pull request, CI
+runs `Browser tests and live start` alongside checks and test shards. You can
+also run `pnpm run template:sync verify evidence` to invoke the same
+authenticated, read-only `gh` consumer as `pnpm run pr:ready evidence`,
+described in [CI](ci.md#draft-publication-and-readiness). The compatibility
+command `verify browser` also consumes remote evidence, never local E2E.
+Pending, failed, unverified skipped, and stale evidence fail verification. The consumer
+changes no source file and creates no commit. A later source commit or lockfile
+change requires another `finish` and CI verification for the resulting head.
 
 `apply` takes the commits one at a time, and the template can have merged
 them in another order. A file from the template can then end the sync with a
@@ -282,8 +284,19 @@ file to its feature's `screens/`, and the component library specs to
 A project that keeps its old Playwright specs for a time runs them outside the
 template's black box coverage check:
 
-- `pnpm run test:browser` still runs every `*.spec.ts` under
-  `client/src/features/`.
+- The template's `client/playwright.config.ts` has `testDir:
+"src/features"`, so `pnpm run test:browser` runs the old specs on each
+  pull request. A project can instead run them outside the CI of a pull
+  request. It narrows `testDir` to `src/features/core/tests/browser`, so
+  that `test:browser` runs only the build checks. A config of its own, such
+  as `client/playwright.legacy.config.ts` with a `test:browser:legacy`
+  script, runs the old specs, and a job of its
+  `.github/workflows/black-box-schedule.yml` runs that script. If that config
+  spreads `baseConfig`, it sets its own `projects` and `workers: 1`, as
+  `client/playwright.screens.config.ts` does. A sync then
+  gives a conflict in `client/playwright.config.ts`. Keep the project's
+  `testDir`. `client/tsconfig.json` includes `playwright.*.config.ts`, so
+  `check:types` checks such a config.
 - `check:black-box-coverage` ignores `black-box-tests/` directories and stops
   on `"legacy"` manifest entries, so old specs count for 0% coverage.
 - `testing/black-box-tests` checks only `testing/e2e/` and `screens/`, so it

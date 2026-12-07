@@ -42,11 +42,19 @@
   source. Two sheets can have conflicting classes in the same layer, and then
   the sheet that loads last wins. The dev server has one sheet of all
   classes, so it can show a class that a build does not have.
+- **Tests and development run the PostgreSQL major version of production, 18.** A newer major in PGlite or `embedded-postgres` lets SQL pass in tests
+  that production rejects, and it makes each deploy upgrade its database.
+  `renovate.json` therefore holds `@electric-sql/pglite` below 0.6.0
+  (PostgreSQL 19) and `embedded-postgres` below 19. A project that does not
+  run Renovate has no `renovate.json`, and gets these updates from the
+  template with a sync. Change the major in tests,
+  development, and production together.
 - **`pnpm run check` builds once, then runs non-browser checks concurrently.**
   After `common` and the backend are built, no step depends on another. Each
   step is a `check:<name>` script. Every step runs to the end even when one
   fails, and the output ends with a list of the steps that failed. Application
-  tests run through explicit selections and CI, not the default local check.
+  tests run through explicit selections, the `pr:ready` local CI loop, and CI,
+  not `pnpm run check`.
 - **The choices of how CI runs its jobs are in [CI](../ci.md).**
 - **A script takes template changes, and a Swamp workflow runs the script.**
   An agent that followed a skill did this work before, and no two runs were

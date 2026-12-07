@@ -132,30 +132,45 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   starts CI and the agent review, so a failure that CI finds costs a second
   review.
 - Run `pnpm run build` after changes to compiled code or package exports.
-- Recurring browser and E2E execution defaults to Railway CI. Pull requests
-  run the specialized Playwright build checks and live-start check. The full
-  black box suite in `testing/e2e/scenarios/` is in
-  `.github/workflows/black-box-suite.yml`. The project's
-  `.github/workflows/black-box-schedule.yml` runs it on a schedule (each day at
+- The full black box suite in `testing/e2e/scenarios/` runs in
+  `.github/workflows/black-box-suite.yml`, called by the project's
+  `.github/workflows/black-box-schedule.yml` on a schedule (each day at
   00:00 UTC in a new project) and on manual dispatch. Local `pnpm run test:e2e`
   runs (one scenario or the full suite) are available whenever someone wants
-  to run them, but are not required for PR preparation or template sync.
+  to run them, and are not required for PR preparation or template sync.
 - Check `git status` before and after edits. Preserve changes unrelated to the task.
-- Open a pull request only when the person asks for one. Open it as a draft
-  unless the person says not to. Push to `main` only when the person asks for
-  that push. Otherwise push work to separate `feature/*` branches.
-- Publish a draft only when asked. Complete the local checks and mechanical
-  finalization first, then record their commands, revision, results, and any
-  blockers in the draft. Draft publication lets CI collect secret-free remote
-  proof. It does not require proof that only the published head can produce.
-- Before readiness, `pnpm run pr:ready` consumes the remote proof for the
-  current head as well as the local-check record. Pending proof stays pending;
-  a failure or missing required selection blocks readiness. A later source
-  commit invalidates earlier proof. Do not treat finalization as verification.
-- When the person asks you to make a pull request ready, or to babysit it, use
-  `pnpm run pr:ship`. Readiness needs the applicable local checks, review, and
-  current-head remote proof. Never replace that proof with a local browser
-  run. The pull request stays a draft until the person asks.
+- Open a pull request only when the person asks for one. Open it ready for
+  review unless the person asks for a draft. Push to `main` only when the
+  person asks for that push. Otherwise push work to separate `feature/*`
+  branches.
+- Draft pull requests run no CI. Complete the local checks and mechanical
+  finalization before opening a ready pull request. To ship a ready pull
+  request with local agent-review sign-off (so CI skips its models), open a
+  draft pull request first (which triggers no CI) and run `pnpm run pr:ship`.
+- `pnpm run pr:ship` merges `origin/main`, runs `review:local` (with the pull
+  request's title and description), and runs the local CI checks that mirror
+  `ci.yml` (`ci:checks` or `ci:checks:fast`, plus `test:app`,
+  `test:browser --forbid-only`, and `test:live-start` whenever their input hash
+  in `scripts/ci-inputs.ts` differs from `origin/main` and earlier passed
+  hashes, plus an optional `ci:local:project` script). It then posts
+  the local review sign-off, pushes `HEAD`, and marks a draft pull request ready
+  in one pass. CI still runs `Checks`, plus `Script tests`, `Tests` shards, and
+  `Browser tests and live start` whenever their input hashes are uncached, as
+  the merge gate. `pr:ship` does not run `review:local` or the local CI checks
+  again when they passed at the same head (with the same pull request title and
+  description for the review).
+- `pnpm run pr:ready evidence` remains available to read the CI browser check
+  status of a published ready pull request, without replacing CI as the merge
+  gate.
+- To push a new commit to a pull request that is ready, run
+  `pnpm run pr:push`, not `git push`. It runs the merge, the review, and the
+  local CI checks, posts the sign-off, and then pushes.
+- Only `pnpm run pr:ship`, `pnpm run pr:push`, or the Swamp workflow
+  `pr-ship` posts the sign-off of the local review, after `review:local`
+  passed at the head.
+  Never post or copy its marker (`agent-review-local-pass`) by hand. With the
+  sign-off of a maintainer, the agent review in CI skips its models for that
+  head.
 - When the "Agent review" check of a pull request fails, tell the person about
   each finding. Change the text only where a finding is correct. Do not run
   the review again to get a different result.
@@ -168,11 +183,14 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   kind, such as "approve F1 and F3" or "accept all new documents". Before the
   owner decides, explain each finding: its rule, the quoted text, and what an
   approval means. After the approval, run `pnpm run review:approve <IDs>` with
-  the owner's GitHub login. It checks the boxes and adds the
-  `agent-review-accepted` label, so the check reads the boxes with no model
-  run. Do not edit the master comment by hand. Never check a box to report a
-  fix, and never for a finding that the owner did not approve. Reply on the
-  pull request with the IDs and where the owner gave the approval.
+  the owner's GitHub login. On a CI review of the head, it checks the boxes
+  and adds the `agent-review-accepted` label, so the check reads the boxes
+  with no model run. On a local review with no CI review of the head yet, it
+  saves the approval locally so `review:local`, `pr:ship`, and `pr:push` can
+  pass and carry the approval in the sign-off. Do not edit the master comment
+  by hand. Never check a box to report a fix, and never for a finding that the
+  owner did not approve. When approving on GitHub, reply on the pull request
+  with the IDs and where the owner gave the approval.
 
 ## Issue tracking
 

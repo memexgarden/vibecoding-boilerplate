@@ -82,7 +82,7 @@ file from the template, so a later sync has no conflict in those files.
    pnpm run check
    ```
    Collect the affected browser, E2E, and live-start evidence in CI after
-   authorized draft publication. Do not require those suites locally.
+   authorized pull request publication. Do not require those suites locally.
 8. Delete this skill: `.agents/skills/remove-example/` and the symlink
    `.claude/skills/remove-example`.
 
