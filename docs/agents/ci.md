@@ -56,8 +56,9 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   and three fast app-test shards on ready pull requests. The shards balance
   files by test count and application setup weight (heaviest first) and do not
   collect coverage. There is no coverage artifact merge or coverage quota in
-  CI. `check:coss-css` compiles CSS directly through `@tailwindcss/vite`
-  without bundling JavaScript or running React Compiler.
+  CI. `check:coss-css` compiles CSS directly through `@tailwindcss/node` and
+  `@tailwindcss/oxide` (`client/build/utility-css.ts`) without bundling
+  JavaScript or running React Compiler.
 - Draft pull requests run no jobs in `ci.yml`. Ready pull requests and pushes
   to `main` run `Checks`, plus `Script tests`, three fast app-test shards, and
   `Browser tests and live start` whenever their input hash has no passed marker.

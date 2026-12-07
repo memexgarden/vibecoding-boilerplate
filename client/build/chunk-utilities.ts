@@ -158,7 +158,6 @@ export class UtilitySheets {
     return this.loadingFoundation;
   }
 
-  /** The candidates of one source file. An unchanged file uses the cache. */
   getFileCandidates(file: string): string[] {
     let stat;
     try {
@@ -430,7 +429,6 @@ function createDevPlugin(): Plugin {
   };
 }
 
-/** Chunk sheets for a build, and one sheet for the dev server. */
 export function chunkUtilities(): Plugin[] {
   return [createBuildPlugin(), createDevPlugin()];
 }
