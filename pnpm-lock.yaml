@@ -210,8 +210,8 @@ importers:
         specifier: 18.4.0-beta.17
         version: 18.4.0-beta.17
       knip:
-        specifier: 6.51.0
-        version: 6.51.0(@clack/prompts@1.9.0)
+        specifier: 6.51.1
+        version: 6.51.1(@clack/prompts@1.9.0)
       lint-staged:
         specifier: 17.6.3
         version: 17.6.3
@@ -225,8 +225,8 @@ importers:
         specifier: 3.10.2
         version: 3.10.2
       shadcn:
-        specifier: 4.24.0
-        version: 4.24.0
+        specifier: 4.24.1
+        version: 4.24.1
       simple-git-hooks:
         specifier: 2.14.0
         version: 2.14.0
@@ -1645,8 +1645,8 @@ packages:
   '@sec-ant/readable-stream@0.4.1':
     resolution: {integrity: sha512-831qok9r2t8AlxLko40y2ebgSDhenenCatLVeW/uBtnHPyhHOvG0C7TvfgecV+wHzIm5KUICgzmVpWS+IMEAeg==}
 
-  '@shadcn/registry@0.3.0':
-    resolution: {integrity: sha512-FijhshH+UK7XyKzxNxooJfpBFKfug9XO59z5oiyqu7b7MnguP7XJ0nVSR3uIC8LMjyMowANTUGuEcqpa424eEA==}
+  '@shadcn/registry@0.3.1':
+    resolution: {integrity: sha512-qxnhhXyx96qmxOmfyTThT26Cpk9HbHZPwpwKDPKG5NFVXXyTKmr07xNT42UYl2oRQa6eLNIo0978zyjAAY36rw==}
     engines: {node: '>=20.18.1'}
 
   '@sindresorhus/merge-streams@4.0.0':
@@ -2603,8 +2603,8 @@ packages:
     resolution: {integrity: sha512-XxwI8EOhVQgWp6iDL+3b0r86f4d6AX6zSU55HfB4ydCEuXLXc5FcYeOu+nnGftS4TEju/11rt4KJPTMgbfmv4A==}
     engines: {node: '>=10.13.0'}
 
-  globster@1.0.0:
-    resolution: {integrity: sha512-APS1ERVB06jZGI7HCr323vfva/KBXaZSPruNagnawp6UnKyGR823oVCRDAwETTHd7EI73outBLz2WNfUdS15+Q==}
+  globster@1.0.1:
+    resolution: {integrity: sha512-vQKXkjX2W/gG5tm4ONpQTQe/7kDnij4Zb7M+QD7px80jVo9xZLwep2jz3UuYvY18WrsJkzKPGafp1nvwshe/0w==}
     engines: {node: ^20.19.0 || >=22.12.0}
 
   graceful-fs@4.2.12:
@@ -2803,8 +2803,8 @@ packages:
     resolution: {integrity: sha512-o+NO+8WrRiQEE4/7nwRJhN1HWpVmJm511pBHUxPLtp0BUISzlBplORYSmTclCnJvQq2tKu/sgl3xVpkc7ZWuQQ==}
     engines: {node: '>=6'}
 
-  knip@6.51.0:
-    resolution: {integrity: sha512-+19Qmu6w5V2WuTWONNQQ3viybzAQf1Tq/GwvQMCPDGfytNrd8UfNms8P1YpeynticVRp308dCyT3dQ+DpJTX3A==}
+  knip@6.51.1:
+    resolution: {integrity: sha512-708u8ARC50tYA/dwMrLFWwD7LeD/FQOX7uO8p2Ms9pY0xHSUtpinClv5laFTPj9dig1uHOrHKNAexOA6bADl0w==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
 
@@ -3494,8 +3494,8 @@ packages:
   set-cookie-parser@3.2.3:
     resolution: {integrity: sha512-bDO7NdAkLprNt3BNl3LAh0oVnOS5+WspzxOxiboo7vRIyTqj2pvFmNWYEFynSGQgpJ+7yG/9nc/aSG20UDBUpg==}
 
-  shadcn@4.24.0:
-    resolution: {integrity: sha512-NzN1jNzE3pWtUm4OouCihBIldmzNWKLmueObGXg19MNS5c/UoN9jlTFb7mP2D2OgtBrWrP87XDViaydqSjXMRA==}
+  shadcn@4.24.1:
+    resolution: {integrity: sha512-5IRU24q2tnvgbdSq8ETiubSkOUci+HmcnRSWrOa1e1pXeiFdSbYbHNMF6/6/lgJeX6EK5matRuWUSv2LwqIFcA==}
     engines: {node: '>=20.18.1'}
     hasBin: true
 
@@ -4811,7 +4811,7 @@ snapshots:
 
   '@sec-ant/readable-stream@0.4.1': {}
 
-  '@shadcn/registry@0.3.0':
+  '@shadcn/registry@0.3.1':
     dependencies:
       '@babel/core': 7.29.17
       '@babel/parser': 7.29.17
@@ -5664,7 +5664,7 @@ snapshots:
     dependencies:
       is-glob: 4.0.3
 
-  globster@1.0.0:
+  globster@1.0.1:
     dependencies:
       picomatch: 4.0.7
 
@@ -5814,11 +5814,11 @@ snapshots:
 
   kleur@4.1.5: {}
 
-  knip@6.51.0(@clack/prompts@1.9.0):
+  knip@6.51.1(@clack/prompts@1.9.0):
     dependencies:
       formatly: 0.12.3(@clack/prompts@1.9.0)
       get-tsconfig: 4.14.3
-      globster: 1.0.0
+      globster: 1.0.1
       jiti: 2.7.0
       oxc-parser: 0.161.0
       oxc-resolver: 11.24.2
@@ -6376,7 +6376,7 @@ snapshots:
 
   set-cookie-parser@3.2.3: {}
 
-  shadcn@4.24.0:
+  shadcn@4.24.1:
     dependencies:
       '@babel/core': 7.29.17
       '@babel/parser': 7.29.17
@@ -6384,7 +6384,7 @@ snapshots:
       '@babel/preset-typescript': 7.29.17(@babel/core@7.29.17)
       '@dotenvx/dotenvx': 1.75.1
       '@modelcontextprotocol/server': 2.4.0
-      '@shadcn/registry': 0.3.0
+      '@shadcn/registry': 0.3.1
       '@types/validate-npm-package-name': 4.0.2
       browserslist: 4.29.6
       cn: 0.2.6
