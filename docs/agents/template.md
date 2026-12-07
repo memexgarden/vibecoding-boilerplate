@@ -252,42 +252,46 @@ Renovate opens pull requests for dependency updates, and CI runs
 Small weekly updates replace one large update each year. The rules are in
 [`renovate.json`](../../renovate.json):
 
-- Minor and patch updates go into one pull request each week, named "Update
-  minor and patch versions". It merges by itself when CI passes. Renovate does
-  the merge, not GitHub.
-- They are one pull request because Renovate merges one branch at a time, and
-  rebases each other branch after a merge. With a pull request for each
-  update, ten updates need ten merges one after the other, and a new CI run
-  on each branch that is left after each merge.
-- A major update, and each update of a dependency with a 0.x version, waits
-  for a person. A minor version of a 0.x dependency can break its API. These
-  are `kysely`, `@hono/zod-validator`, and `@electric-sql/pglite` now.
-- `oxlint`, `better-auth`, `typescript`, and `@beads/bd` always wait for a
-  person. The `lint/` rules use oxlint's JS plugin support, which oxlint marks
-  as alpha. A Better Auth update can change its schema, so compare
-  `AuthTables` in `server/src/features/auth/storage/types.ts` and the column
-  maps in `server/src/features/auth/services/better-auth-service.ts` with the
-  new schema. A `bd` update can change the issue database, and an older `bd` then
+- Minor and patch updates, and each update of a dependency with a 0.x
+  version, go into one pull request each week, named "Update dependencies".
+  It waits for a person. Its description has the release notes of each
+  package.
+- They are one pull request because each update changes `pnpm-lock.yaml`.
+  Renovate merges one branch at a time, and rebases each other branch after a
+  merge, which starts a new CI run on it. Until December 2026, the minor and
+  patch updates had a pull request that merged by itself, and the updates
+  that need a person had a second one. With the lock file update, that made
+  three pull requests each week, and about six full CI runs before all three
+  were in `main`.
+- A minor version of a 0.x dependency can break its API. These are `kysely`,
+  `@hono/zod-validator`, and `@electric-sql/pglite` now.
+- `oxlint`, `better-auth`, `typescript`, and `@beads/bd` need a careful
+  review, and their updates add the `review-upgrade` label. The `lint/` rules
+  use oxlint's JS plugin support, which oxlint marks as alpha. A Better Auth
+  update can change its schema, so compare `AuthTables` in
+  `server/src/features/auth/storage/types.ts` and the column maps in
+  `server/src/features/auth/services/better-auth-service.ts` with the new
+  schema. A `bd` update can change the issue database, and an older `bd` then
   refuses it, so each person runs `pnpm install` after the sync.
-- The updates of these two kinds go into one pull request each week, named
-  "Update dependencies that need review", for the same reason as the minor
-  and patch updates. Its description has the release notes of each package.
-  A major update of one of these packages goes into a second pull request of
-  the group, because Renovate keeps major updates apart. A major update of
-  another package gets a pull request of its own.
+- A major update of a 0.x dependency or of one of these four packages goes
+  into a second pull request of the group, because Renovate keeps major
+  updates apart. A major update of another package gets a pull request of its
+  own.
 - An update is at least 3 days old before Renovate proposes it.
 - pnpm applies the same 3 days to each package, direct or indirect, with
   `minimumReleaseAge` in `pnpm-workspace.yaml`. Its value is in minutes. Keep
   it equal to the value in `renovate.json`. pnpm does not put a version that
   is less than 3 days old into the lockfile, and an install fails when the
   lockfile has one.
-- The weekly lock file update merges by itself when CI passes. It has no
-  release notes for a person to read, and the pnpm rule keeps a new release
-  out of it. Renovate cannot apply its 3 day rule to the indirect dependencies
+- The lock file update comes on the first day of each month, and merges by
+  itself when CI passes. Each week it collided with the weekly pull request,
+  because both change `pnpm-lock.yaml`. It has no release notes for a person
+  to read, and the pnpm rule keeps a new release out of it. Renovate cannot apply its 3 day rule to the indirect dependencies
   that pnpm changes there, so the config turns the rule off for that pull
   request. With the rule on, the pull request has a `renovate/stability-days`
   status that stays pending without end.
-- Renovate starts new updates on Monday, from 00:00 to 12:00 UTC. The free
+- Renovate starts new updates on Monday, from 00:00 to 12:00 UTC, and the
+  lock file update on the first day of each month in the same hours. The free
   hosted plan runs a repository every 4 hours. The usual weekly window is 4
   hours, so one late run could miss it and delay the updates for a week.
 - Renovate's limit of 2 new pull requests each hour is off. With only a few
