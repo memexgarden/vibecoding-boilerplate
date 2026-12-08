@@ -290,10 +290,15 @@ Small weekly updates replace one large update each year. The rules are in
   that pnpm changes there, so the config turns the rule off for that pull
   request. With the rule on, the pull request has a `renovate/stability-days`
   status that stays pending without end.
-- Renovate starts new updates on Monday, from 00:00 to 12:00 UTC, and the
-  lock file update on the first day of each month in the same hours. The free
-  hosted plan runs a repository every 4 hours. The usual weekly window is 4
-  hours, so one late run could miss it and delay the updates for a week.
+- Renovate starts new updates on Sunday, from 12:00 to 24:00 UTC, and the
+  lock file update on the first day of each month, from 00:00 to 12:00 UTC.
+  The free hosted plan runs a repository every 4 hours. The usual weekly
+  window is 4 hours, so one late run could miss it and delay the updates for
+  a week.
+- The weekly window closes before the work day starts in Asia. When a person
+  merges the weekly pull request while the window is open, the next run opens
+  a second pull request with the updates that became 3 days old after the
+  first run. With the old Monday window, that happened.
 - Renovate's limit of 2 new pull requests each hour is off. With only a few
   runs in the weekly window, the limit left most updates for a later week.
 
