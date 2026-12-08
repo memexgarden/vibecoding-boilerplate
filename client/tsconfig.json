@@ -6,6 +6,8 @@
     "jsx": "react-jsx",
     "exactOptionalPropertyTypes": false,
     "noEmit": true,
+    // Node runs build/ as it is, and Node needs the .ts extension.
+    "allowImportingTsExtensions": true,
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["vite/client"],
     "paths": { "@/*": ["./src/*"] }
@@ -13,6 +15,7 @@
   "include": [
     "src/**/*.ts",
     "src/**/*.tsx",
+    "build/**/*.ts",
     "vite.config.ts",
     "playwright.config.ts",
     // Also a project's own configs, such as a config for its old specs.

@@ -29,6 +29,19 @@
   releases of the package are marked beta, its binaries come from a
   third-party build, and it needs an install script, which
   `pnpm-workspace.yaml` allows for four platforms.
+- **Each output chunk gets its own Tailwind utility sheet.** A scan of all of
+  `client/src` put each class of the app, its tests, and each coss part that
+  no page imports in one sheet, and each page loaded all of it. The theme is
+  now a foundation sheet with no utilities. `client/build/chunk-utilities.ts`
+  compiles the utilities of each chunk with `@tailwindcss/node` and the
+  scanner of `@tailwindcss/oxide`, the packages that `@tailwindcss/vite`
+  uses. The template build went from one sheet of 266 KB (35 KB gzip) to a
+  foundation of 19 KB and an entry sheet of 170 KB (26 KB gzip together). An
+  app with lazy routes saves more: in Memex, the CSS of one page went from
+  300 KB to 95 KB. The costs: a class needs a complete literal in bundled
+  source. Two sheets can have conflicting classes in the same layer, and then
+  the sheet that loads last wins. The dev server has one sheet of all
+  classes, so it can show a class that a build does not have.
 - **Tests and development run the PostgreSQL major version of production, 18.** A newer major in PGlite or `embedded-postgres` lets SQL pass in tests
   that production rejects, and it makes each deploy upgrade its database.
   `renovate.json` therefore holds `@electric-sql/pglite` below 0.6.0

@@ -28,16 +28,13 @@ async function check(context: TestContext, css: string, buildStatus = 0) {
     path.join(binaries, "pnpm"),
     `#!${process.execPath}
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
-assert.deepEqual(process.argv.slice(2, -1), ["--filter", "client", "exec", "vite", "build", "--config"]);
-const configText = readFileSync(process.argv.at(-1), "utf8");
-assert.match(configText, /@tailwindcss\\/vite/);
-assert.match(configText, /app\\.css/);
-const outDir = JSON.parse(configText.match(/outDir: ("[^"]+")/)?.[1] ?? "null");
-assert.ok(outDir);
+const args = process.argv.slice(2);
+assert.deepEqual(args.slice(0, 6), ["--filter", "client", "exec", "node", "build/utility-css.ts", "--outDir"]);
+assert.deepEqual(args.slice(7).map((file) => path.basename(file)).toSorted(), ["breakpoints.txt", "skeleton.tsx", "use-media-query.ts"]);
 if (${buildStatus}) process.exit(${buildStatus});
-writeFileSync(path.join(outDir, "app.css"), ${JSON.stringify(css)});
+writeFileSync(path.join(args[6], "utilities.css"), ${JSON.stringify(css)});
 `,
     { mode: 0o755 },
   );
@@ -54,7 +51,7 @@ const styles =
   ".animate-skeleton{animation:skeleton 2s}.motion-reduce\\:animate-none{animation:none}.font-heading{font-family:Inter}.sm\\:font-medium{font-weight:500}" +
   "@media(width>=100rem){.probe-3xl{--coss-breakpoint-check:3xl}}@media(width>=50rem){.probe-md{--coss-breakpoint-check:md}}@media(width>=40rem){.probe-sm{--coss-breakpoint-check:sm}}";
 
-test("checks built animation and font selectors, including variants and nested sources", async (context) => {
+test("checks compiled animation and font selectors, including variants and nested sources", async (context) => {
   const result = await check(context, styles);
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Checked 4 coss animation and font utilities/);
@@ -67,7 +64,7 @@ test("rejects Tailwind's default md when the coss hook requires 800px", async (c
   assert.match(result.stderr, /breakpoint md is 768px; coss requires 800px/);
 });
 
-test("rejects a missing built breakpoint", async (context) => {
+test("rejects a missing compiled breakpoint", async (context) => {
   const result = await check(
     context,
     styles.replace("--coss-breakpoint-check:3xl", "--other:3xl"),
@@ -94,7 +91,7 @@ test("accepts equivalent pixel media queries", async (context) => {
 });
 
 for (const utility of ["animate-skeleton", "font-heading"]) {
-  test(`rejects missing built ${utility}`, async (context) => {
+  test(`rejects missing compiled ${utility}`, async (context) => {
     const result = await check(
       context,
       styles.replace(`.${utility}`, `.missing-${utility}`),
@@ -102,7 +99,7 @@ for (const utility of ["animate-skeleton", "font-heading"]) {
     assert.equal(result.status, 1);
     assert.match(
       result.stderr,
-      new RegExp(`Built CSS has no coss utilities: ${utility}`),
+      new RegExp(`Compiled CSS has no coss utilities: ${utility}`),
     );
   });
 }
@@ -118,12 +115,12 @@ test("rejects a utility name that only occurs in a CSS variable", async (context
   assert.equal(result.status, 1);
   assert.match(
     result.stderr,
-    /Built CSS has no coss utilities: animate-skeleton/,
+    /Compiled CSS has no coss utilities: animate-skeleton/,
   );
 });
 
-test("rejects a failed frontend build", async (context) => {
+test("rejects a failed compile", async (context) => {
   const result = await check(context, styles, 1);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /Cannot build the frontend CSS/);
+  assert.match(result.stderr, /Cannot compile the coss CSS/);
 });

@@ -171,7 +171,8 @@ across projects when test or CI latency climbs.
 - **Keep CI checks and pull request flow lean.** Run zero CI on draft pull
   requests, sign off local agent reviews so CI skips model runs, install
   Playwright without `--with-deps`, compile CSS directly through
-  `@tailwindcss/vite` in `check:coss-css`, run script suites in a separate
+  `@tailwindcss/node` and `@tailwindcss/oxide` in `check:coss-css`, run script
+  suites in a separate
   `Script tests` job gated by its own input hash, keep project-only deploy or
   operator script tests in path-filtered workflows, and run full black box E2E
   suites on a schedule.

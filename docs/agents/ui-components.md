@@ -17,6 +17,10 @@ for page layout. /components shows the parts.
   [Theme](#theme) are the only CSS: they hold tokens, base rules, and the
   shared page classes that they define, such as .ui-page-content. Do not add
   a rule there that styles one part.
+- Write each class as a complete literal in a source file. A build gives a
+  class a rule only when its literal is in the chunk that renders it, or in an
+  entry that loads that chunk. Do not make a class from parts, such as
+  `` `bg-${tone}` ``. Select a complete literal from a map.
 - An own part looks like coss. Use the token and the class that coss uses for
   the same role: surfaces, borders, radius, text, control sizes, spacing,
   focus ring, hover, disabled, and icon sizes. Invent no color, size, radius,
@@ -197,16 +201,26 @@ and existing UI Logic outside coss/. Do not add Next.js or copy demo state.
 ## Theme
 
 - coss.css contains generated light and dark colors, base rules, and component
-  CSS. The Vite seed imports Tailwind with Preflight and tw-animate-css.
+  CSS. The Vite seed imports Tailwind with Preflight and `source(none)`, and
+  tw-animate-css.
 - The installer moves coss animation and font variables from .theme into
   @theme. It keeps their values and keyframes. The byte check uses this same
   transform. WorldBrain font mappings select the local Fontsource fonts.
 - worldbrain.css loads Inter Variable and Geist Mono Variable from Fontsource.
   They replace the three coss Next font registry items in Vite.
 - worldbrain.css sets Tailwind breakpoints to the stock coss hook values,
-  including md at 800px. check:coss-css checks all seven values in built CSS.
+  including md at 800px. check:coss-css checks all seven values.
 - project.css holds project additions. A template sync keeps it.
-- theme.css imports coss, WorldBrain, then project CSS. app.css loads the theme.
+- theme.css declares the layer order, then imports coss, WorldBrain, then
+  project CSS. app.css loads the theme. These files make the foundation
+  sheet: tokens, base rules, and fonts, with no utilities.
+- client/build/chunk-utilities.ts gives each output chunk a sheet with the
+  utilities of its source files. An entry's sheet covers its static imports.
+  A lazy chunk's sheet has only the utilities that the entries that load it
+  do not have. The utilities go in the layers that theme.css declares, so a
+  later sheet does not override a responsive or state utility. The dev server
+  adds one sheet of all of client/src, so a class can work in dev and have no
+  rule in a build.
 
 Keep the layer order and Preflight. Use coss color roles, not a second palette.
 Layout tokens supply page widths and heading line heights, not control sizes.
@@ -271,9 +285,11 @@ pnpm run ui:style-guide writes ui-style-guide.md from coss.css and the
 generated parts. install-coss.ts runs it after each install. pnpm run
 check:style-guide fails when the guide does not match the parts.
 
-pnpm run check:coss-css compiles the frontend CSS and checks that it defines
-each animate-* and font-* utility used by generated coss parts. pnpm run check
-runs it too.
+pnpm run check:coss-css compiles the classes of all generated coss parts and
+a breakpoint probe with the compiler of the build. It checks that the CSS
+defines each animate-* and font-* utility that the parts use, and the
+breakpoints. A build has only the classes of the parts that it bundles.
+pnpm run check runs it too.
 
 ## Chat and drag and drop
 

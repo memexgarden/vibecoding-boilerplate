@@ -39,12 +39,14 @@ test("template UI entries keep their CSS and packages without the project's app 
   }
   for (const filename of [
     "vite.config.ts",
+    "build",
     "playwright.config.ts",
     "playwright.screens.config.ts",
   ]) {
     await cp(
       path.join(repository, "client", filename),
       path.join(root, "client", filename),
+      { recursive: true },
     );
   }
   await writeFile(

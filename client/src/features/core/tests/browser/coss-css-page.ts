@@ -22,10 +22,6 @@ export async function serveCossCssPage(page: Page) {
       <div role="status" aria-label="error-odd" class="animate-toast-error-odd motion-reduce:animate-none">Failed</div>
       <div role="status" aria-label="error-even" class="animate-toast-error-even motion-reduce:animate-none">Failed</div>
       <p class="font-sans">Font sans</p><p class="font-heading">Font heading</p><p class="font-mono">Font mono</p>
-      <p class="hidden sm:block">Breakpoint sm</p><p class="hidden md:block">Breakpoint md</p>
-      <p class="hidden lg:block">Breakpoint lg</p><p class="hidden xl:block">Breakpoint xl</p>
-      <p class="hidden 2xl:block">Breakpoint 2xl</p><p class="hidden 3xl:block">Breakpoint 3xl</p>
-      <p class="hidden 4xl:block">Breakpoint 4xl</p>
     </main></body></html>`,
     }),
   );

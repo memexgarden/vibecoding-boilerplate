@@ -40,6 +40,8 @@
     "@babel/core": "7.29.17",
     "@playwright/test": "1.65.2",
     "@rolldown/plugin-babel": "0.3.2",
+    "@tailwindcss/node": "4.3.5",
+    "@tailwindcss/oxide": "4.3.5",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
