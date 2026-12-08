@@ -248,7 +248,6 @@ interface BundleChunk {
   dynamicImports: string[];
 }
 
-/** The source files of a chunk that can contain class names. */
 function getChunkSourceFiles(chunk: BundleChunk) {
   const files = new Set<string>();
   for (const id of [...chunk.moduleIds, chunk.facadeModuleId]) {
