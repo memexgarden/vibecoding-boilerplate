@@ -33,6 +33,7 @@ export function PopoverPopup({
   sideOffset = 4,
   alignOffset = 0,
   tooltipStyle = false,
+  padding = "default",
   anchor,
   portalProps,
   ...props
@@ -43,6 +44,8 @@ export function PopoverPopup({
   sideOffset?: PopoverPrimitive.Positioner.Props["sideOffset"];
   alignOffset?: PopoverPrimitive.Positioner.Props["alignOffset"];
   tooltipStyle?: boolean;
+  /** `none` removes the viewport padding, for popups that lay out their own edge-to-edge content. */
+  padding?: "default" | "none";
   anchor?: PopoverPrimitive.Positioner.Props["anchor"];
 }): React.ReactElement {
   return (
@@ -72,6 +75,7 @@ export function PopoverPopup({
               tooltipStyle
                 ? "py-1 [--viewport-inline-padding:--spacing(2)]"
                 : "not-data-transitioning:overflow-y-auto",
+              padding === "none" && "py-0 [--viewport-inline-padding:0px]",
             )}
             data-slot="popover-viewport"
           >
