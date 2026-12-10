@@ -302,6 +302,7 @@
     ".claude/skills/make-commits",
     ".claude/skills/sync-template",
     ".claude/skills/ui-design",
+    ".claude/skills/ui-performance-checklist",
     ".claude/skills/ui-review",
     ".claude/skills/unslop",
     ".claude/skills/write-black-box-test",

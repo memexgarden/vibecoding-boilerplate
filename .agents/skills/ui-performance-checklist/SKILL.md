@@ -13,8 +13,7 @@ Two modes:
   read-only. Measure, walk the checklist, report findings. Change code only
   when the user asks.
 
-The project's own rules (AGENTS.md, CLAUDE.md, lint) win over this file. Before
-you build anything below, look for the project's existing helper (lazy loader,
+Before you build anything below, look for the project's existing helper (lazy loader,
 idle scheduler, resize observer, state hook, image cache) and use it. Ask
 before adding a dependency.
 
