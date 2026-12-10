@@ -42,7 +42,6 @@ const API_FLAGS_WITH_VALUE = new Set([
 ]);
 const API_FIELD_FLAGS = new Set(["-f", "--raw-field", "-F", "--field"]);
 
-/** Splits a command line into simple commands, each as a list of words. */
 export function splitCommands(line: string): string[][] {
   const commands: string[][] = [];
   let words: string[] = [];

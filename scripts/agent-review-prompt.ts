@@ -90,7 +90,9 @@ function baseMoveReason({
  * the models look for new problems. `from` is the newest commit that each
  * model read in an earlier review, when the pull request only added commits
  * after it, or merged commits of the base branch that `baseMoveReason()`
- * permits. Otherwise it is the merge base, and the models read each change.
+ * permits. Otherwise it is the merge base. Then the models read each change,
+ * or with `textOnly` they check only the rules that read the text of the pull
+ * request.
  */
 export function scopeOf(
   event: ReviewEvent,
