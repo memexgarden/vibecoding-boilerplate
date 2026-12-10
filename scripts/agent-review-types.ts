@@ -116,6 +116,9 @@ export interface EarlierReview {
   issues: Issue[];
   reviewed?: string | undefined;
   base?: string | undefined;
+  // Only `review:local` sets it, when an earlier local review read the same
+  // head and merge base with another title or description.
+  textChanged?: boolean | undefined;
 }
 
 /** The maintainer who signed off the local review of the head. */
@@ -143,6 +146,8 @@ export interface Scope extends Range {
   // The pull request merged the base branch after `from`, and the review
   // stays on the changes after `from`.
   merged?: boolean;
+  // The head is unchanged. Only the title or the description changed.
+  textOnly?: boolean;
 }
 
 export interface Changes {

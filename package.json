@@ -108,7 +108,8 @@
     "typescript": "7.0.2"
   },
   "simple-git-hooks": {
-    "pre-commit": "pnpm exec lint-staged"
+    "pre-commit": "pnpm exec lint-staged",
+    "pre-push": "[ ! -f scripts/check-ready-push.ts ] || pnpm exec node scripts/check-ready-push.ts \"$@\""
   },
   "lint-staged": {
     "**/*": [

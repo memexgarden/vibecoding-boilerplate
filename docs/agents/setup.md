@@ -186,7 +186,8 @@ database user and password in `.env.example` are for this local database only.
 
 ### The pre-commit hook
 
-`pnpm install` installs a Git pre-commit hook that runs `lint-staged`. Its
+`pnpm install` installs a Git pre-commit hook that runs `lint-staged`, and a
+[pre-push hook](agent-review.md#sign-off-of-a-local-review). The first hook's
 configuration in `package.json` runs three commands on the staged files:
 
 1. [`scripts/check-staged-secrets.ts`](../../scripts/check-staged-secrets.ts)
