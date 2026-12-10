@@ -122,7 +122,9 @@ export function useLogicState<State extends object>(
   }, [logic, record]);
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   // Render reads the current state, so a field that it reads for the first
-  // time shows its current value.
+  // time shows its current value. Nothing in this hook keeps a value across
+  // renders, so React Compiler cannot keep an old state here.
+  // oxlint-disable-next-line stack/logic-render-reads -- This hook is the reader that the rule points to.
   const state = logic.state;
   // One for each state. When React Compiler keeps a render of the same state,
   // its reads after the commit can only add fields, as above.
