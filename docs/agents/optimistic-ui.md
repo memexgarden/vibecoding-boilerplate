@@ -4,7 +4,10 @@ A user action changes UI state at once. The business work runs after the state
 change. Do not make the user wait for a request or background processing.
 
 - Use `executeTask` to track async work and prevent duplicate submissions.
-  Change state inside its callback, before the first request.
+  Change state inside its callback, before the first request. For an action on
+  one item of a list, use `KeyedSavesPlugin` in its place, so that a click on
+  one item does not wait for another item. [Keyed saves](keyed-saves.md) has
+  the rules.
 - Keep optimistic state until a response requires a correction. Use values
   from the backend when it supplies an ID, revision, or normalized value. The
   change envelope of a write gives them to the global plugins, as
@@ -27,12 +30,12 @@ change. Do not make the user wait for a request or background processing.
 ## Example
 
 For a row deletion, save the row and its position, then remove it from UI
-state. Send the delete request inside `executeTask`. If the request fails,
-put that row back without replacing the other rows. When the backend answers
-that the row does not exist, the row is already gone, so keep it removed.
-Show the task error beside the list, with a retry when it is safe. If the
-delete succeeds but later cleanup fails, keep the row removed and show the
-cleanup error.
+state. Send the delete request inside a save of `KeyedSavesPlugin`, with the
+row's ID as the key. If the request fails, put that row back without replacing
+the other rows, and show the error in the row. When the backend answers that
+the row does not exist, the row is already gone, so keep it removed and show
+the error above the list. If the delete succeeds but later cleanup fails, keep
+the row removed and show the cleanup error.
 
 Each action decides what it can correct. This is a pattern, not a required
 helper. The Logic base class and `useLogic` do not change.

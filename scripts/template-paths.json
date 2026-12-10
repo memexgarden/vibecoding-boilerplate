@@ -80,6 +80,7 @@
     "docs/agents/decisions/",
     "docs/agents/sync.md",
     "docs/agents/optimistic-ui.md",
+    "docs/agents/keyed-saves.md",
     "client/src/features/core/tests/browser/audio-rendering.spec.ts",
     "AGENTS.md",
     ".gitattributes",

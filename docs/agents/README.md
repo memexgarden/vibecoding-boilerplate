@@ -27,6 +27,9 @@ local parts. [UI components](ui-components.md) has the rules.
   rules for UI. Read before writing or changing UI in `client/`.
 - [Optimistic UI](optimistic-ui.md): change state before async business work,
   correct failures, and show them at the place of the change.
+- [Keyed saves](keyed-saves.md): the actions on the items of a list, which run
+  at the same time and do not wait for each other. Read before adding an
+  action to each row or card of a page.
 - [UI style guide](ui-style-guide.md): the tokens and classes that each coss
   part uses, generated from coss. Read before writing markup that coss does
   not supply.
