@@ -98,7 +98,7 @@ export type TaskName<State> = {
  * The field messages that a failure carries. A failed request has them when
  * the backend refused single fields of its input.
  */
-function readFieldErrors(error: unknown): TaskFieldErrors | null {
+export function readFieldErrors(error: unknown): TaskFieldErrors | null {
   if (
     typeof error !== "object" ||
     error === null ||
