@@ -25,6 +25,7 @@ import {
   approvedOf,
   localStateFile,
   readLocalState,
+  textChangedSince,
   writeLocalState,
   type LocalState,
 } from "./agent-review-local-state.ts";
@@ -472,6 +473,14 @@ async function review(): Promise<number> {
     // Without `reviewed` and `base`, `scopeOf()` reads each change.
     reviewed: full ? undefined : effectiveSaved.reviewed,
     base: full ? undefined : effectiveSaved.base,
+    textChanged: textChangedSince({
+      saved: effectiveSaved,
+      full,
+      head,
+      base: range.base,
+      pull: currentPull,
+      text: currentText,
+    }),
   };
   const settings = workflowSettings();
   if (full) {
