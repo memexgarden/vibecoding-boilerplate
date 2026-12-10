@@ -193,6 +193,9 @@ export class NotesGlobalPlugin extends LogicPlugin<
     const previous = this.state.notes;
     const index = previous?.findIndex((note) => note.id === noteId) ?? -1;
     const removed = index >= 0 ? previous?.[index] : undefined;
+    // Another delete can put its note back first, so the note goes back
+    // before the first note that came after it, not at its old index.
+    const later = new Set(previous?.slice(index + 1).map((note) => note.id));
     if (previous && removed) {
       this.setState({ notes: previous.filter((note) => note.id !== noteId) });
     }
@@ -214,7 +217,8 @@ export class NotesGlobalPlugin extends LogicPlugin<
       const current = this.state.notes;
       if (current && removed && !current.some((note) => note.id === noteId)) {
         const notes = [...current];
-        notes.splice(Math.min(index, notes.length), 0, removed);
+        const at = notes.findIndex((note) => later.has(note.id));
+        notes.splice(at < 0 ? notes.length : at, 0, removed);
         this.setState({ notes });
       }
       throw error;

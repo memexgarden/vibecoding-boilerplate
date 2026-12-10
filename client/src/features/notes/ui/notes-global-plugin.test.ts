@@ -412,6 +412,24 @@ describe("NotesGlobalPlugin tests", () => {
     expect(logic.state.notes).toEqual([second]);
   });
 
+  it("should put two notes back in their order when both of their deletes fail", async () => {
+    const app = await setupTest();
+    const { logic, transport } = app;
+    const first = await seedNote(app, FIRST);
+    const second = await seedNote(app, SECOND);
+    const third = await seedNote(app, { title: "Third", body: "The third" });
+    await logic.reader.ensureNotes();
+
+    transport.goOffline();
+    const thirdP = logic.reader.removeNote(third.id);
+    const secondP = logic.reader.removeNote(second.id);
+    expect(logic.state.notes).toEqual([first]);
+    await expect(thirdP).rejects.toThrow();
+    await expect(secondP).rejects.toThrow();
+
+    expect(logic.state.notes).toEqual([third, second, first]);
+  });
+
   it("should put a created note at the top of the list when the response arrives, and throw a failure unchanged", async () => {
     const app = await setupTest();
     const { logic } = app;
