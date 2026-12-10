@@ -20,10 +20,6 @@ button must be disabled while one delete runs, and the user must wait.
 - An action of the whole page that changes the items, such as Approve All:
   run `savePage` inside `executeTask`. The task keeps its error.
 
-While a project keeps the notes example, it is the model. `NotesLogic.remove`
-deletes a note with the plugin, and `notes-page.tsx` shows the state of each
-row.
-
 ## How it works
 
 - Give the Logic the plugin as `saves: () => new KeyedSavesPlugin()`, and call
@@ -77,5 +73,4 @@ rethrow it so that the plugin keeps the error under the key.
 
 `keyed-saves-plugin.unit.test.ts` proves the order, the skips after a failure,
 `savePage`, and the restart. A Logic that uses the plugin tests its own
-outcome, such as a second delete while the first one runs, as
-`notes-logic.test.ts` does.
+outcome, such as a second delete while the first one runs.

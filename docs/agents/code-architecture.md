@@ -150,7 +150,7 @@ object always counts as changed. Nest only collections, such as a list of
 records, and values that are always replaced as a whole.
 
 Run each async operation of a Logic with the protected `executeTask()`.
-An action on one list item uses [keyed saves](keyed-saves.md) instead.
+A list item action uses [keyed saves](keyed-saves.md) instead.
 
 - The state declares two fields for each task: `<name>State`, of type
   `TaskState`, and `<name>Error`, of type `string | null`. Calling
@@ -178,13 +178,14 @@ need to wait or see listener failures. It returns at once and discards them.
 Do not await `cleanup()` from the same Logic or LogicPlugin's `onInitialize()`.
 Initialization waits for `onInitialize()`, and cleanup waits for initialization.
 Awaiting cleanup from that hook makes a wait cycle. Another caller can
-call cleanup during initialization. Cleanup then waits for initialization to
-settle. Initialization then stops early and `initialize()`
-rejects with `InitializationCancelledError`.
+call cleanup during initialization. Cleanup then waits for initialization,
+which stops early, and `initialize()` rejects with
+`InitializationCancelledError`.
 
 When cleanup starts, the Logic's `signal` aborts, and `setState()` does
 nothing until a restart gives a new `signal`. Keep the signal in a constant
-before an `await`, and pass it to async work so teardown cancels it. Add no
+before an `await`, and pass it to async work so teardown cancels it. A keyed
+save does not take it. Add no
 "closed" flags to Logic classes.
 
 ## Dependency flow

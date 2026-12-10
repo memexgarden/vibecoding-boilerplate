@@ -87,7 +87,6 @@ describe("KeyedSavesPlugin", () => {
     });
     expect(saves.state.pendingByKey).toEqual({});
 
-    // A new save of the key removes its old error when it starts.
     const retry = deferred();
     const retryP = saves.save("a", () => retry.promise);
     expect(saves.state.errorsByKey).toEqual({});

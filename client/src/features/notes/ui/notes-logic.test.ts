@@ -416,7 +416,6 @@ describe("NotesLogic tests", () => {
     const firstP = logic.remove(first.id);
     await held.reached;
     const secondP = logic.remove(second.id);
-    // The second click does not wait for the first save, and is not lost.
     expect(notes.state.notes).toEqual([]);
     expect(await secondP).toBe(true);
     held.release();
