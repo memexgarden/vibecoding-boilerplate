@@ -181,11 +181,12 @@ describe("NotesLogic tests", () => {
     expect(notes.state.notes).toEqual([]);
 
     const removeP = logic.remove(foreign.id);
-    expect(logic.state.removeState).toEqual("running");
-    await removeP;
+    expect(logic.plugins.saves.state.pendingByKey).toEqual({ [foreign.id]: 1 });
+    expect(await removeP).toBe(false);
 
-    expect(logic.state.removeState).toEqual("error");
-    expect(logic.state.removeError).toEqual("This note does not exist");
+    expect(logic.plugins.saves.state.errorsByKey).toEqual({
+      [foreign.id]: "This note does not exist",
+    });
     expect(await readNotes(backend.db)).toEqual([
       { id: foreign.id, userId: other.id, title: "Private", body: "Not yours" },
     ]);
@@ -378,22 +379,20 @@ describe("NotesLogic tests", () => {
       JSON.stringify({ title: "Unsaved", body: "Unsaved" }),
     );
 
-    expect(logic.state.removeState).toEqual("pristine");
-    expect(logic.state.removeError).toEqual(null);
     expect(notes.state.notes).toEqual([second, first]);
 
     const held = transport.holdNextRequest();
     const removeP = logic.remove(first.id);
     await held.reached;
     // The list drops the note before the backend has the request.
-    expect(logic.state.removeState).toEqual("running");
+    expect(logic.plugins.saves.state.pendingByKey).toEqual({ [first.id]: 1 });
     expect(notes.state.notes).toEqual([second]);
     expect(await readNotes(backend.db)).toHaveLength(2);
     held.release();
-    await removeP;
+    expect(await removeP).toBe(true);
 
-    expect(logic.state.removeState).toEqual("success");
-    expect(logic.state.removeError).toEqual(null);
+    expect(logic.plugins.saves.state.pendingByKey).toEqual({});
+    expect(logic.plugins.saves.state.errorsByKey).toEqual({});
     expect(notes.state.notes).toEqual([second]);
     expect(frontend.browserStorage.getItem(editDraftKey)).toEqual(null);
     expect(await readNotes(backend.db)).toEqual([
@@ -406,6 +405,31 @@ describe("NotesLogic tests", () => {
     ]);
   });
 
+  it("should delete a second note while the delete of the first runs", async () => {
+    const app = await setupTest({ skipInitialization: true });
+    const { backend, logic, notes, owner, transport } = app;
+    const first = await seedNote(app, FIRST);
+    const second = await seedNote(app, SECOND);
+    await logic.initialize();
+
+    const held = transport.holdNextRequest();
+    const firstP = logic.remove(first.id);
+    await held.reached;
+    const secondP = logic.remove(second.id);
+    // The second click does not wait for the first save, and is not lost.
+    expect(notes.state.notes).toEqual([]);
+    expect(await secondP).toBe(true);
+    held.release();
+    expect(await firstP).toBe(true);
+
+    expect(await readNotes(backend.db)).toEqual([]);
+    expect(await readActivity(backend.db)).toContainEqual({
+      userId: owner.id,
+      action: "note.deleted",
+      subjectId: second.id,
+    });
+  });
+
   it("should set the error state and keep the note when the connection fails", async () => {
     const app = await setupTest({ skipInitialization: true });
     const { backend, logic, notes, owner, transport } = app;
@@ -413,16 +437,13 @@ describe("NotesLogic tests", () => {
     await logic.initialize();
     transport.goOffline();
 
-    expect(logic.state.removeState).toEqual("pristine");
-
     const removeP = logic.remove(first.id);
-    expect(logic.state.removeState).toEqual("running");
-    await removeP;
+    expect(await removeP).toBe(false);
 
-    expect(logic.state.removeState).toEqual("error");
-    expect(logic.state.removeError).toEqual(
-      "No connection. Check your internet connection and try again.",
-    );
+    expect(logic.plugins.saves.state.errorsByKey).toEqual({
+      [first.id]:
+        "No connection. Check your internet connection and try again.",
+    });
     expect(notes.state.notes).toEqual([first]);
     expect(await readNotes(backend.db)).toEqual([
       { id: first.id, userId: owner.id, ...FIRST },
@@ -445,10 +466,11 @@ describe("NotesLogic tests", () => {
     await held.reached;
     expect(notes.state.notes).toEqual([third, first]);
     held.release();
-    await removeP;
+    expect(await removeP).toBe(false);
 
-    expect(logic.state.removeState).toEqual("error");
-    expect(logic.state.removeError).toEqual("This note does not exist");
+    expect(logic.plugins.saves.state.errorsByKey).toEqual({
+      [second.id]: "This note does not exist",
+    });
     expect(notes.state.notes).toEqual([third, first]);
   });
 });

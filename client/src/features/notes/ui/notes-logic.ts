@@ -5,6 +5,7 @@ import {
 } from "@app/common/features/core/logic/logic";
 import type { AuthEvents } from "../../auth/types.js";
 import type { FrontendLogicProps } from "../../core/logic/types.js";
+import { KeyedSavesPlugin } from "../../core/logic/keyed-saves-plugin.js";
 import { NoteDraftPlugin } from "./note-draft-plugin.js";
 import type { NotesReader } from "../types.js";
 
@@ -19,20 +20,19 @@ interface NotesState {
   createState: TaskState;
   createError: string | null;
   createFieldErrors: TaskFieldErrors | null;
-  removeState: TaskState;
-  removeError: string | null;
 }
 
 /**
  * The notes page: the form that creates a note, and the changes to the list.
  * The list is in the global `notes` plugin, and the form's fields are in the
- * `draft` plugin.
+ * `draft` plugin. The deletes run in the `saves` plugin, by note ID, so a
+ * delete of one note does not wait for the delete of another.
  */
 export class NotesLogic extends Logic<
   NotesProps,
   NotesState,
   never,
-  { draft: NoteDraftPlugin }
+  { draft: NoteDraftPlugin; saves: KeyedSavesPlugin }
 > {
   constructor(deps: NotesProps) {
     super({
@@ -41,8 +41,6 @@ export class NotesLogic extends Logic<
         createState: "pristine",
         createError: null,
         createFieldErrors: null,
-        removeState: "pristine",
-        removeError: null,
       },
       plugins: {
         draft: ({ storage, userId, authEvents }) =>
@@ -51,6 +49,7 @@ export class NotesLogic extends Logic<
             authEvents,
             owner: { userId, noteId: null },
           }),
+        saves: () => new KeyedSavesPlugin(),
       },
     });
   }
@@ -69,8 +68,8 @@ export class NotesLogic extends Logic<
   }
 
   /** Delete a note, and the unsaved changes to it in browser storage. */
-  async remove(noteId: string): Promise<void> {
-    await this.executeTask("remove", async () => {
+  remove(noteId: string): Promise<boolean> {
+    return this.plugins.saves.save(noteId, async () => {
       await this.deps.notes.removeNote(noteId);
       // oxlint-disable-next-line architecture/logic-signal -- The server deleted the note, so its draft must go also after the page closed.
       this.deps.storage.notesDrafts.remove({
