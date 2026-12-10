@@ -90,9 +90,17 @@ Writes return their changes. Do not refetch after a write.
   parts, goes in the no-cache list with the reason: `noCacheRoutes` in
   `lint.project.json`, beside the template's list in
   `lint/api-route-lists.json`.
+- A route that another service calls and no browser calls, such as a
+  webhook, has the `externalCaller` middleware from
+  `server/src/features/core/handlers/external-caller.ts`. No client cache sees
+  its response, so it needs no change envelope and no entry in the no-cache
+  list. The marker keeps the route's path, so the URL that the other service
+  calls does not change. A browser sends `Origin` with each write, so the
+  marker refuses a request with an `Origin` header with a 403.
 - The route contract test, `core/tests/api-change-routes.test.ts`, fails for
-  each write route that has no `returnsChanges` and is not in the no-cache
-  list. The integration tests of a plugin's write methods check the merged
+  each write route that has no `returnsChanges`, has no `externalCaller`, and
+  is not in the no-cache list. It also fails for a route in the no-cache list
+  that has one of the two markers. The integration tests of a plugin's write methods check the merged
   state, so each envelope route has a test that fails without its changes.
 - Lint makes the rules hard. `architecture/api-writes` stops a `$post`,
   `$put`, `$patch` or `$delete` call outside a `*-global-plugin.ts`, except for

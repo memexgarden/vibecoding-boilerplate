@@ -1,5 +1,5 @@
 import { readFileSync, existsSync } from "node:fs";
-import { returnsChanges } from "server/testing";
+import { externalCaller, returnsChanges } from "server/testing";
 import { describe, expect, it } from "vitest";
 import { createFullApplication } from "./full-application.js";
 
@@ -26,43 +26,110 @@ function readNoCacheRoutes(): ListedRoute[] {
 const ORIGIN = "http://app.test";
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
-describe("API change routes", () => {
-  it("should give each write route a change envelope or a listed reason", async () => {
-    const { httpApp } = await createFullApplication({ authenticated: false });
-    const writes = new Map<string, boolean>();
-    for (const { method, path, handler } of httpApp.routes) {
-      if (!WRITE_METHODS.has(method)) {
-        continue;
-      }
-      const route = `${method} ${path}`;
-      writes.set(
-        route,
-        writes.get(route) === true || handler === returnsChanges,
-      );
+type RouteMarker = "envelope" | "external" | null;
+
+/**
+ * The write routes that break the contract. A write route with
+ * `returnsChanges` gives a change envelope. A route with `externalCaller` has
+ * no browser caller, so no client cache needs its changes. Each other write
+ * route is in the no-cache list, with a reason.
+ */
+function findContractBreaks(
+  routes: { method: string; path: string; handler: unknown }[],
+  listed: ListedRoute[],
+) {
+  const writes = new Map<string, RouteMarker>();
+  for (const { method, path, handler } of routes) {
+    if (!WRITE_METHODS.has(method)) {
+      continue;
     }
-    const listed = readNoCacheRoutes();
-    const listedRoutes = new Set(listed.map(({ route }) => route));
+    const route = `${method} ${path}`;
+    const marker: RouteMarker =
+      handler === returnsChanges
+        ? "envelope"
+        : handler === externalCaller
+          ? "external"
+          : null;
+    writes.set(route, writes.get(route) ?? marker);
+  }
+  const listedRoutes = new Set(listed.map(({ route }) => route));
+  const routesWith = (
+    test: (marker: RouteMarker, isListed: boolean) => boolean,
+  ) =>
+    [...writes]
+      .filter(([route, marker]) => test(marker, listedRoutes.has(route)))
+      .map(([route]) => route);
 
-    const unlisted = [...writes]
-      .filter(([route, isEnvelope]) => !isEnvelope && !listedRoutes.has(route))
-      .map(([route]) => route);
-    const listedEnvelopes = [...writes]
-      .filter(([route, isEnvelope]) => isEnvelope && listedRoutes.has(route))
-      .map(([route]) => route);
-    const missing = [...listedRoutes].filter((route) => !writes.has(route));
-    const withoutReason = listed
+  return {
+    unlisted: routesWith((marker, isListed) => marker === null && !isListed),
+    listedEnvelopes: routesWith(
+      (marker, isListed) => marker === "envelope" && isListed,
+    ),
+    listedExternal: routesWith(
+      (marker, isListed) => marker === "external" && isListed,
+    ),
+    missing: [...listedRoutes].filter((route) => !writes.has(route)),
+    withoutReason: listed
       .filter(({ reason }) => reason.trim().length === 0)
-      .map(({ route }) => route);
+      .map(({ route }) => route),
+  };
+}
 
-    // A write route that changes cached data uses `returnsChanges` and
-    // `respondWithChanges`. One that changes none goes in `noCacheRoutes`,
-    // with the reason, so that the client cache never misses a change.
-    expect({ unlisted, listedEnvelopes, missing, withoutReason }).toEqual({
-      unlisted: [],
-      listedEnvelopes: [],
-      missing: [],
-      withoutReason: [],
+const NO_BREAKS = {
+  unlisted: [],
+  listedEnvelopes: [],
+  listedExternal: [],
+  missing: [],
+  withoutReason: [],
+};
+
+describe("API change routes", () => {
+  it("should give each write route a change envelope, an external caller, or a listed reason", async () => {
+    const { httpApp } = await createFullApplication({ authenticated: false });
+
+    expect(findContractBreaks(httpApp.routes, readNoCacheRoutes())).toEqual(
+      NO_BREAKS,
+    );
+  });
+
+  it("should accept an external caller route only when it is not in the no-cache list", async () => {
+    const { httpApp } = await createFullApplication({ authenticated: false });
+    httpApp.post("/api/probe/webhook", externalCaller, (context) =>
+      context.json({ received: true }),
+    );
+    httpApp.post("/api/probe/plain", (context) => context.json(null));
+    const listed = readNoCacheRoutes();
+
+    expect(findContractBreaks(httpApp.routes, listed)).toEqual({
+      ...NO_BREAKS,
+      unlisted: ["POST /api/probe/plain"],
     });
+    expect(
+      findContractBreaks(httpApp.routes, [
+        ...listed,
+        { route: "POST /api/probe/plain", reason: "A probe." },
+        { route: "POST /api/probe/webhook", reason: "A probe." },
+      ]),
+    ).toEqual({ ...NO_BREAKS, listedExternal: ["POST /api/probe/webhook"] });
+  });
+
+  it("should refuse a browser request to an external caller route", async () => {
+    const { httpApp, transport } = await createFullApplication();
+    // Outside `/api`, so that the session gate does not answer first.
+    httpApp.post("/probe/webhook", externalCaller, (context) =>
+      context.json({ received: true }),
+    );
+
+    const fromBrowser = await transport.fetch(`${ORIGIN}/probe/webhook`, {
+      method: "POST",
+      headers: { Origin: ORIGIN },
+    });
+    const fromService = await httpApp.request(`${ORIGIN}/probe/webhook`, {
+      method: "POST",
+    });
+
+    expect(fromBrowser.status).toEqual(403);
+    expect(fromService.status).toEqual(200);
   });
 
   it("should answer 500 when an envelope route gives a success with no changes", async () => {

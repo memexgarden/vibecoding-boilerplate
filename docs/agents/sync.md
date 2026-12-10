@@ -213,8 +213,9 @@ file has the template's rules. Each key is optional:
 - `sharedRoles`: role directories whose files may import the same role of each
   feature, such as `["black-box-tests"]` for old page objects that a test of
   another feature uses.
-- `noCacheRoutes`: write routes that change no cached data, each with its
-  reason. It adds to the template's list in `lint/api-route-lists.json`.
+- `noCacheRoutes`: write routes of the browser that change no cached data,
+  each with its reason. A route that only another service calls, such as a
+  webhook, has the `externalCaller` middleware instead. It adds to the template's list in `lint/api-route-lists.json`.
 - `localLoads`: frontend files whose Logic loads server data itself, each
   with its reason, as [Server data in UI Logic](ui-server-data.md#where-server-data-lives)
   says.
