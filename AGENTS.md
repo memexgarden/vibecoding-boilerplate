@@ -152,7 +152,9 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
 - Draft pull requests run no CI. Complete the local checks and mechanical
   finalization before opening a ready pull request. To ship a ready pull
   request with local agent-review sign-off (so CI skips its models), open a
-  draft pull request first (which triggers no CI) and run `pnpm run pr:ship`.
+  draft pull request first (which triggers no CI). Run the local loop
+  (`pnpm run pr:ready draft`) with the draft open, so that one review checks
+  the code and the description. Then run `pnpm run pr:ship`.
 - `pnpm run pr:ship` merges `origin/main`, runs `review:local` (with the pull
   request's title and description), and runs the local CI checks that mirror
   `ci.yml` (`ci:checks` or `ci:checks:fast`, plus `test:app`,
@@ -164,7 +166,9 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   `Browser tests and live start` whenever their input hashes are uncached, as
   the merge gate. `pr:ship` does not run `review:local` or the local CI checks
   again when they passed at the same head (with the same pull request title and
-  description for the review).
+  description for the review). When only the pull request, its title, or its
+  description is new at the same head and merge base, the review checks only
+  the title and the description.
 - `pnpm run pr:ready evidence` remains available to read the CI browser check
   status of a published ready pull request, without replacing CI as the merge
   gate.

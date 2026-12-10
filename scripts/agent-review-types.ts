@@ -116,6 +116,10 @@ export interface EarlierReview {
   issues: Issue[];
   reviewed?: string | undefined;
   base?: string | undefined;
+  // Only `review:local` sets it, when each model read `reviewed` at this head
+  // and base and only the title or the description changed after that. CI
+  // never sets it, so a CI review at the same head reads each change.
+  textOnly?: boolean | undefined;
 }
 
 /** The maintainer who signed off the local review of the head. */
@@ -143,6 +147,8 @@ export interface Scope extends Range {
   // The pull request merged the base branch after `from`, and the review
   // stays on the changes after `from`.
   merged?: boolean;
+  // Only the title or the description is new, so the models check only them.
+  textOnly?: boolean;
 }
 
 export interface Changes {

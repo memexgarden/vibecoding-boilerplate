@@ -157,11 +157,14 @@ already passed re-verifies against `origin/main`.
 development and template sync.
 
 Draft pull requests run no CI. To ship a pull request ready for review with
-local sign-off, open a draft pull request (zero CI) and run `pnpm run pr:ship`.
+local sign-off, open a draft pull request (zero CI) first, run the local loop
+with it open, so that one review checks the code and the description, and
+then run `pnpm run pr:ship`.
 `pr:ship` and the Swamp workflow `pr-ship` merge `origin/main`, run
 `review:local` and the local CI checks (skipping either when `pr-ready.json`
 already holds a pass for `HEAD`, and for review the same pull request number,
-title, and description), print any non-blocking black box coverage or open
+title, and description; with only a new pull request text, the review checks
+only that text), print any non-blocking black box coverage or open
 `black-box-failure` warnings, post the sign-off of the local review (which
 [the agent review](agent-review.md#sign-off-of-a-local-review) reads), push
 `HEAD`, wait for GitHub to reflect a newly pushed draft commit and (up to 30

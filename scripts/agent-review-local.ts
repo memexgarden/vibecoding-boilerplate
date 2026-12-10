@@ -29,6 +29,7 @@ import {
   type LocalState,
 } from "./agent-review-local-state.ts";
 import { reviewComment } from "./agent-review-plan.ts";
+import { scopeName } from "./agent-review-prompt.ts";
 import {
   permitsApproval,
   policies,
@@ -353,7 +354,7 @@ async function review(): Promise<number> {
   ).flat();
   if (!pull) {
     console.log(
-      "No open pull request has this branch, so the review cannot check the rules about the description until a pull request exists.",
+      "No open pull request has this branch, so the review cannot check the rules about the description. Open a draft pull request first, so that one review checks the changes and the description.",
     );
   }
   const title = pull?.title ?? git("log", "-1", "--format=%s");
@@ -464,6 +465,14 @@ async function review(): Promise<number> {
       ? { ...issue, status: "accepted", acceptedBy: accepted.get(issue.id) }
       : issue,
   );
+  // A pass before the pull request existed, or before an edit of its title
+  // or description, read each change at this head. Only the text is new.
+  const textOnly =
+    !full &&
+    effectiveSaved?.reviewed === head &&
+    effectiveSaved.base === range.base &&
+    (effectiveSaved.pull !== currentPull ||
+      effectiveSaved.text !== currentText);
   const earlier: EarlierReview | undefined = effectiveSaved && {
     head: effectiveSaved.head,
     comment: 0,
@@ -472,6 +481,7 @@ async function review(): Promise<number> {
     // Without `reviewed` and `base`, `scopeOf()` reads each change.
     reviewed: full ? undefined : effectiveSaved.reviewed,
     base: full ? undefined : effectiveSaved.base,
+    ...(textOnly && { textOnly }),
   };
   const settings = workflowSettings();
   if (full) {
@@ -564,7 +574,7 @@ async function review(): Promise<number> {
     console.log(`\n${issue.id} is accepted by ${issue.acceptedBy}.`);
   }
   console.log(
-    `\n${openFindings.length} open findings, ${openNotes.length} open notes, ${changes.fixed.length} fixed issues. The models looked for new problems in ${scope.from === scope.base ? "each change" : `the changes after ${scope.from}`}.`,
+    `\n${openFindings.length} open findings, ${openNotes.length} open notes, ${changes.fixed.length} fixed issues. The models looked for new problems in ${scopeName(scope)}.`,
   );
   // A failed model did not read the changes, so a result with no finding
   // is not a pass.

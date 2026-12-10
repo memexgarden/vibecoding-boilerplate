@@ -16,6 +16,12 @@ expensive, so find the problems on this computer first. Push only a head that
 passed every local check, and push as few times as possible. A loop on CI costs
 one CI run for each round. A local loop costs no CI.
 
+When the user authorizes a PR, open it as a draft first, before the local
+loop. A draft starts no CI and no agent review. With the draft open, the
+local review checks the code and the PR title and description in one run.
+A local loop with no PR cannot check the rules about the description, so
+`pr:ship` must then run the models again.
+
 Run `pnpm run pr:ready draft` in the PR's checkout. It merges `origin/main`,
 runs the local agent review (`pnpm run review:local`), and runs the local CI
 checks (`ci:checks` or `ci:checks:fast`, plus `test:app`,
@@ -34,14 +40,13 @@ It stops at the first failure and pushes nothing.
 - The local review did not finish: run it again one time. If it fails again,
   stop and report the output. Do not push to get a review from CI.
 
-Do not push while you loop. When it passes and the user authorizes a PR, open a
-draft pull request (which starts no CI) and run `pnpm run pr:ship` so the local
-review covers the real pull request title and description, posts the local
-sign-off, pushes the branch, and marks the pull request ready in one pass. CI
-then runs checks, tests, browser tests, live-start, and the agent review in one
-wave. Keep a pull request as a draft only when the user explicitly asks for a
-draft or work-in-progress pull request. A fix after a failure on CI goes through
-the local loop again before the next push.
+Do not push while you loop, because `pr:ship` pushes. When the loop passes, run `pnpm run pr:ship`. It uses the pass of
+the loop, posts the local sign-off, pushes the branch, and marks the pull
+request ready in one pass. CI then runs checks, tests, browser tests,
+live-start, and the agent review in one wave. Keep a pull request as a draft
+only when the user explicitly asks for a draft or work-in-progress pull
+request. A fix after a failure on CI goes through the local loop again before
+the next push.
 
 When `pr:ready` or the sticky PR comment warns about missing or `unstable`
 black box coverage or an open `black-box-failure` issue on `main`, surface
@@ -60,12 +65,12 @@ branch, marks a draft PR ready, and prints the PR URL. It stops at the first
 failure, and its last message says what to do.
 
 The review and the check do not run again when they passed at the same
-head. The review runs again when its pass was before the PR existed, because
-only a review with a PR checks the rules about the PR description. It also
-runs again when the title or the description changed after its pass. When the head has new commits
-after the last local review, it reads only those commits, as CI does after
-its first review. When it runs again at the head that `pr:ready draft`
-reviewed with no PR, it reads all the changes again.
+head, with the same title and description for the review. When the head has
+new commits after the last local review, the review reads only those
+commits, as CI does after its first review. When only the PR is new, or its
+title or description changed, at the head and merge base of the last local
+review, the models check only the title, the description, and the rules that
+use them. They do not read all the changes again.
 
 The sign-off is a comment with the marker `agent-review-local-pass`. When a
 maintainer's `gh` login posted it, the agent review in CI does not run its

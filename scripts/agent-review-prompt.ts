@@ -107,7 +107,15 @@ export function scopeOf(
     return full("no earlier review has a commit that each model read");
   }
   if (reviewed === range.head) {
-    return full("the earlier review read the same head");
+    return earlier.textOnly && earlier.base === range.base
+      ? {
+          ...range,
+          from: range.head,
+          textOnly: true,
+          reason:
+            "each model read each change at this head, and only the title or the description is new",
+        }
+      : full("the earlier review read the same head");
   }
   const inHistory =
     status("merge-base", "--is-ancestor", reviewed, range.head).status === 0;
@@ -181,6 +189,22 @@ this review does not read them. {{FROM}} is a commit that only this checkout
 has. It merges {{BASE}} into {{REVIEWED}}, so the changes from {{FROM}} to
 {{HEAD}} are only the changes of the pull request.`;
 
+const TEXT_SCOPE = `Each model of an earlier review read each change from
+{{BASE}} to {{HEAD}}, with a different title and description, or with none.
+Only the title and the description below are new. Thus, this review checks
+only the rules that use the title or the description, and the earlier
+findings and notes. \`git diff {{BASE}} {{HEAD}}\` has the changes. Read them
+only to compare them with the title and the description. Give a note only
+when the description says something that the changes do not do. Do not look
+for other problems in the changes.`;
+
+export const scopeName = (scope: Scope): string =>
+  scope.textOnly
+    ? "only the title and the description"
+    : scope.from === scope.base
+      ? "each change"
+      : `the changes after ${scope.from}`;
+
 export function promptFor(
   event: ReviewEvent,
   earlier: EarlierReview | undefined,
@@ -189,7 +213,7 @@ export function promptFor(
   const { base, head, reason } = scope;
   const from = scope.merged ? mergedFrom(scope) : scope.from;
   console.log(
-    `The models look for new problems in ${from === base ? "each change" : `the changes after ${scope.from}`}, because ${reason}.`,
+    `The models look for new problems in ${scopeName(scope)}, because ${reason}.`,
   );
   const skipped = [
     generatedChanges(base, head),
@@ -202,9 +226,11 @@ export function promptFor(
     .replace("{{PROJECT_RULES}}", () => projectRules())
     .replace("{{EARLIER_REVIEW}}", () => writeEarlierIssues(earlier))
     .replace(/\{\{SCOPE\}\}\n\n/, () =>
-      from === base
-        ? ""
-        : `${PARTIAL_SCOPE}\n\n${scope.merged ? `${MERGED_SCOPE}\n\n` : ""}`,
+      scope.textOnly
+        ? `${TEXT_SCOPE}\n\n`
+        : from === base
+          ? ""
+          : `${PARTIAL_SCOPE}\n\n${scope.merged ? `${MERGED_SCOPE}\n\n` : ""}`,
     )
     .replaceAll("{{REVIEWED}}", scope.from)
     .replaceAll("{{BASE}}", base)

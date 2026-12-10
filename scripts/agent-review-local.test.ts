@@ -513,3 +513,39 @@ test("a finding already reopened in CI after a cleared box drops saved local acc
   assert.equal(modelCalls(reopened).length, 2);
   assert.match(reopened.output, /F1 decision-change/);
 });
+
+test("after a pass with no pull request, the review of the new pull request at the same head checks only its title and description", async (context) => {
+  const repo = await localRepository(context);
+  const file = path.join(repo.directory, ".git/result.json");
+  const env = { AGENT_REVIEW_RESULT: file };
+  const first = await localReview({ repo, env, answers: { [PULLS]: [] } });
+  assert.equal(first.status, 0, first.output);
+  assert.match(first.output, /Open a draft pull request first/);
+  assert.match(first.output, /look for new problems in each change/);
+
+  const second = await localReview({ repo, env, body: "A reason." });
+  assert.equal(second.status, 0, second.output);
+  assert.equal(modelCalls(second).length, 2);
+  assert.match(
+    second.output,
+    /look for new problems in only the title and the description, because each model read each change at this head/,
+  );
+  const prompt = argAfter(callOf(second, "claude").args, "-p");
+  assert.match(prompt, /Only the title and the description below are new\./);
+  assert.match(prompt, /A reason\./);
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), {
+    head: repo.head,
+    base: repo.base,
+    pull: 7,
+    text: pullTextHash({ title: "Add the plan", body: "A reason." }),
+  });
+
+  const full = await localReview({
+    repo,
+    env,
+    args: ["--full"],
+    body: "Another reason.",
+  });
+  assert.equal(full.status, 0, full.output);
+  assert.match(full.output, /look for new problems in each change/);
+});
