@@ -113,6 +113,7 @@ needs one:
 | How a project takes template changes                   | `scripts/sync-template.ts`, `workflows/`                                                           |
 | What stops an edit of a file from the template         | `.agents/hooks/guard-template-owned-files.ts`, `scripts/check-template-owned-files.ts`             |
 | What runs a project's own agent hooks                  | `.agents/hooks/run-project-hooks.ts`, `docs/agents/project-hooks.md`                               |
+| What installs the Git hooks again                      | `.agents/hooks/install-git-hooks.ts`                                                               |
 | What tells an agent that a command was slow            | `.agents/hooks/warn-slow-commands.ts`                                                              |
 | What keeps pushes to a ready pull request signed off   | `scripts/check-ready-push.ts`, `.agents/hooks/guard-pr-commands.ts`                                |
 | The test fixture                                       | `client/src/features/core/tests/full-application.ts`                                               |

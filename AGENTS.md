@@ -173,10 +173,10 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   gate.
 - To push a new commit to a pull request that is ready, run
   `pnpm run pr:push`, not `git push`. It runs the merge, the review, and the
-  local CI checks, posts the sign-off, and then pushes. The pre-push hook that
-  `pnpm install` installs stops a plain `git push` to a branch whose pull
-  request is ready. `pr:push` and `pr:ship` set `PR_READY_PUSH=1` for their
-  own push. Do not set it by hand.
+  local CI checks, posts the sign-off, and then pushes. `pnpm install` and the
+  start of each agent session install the pre-push hook. It stops a plain
+  `git push` to a branch whose pull request is ready. `pr:push` and `pr:ship`
+  set `PR_READY_PUSH=1` for their own push. Do not set it by hand.
 - Only `pnpm run pr:ship`, `pnpm run pr:push`, or the Swamp workflow
   `pr-ship` posts the sign-off of the local review, after `review:local`
   passed at the head.
