@@ -65,6 +65,40 @@ test("classifyHooks finds a foreign hook and a stale hook", async (t) => {
   });
 });
 
+test("classifyHooks finds a person's own hook that the config does not name", async (t) => {
+  const hooksDirectory = await tempDirectory(t);
+  await makeHooks({
+    hooksDirectory,
+    files: {
+      "pre-commit": written("pnpm exec lint-staged"),
+      "commit-msg": "#!/bin/sh\necho mine\n",
+      "post-merge": written("old hook"),
+      "pre-push.sample": "#!/bin/sh\n",
+    },
+  });
+  assert.deepEqual(classifyHooks({ hooksDirectory, config }), {
+    "pre-commit": "current",
+    "pre-push": "missing",
+    "commit-msg": "foreign",
+    "post-merge": "unused",
+  });
+});
+
+test("classifyHooks counts a longer old command as stale", async (t) => {
+  const hooksDirectory = await tempDirectory(t);
+  await makeHooks({
+    hooksDirectory,
+    files: {
+      "pre-commit": written("pnpm exec lint-staged --no-stash"),
+      "pre-push": written("push"),
+    },
+  });
+  assert.deepEqual(classifyHooks({ hooksDirectory, config }), {
+    "pre-commit": "stale",
+    "pre-push": "current",
+  });
+});
+
 async function runHook({
   repo,
   env,

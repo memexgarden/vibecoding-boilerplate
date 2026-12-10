@@ -7,10 +7,17 @@
 // `pnpm install` skips `prepare` when the dependencies did not change. A
 // person who pulls a template sync that adds a hook would get no new hook. All
 // worktrees of a repository share one hooks folder, so one run serves them
-// all. A hook that simple-git-hooks did not write stays as it is. The hook
+// all. simple-git-hooks replaces each hook in the folder, so the session
+// installs nothing while the folder has a hook that it did not write. The hook
 // says nothing when all hooks are current, and it never stops a session.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,7 +25,9 @@ import { fileURLToPath } from "node:url";
 const OWN_MARKER = "SKIP_SIMPLE_GIT_HOOKS";
 const INSTALL_TIMEOUT_MS = 30_000;
 
-export type HookState = "missing" | "foreign" | "stale" | "current";
+const isOwn = (content: string) => content.includes(OWN_MARKER);
+
+export type HookState = "missing" | "foreign" | "stale" | "current" | "unused";
 
 export function classifyHooks({
   hooksDirectory,
@@ -34,12 +43,26 @@ export function classifyHooks({
       states[name] = "missing";
       continue;
     }
+    // simple-git-hooks writes its header and then the command, so a command
+    // that only starts with the configured one is an old command.
     const content = readFileSync(file, "utf8");
-    states[name] = !content.includes(OWN_MARKER)
+    states[name] = !isOwn(content)
       ? "foreign"
-      : !content.includes(command)
+      : !content.trimEnd().endsWith(`\n${command}`)
         ? "stale"
         : "current";
+  }
+  // simple-git-hooks deletes each hook that its config does not name, so a
+  // person's own hook there must stop the install too.
+  const others = existsSync(hooksDirectory) ? readdirSync(hooksDirectory) : [];
+  for (const name of others) {
+    if (name in config || name.endsWith(".sample")) {
+      continue;
+    }
+    const file = path.join(hooksDirectory, name);
+    if (statSync(file).isFile()) {
+      states[name] = isOwn(readFileSync(file, "utf8")) ? "unused" : "foreign";
+    }
   }
   return states;
 }
