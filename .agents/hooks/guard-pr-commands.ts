@@ -194,8 +194,6 @@ function withoutWrappers(words: string[]): string[] {
   }
 }
 
-// The first words that are not flags, after skipping the flags that take a
-// value, such as `gh -R owner/repo` or `git -C dir`.
 function subcommand({
   args,
   flagsWithValue,
