@@ -485,7 +485,9 @@ function pushHead(branch: string) {
   const pushed = spawnSync(
     "git",
     ["push", "origin", `HEAD:refs/heads/${branch}`],
-    { stdio: "inherit" },
+    // The pre-push hook stops a plain push to a ready pull request. This push
+    // comes after the sign-off.
+    { stdio: "inherit", env: { ...process.env, PR_READY_PUSH: "1" } },
   );
   if (pushed.error || pushed.status !== 0) {
     fail("The push failed. Read its output, then run the step again.");

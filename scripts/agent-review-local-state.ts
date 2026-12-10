@@ -13,6 +13,36 @@ export interface LocalState extends ReviewState {
   text?: string | null | undefined;
 }
 
+/**
+ * True when the earlier local review read this head and merge base, and only
+ * the title or the description differs. A review before the pull request
+ * existed (`pull` null) checked no description, so it counts too.
+ */
+export function textChangedSince({
+  saved,
+  full,
+  head,
+  base,
+  pull,
+  text,
+}: {
+  saved: LocalState | undefined;
+  full: boolean;
+  head: string;
+  base: string;
+  pull: number | null;
+  text: string | null;
+}): boolean {
+  return (
+    !full &&
+    saved !== undefined &&
+    saved.reviewed === head &&
+    saved.base === base &&
+    saved.text !== text &&
+    (saved.pull === pull || saved.pull === null)
+  );
+}
+
 export function localStateFile(branch: string): string {
   const directory = path.join(
     git("rev-parse", "--absolute-git-dir"),
