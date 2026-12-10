@@ -107,8 +107,26 @@ export function useLogicState<State extends object>(
       }),
     [logic, record],
   );
-  const getSnapshot = useCallback(() => logic.state, [logic]);
+  // During render the snapshot is the current state, so a field that this
+  // render reads for the first time shows its current value. After the
+  // commit, React compares the snapshot again to find writes it missed, such
+  // as one from a child's effect. There it gets the rendered state while no
+  // field that render read has changed, so a write to a field the component
+  // does not show renders nothing.
+  let rendering = true;
+  const getSnapshot = () => {
+    const rendered = renderedRef.current;
+    if (
+      rendering ||
+      rendered === null ||
+      readChanged(rendered, logic.state, record.reads)
+    ) {
+      return logic.state;
+    }
+    return rendered;
+  };
   const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  rendering = false;
   // One for each state. When React Compiler keeps a render of the same state,
   // its reads after the commit can only add fields, as above.
   const renderReads = new RenderReads(record.reads, state);
