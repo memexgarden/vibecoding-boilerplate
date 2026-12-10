@@ -191,3 +191,50 @@ test("a merge of main that has conflicts reads each change again", async (contex
     ),
   );
 });
+
+for (const { name, textOnly, base, expected } of [
+  {
+    name: "a review of CI",
+    textOnly: false,
+    base: true,
+    expected: /each change, because the earlier review read the same head/,
+  },
+  {
+    name: "a local review on another merge base",
+    textOnly: true,
+    base: false,
+    expected: /each change, because the earlier review read the same head/,
+  },
+  {
+    name: "a local review with only a new title or description",
+    textOnly: true,
+    base: true,
+    expected: /only the title and the description, because each model read/,
+  },
+]) {
+  test(`${name} at the same head reads ${textOnly && base ? "only the text" : "each change"}`, async (context) => {
+    const repo = await repository(context);
+    const result = await run({
+      repo,
+      command: "claude",
+      action: "synchronize",
+      head: repo.head,
+      env: {
+        CLAUDE_CODE_OAUTH_TOKEN: "token",
+        EARLIER_REVIEW: pack({
+          head: repo.head,
+          comment: 0,
+          master: false,
+          issues: [],
+          reviewed: repo.head,
+          base: base ? repo.base : repo.head,
+          ...(textOnly && { textOnly }),
+        }),
+        FAKE_CLAUDE_OUTPUT: JSON.stringify({
+          structured_output: { findings: [], earlier: [] },
+        }),
+      },
+    });
+    assert.match(result.output, expected);
+  });
+}

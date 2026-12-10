@@ -174,7 +174,8 @@ The command:
 1. Exits 2 when the working tree has changes. Commit first.
 2. Looks up the branch's open pull request via GitHub REST API. With none, it
    uses `main` as base and the last commit subject as title, and cannot check
-   description rules yet.
+   description rules yet. Open a draft pull request before the first local
+   review, so that one review checks the changes and the description.
 3. Fetches the base branch and runs Claude Code and Codex in parallel with the
    prompt, schema, settings from `.github/workflows/agent-review.yml`, and
    judging scripts of CI.
@@ -191,7 +192,12 @@ base rules as CI. When an open pull request has a CI master comment, the local
 review also reads findings accepted by maintainers there. When the head, merge
 base, and pull request text match an earlier local review and no finding is
 open (for example after `review:approve`), `review:local` passes without
-running the models again. `pnpm run review:local --full` reads every change
+running the models again. When the head and merge base match an earlier
+local review that each model finished, and only the pull request, its title,
+or its description is new, the models check only the title, the description,
+the rules that use them, and the open issues. They do not read the changes
+again for other problems. CI never uses this scope, so a CI review at the
+same head reads each change. `pnpm run review:local --full` reads every change
 again. Any other argument exits 2.
 
 | Exit code | Meaning                                                        |
