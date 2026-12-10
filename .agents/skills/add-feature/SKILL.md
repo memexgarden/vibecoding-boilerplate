@@ -47,6 +47,8 @@ feature must be added to.
    Logic integration (`write-integration-test` with `setupLogicTest`) as the
    default for UI-driven behavior, and pure unit tests for stateless helpers.
    No file-pairing or code-coverage quota requires a test beside every class.
+   An action on each row or card of a list runs with `KeyedSavesPlugin`, not
+   `executeTask`, as `docs/agents/keyed-saves.md` says.
 9. Write the page component, and add its route and its navigation link in
    `client/src/features/core/ui/routes.tsx`.
 10. Give the feature a global plugin. Lint stops each API call outside a

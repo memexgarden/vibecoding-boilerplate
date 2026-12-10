@@ -25,6 +25,7 @@ import {
   approvedOf,
   localStateFile,
   readLocalState,
+  textChangedSince,
   writeLocalState,
   type LocalState,
 } from "./agent-review-local-state.ts";
@@ -472,6 +473,14 @@ async function review(): Promise<number> {
     // Without `reviewed` and `base`, `scopeOf()` reads each change.
     reviewed: full ? undefined : effectiveSaved.reviewed,
     base: full ? undefined : effectiveSaved.base,
+    textChanged: textChangedSince({
+      saved: effectiveSaved,
+      full,
+      head,
+      base: range.base,
+      pull: currentPull,
+      text: currentText,
+    }),
   };
   const settings = workflowSettings();
   if (full) {
@@ -564,7 +573,7 @@ async function review(): Promise<number> {
     console.log(`\n${issue.id} is accepted by ${issue.acceptedBy}.`);
   }
   console.log(
-    `\n${openFindings.length} open findings, ${openNotes.length} open notes, ${changes.fixed.length} fixed issues. The models looked for new problems in ${scope.from === scope.base ? "each change" : `the changes after ${scope.from}`}.`,
+    `\n${openFindings.length} open findings, ${openNotes.length} open notes, ${changes.fixed.length} fixed issues. ${scope.textOnly ? "The models checked only the rules that read the title and the description." : `The models looked for new problems in ${scope.from === scope.base ? "each change" : `the changes after ${scope.from}`}.`}`,
   );
   // A failed model did not read the changes, so a result with no finding
   // is not a pass.

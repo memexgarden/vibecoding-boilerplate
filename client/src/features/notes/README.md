@@ -12,6 +12,7 @@ leaves with the example.
 | A feature with its own table and pages         | `server/src/features/notes/`, `client/src/features/notes/`                                               |
 | A global plugin for server data                | `client/src/features/notes/ui/notes-global-plugin.ts`                                                    |
 | A LogicPlugin that two Logic classes share     | `client/src/features/notes/ui/note-draft-plugin.ts`                                                      |
+| An action on each row of a list (keyed saves)  | `NotesLogic.remove`, `client/src/features/notes/ui/notes-page.tsx`                                       |
 | A Logic that reacts to another Logic's event   | `client/src/features/auth/ui/auth-global-plugin.ts`, `client/src/features/notes/ui/note-draft-plugin.ts` |
 | A frontend Storage class                       | `client/src/features/notes/storage/notes-draft-storage.ts`                                               |
 | A write across two features in one transaction | `server/src/features/notes/logic/notes-logic.ts`                                                         |
@@ -35,8 +36,8 @@ the rules.
   or `ensureNote(id)` on the reader. Two `CachedLoad` objects hold the list and
   the notes that a page opens by ID.
 - The reader has three write methods. `removeNote(noteId)` removes the note
-  from the list at once, sends the DELETE request, and puts the note back at
-  its old position when the request fails, unless the backend answers that the
+  from the list at once, sends the DELETE request, and puts the note back
+  before the note that came after it when the request fails, unless the backend answers that the
   note does not exist. `saveNote(noteId, { title, body })` shows the new text
   at once, and puts the saved version back when the request fails.
   `createNote({ title, body })` sends the POST request, because the backend
@@ -45,7 +46,9 @@ the rules.
   merges the `notes` changes from `apiChangeEvents`, so the new note shows at
   the top of the list with no reload, and no write starts a load.
 - `NotesLogic` and `NoteEditLogic` keep only the form, the draft, and the
-  state of the write tasks. They get the reader, typed as `NotesReader` from
+  state of the write tasks. `NotesLogic` deletes with `KeyedSavesPlugin`, so a
+  delete of one note does not wait for another, and `notes-logic.test.ts`
+  tests a second delete while the first one runs. They get the reader, typed as `NotesReader` from
   `types.ts`, in `deps`, and never import the plugin.
 - [`notes-global-plugin.test.ts`](ui/notes-global-plugin.test.ts) tests the
   plugin. [`notes-logic.test.ts`](ui/notes-logic.test.ts) has a test that a
