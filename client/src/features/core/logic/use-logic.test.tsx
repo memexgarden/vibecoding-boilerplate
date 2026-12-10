@@ -255,9 +255,29 @@ class TwoFieldLogic extends Logic<
   }
 }
 
-function ValueObserver({ logic }: { logic: TwoFieldLogic }) {
+function ValueObserver({
+  logic,
+  children,
+}: {
+  logic: TwoFieldLogic;
+  children?: React.ReactNode;
+}) {
   const state = useLogicState(logic);
-  return <output>{state.value}</output>;
+  return (
+    <>
+      <output>{state.value}</output>
+      {children}
+    </>
+  );
+}
+
+function OtherFieldWriter({ logic }: { logic: TwoFieldLogic }) {
+  // Effect: writes a field that the parent observer does not read, during the
+  // commit of the first render.
+  useEffect(() => {
+    logic.incrementOther();
+  }, [logic]);
+  return null;
 }
 
 function LogicObserver({ logic, id }: { logic: CounterLogic; id: string }) {
@@ -613,6 +633,25 @@ describe("useLogicState reads", () => {
     expect(renders).toBe(1);
 
     act(() => logic.incrementOther());
+    expect(logic.state.other).toBe(1);
+    expect(renders).toBe(1);
+
+    act(() => logic.increment());
+    expect(screen.getByRole("status").textContent).toBe("1");
+    expect(renders).toBe(2);
+  });
+
+  it("does not render again for an unread field written during the commit", () => {
+    const logic = new TwoFieldLogic({ label: "value", trace: [] });
+    let renders = 0;
+    render(
+      <React.Profiler id="value" onRender={() => (renders += 1)}>
+        <ValueObserver logic={logic}>
+          <OtherFieldWriter logic={logic} />
+        </ValueObserver>
+      </React.Profiler>,
+    );
+
     expect(logic.state.other).toBe(1);
     expect(renders).toBe(1);
 
