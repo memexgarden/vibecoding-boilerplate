@@ -74,6 +74,8 @@ test("classifyHooks finds a person's own hook that the config does not name", as
       "commit-msg": "#!/bin/sh\necho mine\n",
       "post-merge": written("old hook"),
       "pre-push.sample": "#!/bin/sh\n",
+      "pre-commit.bak": "#!/bin/sh\necho old\n",
+      README: "notes\n",
     },
   });
   assert.deepEqual(classifyHooks({ hooksDirectory, config }), {

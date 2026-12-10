@@ -27,6 +27,39 @@ const INSTALL_TIMEOUT_MS = 30_000;
 
 const isOwn = (content: string) => content.includes(OWN_MARKER);
 
+// The hook names that simple-git-hooks 2.14.0 writes or deletes
+// (`VALID_GIT_HOOKS`, which it does not export). It leaves other files alone.
+const MANAGED_HOOKS = new Set([
+  "applypatch-msg",
+  "pre-applypatch",
+  "post-applypatch",
+  "pre-commit",
+  "pre-merge-commit",
+  "prepare-commit-msg",
+  "commit-msg",
+  "post-commit",
+  "pre-rebase",
+  "post-checkout",
+  "post-merge",
+  "pre-push",
+  "pre-receive",
+  "update",
+  "proc-receive",
+  "post-receive",
+  "post-update",
+  "reference-transaction",
+  "push-to-checkout",
+  "pre-auto-gc",
+  "post-rewrite",
+  "sendemail-validate",
+  "fsmonitor-watchman",
+  "p4-changelist",
+  "p4-prepare-changelist",
+  "p4-post-changelist",
+  "p4-pre-submit",
+  "post-index-change",
+]);
+
 export type HookState = "missing" | "foreign" | "stale" | "current" | "unused";
 
 export function classifyHooks({
@@ -56,7 +89,7 @@ export function classifyHooks({
   // person's own hook there must stop the install too.
   const others = existsSync(hooksDirectory) ? readdirSync(hooksDirectory) : [];
   for (const name of others) {
-    if (name in config || name.endsWith(".sample")) {
+    if (name in config || !MANAGED_HOOKS.has(name)) {
       continue;
     }
     const file = path.join(hooksDirectory, name);
