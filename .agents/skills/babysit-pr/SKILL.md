@@ -62,7 +62,9 @@ failure, and its last message says what to do.
 The review and the check do not run again when they passed at the same
 head. The review runs again when its pass was before the PR existed, because
 only a review with a PR checks the rules about the PR description. It also
-runs again when the title or the description changed after its pass. When the head has new commits
+runs again when the title or the description changed after its pass. With no
+new commit, that run checks only the rules that read the title and the
+description. When the head has new commits
 after the last local review, it reads only those commits, as CI does after
 its first review. When it runs again at the head that `pr:ready draft`
 reviewed with no PR, it reads all the changes again.
@@ -79,7 +81,9 @@ For a new commit on a PR that is ready already, run `pnpm run pr:push`, not
 sign-off must exist before the push. `pr:push` merges `origin/main`, runs the
 review and the check when they have no pass at HEAD, posts the sign-off, and
 pushes. It refuses a draft, and it refuses when the review did not check the
-current title and description.
+current title and description. The pre-push hook refuses a plain `git push` to
+a ready PR. Do not go around it with `--no-verify` or by setting
+`PR_READY_PUSH`.
 
 - Failure of the `review`, `merge`, or `check` step: handle it as in the local
   loop. Fix the cause, commit, and run `pnpm run pr:ship` again.

@@ -147,14 +147,15 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   runs (one scenario or the full suite) are available whenever someone wants
   to run them, and are not required for PR preparation or template sync.
 - Check `git status` before and after edits. Preserve changes unrelated to the task.
-- Open a pull request only when the person asks for one. Open it ready for
-  review unless the person asks for a draft. Push to `main` only when the
-  person asks for that push. Otherwise push work to separate `feature/*`
-  branches.
-- Draft pull requests run no CI. Complete the local checks and mechanical
-  finalization before opening a ready pull request. To ship a ready pull
-  request with local agent-review sign-off (so CI skips its models), open a
-  draft pull request first (which triggers no CI) and run `pnpm run pr:ship`.
+- Open a pull request only when the person asks for one. Open it as a draft,
+  and make it ready with `pnpm run pr:ship`. Keep it a draft only when the
+  person asks for a draft. Push to `main` only when the person asks for that
+  push. Otherwise push work to separate `feature/*` branches.
+- Draft pull requests run no CI. A pull request that becomes ready without
+  `pr:ship` gets the full agent review in CI, because no local review signed
+  it off. So the hook `.agents/hooks/guard-pr-commands.ts` stops an agent's
+  `gh pr create` without `--draft`, `gh pr ready`, and
+  `git push --no-verify`.
 - `pnpm run pr:ship` merges `origin/main`, runs `review:local` (with the pull
   request's title and description), and runs the local CI checks that mirror
   `ci.yml` (`ci:checks` or `ci:checks:fast`, plus `test:app`,
@@ -172,7 +173,10 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   gate.
 - To push a new commit to a pull request that is ready, run
   `pnpm run pr:push`, not `git push`. It runs the merge, the review, and the
-  local CI checks, posts the sign-off, and then pushes.
+  local CI checks, posts the sign-off, and then pushes. The pre-push hook that
+  `pnpm install` installs stops a plain `git push` to a branch whose pull
+  request is ready. `pr:push` and `pr:ship` set `PR_READY_PUSH=1` for their
+  own push. Do not set it by hand.
 - Only `pnpm run pr:ship`, `pnpm run pr:push`, or the Swamp workflow
   `pr-ship` posts the sign-off of the local review, after `review:local`
   passed at the head.

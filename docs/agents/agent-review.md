@@ -191,7 +191,8 @@ base rules as CI. When an open pull request has a CI master comment, the local
 review also reads findings accepted by maintainers there. When the head, merge
 base, and pull request text match an earlier local review and no finding is
 open (for example after `review:approve`), `review:local` passes without
-running the models again. `pnpm run review:local --full` reads every change
+running the models again. When only the title or the description changed, the
+models check only the rules that read them. `pnpm run review:local --full` reads every change
 again. Any other argument exits 2.
 
 | Exit code | Meaning                                                        |
@@ -227,6 +228,10 @@ permit approval as accepted by the sign-off login in the master comment, and
 passes when none stays open. The master comment lists "Local review" as the
 model and stores the head as the reviewed commit. Only `pr:ship`, `pr:push`,
 and the Swamp workflow `pr-ship` post this comment. Never post it by hand.
+
+The Git pre-push hook `scripts/check-ready-push.ts` stops a push to a branch
+whose pull request is ready, unless `pr:push` or `pr:ship` makes it. When
+GitHub does not answer, the push goes on.
 
 ## Settings that the review needs
 
