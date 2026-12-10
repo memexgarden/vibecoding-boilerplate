@@ -191,3 +191,76 @@ test("a merge of main that has conflicts reads each change again", async (contex
     ),
   );
 });
+
+async function sameHead(
+  context: TestContext,
+  { textChanged, otherBase }: { textChanged?: boolean; otherBase?: boolean },
+) {
+  const repo = await repository(context);
+  const { directory } = repo;
+  await mkdir(path.join(directory, "src"), { recursive: true });
+  await writeFile(path.join(directory, "src/app.ts"), "export const a = 1;\n");
+  const head = commitAll(directory, "Add the app");
+  const result = await run({
+    repo,
+    command: "claude",
+    action: "synchronize",
+    head,
+    env: {
+      CLAUDE_CODE_OAUTH_TOKEN: "token",
+      EARLIER_REVIEW: pack({
+        head,
+        comment: 99,
+        master: true,
+        issues: [],
+        reviewed: head,
+        base: otherBase ? head : repo.base,
+        textChanged,
+      }),
+      FAKE_CLAUDE_OUTPUT: JSON.stringify({
+        structured_output: { findings: [], earlier: [] },
+      }),
+    },
+  });
+  return {
+    base: repo.base,
+    head,
+    output: result.output,
+    prompt: argAfter(firstCall(result).args, "-p"),
+  };
+}
+
+test("a changed title or description on the same head limits the review to that text", async (context) => {
+  const x = await sameHead(context, { textChanged: true });
+  assert.ok(
+    x.prompt.includes(
+      `Each model of an earlier review read each change from ${x.base} to ${x.head}, with another title or description`,
+    ),
+    x.prompt,
+  );
+  assert.ok(
+    x.prompt.includes("Do not report other problems in the changes."),
+    x.prompt,
+  );
+  assert.doesNotMatch(x.prompt, /so this review looks for new problems/);
+  assert.match(
+    x.output,
+    /check only the title and the description, because each model read this head, and only the title or the description changed/,
+  );
+  assert.doesNotMatch(x.prompt, /\{\{/);
+});
+
+for (const { name, options } of [
+  { name: "the text did not change", options: {} },
+  {
+    name: "the merge base changed",
+    options: { textChanged: true, otherBase: true },
+  },
+]) {
+  test(`the same head reads each change when ${name}`, async (context) => {
+    const x = await sameHead(context, options);
+    assert.doesNotMatch(x.prompt, /another title or description/);
+    assert.doesNotMatch(x.prompt, /so this review looks for new problems/);
+    assert.match(x.output, /because the earlier review read the same head/);
+  });
+}

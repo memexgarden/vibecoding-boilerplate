@@ -133,6 +133,8 @@
     "scripts/check-migrations.test.ts",
     "scripts/check-react-compiler.ts",
     "scripts/*file-size*",
+    "scripts/check-ready-push.ts",
+    "scripts/check-ready-push.test.ts",
     "scripts/check-staged-secrets.ts",
     "scripts/check-staged-secrets.test.ts",
     "scripts/check-template-owned-files.ts",

@@ -90,7 +90,9 @@ function baseMoveReason({
  * the models look for new problems. `from` is the newest commit that each
  * model read in an earlier review, when the pull request only added commits
  * after it, or merged commits of the base branch that `baseMoveReason()`
- * permits. Otherwise it is the merge base, and the models read each change.
+ * permits. Otherwise it is the merge base. Then the models read each change,
+ * or with `textOnly` they check only the rules that read the text of the pull
+ * request.
  */
 export function scopeOf(
   event: ReviewEvent,
@@ -107,6 +109,15 @@ export function scopeOf(
     return full("no earlier review has a commit that each model read");
   }
   if (reviewed === range.head) {
+    if (earlier.textChanged && earlier.base === range.base) {
+      return {
+        ...range,
+        from: range.base,
+        textOnly: true,
+        reason:
+          "each model read this head, and only the title or the description changed",
+      };
+    }
     return full("the earlier review read the same head");
   }
   const inHistory =
@@ -175,6 +186,8 @@ that text, read the other files, or \`git diff {{BASE}} {{HEAD}}\`. Do not
 report a problem in text that the changes from {{FROM}} to {{HEAD}} do not
 add, change, or make wrong.`;
 
+const TEXT_SCOPE = `Each model of an earlier review read each change from {{BASE}} to {{HEAD}}, with another title or description of the pull request. After that review, only the title or the description changed. Report only a problem that the new title or description causes or leaves: a rule that asks for text in the title, the description, or the commit messages, a rule that the description helps to decide, or a note about a change that does not do what the description says. Read the changes only as far as those rules need. Do not report other problems in the changes.`;
+
 const MERGED_SCOPE = `After {{REVIEWED}}, the pull request merged the base
 branch up to {{BASE}}. Those commits change no file of the pull request, so
 this review does not read them. {{FROM}} is a commit that only this checkout
@@ -189,7 +202,9 @@ export function promptFor(
   const { base, head, reason } = scope;
   const from = scope.merged ? mergedFrom(scope) : scope.from;
   console.log(
-    `The models look for new problems in ${from === base ? "each change" : `the changes after ${scope.from}`}, because ${reason}.`,
+    scope.textOnly
+      ? `The models check only the title and the description, because ${reason}.`
+      : `The models look for new problems in ${from === base ? "each change" : `the changes after ${scope.from}`}, because ${reason}.`,
   );
   const skipped = [
     generatedChanges(base, head),
@@ -202,9 +217,11 @@ export function promptFor(
     .replace("{{PROJECT_RULES}}", () => projectRules())
     .replace("{{EARLIER_REVIEW}}", () => writeEarlierIssues(earlier))
     .replace(/\{\{SCOPE\}\}\n\n/, () =>
-      from === base
-        ? ""
-        : `${PARTIAL_SCOPE}\n\n${scope.merged ? `${MERGED_SCOPE}\n\n` : ""}`,
+      scope.textOnly
+        ? `${TEXT_SCOPE}\n\n`
+        : from === base
+          ? ""
+          : `${PARTIAL_SCOPE}\n\n${scope.merged ? `${MERGED_SCOPE}\n\n` : ""}`,
     )
     .replaceAll("{{REVIEWED}}", scope.from)
     .replaceAll("{{BASE}}", base)
