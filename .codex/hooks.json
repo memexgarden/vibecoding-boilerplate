@@ -7,6 +7,11 @@
             "type": "command",
             "command": "REPO_ROOT=\"$(git rev-parse --show-toplevel)\" && pnpm --dir \"$REPO_ROOT\" exec node \"$REPO_ROOT/.agents/hooks/check-branch-is-current.ts\"",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "REPO_ROOT=\"$(git rev-parse --show-toplevel)\" && pnpm --dir \"$REPO_ROOT\" exec node \"$REPO_ROOT/.agents/hooks/install-git-hooks.ts\"",
+            "timeout": 30
           }
         ]
       }
