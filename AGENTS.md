@@ -44,7 +44,9 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
 ## Coding standards
 
 - For a user action, change UI state first. Run the business work asynchronously
-  in `executeTask`. Keep the UI optimistic where possible. Correct state on a
+  in `executeTask`, or in `KeyedSavesPlugin` for an action on one item of a
+  list, as [keyed saves](docs/agents/keyed-saves.md) says. Keep the UI
+  optimistic where possible. Correct state on a
   failure and show the error at the place of the change. Follow
   [optimistic UI](docs/agents/optimistic-ui.md). This is a pattern, not a helper.
 

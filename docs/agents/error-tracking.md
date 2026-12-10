@@ -72,7 +72,8 @@ Automatic request captures cover network failures and 5xx responses. They use a 
   It reports network failures and 5xx responses, and excludes aborted requests.
   Expected 4xx refusals, such as validation, not found, and conflict, keep
   their field or form error without a toast or history row. Rethrow the
-  failure so `executeTask` sets that error. The Logic must call
+  failure so `executeTask` sets that error, or so `KeyedSavesPlugin` keeps it
+  under the key of the item. The Logic must call
   `resolve(operationKey)` after success. Other calls keep automatic capture.
   The client removes `capture` before it calls the transport.
 - `AuthGlobalPlugin.checkSession()` turns off automatic capture while signed out.

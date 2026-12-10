@@ -149,8 +149,8 @@ changing one value inside a nested object needs a copy of the object, and the
 object always counts as changed. Nest only collections, such as a list of
 records, and values that are always replaced as a whole.
 
-Run every async operation in a Logic method through the protected
-`executeTask()`:
+Run each async operation of a Logic with the protected `executeTask()`.
+An action on one list item uses [keyed saves](keyed-saves.md) instead.
 
 - The state declares two fields for each task: `<name>State`, of type
   `TaskState`, and `<name>Error`, of type `string | null`. Calling
@@ -173,14 +173,13 @@ Run every async operation in a Logic method through the protected
 `emit` returns a promise. It calls every listener, waits for all listeners, and
 rejects with an `AggregateError` if any listener throws or rejects. Await `emit`
 when the caller needs the outcome. Use `emitDetached` when the caller does not
-need to wait or observe listener failures. It returns without waiting and
-deliberately discards those failures.
+need to wait or see listener failures. It returns at once and discards them.
 
 Do not await `cleanup()` from the same Logic or LogicPlugin's `onInitialize()`.
 Initialization waits for `onInitialize()`, and cleanup waits for initialization.
-Awaiting cleanup from that hook would create a wait cycle. An external caller may
-still call cleanup during initialization; cleanup waits for initialization to
-settle before it runs. Initialization then stops early and `initialize()`
+Awaiting cleanup from that hook makes a wait cycle. Another caller can
+call cleanup during initialization. Cleanup then waits for initialization to
+settle. Initialization then stops early and `initialize()`
 rejects with `InitializationCancelledError`.
 
 When cleanup starts, the Logic's `signal` aborts, and `setState()` does
