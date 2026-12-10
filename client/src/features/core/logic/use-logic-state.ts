@@ -97,6 +97,7 @@ export function useLogicState<State extends object>(
     proxies: new WeakMap<object, unknown>(),
   }));
   const renderedRef = useRef<Readonly<State> | null>(null);
+  const snapshotRef = useRef<Readonly<State> | null>(null);
 
   const subscribe = useCallback(
     (listener: () => void) =>
@@ -107,17 +108,36 @@ export function useLogicState<State extends object>(
       }),
     [logic, record],
   );
-  const getSnapshot = useCallback(() => logic.state, [logic]);
-  const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  // Render reads the current state, so a field that it reads for the first
+  // time shows its current value. Nothing in this hook keeps a value across
+  // renders, so React Compiler cannot keep an old state here.
+  // oxlint-disable-next-line stack/logic-render-reads -- This hook is the reader that the rule points to.
+  const state = logic.state;
+  // The snapshot only decides when the component renders. While no field
+  // that render read has changed, it stays the snapshot of the last commit,
+  // so React's check after a commit, which finds writes made during the
+  // commit (such as one from a child's effect), renders nothing for a field
+  // the component does not show. It is a new function for each new state,
+  // so React runs that check after each commit that renders one: a write
+  // during the commit to a field that the render read for the first time
+  // then renders again.
+  const getSnapshot = useCallback(() => {
+    const rendered = renderedRef.current ?? state;
+    return !readChanged(rendered, logic.state, record.reads)
+      ? (snapshotRef.current ?? rendered)
+      : logic.state;
+  }, [logic, record, state]);
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   // One for each state. When React Compiler keeps a render of the same state,
   // its reads after the commit can only add fields, as above.
   const renderReads = new RenderReads(record.reads, state);
 
   // Effect: keeps the state of the last commit, which the subscription
-  // compares each later state of the Logic with, and closes the record of
-  // its render.
+  // compares each later state of the Logic with, and the snapshot that React
+  // compares after the commit, and closes the record of its render.
   useLayoutEffect(() => {
     renderedRef.current = state;
+    snapshotRef.current = snapshot;
     renderReads.close();
   });
 
