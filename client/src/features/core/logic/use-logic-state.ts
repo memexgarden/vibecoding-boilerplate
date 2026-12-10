@@ -97,6 +97,7 @@ export function useLogicState<State extends object>(
     proxies: new WeakMap<object, unknown>(),
   }));
   const renderedRef = useRef<Readonly<State> | null>(null);
+  const snapshotRef = useRef<Readonly<State> | null>(null);
 
   const subscribe = useCallback(
     (listener: () => void) =>
@@ -107,35 +108,32 @@ export function useLogicState<State extends object>(
       }),
     [logic, record],
   );
-  // During render the snapshot is the current state, so a field that this
-  // render reads for the first time shows its current value. After the
-  // commit, React compares the snapshot again to find writes it missed, such
-  // as one from a child's effect. There it gets the rendered state while no
-  // field that render read has changed, so a write to a field the component
-  // does not show renders nothing.
-  let rendering = true;
-  const getSnapshot = () => {
+  // The snapshot only decides when the component renders. While no field
+  // that render read has changed, it stays the snapshot of the last commit,
+  // so React's check after a commit, which finds writes made during the
+  // commit (such as one from a child's effect), renders nothing for a field
+  // the component does not show.
+  const getSnapshot = useCallback(() => {
     const rendered = renderedRef.current;
-    if (
-      rendering ||
-      rendered === null ||
-      readChanged(rendered, logic.state, record.reads)
-    ) {
-      return logic.state;
-    }
-    return rendered;
-  };
-  const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-  rendering = false;
+    return rendered !== null &&
+      !readChanged(rendered, logic.state, record.reads)
+      ? (snapshotRef.current ?? rendered)
+      : logic.state;
+  }, [logic, record]);
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  // Render reads the current state, so a field that it reads for the first
+  // time shows its current value.
+  const state = logic.state;
   // One for each state. When React Compiler keeps a render of the same state,
   // its reads after the commit can only add fields, as above.
   const renderReads = new RenderReads(record.reads, state);
 
   // Effect: keeps the state of the last commit, which the subscription
-  // compares each later state of the Logic with, and closes the record of
-  // its render.
+  // compares each later state of the Logic with, and the snapshot that React
+  // compares after the commit, and closes the record of its render.
   useLayoutEffect(() => {
     renderedRef.current = state;
+    snapshotRef.current = snapshot;
     renderReads.close();
   });
 
