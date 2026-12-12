@@ -10,12 +10,11 @@
 //
 // The configuration is the one in `.env.example`, so this check also fails
 // when that file lacks a variable that the server requires. It does not use
-// the values in `.env`. The database comes from `dev-database.ts`: a
-// PostgreSQL that already answers at the URL in `.env.example`, or the
-// embedded one.
+// the values in `.env`. The check starts a separate embedded PostgreSQL on a free port.
 import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcessByStdio } from "node:child_process";
 import type { Readable } from "node:stream";
+import { createServer } from "node:net";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -35,7 +34,7 @@ const CALLER_ADDRESS = "192.0.2.10";
 /** The part of the `pg` client that this check uses. */
 interface PgClient {
   connect(): Promise<void>;
-  query(sql: string): Promise<unknown>;
+  query(sql: string, values?: string[]): Promise<unknown>;
   end(): Promise<void>;
 }
 
@@ -47,10 +46,25 @@ interface ServerHandle {
   exited: Promise<number | null>;
 }
 
-function runBehindDatabase(): void {
+async function runBehindDatabase(): Promise<void> {
   const example = parseEnv(
     readFileSync(path.join(root, ".env.example"), "utf8"),
   );
+  const target = new URL(example.DATABASE_URL!);
+  if (target.hostname !== "127.0.0.1" || target.search) {
+    throw new Error("Live checks require local PostgreSQL");
+  }
+  const probe = createServer();
+  await new Promise<void>((resolve, reject) => {
+    probe.once("error", reject);
+    probe.listen(0, target.hostname, resolve);
+  });
+  const address = probe.address();
+  if (!address || typeof address === "string") {
+    throw new Error("No database port");
+  }
+  target.port = String(address.port);
+  await new Promise<void>((resolve) => probe.close(() => resolve()));
   const child = spawn(
     process.execPath,
     [
@@ -65,8 +79,11 @@ function runBehindDatabase(): void {
       cwd: root,
       stdio: "inherit",
       env: {
-        ...process.env,
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
         ...example,
+        DATABASE_URL: target.href,
+        APP_LIVE_CHECK: "1",
         // `.env.example` leaves these two empty, for each person to fill in.
         BETTER_AUTH_SECRET: randomBytes(32).toString("base64"),
         APP_OWNER_EMAIL: "owner@example.test",
@@ -125,8 +142,8 @@ async function expectStatus({
   }
 }
 
-/** Close every other connection to the database, as a database restart does. */
-async function closeDatabaseConnections(): Promise<void> {
+/** Close the application connections, as a database restart does. */
+function databaseClient(connectionString = process.env.DATABASE_URL): PgClient {
   // The driver is a dependency of the backend, not of the repository root.
   const { Client } = createRequire(path.join(root, "server/package.json"))(
     "pg",
@@ -135,11 +152,16 @@ async function closeDatabaseConnections(): Promise<void> {
       connectionString?: string | undefined;
     }) => PgClient;
   };
-  const client = new Client({ connectionString: process.env.DATABASE_URL });
+  return new Client({ connectionString });
+}
+
+async function closeDatabaseConnections(role: string): Promise<void> {
+  const client = databaseClient();
   await client.connect();
   try {
     await client.query(
-      "select pg_terminate_backend(pid) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid()",
+      "select pg_terminate_backend(pid) from pg_stat_activity where datname = current_database() and usename = $1",
+      [role],
     );
   } finally {
     await client.end();
@@ -160,7 +182,10 @@ async function waitUntilReady(url: string): Promise<void> {
   );
 }
 
-async function checkServer({ server, exited }: ServerHandle): Promise<void> {
+async function checkServer(
+  { server, exited }: ServerHandle,
+  role: string,
+): Promise<void> {
   const url = await waitForServerUrl({ server, exited });
 
   await expectStatus({ url: `${url}/health`, expected: 200 });
@@ -187,7 +212,7 @@ async function checkServer({ server, exited }: ServerHandle): Promise<void> {
 
   // The server must stay up when the database closes its connections, and
   // must connect again for the next request.
-  await closeDatabaseConnections();
+  await closeDatabaseConnections(role);
   await waitUntilReady(url);
 
   // On this signal, the server must close its connections and its database
@@ -205,7 +230,7 @@ async function checkServer({ server, exited }: ServerHandle): Promise<void> {
  * stops at its start when the variable is missing.
  */
 async function checkDatabaseUrlIsOutOfTheSharedSettings(): Promise<void> {
-  const { DATABASE_URL: _databaseUrl, ...environment } = process.env;
+  const environment = serverEnvironment();
   const { readLiveConfig } = (await import(
     pathToFileURL(path.join(root, "server/dist/features/core/live/config.js"))
       .href
@@ -226,11 +251,18 @@ async function checkDatabaseUrlIsOutOfTheSharedSettings(): Promise<void> {
   }
 }
 
-async function runCheck(): Promise<void> {
+async function runCheck(databaseUrl: string): Promise<void> {
   const server = spawn(
     process.execPath,
     ["server/dist/features/core/server/start.js"],
-    { cwd: root, stdio: ["ignore", "pipe", "inherit"] },
+    {
+      cwd: root,
+      stdio: ["ignore", "pipe", "inherit"],
+      env: {
+        ...serverEnvironment(),
+        DATABASE_URL: databaseUrl,
+      },
+    },
   );
   const exited = new Promise<number | null>((resolve) =>
     server.once("exit", resolve),
@@ -244,7 +276,7 @@ async function runCheck(): Promise<void> {
   }, TIME_LIMIT_MS);
 
   try {
-    await checkServer({ server, exited });
+    await checkServer({ server, exited }, new URL(databaseUrl).username);
     await checkDatabaseUrlIsOutOfTheSharedSettings();
     console.log("The live server started, answered, and stopped.");
   } catch (error) {
@@ -256,8 +288,99 @@ async function runCheck(): Promise<void> {
   }
 }
 
+function serverEnvironment(): NodeJS.ProcessEnv {
+  const {
+    BETTER_AUTH_SECRET,
+    BETTER_AUTH_URL,
+    APP_OWNER_EMAIL,
+    APP_CLIENT_ADDRESS_HEADER,
+    HOST,
+    PORT,
+    LOG_LEVEL,
+    LOG_FORMAT,
+  } = process.env;
+  return {
+    BETTER_AUTH_SECRET,
+    BETTER_AUTH_URL,
+    APP_OWNER_EMAIL,
+    APP_CLIENT_ADDRESS_HEADER,
+    HOST,
+    PORT,
+    LOG_LEVEL,
+    LOG_FORMAT,
+    NODE_ENV: "production",
+  };
+}
+
+async function checkRestrictedLogin() {
+  const url = new URL(process.env.DATABASE_URL!);
+  const admin = databaseClient();
+  await admin.connect();
+  const role = "live_" + randomBytes(10).toString("hex");
+  const password = randomBytes(24).toString("hex");
+  try {
+    const refused = spawnSync(
+      process.execPath,
+      ["server/dist/features/core/server/start.js"],
+      {
+        cwd: root,
+        encoding: "utf8",
+        timeout: TIME_LIMIT_MS,
+        env: { ...serverEnvironment(), DATABASE_URL: url.href },
+      },
+    );
+    if (
+      refused.status === 0 ||
+      !refused.stderr.includes("restricted application login")
+    ) {
+      throw new Error(
+        "The server must refuse the database owner. " + refused.stderr,
+      );
+    }
+    await admin.query(`create role ${role} login password '${password}'`);
+    try {
+      await admin.query(
+        `grant select, insert, update, delete on "user", session, account, verification, rate_limit, two_factor, tracked_error to ${role}`,
+      );
+      url.username = role;
+      url.password = password;
+      const runtime = databaseClient(url.href);
+      await runtime.connect();
+      try {
+        await runtime.query("select id from tracked_error limit 0");
+        for (const statement of [
+          "delete from migration_hash where false",
+          "create table denied (id int)",
+        ]) {
+          try {
+            await runtime.query(statement);
+          } catch (error) {
+            if (
+              error instanceof Error &&
+              "code" in error &&
+              error.code === "42501"
+            ) {
+              continue;
+            }
+            throw error;
+          }
+          throw new Error("The runtime has permission for " + statement);
+        }
+      } finally {
+        await runtime.end();
+      }
+      await runCheck(url.href);
+    } finally {
+      await admin.query(`drop owned by ${role}`);
+      await admin.query(`drop role ${role}`);
+    }
+  } finally {
+    await admin.end();
+  }
+}
+
 if (process.argv.includes(WITH_DATABASE)) {
-  await runCheck();
+  await checkRestrictedLogin();
 } else {
-  runBehindDatabase();
+  await runBehindDatabase();
 }

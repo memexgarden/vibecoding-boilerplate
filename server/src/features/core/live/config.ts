@@ -130,3 +130,25 @@ export function readDatabaseUrl(
 ): string {
   return databaseVariablesSchema.parse(env).DATABASE_URL;
 }
+
+export function readMigrationUrl(env: NodeJS.ProcessEnv = process.env): string {
+  return z
+    .object({ MIGRATION_DATABASE_URL: z.string().trim().min(1) })
+    .parse(env).MIGRATION_DATABASE_URL;
+}
+
+export function readServerDatabase(env: NodeJS.ProcessEnv = process.env) {
+  if (env.MIGRATION_DATABASE_URL) {
+    throw new Error(
+      "Only the migration job may receive MIGRATION_DATABASE_URL",
+    );
+  }
+  const databaseUrl = readDatabaseUrl(env);
+  const target = new URL(databaseUrl);
+  const localDevelopment =
+    env.APP_LOCAL_DEVELOPMENT === "1" &&
+    ["localhost", "127.0.0.1", "[::1]"].includes(target.hostname) &&
+    !target.search &&
+    env.NODE_ENV !== "production";
+  return { databaseUrl, localDevelopment };
+}

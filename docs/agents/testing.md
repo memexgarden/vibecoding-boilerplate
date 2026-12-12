@@ -333,9 +333,9 @@ Build checks and screen captures take `test` from
 
 ## The live start check
 
-`pnpm run test:live-start` starts the built live backend and `pg` driver
-against nonproduction PostgreSQL, checks readiness, forces a lost connection,
-and verifies recovery and `SIGTERM`. It reads no `.env` and runs in CI.
+`pnpm run test:live-start` runs in CI with isolated PostgreSQL and no `.env`.
+It checks owner refusal, restricted access, readiness, connection recovery
+and shutdown on `SIGTERM`.
 
 ## Coverage
 

@@ -29,12 +29,17 @@ import { parseEnv } from "node:util";
 import type EmbeddedPostgres from "embedded-postgres";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const dataDirectory = path.join(root, ".data", "postgres");
+const liveCheck = process.env.APP_LIVE_CHECK === "1";
+const dataDirectory = path.join(
+  root,
+  ".data",
+  liveCheck ? `live-${process.pid}` : "postgres",
+);
 const logFile = path.join(root, ".data", "postgres.log");
 const LOCAL_HOSTS = ["localhost", "127.0.0.1", "::1"];
 // The built migrate script, run directly because the caller built the backend.
 const MIGRATE_ARGUMENTS = [
-  "--env-file-if-exists=.env",
+  ...(liveCheck ? [] : ["--env-file-if-exists=.env"]),
   "server/dist/features/core/scripts/migrate.js",
 ];
 
@@ -48,7 +53,10 @@ function readDatabaseUrl(): URL {
   const fromFile = existsSync(envFile)
     ? parseEnv(readFileSync(envFile, "utf8")).DATABASE_URL
     : undefined;
-  const value = process.env.DATABASE_URL ?? fromFile;
+  const value =
+    (migrationJob && process.env.MIGRATION_DATABASE_URL) ||
+    process.env.DATABASE_URL ||
+    fromFile;
   if (!value) {
     fail("DATABASE_URL is not set. Copy .env.example to .env first.");
   }
@@ -153,7 +161,11 @@ if (options.length === 1 && options[0] === "--reset" && !command) {
   await resetEmbeddedPostgres();
   process.exit(0);
 }
-if (!command || options.some((option) => option !== "--migrate")) {
+const migrationJob = options.includes("--migration-job");
+if (
+  !command ||
+  options.some((option) => !["--migrate", "--migration-job"].includes(option))
+) {
   fail(
     "Usage: node scripts/dev-database.ts [--migrate] -- <command> [arguments]\n       node scripts/dev-database.ts --reset",
   );
@@ -162,9 +174,21 @@ if (!command || options.some((option) => option !== "--migrate")) {
 const url = readDatabaseUrl();
 // A URL writes an IPv6 host in brackets.
 const host = url.hostname.replace(/^\[|\]$/g, "");
-const isLocal = LOCAL_HOSTS.includes(host);
+const isLocal =
+  LOCAL_HOSTS.includes(host) &&
+  !url.search &&
+  process.env.NODE_ENV !== "production";
+if (migrationJob && !isLocal && !process.env.MIGRATION_DATABASE_URL) {
+  fail("Set MIGRATION_DATABASE_URL for the migration job.");
+}
 let postgres: EmbeddedPostgres | undefined;
-if (isLocal && !(await isListening({ host, port: Number(url.port || 5432) }))) {
+if (liveCheck && !isLocal) {
+  fail("Live checks require local PostgreSQL");
+}
+if (
+  isLocal &&
+  (liveCheck || !(await isListening({ host, port: Number(url.port || 5432) })))
+) {
   try {
     postgres = await startEmbeddedPostgres(url);
   } catch (error) {
@@ -179,6 +203,9 @@ if (isLocal && !(await isListening({ host, port: Number(url.port || 5432) }))) {
 
 async function finish(exitCode: number): Promise<never> {
   await postgres?.stop().catch(() => undefined);
+  if (liveCheck) {
+    rmSync(dataDirectory, { recursive: true, force: true });
+  }
   process.exit(exitCode);
 }
 
@@ -186,13 +213,57 @@ if (options.includes("--migrate") && isLocal) {
   const { status } = spawnSync(process.execPath, MIGRATE_ARGUMENTS, {
     cwd: root,
     stdio: "inherit",
+    env: { ...commandEnvironment(), MIGRATION_DATABASE_URL: url.href },
   });
   if (status !== 0) {
     await finish(status ?? 1);
   }
 }
 
-const child = spawn(command, commandArguments, { stdio: "inherit" });
+function commandEnvironment(): NodeJS.ProcessEnv {
+  const keys = [
+    "PATH",
+    "HOME",
+    "USER",
+    "TMPDIR",
+    "TEMP",
+    "TMP",
+    "LANG",
+    "TERM",
+    "CI",
+    "NODE_ENV",
+    "PNPM_HOME",
+    "DATABASE_URL",
+    "BETTER_AUTH_SECRET",
+    "BETTER_AUTH_URL",
+    "APP_OWNER_EMAIL",
+    "APP_ACCOUNT_MODE",
+    "APP_TWO_FACTOR",
+    "APP_TRUSTED_ORIGINS",
+    "APP_CLIENT_ADDRESS_HEADER",
+    "HOST",
+    "PORT",
+    "LOG_LEVEL",
+    "LOG_FORMAT",
+  ];
+  return Object.fromEntries(
+    keys
+      .map((key) => [key, process.env[key]])
+      .filter(([, value]) => value !== undefined),
+  );
+}
+const childEnv = commandEnvironment();
+if (migrationJob) {
+  delete childEnv.DATABASE_URL;
+  childEnv.MIGRATION_DATABASE_URL = url.href;
+}
+if (isLocal && options.includes("--migrate")) {
+  childEnv.APP_LOCAL_DEVELOPMENT = "1";
+}
+const child = spawn(command, commandArguments, {
+  stdio: "inherit",
+  env: childEnv,
+});
 // A terminal sends these signals to the command as well. Pass the signal on,
 // for when only this process received it, and wait for the command to end.
 // The embedded PostgreSQL does not wait. It stops at once on these signals,

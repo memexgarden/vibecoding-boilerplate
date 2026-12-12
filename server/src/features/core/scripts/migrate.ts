@@ -1,10 +1,10 @@
 import { migrations } from "../database/migrations.js";
-import { readDatabaseUrl, readLiveConfig } from "../live/config.js";
+import { readMigrationUrl, readLiveConfig } from "../live/config.js";
 import { createApp } from "../live/index.js";
 
 try {
   const config = readLiveConfig();
-  const databaseUrl = readDatabaseUrl();
+  const databaseUrl = readMigrationUrl();
   const target = new URL(databaseUrl);
   console.log(
     `Migrating database "${target.pathname.slice(1)}" on ${target.host}`,

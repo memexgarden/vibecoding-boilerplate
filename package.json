@@ -33,7 +33,7 @@
     "node-version:check": "node scripts/check-node-version.ts",
     "build": "pnpm -r --if-present run build",
     "dev": "pnpm --filter server... run build && node scripts/dev-database.ts --migrate -- pnpm --parallel --filter server --filter client run watch",
-    "db:migrate": "node scripts/dev-database.ts -- pnpm --filter server run db:migrate",
+    "db:migrate": "node scripts/dev-database.ts --migration-job -- pnpm --filter server run db:migrate",
     "db:reset": "node scripts/dev-database.ts --reset",
     "auth:setup-owner": "node scripts/dev-database.ts -- pnpm --filter server run auth:setup-owner",
     "auth:reset-password": "node scripts/dev-database.ts -- pnpm --filter server run auth:reset-password",

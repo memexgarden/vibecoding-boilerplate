@@ -1,14 +1,18 @@
 import { serve } from "@hono/node-server";
-import { readLiveConfig } from "../live/config.js";
+import { readLiveConfig, readServerDatabase } from "../live/config.js";
 import { createApp } from "../live/index.js";
 import { createHttpApp } from "./http-app.js";
 import { initializeLogic } from "../logic/lifecycle.js";
 
 const config = readLiveConfig();
-const app = createApp({ config });
+const { databaseUrl, localDevelopment } = readServerDatabase();
+const app = createApp({ config, databaseUrl });
 const { logger } = app.services;
 
 try {
+  if (!localDevelopment) {
+    await app.storage.migration.checkServerRole();
+  }
   await initializeLogic({ logic: app.logic });
 } catch (error) {
   await app.close();
