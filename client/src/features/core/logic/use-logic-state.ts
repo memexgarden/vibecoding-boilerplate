@@ -78,6 +78,58 @@ function readChanged(
   return reads.has(rendered) && isChanged(rendered, next, reads, new WeakMap());
 }
 
+// A selector can return a state object inside a new array or record. If a
+// proxy reaches a reader, its later reads can narrow the selector's inputs
+// to the fields that reader shows. Follow each returned object by identity.
+function selectionValue<Value>(
+  value: Value,
+  seen?: WeakMap<object, object>,
+): Value {
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  const original = getUntracked(value);
+  if (original !== null) {
+    trackMemo(value);
+    return original;
+  }
+  const prototype = Object.getPrototypeOf(value);
+  if (
+    !Array.isArray(value) &&
+    prototype !== Object.prototype &&
+    prototype !== null
+  ) {
+    return value;
+  }
+  const copies = seen ?? new WeakMap<object, object>();
+  const existing = copies.get(value);
+  if (existing) {
+    return existing as Value;
+  }
+  // The selector can return frozen data. Copy descriptors without writing
+  // to the result or running its getters.
+  const copy = Array.isArray(value) ? [] : Object.create(prototype);
+  copies.set(value, copy);
+  let changed = false;
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key)!;
+    if ("value" in descriptor) {
+      const field = selectionValue(descriptor.value, copies);
+      changed ||= !Object.is(field, descriptor.value);
+      descriptor.value = field;
+    }
+    Object.defineProperty(copy, key, descriptor);
+  }
+  if (!changed) {
+    copies.set(value, value);
+    return value;
+  }
+  if (!Object.isExtensible(value)) {
+    Object.preventExtensions(copy);
+  }
+  return copy;
+}
+
 interface SelectionStore<Value> {
   snapshot(): Value;
   subscribe(listener: () => void): Unsubscribe;
@@ -157,11 +209,7 @@ function selectionStore<Value>(
               createProxy(input, affected, new WeakMap(), checkedObjects)
           : undefined,
       );
-      const original = affected ? getUntracked(result) : null;
-      if (original !== null) {
-        trackMemo(result);
-      }
-      next = original ?? result;
+      next = affected ? selectionValue(result) : result;
     }
     const value = cached && equals(cached.value, next) ? cached.value : next;
     cached = { state, reads, inputs, value };

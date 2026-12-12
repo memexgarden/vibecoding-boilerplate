@@ -103,7 +103,9 @@ Each write checks each active key.
 Use direct selectors for cheap reads. For expensive work, pass one input
 reader or an array of readers. The calculation runs only when an input
 changes by `Object.is`. For conditional reads, `{ track: true }` follows
-the fields the selector reads, at a cost on each write.
+the fields the selector reads, at a cost on each write. Return plain data
+from a tracked selector. For a class instance, map, set or callback that
+holds state objects, use explicit inputs so it receives the original objects.
 
 The record lasts as long as the component, so a read that React Compiler skips
 on a later render stays in it. After the commit, a read from a handler, an

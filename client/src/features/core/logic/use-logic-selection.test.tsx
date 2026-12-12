@@ -155,3 +155,42 @@ it("observes a write between render and subscription", () => {
   );
   expect(screen.getByText("3")).toBeTruthy();
 });
+
+class ItemLogic extends Logic<
+  null,
+  { item: { name: string; version: number } }
+> {
+  constructor() {
+    super({
+      deps: null,
+      initialState: { item: { name: "draft", version: 1 } },
+    });
+  }
+
+  readonly items = this.select(
+    (state) => Object.freeze({ rows: [state.item] }),
+    { track: true },
+  );
+
+  revise() {
+    this.setState({ item: { ...this.state.item, version: 2 } });
+  }
+}
+
+function Item({ logic, details }: { logic: ItemLogic; details: boolean }) {
+  const { rows } = useLogicState(logic.items);
+  return (
+    <output>
+      {rows[0]?.name}
+      {details && rows[0]?.version}
+    </output>
+  );
+}
+
+it("keeps the whole item current when a reader displays only its name", () => {
+  const logic = new ItemLogic();
+  const view = render(<Item logic={logic} details={false} />);
+  act(() => logic.revise());
+  view.rerender(<Item logic={logic} details />);
+  expect(screen.getByText("draft2")).toBeTruthy();
+});
