@@ -407,9 +407,7 @@ When a refusal has a known end, set `retryAfterSeconds` on the `AppError`. The
 response then has a `Retry-After` header.
 
 An error that is not an `AppError` is a defect. The HTTP layer logs it with the
-request ID and answers with `INTERNAL` and no detail. Every response carries
-its request ID in the `X-Request-Id` header, so a report from a user leads to
-the log entry.
+request ID and answers with `INTERNAL` and no detail. Responses carry `X-Request-Id`. Live logs keep UUIDs only.
 
 ## Access decisions
 
@@ -435,7 +433,7 @@ whose output is for the person who runs them.
 - Keep the message constant and put the details in fields:
   `logger.warn("Readiness check failed", { error })`. Entries with one message
   can then be found and counted.
-- Pass an `Error` as a field value. Each implementation keeps its stack.
+- Live loggers omit raw errors and stack traces.
 - Do not log passwords, session tokens, secrets, or request bodies. The request
   log leaves out the query string for this reason.
 - Do not log a failure that the caller receives as an `AppError`. The request

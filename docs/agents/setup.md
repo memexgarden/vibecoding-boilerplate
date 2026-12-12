@@ -225,11 +225,9 @@ because that value stays in the history. It leaves out a commit with a
   `server/src/features/core/database/migrations/` and adds it to the list.
   The rules for its content are in
   [database](database.md#database-schema).
-- `pnpm run db:migrate` applies every migration that the database in
-  `DATABASE_URL` does not have yet. It prints the database name and host first.
-- To migrate another database, set the URL for that one command:
-  `DATABASE_URL=postgresql://… pnpm run db:migrate`. The other required
-  variables still come from `.env`.
+- For a local development database, `pnpm run db:migrate` uses `DATABASE_URL`.
+  For a deployment, give only that job `MIGRATION_DATABASE_URL` in its process
+  environment. See [database roles](database.md#database-roles).
 - `pnpm run check` fails when a migration that the branch adds changes a table
   that another migration of the branch creates. `pnpm run db:migration:create`
   names the migrations that the branch adds already.

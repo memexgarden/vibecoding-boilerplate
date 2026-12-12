@@ -74,7 +74,7 @@ describe("Record request error delivery", () => {
         title: "The request did not complete",
         details: {
           method: "GET",
-          path: "/api/notes/11111111-1111-4111-8111-111111111111",
+          path: "/api/notes/:id",
           status: 503,
         },
       },

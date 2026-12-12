@@ -1,0 +1,13 @@
+{
+  "requires": ["file-storage"],
+  "dependencies": {
+    "sharp": "0.35.6"
+  },
+  "edits": [
+    {
+      "file": "server/src/features/files/services/file-decoder-service.ts",
+      "before": "export class FileDecoderService",
+      "insert": "decoders.set(\"image/jpeg\", new URL(\"../scripts/image.js\", import.meta.url));\ndecoders.set(\"image/webp\", new URL(\"../scripts/image.js\", import.meta.url));\ndecoders.set(\"image/gif\", new URL(\"../scripts/image.js\", import.meta.url));\ndecoders.set(\"image/png\", new URL(\"../scripts/image.js\", import.meta.url));\n"
+    }
+  ]
+}

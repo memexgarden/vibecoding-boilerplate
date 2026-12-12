@@ -1,3 +1,7 @@
+import {
+  diagnosticKey,
+  privateReport,
+} from "@app/common/features/core/errors/diagnostics";
 import type { ErrorFilters } from "../storage/types.js";
 import { Logic } from "@app/common/features/core/logic/logic";
 import type { ErrorReport } from "@app/common/features/core/errors/types";
@@ -13,16 +17,31 @@ export class ErrorsLogic extends Logic<
     super({ deps, initialState: {} });
   }
 
+  prune(days: number) {
+    if (!Number.isInteger(days) || days < 1 || days > 36500) {
+      throw new Error("Keep closed reports for 1 to 36500 days.");
+    }
+    return this.deps.storage.errors.deleteClosedBefore(
+      new Date(Date.now() - days * 86_400_000),
+    );
+  }
+
   list({ user, ...filters }: ErrorFilters & { user: AuthUser }) {
     return this.deps.storage.errors.list({ ...filters, userId: user.id });
   }
 
   capture({ user, ...report }: ErrorReport & { user: AuthUser }) {
-    return this.deps.storage.errors.capture({ ...report, userId: user.id });
+    return this.deps.storage.errors.capture({
+      ...privateReport(report),
+      userId: user.id,
+    });
   }
 
   resolve({ user, key }: { user: AuthUser; key: string }) {
-    return this.deps.storage.errors.resolve({ userId: user.id, key });
+    return this.deps.storage.errors.resolve({
+      userId: user.id,
+      key: diagnosticKey(key),
+    });
   }
 
   async dismiss({ user, id }: { user: AuthUser; id: string }) {

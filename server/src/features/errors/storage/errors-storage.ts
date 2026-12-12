@@ -24,6 +24,14 @@ const COLUMNS = [
 export class ErrorsStorage {
   constructor(private readonly deps: BackendStorageProps) {}
 
+  async deleteClosedBefore(before: Date) {
+    const result = await this.deps.db
+      .deleteFrom("trackedError")
+      .where(sql<boolean>`greatest(resolved_at, dismissed_at) < ${before}`)
+      .executeTakeFirst();
+    return result.numDeletedRows;
+  }
+
   list({
     userId,
     ...filters

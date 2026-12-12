@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "feature:list": "node scripts/optional-feature.ts list",
+    "feature:add": "node scripts/optional-feature.ts add",
+    "feature:update": "node scripts/optional-feature.ts update",
     "check": "pnpm run ci:checks",
     "ci:checks": "pnpm run node-version:check && pnpm --filter server... run build && pnpm run --no-bail --aggregate-output \"/^check:/\"",
     "ci:checks:fast": "pnpm run node-version:check && pnpm --filter server... run build && pnpm run --no-bail --aggregate-output \"/^check:(?!scripts$)/\"",
@@ -33,7 +36,7 @@
     "node-version:check": "node scripts/check-node-version.ts",
     "build": "pnpm -r --if-present run build",
     "dev": "pnpm --filter server... run build && node scripts/dev-database.ts --migrate -- pnpm --parallel --filter server --filter client run watch",
-    "db:migrate": "node scripts/dev-database.ts -- pnpm --filter server run db:migrate",
+    "db:migrate": "node scripts/dev-database.ts --migration-job -- pnpm --filter server run db:migrate",
     "db:reset": "node scripts/dev-database.ts --reset",
     "auth:setup-owner": "node scripts/dev-database.ts -- pnpm --filter server run auth:setup-owner",
     "auth:reset-password": "node scripts/dev-database.ts -- pnpm --filter server run auth:reset-password",

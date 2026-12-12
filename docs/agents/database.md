@@ -125,3 +125,37 @@ create trigger "note_set_updated_at_trigger"
   also changes their `updated_at`. When that is wrong, turn the trigger off in
   that migration with `alter table … disable trigger`, and turn it on again
   after the change.
+
+## Database roles
+
+Use a separate database for each project. An administrator creates the logins.
+The migration login owns the schema and tables. Only the migration job gets
+`MIGRATION_DATABASE_URL` in its process environment. Keep it out of the shared
+`.env`. Run `pnpm run db:migrate` before the new server starts.
+
+Give the server a separate login in `DATABASE_URL`. For example, after the
+migration, the owner can give a new login named `app_runtime` these rights.
+
+```sql
+grant usage on schema public to app_runtime;
+grant select, insert, update, delete on
+  "user", session, account, verification, rate_limit, two_factor, tracked_error
+  to app_runtime;
+```
+
+For the notes example, also grant select, insert, update and delete on
+`note`, and select and insert on `activity`. Grant access to each new table
+when the application needs it. A worker gets its own login and grants for
+its jobs. Give a reporting login select on the views it needs. Keep both
+away from the auth tables.
+
+The server checks the login before it listens. It refuses database and
+schema creation rights, membership in privileged roles, ownership of public
+tables and writes to migration records. On older databases, check whether
+`public` grants schema creation to every login. The local development launcher
+allows the embedded database owner on loopback outside production.
+
+To rotate a login, grant a new login the same limited rights. Start the new
+instances, check readiness and an authenticated operation, then drain old
+instances. Disable the old login, close its remaining connections and remove
+its grants. If a release fails, keep the old version on a restricted login.

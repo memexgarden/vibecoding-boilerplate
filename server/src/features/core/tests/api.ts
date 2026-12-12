@@ -168,11 +168,12 @@ export async function createTestBackend({
     owner: template.owner,
     httpApp,
     fetch,
-    createBrowserTransport: () =>
+    createBrowserTransport: ({ withOwnerSession = signedIn } = {}) =>
       createBrowserTransport({
         fetch,
         origin: new URL(baseUrl).origin,
-        setCookies: signedIn ? template.signedIn.setCookies : [],
+        setCookies:
+          signedIn && withOwnerSession ? template.signedIn.setCookies : [],
       }),
     /**
      * Start the backend again on the same database, as a restart of the

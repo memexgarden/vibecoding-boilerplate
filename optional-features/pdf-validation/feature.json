@@ -1,0 +1,13 @@
+{
+  "requires": ["file-storage"],
+  "dependencies": {
+    "mupdf": "1.28.6"
+  },
+  "edits": [
+    {
+      "file": "server/src/features/files/services/file-decoder-service.ts",
+      "before": "export class FileDecoderService",
+      "insert": "decoders.set(\"application/pdf\", new URL(\"../scripts/pdf.js\", import.meta.url));\n"
+    }
+  ]
+}

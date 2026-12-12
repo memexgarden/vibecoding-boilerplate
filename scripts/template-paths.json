@@ -1,5 +1,6 @@
 {
   "templateOnly": [
+    "optional-features/",
     ".beads/",
     "docs/agents/template.md",
     "scripts/project-rules.test.mjs",
@@ -66,6 +67,10 @@
     ".agents/project-hooks/"
   ],
   "templateOwned": [
+    ".agents/skills/optional-feature/",
+    ".claude/skills/optional-feature",
+    "scripts/optional-feature.ts",
+    "workflows/workflow-optional-feature.yaml",
     "e2e.config.ts",
     "e2e.mobile.config.ts",
     "testing/e2e/e2e.config.ts",

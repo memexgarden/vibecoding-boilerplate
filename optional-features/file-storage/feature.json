@@ -1,0 +1,129 @@
+{
+  "edits": [
+    {
+      "file": "server/src/features/core/types.ts",
+      "before": "export interface BackendStorage {",
+      "insert": "import type { FilesLogic } from \"../files/logic/files-logic.js\";\nimport type { FilesStorage } from \"../files/storage/files-storage.js\";\nimport type { FileDecoderServiceInterface } from \"../files/services/types.js\";\n"
+    },
+    {
+      "file": "server/src/features/core/types.ts",
+      "before": "  errors: ErrorsStorage;",
+      "insert": "  files: FilesStorage;\n"
+    },
+    {
+      "file": "server/src/features/core/types.ts",
+      "before": "  errors: ErrorsLogic;",
+      "insert": "  files: FilesLogic;\n"
+    },
+    {
+      "file": "server/src/features/core/types.ts",
+      "before": "  auth: AuthServiceInterface;",
+      "insert": "  fileDecoder: FileDecoderServiceInterface;\n"
+    },
+    {
+      "file": "server/src/features/core/database/database.ts",
+      "before": "import type { Kysely }",
+      "insert": "import type { FileTables } from \"../../files/storage/types.js\";\n"
+    },
+    {
+      "file": "server/src/features/core/database/database.ts",
+      "after": "export interface DatabaseSchema\n  extends ",
+      "insert": "FileTables, "
+    },
+    {
+      "file": "server/src/features/core/compose-app.ts",
+      "before": "interface ComposeAppProps {",
+      "insert": "import { FilesLogic } from \"../files/logic/files-logic.js\";\nimport { FilesStorage } from \"../files/storage/files-storage.js\";\n"
+    },
+    {
+      "file": "server/src/features/core/compose-app.ts",
+      "before": "  db: Database;",
+      "insert": "  quotaBytes: number;\n"
+    },
+    {
+      "file": "server/src/features/core/compose-app.ts",
+      "before": "  db,\n  services,",
+      "insert": "  quotaBytes,\n"
+    },
+    {
+      "file": "server/src/features/core/compose-app.ts",
+      "before": "    errors: new ErrorsStorage",
+      "insert": "    files: new FilesStorage({db}),\n"
+    },
+    {
+      "file": "server/src/features/core/compose-app.ts",
+      "before": "    errors: new ErrorsLogic",
+      "insert": "    files: new FilesLogic({storage, services, transaction, quotaBytes}),\n"
+    },
+    {
+      "file": "server/src/features/core/live/config.ts",
+      "before": "  HOST: z.string()",
+      "insert": "  APP_FILE_QUOTA_BYTES: z.coerce.number().int().nonnegative().default(100_000_000),\n"
+    },
+    {
+      "file": "server/src/features/core/live/config.ts",
+      "before": "  auth: AuthConfiguration;",
+      "insert": "  quotaBytes: number;\n"
+    },
+    {
+      "file": "server/src/features/core/live/config.ts",
+      "before": "    auth: {",
+      "insert": "    quotaBytes: parsed.APP_FILE_QUOTA_BYTES,\n"
+    },
+    {
+      "file": "server/src/features/core/live/index.ts",
+      "before": "import { composeApp }",
+      "insert": "import { FileDecoderService } from \"../../files/services/file-decoder-service.js\";\n"
+    },
+    {
+      "file": "server/src/features/core/tests/index.ts",
+      "before": "import { composeApp }",
+      "insert": "import { FileDecoderService } from \"../../files/services/file-decoder-service.js\";\n"
+    },
+    {
+      "file": "server/src/features/core/live/index.ts",
+      "before": "    accountPolicy: config.accountPolicy,",
+      "insert": "    quotaBytes: config.quotaBytes,\n"
+    },
+    {
+      "file": "server/src/features/core/live/index.ts",
+      "before": "      auth: new BetterAuthService",
+      "insert": "      fileDecoder: new FileDecoderService(),\n"
+    },
+    {
+      "file": "server/src/features/core/tests/index.ts",
+      "before": "  authBaseUrl =",
+      "insert": "  quotaBytes = 100_000_000,\n"
+    },
+    {
+      "file": "server/src/features/core/tests/index.ts",
+      "before": "  authBaseUrl?: string;",
+      "insert": "  quotaBytes?: number;\n"
+    },
+    {
+      "file": "server/src/features/core/tests/index.ts",
+      "before": "    logger,\n    // The embedded",
+      "insert": "    fileDecoder: new FileDecoderService(),\n"
+    },
+    {
+      "file": "server/src/features/core/tests/index.ts",
+      "before": "db, accountPolicy, services, twoFactor",
+      "insert": "quotaBytes, "
+    },
+    {
+      "file": "server/src/features/core/server/http-app.ts",
+      "before": "import { Hono }",
+      "insert": "import { createFilesHandlers } from \"../../files/handlers/files-handlers.js\";\n"
+    },
+    {
+      "file": "server/src/features/core/server/http-app.ts",
+      "after": "      .use(\"*\", requireTwoFactorSetup())",
+      "insert": "\n      .route(\"/files\", createFilesHandlers({ logic: app.logic }))"
+    },
+    {
+      "file": "server/src/features/core/server/api-changes.ts",
+      "after": "export interface ApiChanges {",
+      "insert": "\n  files?: EntityChanges<{id:string}>;"
+    }
+  ]
+}

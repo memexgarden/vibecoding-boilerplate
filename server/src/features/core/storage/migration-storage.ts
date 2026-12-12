@@ -14,6 +14,30 @@ import type { BackendStorageProps } from "./types.js";
 export class MigrationStorage {
   constructor(private readonly deps: BackendStorageProps) {}
 
+  async checkServerRole(): Promise<void> {
+    const { rows } = await sql<{ allowed: boolean }>`
+      select current_user = session_user
+        and not exists (
+          select 1 from pg_roles
+          where pg_has_role(session_user, oid, 'MEMBER')
+            and (rolsuper or rolcreaterole or rolcreatedb or rolreplication
+              or rolbypassrls or left(rolname, 3) = 'pg_')
+        )
+        and not has_schema_privilege('public', 'CREATE')
+        and not has_database_privilege(current_database(), 'CREATE')
+        and not exists (
+          select 1 from pg_class where relnamespace = 'public'::regnamespace
+            and pg_has_role(session_user, relowner, 'MEMBER')
+        )
+        and not has_table_privilege('public.migration_hash', 'INSERT,UPDATE,DELETE,TRUNCATE')
+        and not has_table_privilege('public.kysely_migration', 'INSERT,UPDATE,DELETE,TRUNCATE')
+        as allowed
+    `.execute(this.deps.db);
+    if (!rows[0]?.allowed) {
+      throw new Error("Use a restricted application login for DATABASE_URL");
+    }
+  }
+
   /**
    * Apply every migration that this database does not have yet, in the order
    * of their names. Returns the names of the migrations that ran. Applies none
