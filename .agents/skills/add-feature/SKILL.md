@@ -65,8 +65,10 @@ feature must be added to.
     - Give each write route the `returnsChanges` middleware, and add the
       feature's kind of entity to `server/src/features/core/server/api-changes.ts`.
       A write that changes no cached data goes in `noCacheRoutes` of
-      `lint.project.json`, with the reason. The route contract test fails for
-      a write route that has neither.
+      `lint.project.json`, with the reason. A route that only another service
+      calls, such as a webhook, gets the `externalCaller` middleware instead.
+      The route contract test fails for a write route that has none of the
+      three.
     - A Logic that loads its own data needs one of three reasons: the data
       belongs to one short task, it is too large to keep, or it changes faster
       than a cache can follow. Say which in a comment, and add its file to

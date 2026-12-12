@@ -24,6 +24,8 @@ import { cleanupLogic, initializeLogic } from "../logic/lifecycle.js";
 export { routeBodyLimit } from "../handlers/body-limit.js";
 // The route contract test finds the envelope routes by this marker.
 export { returnsChanges } from "../handlers/change-envelope.js";
+// The route contract test skips the routes with this marker.
+export { externalCaller } from "../handlers/external-caller.js";
 export {
   createExternalHttpReplay,
   type ExternalHttpCapture,
