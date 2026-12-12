@@ -25,6 +25,7 @@
         "src/features/core/tests/index.ts",
         "src/features/core/server/start.ts",
         "src/features/core/scripts/migrate.ts",
+        "src/features/errors/scripts/history.ts",
         "src/features/auth/scripts/setup-owner.ts",
         "src/features/auth/scripts/reset-password.ts",
         "src/features/auth/scripts/reset-two-factor.ts",
