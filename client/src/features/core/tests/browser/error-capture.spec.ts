@@ -55,13 +55,18 @@ test("captures window errors and rejected promises without an outside error serv
     name: "Error history",
     exact: true,
   });
-  await expect(history.getByRole("listitem")).toHaveCount(2);
-  await expect(history).toContainText("A browser operation failed");
-  await expect(history).toContainText("A background operation failed");
+  async function checkHistory() {
+    await expect(history.getByRole("listitem")).toHaveCount(2);
+    await expect(history).toContainText("An unexpected error occurred");
+    await expect(history).toContainText("An action did not complete");
+    await expect(history).not.toContainText("A browser operation failed");
+    await expect(history).not.toContainText("A background operation failed");
+  }
+  await checkHistory();
   await page.reload();
   await page
     .getByRole("button", { name: "Error history, 2 open", exact: true })
     .click();
-  await expect(history.getByRole("listitem")).toHaveCount(2);
+  await checkHistory();
   expect(visit.uncaughtErrors).toEqual([]);
 });
