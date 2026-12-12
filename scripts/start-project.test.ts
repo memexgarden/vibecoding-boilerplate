@@ -373,3 +373,65 @@ test("refuses a clone that is not new", async (context) => {
   assert.equal(again.status, 1);
   assert.match(again.output, /it is a project already/);
 });
+
+test("projects add features by choice and keep local changes on update", async (context) => {
+  const { template, clone } = await cloneTemplate(context);
+  const prepared = run({ clone, args: PREPARE });
+  assert.equal(prepared.status, 0, prepared.output);
+  const command = (...args: string[]) =>
+    run({ clone, script: "optional-feature.ts", args });
+  const file = "server/src/features/files/logic/files-logic.ts";
+  const source = "optional-features/file-storage/source/" + file;
+  assert.equal(existsSync(path.join(clone, "optional-features")), false);
+  assert.equal(existsSync(path.join(clone, file)), false);
+  assert.doesNotMatch(
+    await readClone(clone, "server/package.json"),
+    /sharp|mupdf/,
+  );
+  assert.doesNotMatch(
+    await readClone(clone, "server/src/features/core/database/migrations.ts"),
+    /private-file/,
+  );
+  assert.doesNotMatch(
+    await readClone(clone, "server/src/features/core/server/http-app.ts"),
+    /\/files/,
+  );
+  assert.match(command("list").output, /file-storage available/);
+  const install = command("add", "file-storage", "error-counts");
+  assert.equal(install.status, 0, install.output);
+  assert.match(
+    await readClone(clone, "server/src/features/core/database/migrations.ts"),
+    /private-file/,
+  );
+  assert.doesNotMatch(
+    await readClone(clone, "server/package.json"),
+    /sharp|mupdf/,
+  );
+  assert.equal(await readClone(clone, file), await readClone(template, source));
+  assert.match(command("add", "file-storage").output, /No changes/);
+  const manifest = await readClone(clone, "installed-features.json");
+  const next = (await readClone(template, source)).replace(
+    "File too large",
+    "This file is too large",
+  );
+  await writeFile(path.join(template, source), next);
+  git(template, "commit", "-am", "Update the upload message");
+  git(clone, "fetch", "template");
+  const version = JSON.parse(await readClone(clone, "template-version.json"));
+  version.commit = git(template, "rev-parse", "HEAD");
+  await writeFile(
+    path.join(clone, "template-version.json"),
+    JSON.stringify(version),
+  );
+  assert.match(command("list").output, /file-storage update available/);
+  const original = await readClone(clone, file);
+  await writeFile(path.join(clone, file), original + "\n// Local change\n");
+  assert.notEqual(command("update").status, 0);
+  assert.match(await readClone(clone, file), /Local change/);
+  assert.equal(await readClone(clone, "installed-features.json"), manifest);
+  await writeFile(path.join(clone, file), original);
+  const update = command("update");
+  assert.equal(update.status, 0, update.output);
+  assert.equal(await readClone(clone, file), next);
+  assert.match(command("list").output, /file-storage installed/);
+});

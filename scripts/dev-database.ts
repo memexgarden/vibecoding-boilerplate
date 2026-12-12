@@ -238,6 +238,7 @@ function commandEnvironment(): NodeJS.ProcessEnv {
     "APP_TWO_FACTOR",
     "APP_TRUSTED_ORIGINS",
     "APP_CLIENT_ADDRESS_HEADER",
+    "APP_FILE_QUOTA_BYTES",
     "HOST",
     "PORT",
     "LOG_LEVEL",

@@ -17,11 +17,6 @@ export class ErrorsLogic extends Logic<
     super({ deps, initialState: {} });
   }
 
-  // Only the operator command can read totals across accounts or expire closed reports.
-  counts() {
-    return this.deps.storage.errors.counts();
-  }
-
   prune(days: number) {
     if (!Number.isInteger(days) || days < 1 || days > 36500) {
       throw new Error("Keep closed reports for 1 to 36500 days.");

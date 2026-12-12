@@ -143,7 +143,5 @@ credential formats, email addresses and full URLs. Details can keep the
 method, route, status, error code, request UUID, numeric positions and
 stack positions. Treat free text as private even after filtering.
 
-An operator can run `pnpm --filter server errors:history counts` to print
-local totals by source and level. The command sends nothing to another host.
 A project scheduler can run `pnpm --filter server errors:history prune 90`
 to delete reports closed more than 90 days ago. Open reports stay.

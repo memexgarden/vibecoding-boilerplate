@@ -102,7 +102,7 @@ it("filters private fields on direct reports before persistence", async () => {
   expect(row).toMatchObject({ path: "/reports", details: { status: 503 } });
 });
 
-it("counts reports without their contents and expires only old closed rows", async () => {
+it("expires only old closed reports", async () => {
   const { backend, owner } = await createFullApplication();
   for (const key of ["old", "recent", "open"]) {
     await backend.logic.errors.capture({
@@ -120,9 +120,6 @@ it("counts reports without their contents and expires only old closed rows", asy
     .set({ dismissedAt: new Date(Date.now() - 3 * 86400000) })
     .where("key", "=", "old")
     .execute();
-  expect(await backend.logic.errors.counts()).toEqual([
-    { level: "error", source: "frontend", total: "3" },
-  ]);
   expect(() => backend.logic.errors.prune(0)).toThrow();
   await backend.logic.errors.prune(1);
   expect(

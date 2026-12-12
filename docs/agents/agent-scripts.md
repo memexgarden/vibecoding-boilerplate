@@ -10,18 +10,35 @@ suite locally.
 
 ## The workflows
 
-| Workflow        | Runs                                     | Run it in                            |
-| --------------- | ---------------------------------------- | ------------------------------------ |
-| `start-project` | `scripts/start-project.ts`, step by step | The template only                    |
-| `sync-template` | `pnpm run template:sync`, step by step   | A project                            |
-| `pr-ready`      | `pnpm run pr:ready`, step by step        | Checking local results and CI status |
-| `pr-ship`       | `pnpm run pr:ship`, step by step         | A PR authorized to ship              |
-| `issues-join`   | `pnpm run issues:join`                   | The main checkout                    |
-| `ui-screens`    | `pnpm run ui:screens`                    | Explicit visual inspection           |
-| `check-coss`    | `pnpm run check:coss`                    | A checkout with component changes    |
+| Workflow           | Runs                                                     | Run it in                            |
+| ------------------ | -------------------------------------------------------- | ------------------------------------ |
+| `start-project`    | `scripts/start-project.ts`, step by step                 | The template only                    |
+| `optional-feature` | `pnpm run feature:list`, `feature:add`, `feature:update` | A project                            |
+| `sync-template`    | `pnpm run template:sync`, step by step                   | A project                            |
+| `pr-ready`         | `pnpm run pr:ready`, step by step                        | Checking local results and CI status |
+| `pr-ship`          | `pnpm run pr:ship`, step by step                         | A PR authorized to ship              |
+| `issues-join`      | `pnpm run issues:join`                                   | The main checkout                    |
+| `ui-screens`       | `pnpm run ui:screens`                                    | Explicit visual inspection           |
+| `check-coss`       | `pnpm run check:coss`                                    | A checkout with component changes    |
 
 An agent without Swamp can run the same commands. Keep full E2E black box and
 native execution in Railway CI, not in a local workflow wrapper.
+
+## Optional features
+
+A new project has no installed features. `pnpm run feature:list` reads the
+registry at the commit in `template-version.json` from local Git history.
+`pnpm run feature:add image-validation` adds file storage and Sharp.
+`pdf-validation` adds file storage and MuPDF. Each decoder works without
+the other. `file-storage` alone accepts UTF-8 text. `error-counts` adds a
+local operator command for counts by source and level.
+
+The installer writes ordinary project files and records the source commit
+of each feature in `installed-features.json`. It never migrates a database.
+After a template sync, `pnpm run feature:update` applies changes to installed
+features. A local change to a file that needs replacement stops the update.
+Review that change against the two template commits. The optional-feature
+skill describes the checks and the permissions each feature needs.
 
 ## Local checks and shipping
 
