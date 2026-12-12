@@ -84,8 +84,8 @@ export function privateReport(report: ErrorReport): ErrorReport {
     level: report.level,
     source: report.source,
     key: diagnosticKey(report.key),
-    title: diagnosticText(report.title).slice(0, 200) || "Error",
-    message: diagnosticText(report.message).slice(0, 20000),
+    title: diagnosticText(report.title),
+    message: diagnosticText(report.message),
     path: report.path ? route(report.path) : null,
     details: report.details ? diagnosticFields(report.details) : null,
   };
