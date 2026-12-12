@@ -57,8 +57,7 @@ Automatic request captures cover network failures and 5xx responses. They use a 
   The request does not wait for the history update.
   Aborted requests do not create reports. The history routes never capture
   their own failures, which prevents a send loop.
-- `ErrorBoundary` captures rendering failures, including the stack and the
-  component stack. Its Try again action starts the failed tree again. Navigation
+- `ErrorBoundary` captures rendering failures, with source positions when available. Its Try again action starts the failed tree again. Navigation
   removes that retry callback and leaves the history row open.
 - `BrowserErrorCaptureService` listens for window errors and unhandled promise
   rejections. The live composition starts it once for the browser session.
@@ -122,8 +121,7 @@ ErrorHistory uses it as the row key so a send does not replace a focused control
 
 ## Storage and privacy
 
-`tracked_error` has one owner per row. All read and write queries include the
-authenticated user's ID. A partial unique index permits only one open row for
+`tracked_error` has one owner per row. Each API query includes the authenticated user's ID. A partial unique index permits only one open row for
 each user and key. An atomic upsert increments repeat counts. The row has
 first- and last-seen times, resolution and dismissal times, JSON debug details,
 and the standard creation and update columns and update trigger.
@@ -140,7 +138,12 @@ A later capture, resolution, or list reload also sends pending changes. Closing 
 not received. A project that needs durable offline delivery must choose its
 own local retention and privacy rules.
 
-The template has no scheduled job mechanism. Retention is a project choice.
-A project can add a scheduled deletion of resolved or dismissed rows whose
-closing time is more than 90 days old. Keep open rows until the work resolves,
-the user dismisses them, or the account is deleted.
+The browser and server filter reports. They remove query strings, common
+credential formats, email addresses and full URLs. Details can keep the
+method, route, status, error code, request UUID, numeric positions and
+stack positions. Treat free text as private even after filtering.
+
+An operator can run `pnpm --filter server errors:history counts` to print
+local totals by source and level. The command sends nothing to another host.
+A project scheduler can run `pnpm --filter server errors:history prune 90`
+to delete reports closed more than 90 days ago. Open reports stay.

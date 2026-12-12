@@ -24,6 +24,24 @@ const COLUMNS = [
 export class ErrorsStorage {
   constructor(private readonly deps: BackendStorageProps) {}
 
+  counts() {
+    return this.deps.db
+      .selectFrom("trackedError")
+      .select(["source", "level", sql<string>`sum(count)::text`.as("total")])
+      .where("source", "in", ["frontend", "backend"])
+      .where("level", "in", ["error", "warning", "info"])
+      .groupBy(["source", "level"])
+      .execute();
+  }
+
+  async deleteClosedBefore(before: Date) {
+    const result = await this.deps.db
+      .deleteFrom("trackedError")
+      .where(sql<boolean>`greatest(resolved_at, dismissed_at) < ${before}`)
+      .executeTakeFirst();
+    return result.numDeletedRows;
+  }
+
   list({
     userId,
     ...filters

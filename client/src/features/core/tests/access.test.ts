@@ -71,3 +71,65 @@ describe("Private API access", () => {
     ).toEqual([row]);
   });
 });
+
+it("filters private fields on direct reports before persistence", async () => {
+  const { backend, transport } = await createFullApplication();
+  const marker = crypto.randomUUID();
+  const response = await transport.fetch(`${api}/errors`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      level: "error",
+      source: "frontend",
+      key: `export?token=${marker}`,
+      title: `Export failed https://example.test/${marker}`,
+      message: `Authorization: Bearer ${marker}`,
+      path: `/reports?signature=${marker}`,
+      details: {
+        status: 503,
+        headers: { cookie: marker },
+        body: marker,
+        stack: `Error: ${marker}`,
+      },
+    }),
+  });
+  expect(response.status).toBe(201);
+  const row = await backend.db
+    .selectFrom("trackedError")
+    .selectAll()
+    .executeTakeFirstOrThrow();
+  expect(JSON.stringify(row)).not.toContain(marker);
+  expect(row).toMatchObject({ path: "/reports", details: { status: 503 } });
+});
+
+it("counts reports without their contents and expires only old closed rows", async () => {
+  const { backend, owner } = await createFullApplication();
+  for (const key of ["old", "recent", "open"]) {
+    await backend.logic.errors.capture({
+      user: owner,
+      key,
+      title: "Export",
+      message: "Failed",
+      source: "frontend",
+      level: "error",
+    });
+  }
+  await backend.logic.errors.resolve({ user: owner, key: "recent" });
+  await backend.db
+    .updateTable("trackedError")
+    .set({ dismissedAt: new Date(Date.now() - 3 * 86400000) })
+    .where("key", "=", "old")
+    .execute();
+  expect(await backend.logic.errors.counts()).toEqual([
+    { level: "error", source: "frontend", total: "3" },
+  ]);
+  expect(() => backend.logic.errors.prune(0)).toThrow();
+  await backend.logic.errors.prune(1);
+  expect(
+    await backend.db
+      .selectFrom("trackedError")
+      .select("key")
+      .orderBy("key")
+      .execute(),
+  ).toEqual([{ key: "open" }, { key: "recent" }]);
+});

@@ -1,3 +1,7 @@
+import {
+  diagnosticKey,
+  privateReport,
+} from "@app/common/features/core/errors/diagnostics";
 import { EventEmitter } from "@app/common/features/core/events/event-emitter";
 import type {
   ErrorCapture,
@@ -11,7 +15,10 @@ export class BrowserErrorCaptureService implements ErrorCaptureServiceInterface 
   private hasListener = false;
 
   capture(report: ErrorCapture): Promise<void> {
-    report = { ...report, key: report.key.slice(0, 500) };
+    report = {
+      ...privateReport(report),
+      ...(report.retry ? { retry: report.retry } : {}),
+    };
     if (!this.hasListener) {
       this.earlyEvents.push({ type: "capture", report });
     }
@@ -20,12 +27,12 @@ export class BrowserErrorCaptureService implements ErrorCaptureServiceInterface 
 
   forgetRetry(key: string): Promise<void> {
     return this.events
-      .emit({ type: "forgetRetry", key: key.slice(0, 500) })
+      .emit({ type: "forgetRetry", key: diagnosticKey(key) })
       .catch(() => undefined);
   }
 
   resolve(key: string): Promise<void> {
-    key = key.slice(0, 500);
+    key = diagnosticKey(key);
     if (!this.hasListener) {
       this.earlyEvents.push({ type: "resolve", key });
     }
@@ -45,9 +52,9 @@ export class BrowserErrorCaptureService implements ErrorCaptureServiceInterface 
     const onError = (event: ErrorEvent) => {
       void this.capture({
         level: "error",
-        key: `window:${event.message}`,
+        key: "window:error",
         title: "An unexpected error occurred",
-        message: event.message,
+        message: "An unexpected error occurred",
         source: "frontend",
         path: window.location.pathname,
         details: {
@@ -59,15 +66,11 @@ export class BrowserErrorCaptureService implements ErrorCaptureServiceInterface 
       });
     };
     const onRejection = (event: PromiseRejectionEvent) => {
-      const message =
-        event.reason instanceof Error
-          ? event.reason.message
-          : String(event.reason);
       void this.capture({
         level: "error",
-        key: `rejection:${message}`,
+        key: "rejection:error",
         title: "An action did not complete",
-        message,
+        message: "An action did not complete",
         source: "frontend",
         path: window.location.pathname,
         details: {

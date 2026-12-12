@@ -435,7 +435,7 @@ whose output is for the person who runs them.
 - Keep the message constant and put the details in fields:
   `logger.warn("Readiness check failed", { error })`. Entries with one message
   can then be found and counted.
-- Pass an `Error` as a field value. Each implementation keeps its stack.
+- Live loggers omit raw errors and stack traces.
 - Do not log passwords, session tokens, secrets, or request bodies. The request
   log leaves out the query string for this reason.
 - Do not log a failure that the caller receives as an `AppError`. The request

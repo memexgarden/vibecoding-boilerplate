@@ -1,3 +1,7 @@
+import {
+  logFields,
+  diagnosticText,
+} from "@app/common/features/core/errors/diagnostics";
 import type {
   LogEntry,
   LogFields,
@@ -38,32 +42,12 @@ export class JsonLoggerService implements LoggerServiceInterface {
       return;
     }
 
-    // The fixed keys come first in the line and win over fields of the same name.
-    const fixed = { time: new Date().toISOString(), level, message };
-    let line: string;
-    try {
-      line = JSON.stringify({ ...fixed, ...fields, ...fixed }, serializeValue);
-    } catch (error) {
-      // A logger must not throw. Fields with a circular reference cannot be written.
-      line = JSON.stringify({ ...fixed, fieldsError: String(error) });
-    }
-    process.stdout.write(`${line}\n`);
-  }
-}
-
-/** `JSON.stringify` writes an `Error` as `{}` and throws on a `bigint`. */
-function serializeValue(_key: string, value: unknown): unknown {
-  if (typeof value === "bigint") {
-    return value.toString();
-  }
-  if (value instanceof Error) {
-    return {
-      name: value.name,
-      message: value.message,
-      stack: value.stack,
-      cause: value.cause,
-      ...(value instanceof AggregateError ? { errors: value.errors } : {}),
+    const entry = {
+      time: new Date().toISOString(),
+      level,
+      message: diagnosticText(message),
+      ...logFields(fields),
     };
+    process.stdout.write(`${JSON.stringify(entry)}\n`);
   }
-  return value;
 }

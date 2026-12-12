@@ -17,9 +17,9 @@ const REPORT: ErrorCapture = {
   source: "backend",
   path: "/reports",
   details: {
-    requestId: "test-request",
+    requestId: crypto.randomUUID(),
     status: 503,
-    stack: "Error: Export failed",
+    stack: ":24:7",
   },
 };
 

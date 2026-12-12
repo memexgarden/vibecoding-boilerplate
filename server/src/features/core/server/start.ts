@@ -31,7 +31,7 @@ const server = serve(
   },
   (info) => {
     logger.info("Server listening", {
-      url: `http://${info.address}:${info.port}`,
+      port: info.port,
     });
   },
 );

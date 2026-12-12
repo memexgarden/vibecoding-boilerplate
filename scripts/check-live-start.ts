@@ -108,9 +108,9 @@ function waitForServerUrl({ server, exited }: ServerHandle): Promise<string> {
       pending = lines.pop() ?? "";
       for (const line of lines) {
         try {
-          const entry = JSON.parse(line) as { message?: string; url: string };
+          const entry = JSON.parse(line) as { message?: string; port: number };
           if (entry.message === "Server listening") {
-            resolve(entry.url);
+            resolve(`http://127.0.0.1:${entry.port}`);
           }
         } catch {
           // Not a log entry.

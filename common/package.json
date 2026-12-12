@@ -8,6 +8,10 @@
       "types": "./dist/features/core/utils/change-envelope.d.ts",
       "default": "./dist/features/core/utils/change-envelope.js"
     },
+    "./features/core/errors/diagnostics": {
+      "types": "./dist/features/core/errors/diagnostics.d.ts",
+      "default": "./dist/features/core/errors/diagnostics.js"
+    },
     "./features/core/errors/types": {
       "types": "./dist/features/core/errors/types.d.ts",
       "default": "./dist/features/core/errors/types.js"
