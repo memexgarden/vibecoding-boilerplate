@@ -171,9 +171,8 @@ Reduced motion limits paint frequency.
   implementations: readable lines on the console, one JSON object for each
   line on standard output, and entries kept in memory for tests. `LOG_FORMAT`
   selects the first or the second, and JSON is the default so that a production
-  host needs no setting. Hono's `requestId` gives each request an ID, which the
-  request log and the `X-Request-Id` response header both carry. It keeps an ID
-  that the caller or a proxy sent.
+  host needs no setting. Hono returns the request ID in `X-Request-Id`.
+  Live logs keep only UUIDs, because a caller can supply the header.
 
 ## Authentication
 
@@ -206,8 +205,9 @@ Reduced motion limits paint frequency.
   the caller sent there. Callers without an address share one count.
 - **Session cookies are `Secure` when `BETTER_AUTH_URL` is HTTPS.** Better Auth
   derives this from the base URL, so production needs no extra setting.
-- **Better Auth logs through our logger.** Its own messages, such as a wrong
-  password, appear in the same format as ours.
+- **Better Auth logs through our logger.** Keep the severity and use
+  "Authentication event" for the message. The SDK can include private
+  account data in its own text and details.
 - **Two account modes, and a project selects one with `APP_ACCOUNT_MODE`.**
   Some projects need one owner, and most need accounts for many people. Both
   modes are in the code and in the tests, so a

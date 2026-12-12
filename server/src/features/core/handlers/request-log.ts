@@ -2,10 +2,7 @@ import { createMiddleware } from "hono/factory";
 import type { BackendServices } from "../types.js";
 import type { RequestEnvironment } from "./types.js";
 
-/**
- * Log one entry for each request after its response is ready. The path has no
- * query string, so values in a query never reach the log.
- */
+// The test logger keeps the path for assertions. Live loggers omit it.
 export function logRequests({
   services,
 }: {

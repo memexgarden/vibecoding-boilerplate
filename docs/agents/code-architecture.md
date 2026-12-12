@@ -407,9 +407,7 @@ When a refusal has a known end, set `retryAfterSeconds` on the `AppError`. The
 response then has a `Retry-After` header.
 
 An error that is not an `AppError` is a defect. The HTTP layer logs it with the
-request ID and answers with `INTERNAL` and no detail. Every response carries
-its request ID in the `X-Request-Id` header, so a report from a user leads to
-the log entry.
+request ID and answers with `INTERNAL` and no detail. Responses carry `X-Request-Id`. Live logs keep UUIDs only.
 
 ## Access decisions
 

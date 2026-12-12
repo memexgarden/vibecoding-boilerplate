@@ -1,15 +1,12 @@
-// Runs a command with a database behind it.
+//   node scripts/dev-database.ts [--migrate | --migration-job] -- <command> [arguments]
 //
-//   node scripts/dev-database.ts [--migrate] -- <command> [arguments]
-//
-// The database is the one in DATABASE_URL, read from the process environment
-// and then from the root `.env`. When that URL names this machine and nothing
-// answers on its port, this script starts the embedded PostgreSQL there, keeps
-// its data in `.data/postgres/`, and stops it when the command ends. A
-// database that already answers is used as it is, and so is a remote one.
-//
-// With `--migrate`, a database on this machine also gets the schema
-// migrations before the command starts. A remote database never does.
+// --migration-job takes MIGRATION_DATABASE_URL from the job environment.
+// Local development can use DATABASE_URL from the environment or root .env.
+// On loopback outside production, a URL without parameters can start an
+// embedded database in .data/postgres when the port is free. Only this
+// local mode applies migrations automatically with --migrate.
+// APP_LIVE_CHECK=1 starts its own instance in .data/live-<pid> and never
+// reuses a database that already listens there.
 //
 //   node scripts/dev-database.ts --reset
 //
@@ -167,7 +164,7 @@ if (
   options.some((option) => !["--migrate", "--migration-job"].includes(option))
 ) {
   fail(
-    "Usage: node scripts/dev-database.ts [--migrate] -- <command> [arguments]\n       node scripts/dev-database.ts --reset",
+    "Usage: node scripts/dev-database.ts [--migrate | --migration-job] -- <command> [arguments]\n       node scripts/dev-database.ts --reset",
   );
 }
 

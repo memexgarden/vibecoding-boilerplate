@@ -142,7 +142,6 @@ async function expectStatus({
   }
 }
 
-/** Close the application connections, as a database restart does. */
 function databaseClient(connectionString = process.env.DATABASE_URL): PgClient {
   // The driver is a dependency of the backend, not of the repository root.
   const { Client } = createRequire(path.join(root, "server/package.json"))(
