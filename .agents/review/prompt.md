@@ -157,6 +157,27 @@ one feature, which must have one Storage class for all its tables. Quote the
 line that breaks the rule, and name the section of the document in the
 explanation.
 
+### access-control
+
+Resolution: fix-required
+
+Report a change that gives a deployed application the database owner's
+login, a migration credential or a signing secret that it only needs for
+verification. Report a service that passes the whole environment to a
+child process. Check the effective environment, including defaults.
+
+Report a private operation that trusts a caller's user ID, relies only on
+a client check or accepts a revoked session. Check reads, replacements and
+deletes as well as creates. Report a change that weakens production access
+to pass a test.
+
+Report a change that logs raw credentials, request bodies or arbitrary
+exception details, or sends private error history to an external service.
+Report an upload that trusts a filename or declared type without checking
+the bytes, or checks a quota separately from the write without serialization.
+Quote the code that causes the problem. Omit sensitive values from the
+explanation. Use the secret or private-data rule for literal sensitive data.
+
 ### server-data-in-local-logic
 
 Resolution: fix-required
