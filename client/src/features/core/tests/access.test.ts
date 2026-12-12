@@ -133,3 +133,25 @@ it("counts reports without their contents and expires only old closed rows", asy
       .execute(),
   ).toEqual([{ key: "open" }, { key: "recent" }]);
 });
+
+it("keeps punctuation in private messages and removes URL parameters", async () => {
+  const { backend, transport } = await createFullApplication();
+  const marker = crypto.randomUUID();
+  await transport.fetch(`${api}/errors`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      level: "error",
+      source: "frontend",
+      key: "export",
+      title: "Retry export #4?",
+      message: `Failed? Try again at /export?signature=${marker}`,
+    }),
+  });
+  const row = await backend.db
+    .selectFrom("trackedError")
+    .selectAll()
+    .executeTakeFirstOrThrow();
+  expect(row.title).toBe("Retry export #4?");
+  expect(row.message).toBe("Failed? Try again at /export");
+});

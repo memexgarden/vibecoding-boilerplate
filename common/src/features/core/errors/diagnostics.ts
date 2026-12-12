@@ -10,11 +10,12 @@ export function diagnosticText(value: string): string {
       /\b(?:basic|bearer)\s+\S+|\b[a-z][\w+.-]{0,20}:\/\/\S+|(?<!\S)\S+@\S+|\beyJ[\w-]+\.[\w-]+\.[\w-]+|\b(?:sk-|ghp_|github_pat_)[\w-]+/gi,
       "[redacted]",
     )
-    .replace(/[?#].*/gs, "");
+    .replace(/(^|\s)(\/[^\s?#]*)[?#]\S*/g, "$1$2")
+    .replace(/\?[\w.-]+=[^\s]*/g, "");
 }
 
 export function diagnosticKey(key: string): string {
-  return diagnosticText(key).slice(0, 500);
+  return diagnosticText(key.replace(/[?#].*/s, "")).slice(0, 500);
 }
 
 export function logFields(fields?: Record<string, unknown>) {
