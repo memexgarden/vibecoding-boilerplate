@@ -13,7 +13,7 @@ suite locally.
 | Workflow           | Runs                                                     | Run it in                            |
 | ------------------ | -------------------------------------------------------- | ------------------------------------ |
 | `start-project`    | `scripts/start-project.ts`, step by step                 | The template only                    |
-| `optional-feature` | `pnpm run feature:list`, `feature:add`, `feature:update` | A project                            |
+| `optional-feature` | `scripts/optional-feature.ts`, add or update one feature | A project                            |
 | `sync-template`    | `pnpm run template:sync`, step by step                   | A project                            |
 | `pr-ready`         | `pnpm run pr:ready`, step by step                        | Checking local results and CI status |
 | `pr-ship`          | `pnpm run pr:ship`, step by step                         | A PR authorized to ship              |

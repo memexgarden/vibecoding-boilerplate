@@ -224,9 +224,10 @@ workflow file, run `swamp workflow validate`.
   commit that adds it, because `apply` starts again after such a commit. A
   project with a script from before that restart runs each commit of that sync
   with its old rules. `plan` prints what the project's current script decides.
-- Do not add email, background jobs, file upload, or a component library. Each
-  project needs different ones, and each adds dependencies that must stay
-  current.
+- Keep email, background jobs, analytics, billing, file uploads and component
+  libraries out of the default app. Each project chooses its dependencies.
+  A project can add private uploads and local error counts with the
+  `optional-feature` skill. Run `pnpm run feature:list` to see the choices.
 
 ### Take a change from a project
 

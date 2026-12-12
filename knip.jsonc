@@ -8,6 +8,9 @@
   "ignoreDependencies": ["@beads/bd"],
   "workspaces": {
     ".": {
+      // These tests import the client test helpers after feature:add installs them.
+      // Knip checks them in the client workspace of the project that uses them.
+      "ignore": ["optional-features/*/source/client/**/*.test.ts"],
       "entry": [
         "e2e*.config.ts",
         "testing/e2e/*.config.ts",
