@@ -148,6 +148,12 @@ test("keeps reads of a Logic out of render", async (context) => {
     [page("destructured")]: component(
       "export function Page({ logic }: any) { const { state } = logic; return state.title; }",
     ),
+    [page("key-read")]: component(
+      "export function Row({ logic }: any) { return useLogicState(logic.label(logic.currentId())); }",
+    ),
+    [page("selection")]: component(
+      "export function Row({ logic, id }: any) { return useLogicState(logic.label(id)); }",
+    ),
     [page("method")]: component(
       "export function Page({ notesLogic }: any) { return notesLogic.title(); }",
     ),
@@ -189,6 +195,7 @@ test("keeps reads of a Logic out of render", async (context) => {
       "array-callback",
       "destructured",
       "hook",
+      "key-read",
       "memo-wrapped",
       "method",
       "observed",

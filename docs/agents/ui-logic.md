@@ -75,9 +75,35 @@ again only when one of those fields changes. No code names a field a second
 time: a component that shows `state.user.name` does not render again for
 `state.user.email`, and one that reads no field never renders again for a
 state change. `useLogic` gives its `state` the same way, and `useGlobalPlugin`
-uses it. There is no hook that subscribes to the whole state or to a selected
-field. Compute a derived value with a plain function of the state during
-render, or keep it in the state.
+uses it.
+
+In `.tsx`, render props and subscribed values and connect events to Logic
+methods. Keep handlers and calculations in UI Logic in `.ts`. Define each
+selector once. Read only its state and key.
+
+```ts
+readonly hasResults = this.select(state => state.results.length > 0)
+readonly sortedResults = this.select(state => state.results, sortResults)
+readonly isSelected = this.select(
+  (state, id: string) => state.selectedIds.has(id),
+  { keyed: true },
+)
+```
+
+```tsx
+const hasResults = useLogicState(logic.hasResults);
+const sortedResults = useLogicState(logic.sortedResults);
+const selected = useLogicState(logic.isSelected(id));
+```
+
+Readers on one Logic share the result per selector and key until the last
+reader leaves. Results compare by `Object.is` unless you give `{ equals }`.
+Each write checks each active key.
+
+Use direct selectors for cheap reads. For expensive work, pass one input
+reader or an array of readers. The calculation runs only when an input
+changes by `Object.is`. For conditional reads, `{ track: true }` follows
+the fields the selector reads, at a cost on each write.
 
 The record lasts as long as the component, so a read that React Compiler skips
 on a later render stays in it. After the commit, a read from a handler, an
@@ -104,21 +130,18 @@ consumer subscribes with `useLogicState`. The lint rule
 `useLogic`, the `state` from it, a value from `useLogicState`, or a value made
 from one of these.
 
-A component reads the state of a Logic only through these hooks, never from
-the Logic during render. React Compiler keeps a value that a component computes
-during render until one of its inputs is a new object. A Logic stays the same
-object while its state changes, so `logic.state.x`, `const { state } = logic`,
-or a call such as `logic.visibleItems()` can show an old value. Compute the
-value with a plain function of the state that the hook returns, or keep the
-value in the state. A handler or an effect can call Logic methods, because it
-does not run during render. `stack/logic-render-reads` stops a read during
-render. It has no types, so it finds a Logic by the name `logic`, a name that
-ends in `Logic`, or a value that `useLogic` or `useLogicState` gives or takes.
+React Compiler can keep a value while the Logic object stays the same.
+Read `useLogicState(logic.visibleItems)` in render. A direct read of
+`logic.state.x`, `const { state } = logic` or `logic.visibleItems()` can
+give a stale value. A keyed selector call inside `useLogicState` only
+binds a key. Handlers and effects can call Logic methods.
+`stack/logic-render-reads` identifies a Logic by the name `logic`, a name
+that ends in `Logic`, or a value from the hooks.
 
 An effect is the last choice in a component. Before you keep one, try these,
 in this order:
 
-1. Compute a value from props or state during render.
+1. Read a prop or a value that the Logic derives from its state.
 2. Reply to a user action or to a state change in the Logic method that
    handles it.
 3. Reset on an input change in `onInputsChange`, or give the component a

@@ -27,7 +27,7 @@ export const logicRenderReads: Rule = {
     messages: {
       state:
         "Do not read `{{name}}.state` during render. React Compiler keeps the first value while the Logic object stays the same. Use the state from useLogic or useLogicState. See docs/agents/ui-logic.md.",
-      call: "Do not call `{{name}}.{{method}}()` during render. React Compiler keeps the first result while the Logic object stays the same. Compute the value from the state that a hook returns, or keep it in the state. See docs/agents/ui-logic.md.",
+      call: "Do not call `{{name}}.{{method}}()` during render. React Compiler keeps the first result while the Logic object stays the same. Define the value with this.select in UI Logic and read it with useLogicState. See docs/agents/ui-logic.md.",
     },
   },
   create(context) {
@@ -39,6 +39,7 @@ export const logicRenderReads: Rule = {
     // Names that hold a Logic although their name does not say so:
     // `const { logic: notes } = useLogic(...)` and `useLogicState(notes)`.
     const logics = new Set<string>();
+    const selections = new Set<Node>();
     const candidates: { node: Node; name: string; method?: string }[] = [];
     const isLogic = (name: string) => logicName.test(name) || logics.has(name);
 
@@ -67,12 +68,19 @@ export const logicRenderReads: Rule = {
       },
       CallExpression(node: CallExpression) {
         const argument = node.arguments[0];
-        if (
-          ["useLogicState"].includes(node.callee.name ?? "") &&
-          argument?.type === "Identifier" &&
-          argument.name
-        ) {
+        if (node.callee.name !== "useLogicState") {
+          return;
+        }
+        if (argument?.type === "Identifier" && argument.name) {
           logics.add(argument.name);
+        }
+        // Only the direct argument can bind a key. A call inside the key
+        // still reads without a subscription.
+        if (
+          argument?.type === "CallExpression" &&
+          (argument as CallExpression).arguments.length === 1
+        ) {
+          selections.add(argument);
         }
       },
       MemberExpression(node: MemberExpression) {
@@ -86,7 +94,8 @@ export const logicRenderReads: Rule = {
           candidates.push({ node, name });
         } else if (
           parent?.type === "CallExpression" &&
-          parent.callee === (node as AstNode)
+          parent.callee === (node as AstNode) &&
+          !selections.has(parent)
         ) {
           candidates.push({ node, name, method: property });
         }

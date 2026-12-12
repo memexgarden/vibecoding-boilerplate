@@ -1,3 +1,4 @@
+import { createSelect } from "./logic-selection.js";
 import {
   EventEmitter,
   type EventListener,
@@ -146,6 +147,20 @@ function sameEntries(a: unknown, b: unknown): boolean {
   );
 }
 
+export type LogicSelection<Value> = {
+  readonly track?: boolean;
+  readonly equals?: (previous: Value, next: Value) => boolean;
+  readonly source: {
+    readonly state: object;
+    subscribe(listener: () => void): Unsubscribe;
+  };
+  readonly family?: object;
+  readonly key?: PropertyKey;
+} & (
+  | { compute(observe?: <T extends object>(state: T) => T): Value }
+  | { inputs(): unknown[]; project(...inputs: unknown[]): Value }
+);
+
 export abstract class Logic<
   Deps,
   State extends object,
@@ -180,6 +195,10 @@ export abstract class Logic<
 
   get state(): Readonly<State> {
     return this.currentState;
+  }
+
+  protected get select(): ReturnType<typeof createSelect<State>> {
+    return createSelect<State>(this);
   }
 
   /** The latest inputs from the owner, first `initialInputs` from the deps. */
