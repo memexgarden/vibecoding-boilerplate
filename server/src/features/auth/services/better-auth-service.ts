@@ -178,7 +178,10 @@ export class BetterAuthService implements AuthServiceInterface {
     if (!headers.get("cookie")) {
       return null;
     }
-    const found = await this.instance().api.getSession({ headers });
+    const found = await this.instance().api.getSession({
+      headers,
+      query: { disableCookieCache: true },
+    });
     if (!found) {
       return null;
     }
