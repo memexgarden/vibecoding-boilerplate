@@ -6,7 +6,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { createProxy, isChanged } from "proxy-compare";
+import type { LogicSelection } from "@app/common/features/core/logic/logic";
+import { createProxy, getUntracked, isChanged, trackMemo } from "proxy-compare";
 import type { Unsubscribe } from "@app/common/features/core/events/event-emitter";
 
 export interface LogicStateStore<State extends object> {
@@ -77,6 +78,193 @@ function readChanged(
   return reads.has(rendered) && isChanged(rendered, next, reads, new WeakMap());
 }
 
+// A selector can return a state object inside a new array or record. If a
+// proxy reaches a reader, its later reads can narrow the selector's inputs
+// to the fields that reader shows. Follow each returned object by identity.
+function selectionValue<Value>(
+  value: Value,
+  seen?: WeakMap<object, object>,
+): Value {
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  const original = getUntracked(value);
+  if (original !== null) {
+    trackMemo(value);
+    return original;
+  }
+  const prototype = Object.getPrototypeOf(value);
+  if (
+    !Array.isArray(value) &&
+    prototype !== Object.prototype &&
+    prototype !== null
+  ) {
+    return value;
+  }
+  const copies = seen ?? new WeakMap<object, object>();
+  const existing = copies.get(value);
+  if (existing) {
+    return existing as Value;
+  }
+  // The selector can return frozen data. Copy descriptors without writing
+  // to the result or running its getters.
+  const copy = Array.isArray(value) ? [] : Object.create(prototype);
+  copies.set(value, copy);
+  let changed = false;
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key)!;
+    if ("value" in descriptor) {
+      const field = selectionValue(descriptor.value, copies);
+      changed ||= !Object.is(field, descriptor.value);
+      descriptor.value = field;
+    }
+    Object.defineProperty(copy, key, descriptor);
+  }
+  if (!changed) {
+    copies.set(value, value);
+    return value;
+  }
+  if (!Object.isExtensible(value)) {
+    Object.preventExtensions(copy);
+  }
+  return copy;
+}
+
+interface SelectionStore<Value> {
+  snapshot(): Value;
+  subscribe(listener: () => void): Unsubscribe;
+}
+
+// One store per definition (or key in a definition). The weak owner belongs
+// to the Logic instance, so different instances never share their caches.
+const selections = new WeakMap<
+  object,
+  Map<PropertyKey | undefined, SelectionStore<unknown>>
+>();
+
+function selectionStore<Value>(
+  selection: LogicSelection<Value>,
+): SelectionStore<Value> {
+  const { source, track, equals = Object.is, key } = selection;
+  const owner = selection.family ?? selection;
+  let entries = selections.get(owner);
+  if (!entries) {
+    entries = new Map();
+    selections.set(owner, entries);
+  }
+  // Each family has one output type, erased only at the shared map boundary.
+  const active = entries as Map<typeof key, SelectionStore<Value>>;
+  const existing = active.get(key);
+  if (existing) {
+    return existing;
+  }
+
+  let cached:
+    | {
+        state: object;
+        reads?: WeakMap<object, unknown>;
+        inputs?: unknown[];
+        value: Value;
+      }
+    | undefined;
+  // Snapshot reads can precede this store's turn in the source listener list.
+  // Compare with the last notification, independently of those reads.
+  let published: Value | undefined;
+  let release: Unsubscribe | undefined;
+  const listeners = new Set<() => void>();
+
+  function snapshot(): Value {
+    const state = source.state;
+    if (cached?.state === state) {
+      return cached.value;
+    }
+    if (
+      cached?.reads &&
+      !isChanged(cached.state, state, cached.reads, new WeakMap())
+    ) {
+      return cached.value;
+    }
+    let inputs: unknown[] | undefined;
+    let reads: WeakMap<object, unknown> | undefined;
+    let next: Value;
+    if ("inputs" in selection) {
+      inputs = selection.inputs();
+      const previous = cached?.inputs;
+      // The input count is fixed by this definition, including for keyed reads.
+      if (
+        cached &&
+        previous &&
+        inputs.every((v, i) => Object.is(v, previous[i]))
+      ) {
+        cached.state = state;
+        return cached.value;
+      }
+      next = selection.project(...inputs);
+    } else {
+      const affected = track ? new WeakMap<object, unknown>() : undefined;
+      reads = affected;
+      const result = selection.compute(
+        affected
+          ? (input) =>
+              createProxy(input, affected, new WeakMap(), checkedObjects)
+          : undefined,
+      );
+      next = affected ? selectionValue(result) : result;
+    }
+    const value = cached && equals(cached.value, next) ? cached.value : next;
+    cached = { state, reads, inputs, value };
+    return value;
+  }
+
+  function update() {
+    const next = snapshot();
+    if (!Object.is(published, next)) {
+      published = next;
+      for (const listener of Array.from(listeners)) {
+        listener();
+      }
+    }
+  }
+
+  const store: SelectionStore<Value> = {
+    snapshot() {
+      const shared = active.get(key);
+      return shared && shared !== store ? shared.snapshot() : snapshot();
+    },
+    subscribe(listener) {
+      const shared = active.get(key);
+      if (shared && shared !== store) {
+        return shared.subscribe(listener);
+      }
+      listeners.add(listener);
+      if (!release) {
+        active.set(key, store);
+        published = snapshot();
+        release = source.subscribe(update);
+      }
+      return () => {
+        if (listeners.delete(listener) && !listeners.size) {
+          release?.();
+          release = undefined;
+          active.delete(key);
+          cached = undefined;
+          published = undefined;
+        }
+      };
+    },
+  };
+  // Siblings in one render share even their initial calculation. If React
+  // abandons that render, do not retain an unmounted key. A delayed commit
+  // joins whichever store became active in the meantime.
+  active.set(key, store);
+  queueMicrotask(() => {
+    if (!release && active.get(key) === store) {
+      active.delete(key);
+    }
+  });
+  return store;
+}
+
 /**
  * Observe the fields of a Logic's state that the component reads. The
  * component renders again only when one of those fields changes. The state
@@ -91,13 +279,19 @@ function readChanged(
  */
 export function useLogicState<State extends object>(
   logic: LogicStateStore<State>,
-): Readonly<State> {
+): Readonly<State>;
+export function useLogicState<Value>(selection: LogicSelection<Value>): Value;
+export function useLogicState<State extends object, Value>(
+  input: LogicStateStore<State> | LogicSelection<Value>,
+): object | Value {
+  const logic = "state" in input ? input : input.source;
+  const selected = "state" in input ? null : selectionStore(input);
   const [record] = useState(() => ({
     reads: new WeakMap<object, unknown>(),
     proxies: new WeakMap<object, unknown>(),
   }));
-  const renderedRef = useRef<Readonly<State> | null>(null);
-  const snapshotRef = useRef<Readonly<State> | null>(null);
+  const renderedRef = useRef<object | null>(null);
+  const snapshotRef = useRef<object | null>(null);
 
   const subscribe = useCallback(
     (listener: () => void) =>
@@ -112,7 +306,7 @@ export function useLogicState<State extends object>(
   // time shows its current value. Nothing in this hook keeps a value across
   // renders, so React Compiler cannot keep an old state here.
   // oxlint-disable-next-line stack/logic-render-reads -- This hook is the reader that the rule points to.
-  const state = logic.state;
+  const state = selected ? null : logic.state;
   // The snapshot only decides when the component renders. While no field
   // that render read has changed, it stays the snapshot of the last commit,
   // so React's check after a commit, which finds writes made during the
@@ -121,26 +315,39 @@ export function useLogicState<State extends object>(
   // so React runs that check after each commit that renders one: a write
   // during the commit to a field that the render read for the first time
   // then renders again.
-  const getSnapshot = useCallback(() => {
-    const rendered = renderedRef.current ?? state;
+  const stateSnapshot = useCallback(() => {
+    const rendered = renderedRef.current ?? state ?? logic.state;
     return !readChanged(rendered, logic.state, record.reads)
       ? (snapshotRef.current ?? rendered)
       : logic.state;
   }, [logic, record, state]);
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const getSnapshot = selected?.snapshot ?? stateSnapshot;
+  const snapshot = useSyncExternalStore<object | Value>(
+    selected?.subscribe ?? subscribe,
+    getSnapshot,
+    getSnapshot,
+  );
   // One for each state. When React Compiler keeps a render of the same state,
   // its reads after the commit can only add fields, as above.
-  const renderReads = new RenderReads(record.reads, state);
+  const renderReads = state && new RenderReads(record.reads, state);
 
   // Effect: keeps the state of the last commit, which the subscription
   // compares each later state of the Logic with, and the snapshot that React
   // compares after the commit, and closes the record of its render.
   useLayoutEffect(() => {
+    if (!state || !renderReads) {
+      renderedRef.current = null;
+      snapshotRef.current = null;
+      return;
+    }
     renderedRef.current = state;
-    snapshotRef.current = snapshot;
+    snapshotRef.current = snapshot as object;
     renderReads.close();
   });
 
+  if (!state || !renderReads) {
+    return snapshot;
+  }
   return createProxy(
     state,
     renderReads as unknown as WeakMap<object, unknown>,
