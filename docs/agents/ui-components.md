@@ -85,6 +85,12 @@ its upstream LICENSE, which the installer checks by SHA-256.
 
 ## Composition inputs
 
+For content that changes size as it loads, use `RetainedFoldPanel` from
+`core/ui/registry/fold/retained-fold-panel.tsx` with a controlled `open` value.
+Pass a button as `trigger` and handle `onOpenChange`, or use an external control. The panel opens at its natural height.
+After the first expansion, its children stay mounted and keep their width
+while folded. Use the stock panel when folded content should unmount.
+
 The template registry has `Waveform`, `LiveWaveform`, and `AudioPlayer` in
 `core/ui/registry/audio/`. They use unchanged audiocn logic from `vendor/audiocn/`
 and coss controls. `Waveform` takes levels, a position, and optional marks.
