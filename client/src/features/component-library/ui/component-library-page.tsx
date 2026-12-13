@@ -1,3 +1,5 @@
+import { Input } from "../../core/ui/coss/input.js";
+import { RetainedFoldPanel } from "../../core/ui/registry/fold/retained-fold-panel.js";
 import { Switch } from "../../core/ui/coss/switch.js";
 import { useId, type ReactNode } from "react";
 import { Label } from "../../core/ui/coss/label.js";
@@ -237,6 +239,22 @@ export function ComponentLibraryPage({
       <IconExamples />
       <StandardPartExamples logic={logic} />
       <AudioExamples logic={logic} />
+      <section aria-label="RetainedFoldPanel">
+        <Card>
+          <CardPanel>
+            <RetainedFoldPanel
+              open={state.retainedOpen}
+              onOpenChange={(open) => logic.setRetainedOpen(open)}
+              trigger={<Button variant="ghost">RetainedFoldPanel</Button>}
+            >
+              <Input
+                aria-label="Draft"
+                placeholder="Type here, fold and reopen"
+              />
+            </RetainedFoldPanel>
+          </CardPanel>
+        </Card>
+      </section>
       <MessagePanelExamples />
       <QrCodeExamples />
       <ErrorHistoryExamples />

@@ -86,8 +86,8 @@ its upstream LICENSE, which the installer checks by SHA-256.
 ## Composition inputs
 
 For content that changes size as it loads, use `RetainedFoldPanel` from
-`core/ui/registry/fold/retained-fold-panel.tsx` inside a coss `Collapsible`.
-Pass the same `open` value to both. The panel opens at its natural height.
+`core/ui/registry/fold/retained-fold-panel.tsx` with a controlled `open` value.
+Pass a button as `trigger` and handle `onOpenChange`, or use an external control. The panel opens at its natural height.
 After the first expansion, its children stay mounted and keep their width
 while folded. Use the stock panel when folded content should unmount.
 
