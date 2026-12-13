@@ -4,6 +4,23 @@
   "homepage": "https://github.com/WorldBrain/worldbrain-boilerplate",
   "items": [
     {
+      "name": "retained-fold-panel",
+      "type": "registry:ui",
+      "title": "Retained fold panel",
+      "description": "Open at natural height and keep content mounted after the first expansion.",
+      "registryDependencies": ["@coss/collapsible"],
+      "files": [
+        {
+          "path": "client/src/features/core/ui/registry/fold/retained-fold-panel.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "client/src/features/core/ui/registry/fold/retained-fold-panel-logic.ts",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
       "name": "error-history",
       "type": "registry:ui",
       "title": "Error history",

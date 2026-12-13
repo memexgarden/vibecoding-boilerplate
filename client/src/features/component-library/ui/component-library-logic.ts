@@ -14,6 +14,7 @@ interface ComponentLibraryState {
   plan: ExamplePlan;
   includeArchive: boolean;
   channel: ExampleChannel;
+  retainedOpen: boolean;
   historyOpen: boolean;
   dialogOpen: boolean;
   lastMenuAction: string | null;
@@ -44,6 +45,7 @@ export class ComponentLibraryLogic extends Logic<
         plan: "free",
         includeArchive: true,
         channel: "email",
+        retainedOpen: false,
         historyOpen: false,
         dialogOpen: false,
         lastMenuAction: null,
@@ -112,6 +114,10 @@ export class ComponentLibraryLogic extends Logic<
 
   chooseChannel(channel: ExampleChannel): void {
     this.setState({ channel });
+  }
+
+  setRetainedOpen(retainedOpen: boolean): void {
+    this.setState({ retainedOpen });
   }
 
   setHistoryOpen(historyOpen: boolean): void {

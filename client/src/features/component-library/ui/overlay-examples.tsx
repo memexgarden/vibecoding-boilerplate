@@ -40,6 +40,8 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "../../core/ui/coss/popover.js";
+import { RetainedFoldPanel } from "../../core/ui/registry/fold/retained-fold-panel.js";
+import { Input } from "../../core/ui/coss/input.js";
 import type { ComponentLibraryLogic } from "./component-library-logic.js";
 
 export function OverlayExamples({ logic }: { logic: ComponentLibraryLogic }) {
@@ -132,6 +134,21 @@ export function OverlayExamples({ logic }: { logic: ComponentLibraryLogic }) {
                 Created on 1 November. Edited on 3 November.
               </p>
             </CollapsibleContent>
+          </Collapsible>
+          <Collapsible
+            open={state.retainedOpen}
+            onOpenChange={(open) => logic.setRetainedOpen(open)}
+          >
+            <CollapsibleTrigger render={<Button variant="ghost" />}>
+              {state.retainedOpen ? <ChevronDownIcon /> : <ChevronRightIcon />}
+              RetainedFoldPanel
+            </CollapsibleTrigger>
+            <RetainedFoldPanel open={state.retainedOpen}>
+              <Input
+                aria-label="Draft"
+                placeholder="Type here, fold and reopen"
+              />
+            </RetainedFoldPanel>
           </Collapsible>
           <Popover>
             <PopoverTrigger render={<Button variant="outline" />}>
