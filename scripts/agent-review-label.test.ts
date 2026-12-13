@@ -182,7 +182,6 @@ A project cannot replace the general policy.
   );
   const allowed = new Set([
     "decision-change",
-    "comment-restates-code",
     "new-document",
     "project-optional",
   ]);

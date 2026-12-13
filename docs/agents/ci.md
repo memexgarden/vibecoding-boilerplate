@@ -44,14 +44,15 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   cache.** On the GitHub runner, `--with-deps` took 21 of the step's 26
   seconds and added only fonts, which no test needs. The download takes 4
   seconds, and a cache of that size takes as long to restore.
-- **The jobs that use pnpm have no step that sets up Node, and no dependency
-  cache.** pnpm downloads the pinned Node by itself, so a setup step
-  downloaded Node a second time and took about 10 seconds. That step also
-  kept the dependency cache. The cache gave nothing: a run with a cache hit
-  and a run that downloaded each package took the same time. The agent review
-  and the template-owned files check install nothing, so they set up the
-  pinned Node with `actions/setup-node`. Their scripts are TypeScript, and the
-  Node of the runner image can be too old to run them.
+- **The jobs that install the project's packages have no step that sets up
+  Node, and no dependency cache.** pnpm downloads the pinned Node by itself, so
+  a setup step downloaded Node a second time and took about 10 seconds. That
+  step also kept the dependency cache. The cache gave nothing: a run with a
+  cache hit and a run that downloaded each package took the same time. The
+  agent review installs only the tools of its models, with pnpm, and the
+  template-owned files check installs nothing. Both set up the pinned Node with
+  `actions/setup-node`. Their scripts are TypeScript, and the Node of the
+  runner image can be too old to run them.
 - CI runs local fast checks (`ci:checks:fast`), a separate `Script tests` job,
   and three fast app-test shards on ready pull requests. The shards balance
   files by test count and application setup weight (heaviest first) and do not

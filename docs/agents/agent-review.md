@@ -49,8 +49,7 @@ The pull request changes text that a user sees, and its description has no
 line that starts with "Release note:". Quote the changed text.
 ```
 
-The rules `decision-change`, `new-document`, and `comment-restates-code` permit
-maintainer approval. All other general rules require a fix. The script reads
+The rules `decision-change` and `new-document` permit maintainer approval. All other general rules require a fix. The script reads
 the policy from the rules, not from model output. Findings that require a fix
 have no acceptance checkbox. A later review reopens an earlier acceptance
 when the rule no longer permits it. Nonblocking notes can still be accepted.
