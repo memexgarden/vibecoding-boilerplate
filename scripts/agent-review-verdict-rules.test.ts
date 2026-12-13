@@ -173,7 +173,7 @@ test("verdict finds a secret that a later commit deletes, merges by file, and sh
           quote: '"dateOfBirth":',
         }),
         finding({
-          rule: "comment-restates-code",
+          rule: "decision-change",
           file: "samples/people.json",
           quote: '"name": "A Person",',
           explanation: "Another rule.",

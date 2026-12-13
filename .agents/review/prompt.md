@@ -130,7 +130,7 @@ The script reports each change to `docs/agents/project/reversals.md` and to
 
 ### comment-restates-code
 
-Resolution: maintainer-approval
+Resolution: fix-required
 
 A code comment only says what the code does, and the name, the types, or the
 next lines already say it. `AGENTS.md` ("Coding standards") forbids this, also

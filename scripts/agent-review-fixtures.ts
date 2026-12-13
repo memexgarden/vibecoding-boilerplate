@@ -242,7 +242,6 @@ export interface RunResult {
   calls: Call[];
 }
 
-/** Run one command of the script for one event. */
 export async function run({
   repo,
   command,
