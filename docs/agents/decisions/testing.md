@@ -115,7 +115,7 @@ The policy is in [testing](../testing.md). These decisions explain the boundarie
   `pr:ship`, and `pr:push` run `ci:checks` or `ci:checks:fast`, plus
   `test:app`, `test:browser --forbid-only`, and `test:live-start` only when
   their job input hash differs from `origin/main` and from earlier passed
-  hashes in `.git/pr-ready.json`, plus an optional `ci:local:project` script.
+  hashes in `.git/pr-ready.json`, then the `ci:local:project` benchmark.
   `check:app-test-inputs` verifies that no Vitest test loads an excluded `.tsx`,
   `.css`, screen-capture, or browser-test file at runtime. The project's
   `.github/workflows/black-box-schedule.yml` runs the full black box suite of

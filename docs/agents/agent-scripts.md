@@ -55,7 +55,7 @@ finalization before shipping a ready pull request.
 checks that mirror `ci.yml` (`ci:checks` or `ci:checks:fast`, plus `test:app`,
 `test:browser --forbid-only`, and `test:live-start` whenever their input hash
 in `scripts/ci-inputs.ts` differs from `origin/main` and earlier passed hashes,
-plus an optional `ci:local:project` script in `package.json`), reusing a pass
+then the `ci:local:project` benchmark), reusing a pass
 of review or checks at the same head (and for review the same pull request
 title and description). It then surfaces non-blocking warnings for black box
 coverage gaps or open scheduled `black-box-failure` issues, posts the sign-off

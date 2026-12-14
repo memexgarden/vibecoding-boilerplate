@@ -146,8 +146,8 @@ stored in `.git/pr-ready.json`:
 - `pnpm run test:app` when `appTests` inputs changed.
 - `pnpm run test:browser --forbid-only` when `browser` inputs changed.
 - `pnpm run test:live-start` when `liveStart` inputs changed.
-- The optional `ci:local:project` script in `package.json` when a project
-  defines one for extra path-filtered PR workflows outside `ci.yml`.
+- The [local performance benchmark](#local-performance-benchmark) in
+  `ci:local:project` runs last.
 
 On a new commit or after a partial failure, `pr:ready check` reuses earlier
 passed hashes for unchanged jobs so a late UI edit skips `test:app` and
@@ -219,6 +219,35 @@ head, selected assertion, and mutation result for seven days. Inputs pass as
 quoted environment values, not shell code. The job has no private credentials.
 It cannot replace the required PR-head browser and live-start evidence from
 `ci.yml`, which pull request events collect without manual dispatch.
+
+## Local performance benchmark
+
+New projects include a rendering benchmark. Install Chromium once with
+`pnpm run test:browser:install`. The local check for `pr:ready draft`,
+`pr:ship` and `pr:push` runs `pnpm run ci:local:project` after the other
+jobs. Run `pnpm run benchmark:render` alone for fresh measurements.
+
+The runner uses the build commands and isolated database from the web
+test harness. It starts the app on loopback and blocks external HTTP
+requests. Chromium opens the component library, expands and collapses
+the retained panel, scrolls away and returns. Each of five runs at 1280
+and 390 px uses a new browser context.
+
+Edit `testing/performance.project.mjs` to benchmark a project screen.
+Choose a vertical list with unique accessible labels, a collapsed panel
+below the fold, a button with `aria-expanded` and a row after the panel.
+Use fixed local data. Change the dataset key when the data changes.
+Keep the runner in `testing/performance/` unchanged.
+
+The first valid run sets a baseline on this machine for the browser and
+scenario. The report in `.cache/render-benchmark/passed.json` gives the
+median and range for each phase. It includes navigation and response-end
+to paint times, drawn frames, long frames, React commits, mounts, updates,
+row measurements and layout work. A median increase over 20% or new work
+from zero calls for review. Invalid samples, overlap and stale gaps fail
+the check. The runner reuses a pass only for matching source inputs and
+commit. To skip on operator request, set `RENDER_BENCHMARK=skip` and
+`RENDER_SKIP_REASON` for that command. A skip creates no benchmark pass.
 
 ## Project adapters
 
