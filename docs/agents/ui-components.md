@@ -94,6 +94,36 @@ while folded. Use the stock panel when folded content should unmount.
 For waveforms and audio playback, use `Waveform`, `LiveWaveform`, and
 `AudioPlayer`, as [Audio parts](ui-audio.md) says.
 
+For an empty state, an error, an upsell, or another panel that stands in for
+content, use `MessagePanel` from `core/ui/registry/message-panel/message-panel.tsx`.
+Do not compose the coss `Empty` parts by hand. It takes `title` and optional
+`icon`, `subtitle`, `primaryAction`, `secondaryAction`, `children`, `size`,
+and `className`. Each action is `{ label, onClick, loading?, disabled? }`.
+The primary action is a default Button and the secondary action is an outline
+Button, side by side. `children` shows under the buttons. The subtitle wraps
+anywhere, so a long error identifier stays inside. Set `size="compact"` for
+side panels, lists, and other small surfaces.
+
+For the QR code of a text, such as the `otpauth://` address of an
+authenticator app, use `QrCode` from `core/ui/registry/qr-code/qr-code.tsx`.
+It takes `value`, a `label` for a screen reader, and `className`. It draws an
+SVG with the 4-module quiet zone, black on white in both themes, because many
+phone cameras read only dark modules on a light ground. It needs the `uqr`
+package.
+
+`ErrorHistory` has no heading. A caller can supply a `FrameHeader` and
+`FrameTitle`. Set `emptyState="compact"` to show one muted line, with no card, when no rows show. With no errors, it also hides the filters. When filters hide all rows, the filters stay and the line says 'No errors match these filters'.
+
+`routes.tsx` is editable app wiring. A project changes its routes and
+signed-in layout there. The session gate wraps protected routes.
+`ComponentLibraryPage` accepts `sections` for a project gallery and `header`
+for a project page header. Omit `header` to keep the template header, or pass
+`null` when the route layout supplies it. Its own
+examples and Logic stay shared. The frontend app types and live and test
+composition remain editable starter files.
+
+The gallery shows the stock coss parts first, then the template registry parts, then the project `sections`.
+
 ### Dialogs
 
 A dialog of a product page is the responsive dialog, from
@@ -130,36 +160,6 @@ corners, no handle, and no swipe. It is not the bottom sheet. The lint rule
 `DrawerPopup`, in product code. Only a shared part or the gallery uses them. A
 project names its own dialog and its old files in
 [`lint.project.json`](sync.md#lint-rules-of-a-project).
-
-For an empty state, an error, an upsell, or another panel that stands in for
-content, use `MessagePanel` from `core/ui/registry/message-panel/message-panel.tsx`.
-Do not compose the coss `Empty` parts by hand. It takes `title` and optional
-`icon`, `subtitle`, `primaryAction`, `secondaryAction`, `children`, `size`,
-and `className`. Each action is `{ label, onClick, loading?, disabled? }`.
-The primary action is a default Button and the secondary action is an outline
-Button, side by side. `children` shows under the buttons. The subtitle wraps
-anywhere, so a long error identifier stays inside. Set `size="compact"` for
-side panels, lists, and other small surfaces.
-
-For the QR code of a text, such as the `otpauth://` address of an
-authenticator app, use `QrCode` from `core/ui/registry/qr-code/qr-code.tsx`.
-It takes `value`, a `label` for a screen reader, and `className`. It draws an
-SVG with the 4-module quiet zone, black on white in both themes, because many
-phone cameras read only dark modules on a light ground. It needs the `uqr`
-package.
-
-`ErrorHistory` has no heading. A caller can supply a `FrameHeader` and
-`FrameTitle`. Set `emptyState="compact"` to show one muted line, with no card, when no rows show. With no errors, it also hides the filters. When filters hide all rows, the filters stay and the line says 'No errors match these filters'.
-
-`routes.tsx` is editable app wiring. A project changes its routes and
-signed-in layout there. The session gate wraps protected routes.
-`ComponentLibraryPage` accepts `sections` for a project gallery and `header`
-for a project page header. Omit `header` to keep the template header, or pass
-`null` when the route layout supplies it. Its own
-examples and Logic stay shared. The frontend app types and live and test
-composition remain editable starter files.
-
-The gallery shows the stock coss parts first, then the template registry parts, then the project `sections`.
 
 ## Generated source
 
