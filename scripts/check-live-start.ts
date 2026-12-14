@@ -16,7 +16,7 @@ import type { ChildProcessByStdio } from "node:child_process";
 import type { Readable } from "node:stream";
 import { createServer } from "node:net";
 import { randomBytes } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -311,62 +311,80 @@ function serverEnvironment(): NodeJS.ProcessEnv {
   };
 }
 
-async function checkRestrictedLogin() {
-  const url = new URL(process.env.DATABASE_URL!);
+async function checkOwnerIsRefused(ownerUrl: string): Promise<void> {
+  const refused = spawnSync(
+    process.execPath,
+    ["server/dist/features/core/server/start.js"],
+    {
+      cwd: root,
+      encoding: "utf8",
+      timeout: TIME_LIMIT_MS,
+      env: { ...serverEnvironment(), DATABASE_URL: ownerUrl },
+    },
+  );
+  if (
+    refused.status === 0 ||
+    !refused.stderr.includes("restricted application login")
+  ) {
+    throw new Error(
+      "The server must refuse the database owner. " + refused.stderr,
+    );
+  }
+}
+
+async function checkRuntimeIsRestricted(runtimeUrl: string): Promise<void> {
+  const runtime = databaseClient(runtimeUrl);
+  await runtime.connect();
+  try {
+    await runtime.query("select id from tracked_error limit 0");
+    for (const statement of [
+      "delete from migration_hash where false",
+      "create table denied (id int)",
+    ]) {
+      try {
+        await runtime.query(statement);
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          "code" in error &&
+          error.code === "42501"
+        ) {
+          continue;
+        }
+        throw error;
+      }
+      throw new Error("The runtime has permission for " + statement);
+    }
+  } finally {
+    await runtime.end();
+  }
+}
+
+async function checkWithRestrictedLogin(ownerUrl: string): Promise<void> {
+  const url = new URL(ownerUrl);
   const admin = databaseClient();
   await admin.connect();
   const role = "live_" + randomBytes(10).toString("hex");
   const password = randomBytes(24).toString("hex");
+  // The template proves its login rules, so a project does not prove them again.
+  const inTemplate = !existsSync(path.join(root, "template-version.json"));
   try {
-    const refused = spawnSync(
-      process.execPath,
-      ["server/dist/features/core/server/start.js"],
-      {
-        cwd: root,
-        encoding: "utf8",
-        timeout: TIME_LIMIT_MS,
-        env: { ...serverEnvironment(), DATABASE_URL: url.href },
-      },
-    );
-    if (
-      refused.status === 0 ||
-      !refused.stderr.includes("restricted application login")
-    ) {
-      throw new Error(
-        "The server must refuse the database owner. " + refused.stderr,
-      );
+    if (inTemplate) {
+      await checkOwnerIsRefused(ownerUrl);
     }
     await admin.query(`create role ${role} login password '${password}'`);
     try {
+      // A project adds its own tables, and its server can read them at the start.
       await admin.query(
-        `grant select, insert, update, delete on "user", session, account, verification, rate_limit, two_factor, tracked_error to ${role}`,
+        `grant select, insert, update, delete on all tables in schema public to ${role}`,
+      );
+      await admin.query(
+        `revoke insert, update, delete on migration_hash, kysely_migration, kysely_migration_lock from ${role}`,
       );
       url.username = role;
       url.password = password;
-      const runtime = databaseClient(url.href);
-      await runtime.connect();
-      try {
-        await runtime.query("select id from tracked_error limit 0");
-        for (const statement of [
-          "delete from migration_hash where false",
-          "create table denied (id int)",
-        ]) {
-          try {
-            await runtime.query(statement);
-          } catch (error) {
-            if (
-              error instanceof Error &&
-              "code" in error &&
-              error.code === "42501"
-            ) {
-              continue;
-            }
-            throw error;
-          }
-          throw new Error("The runtime has permission for " + statement);
-        }
-      } finally {
-        await runtime.end();
+      if (inTemplate) {
+        await checkRuntimeIsRestricted(url.href);
       }
       await runCheck(url.href);
     } finally {
@@ -379,7 +397,7 @@ async function checkRestrictedLogin() {
 }
 
 if (process.argv.includes(WITH_DATABASE)) {
-  await checkRestrictedLogin();
+  await checkWithRestrictedLogin(process.env.DATABASE_URL!);
 } else {
   await runBehindDatabase();
 }
