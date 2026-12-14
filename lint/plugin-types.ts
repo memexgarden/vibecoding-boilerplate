@@ -166,6 +166,7 @@ export interface Visitors {
   Property?(node: Property): void;
   VariableDeclarator?(node: VariableDeclarator): void;
   TSTypeReference?(node: TypeReference): void;
+  TSImportType?(node: AstNode & { source?: AstNode }): void;
   Literal?(node: Literal): void;
   TemplateElement?(node: Template): void;
   JSXAttribute?(node: JsxAttribute): void;

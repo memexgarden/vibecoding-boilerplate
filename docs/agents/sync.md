@@ -219,14 +219,20 @@ file has the template's rules. Each key is optional:
 - `localLoads`: frontend files whose Logic loads server data itself, each
   with its reason, as [Server data in UI Logic](ui-server-data.md#where-server-data-lives)
   says.
+- `rawDialogs`: old frontend files that use the stock coss dialog or drawer,
+  each with its reason. A new dialog is the
+  [responsive dialog](ui-components.md#dialogs). This list only gets shorter:
+  an entry stops lint when its file does not exist or needs no exception.
+- `responsiveDialog`: the import path of the project's own responsive dialog,
+  such as `"@/features/core/ui/components/responsive-dialog"`. The lint
+  message then names it in place of the template's. It loosens nothing.
 - `removedNames`: names that the project deleted, which no code may use
   again. This key makes lint stricter.
 
 An unknown key stops lint. The file has no `vendors` key, because a vendor rule
 is stricter, and it goes in the second run.
 
-Each key except `removedNames` loosens a rule, so a person decides each
-change to the file.
+Most keys loosen a rule, so a person decides each change to the file.
 `personOnly` in
 [`scripts/template-paths.json`](../../scripts/template-paths.json) lists it. The
 hook and the "Template-owned files" check treat it as they treat a file from the
