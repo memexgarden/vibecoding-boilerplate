@@ -161,7 +161,8 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   `ci.yml` (`ci:checks` or `ci:checks:fast`, plus `test:app`,
   `test:browser --forbid-only`, and `test:live-start` whenever their input hash
   in `scripts/ci-inputs.ts` differs from `origin/main` and earlier passed
-  hashes, plus an optional `ci:local:project` script). It then posts
+  hashes). It then runs the local rendering benchmark with
+  `ci:local:project` and posts
   the local review sign-off, pushes `HEAD`, and marks a draft pull request ready
   in one pass. CI still runs `Checks`, plus `Script tests`, `Tests` shards, and
   `Browser tests and live start` whenever their input hashes are uncached, as
