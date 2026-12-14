@@ -115,9 +115,7 @@
       "type": "registry:ui",
       "title": "Responsive dialog",
       "description": "The coss dialog on a wide screen, and the coss drawer as a bottom sheet on a phone, with the part names of the coss dialog.",
-      "dependencies": ["lucide-react"],
       "registryDependencies": [
-        "@coss/button",
         "@coss/dialog",
         "@coss/drawer",
         "@coss/use-media-query",

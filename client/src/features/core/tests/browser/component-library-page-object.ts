@@ -356,6 +356,13 @@ export class ComponentLibraryPageObject {
     return this.page.getByRole("dialog", { name: "Edit profile", exact: true });
   }
 
+  get profileCloseIcon(): Locator {
+    return this.profileDialog.getByRole("button", {
+      name: "Close",
+      exact: true,
+    });
+  }
+
   get displayName(): Locator {
     return this.profileDialog.getByLabel("Display name", { exact: true });
   }

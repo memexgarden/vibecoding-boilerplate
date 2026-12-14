@@ -4,10 +4,8 @@ import {
   type ComponentProps,
   type CSSProperties,
 } from "react";
-import { XIcon } from "lucide-react";
 import { useLogicState } from "../../../logic/use-logic-state.js";
 import { useLogic } from "../../../logic/use-logic.js";
-import { Button } from "../../coss/button.js";
 import {
   DialogClose,
   DialogDescription,
@@ -20,7 +18,6 @@ import {
 } from "../../coss/dialog.js";
 import {
   Drawer,
-  DrawerClose,
   DrawerFooter,
   DrawerHeader,
   DrawerPanel,
@@ -127,7 +124,7 @@ type DialogPopupProps = Omit<
 function DialogPopup({
   className,
   children,
-  showCloseButton = true,
+  showCloseButton,
   closeProps,
   ...props
 }: DialogPopupProps) {
@@ -146,20 +143,10 @@ function DialogPopup({
     );
   }
   return (
-    // The maximum width of a caller is for the dialog. A sheet has full width.
+    // The maximum width and the close button of a caller are for the dialog. A
+    // sheet has full width, and a swipe or a tap beside it closes it.
     <DrawerPopup className={cn(className, "max-w-none!")} showBar {...props}>
       {children}
-      {/* The close button of the drawer takes no `closeProps`. */}
-      {showCloseButton && (
-        <DrawerClose
-          aria-label="Close"
-          className="absolute end-2 top-2 z-1"
-          render={<Button size="icon" variant="ghost" />}
-          {...closeProps}
-        >
-          <XIcon />
-        </DrawerClose>
-      )}
     </DrawerPopup>
   );
 }

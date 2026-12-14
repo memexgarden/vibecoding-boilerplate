@@ -148,8 +148,8 @@ The gallery shows the stock coss parts first, then the template registry parts, 
 A dialog of a product page is the responsive dialog, from
 `core/ui/registry/responsive-dialog/responsive-dialog.tsx`. It has the part
 names of the coss `dialog`. Below the `md` breakpoint it is the coss drawer as
-a bottom sheet, with a handle, rounded top corners, and a swipe down to close.
-A dialog in a dialog stacks.
+a bottom sheet with a handle, rounded top corners, and no X button. A swipe
+down or a tap beside it closes it. A screen reader needs a `DialogClose` in it.
 
 ```tsx
 <Dialog>
@@ -161,6 +161,7 @@ A dialog in a dialog stacks.
     <Form className="contents" onSubmit={save}>
       <DialogPanel>{fields}</DialogPanel>
       <DialogFooter>
+        <DialogClose render={<Button variant="ghost" />}>Cancel</DialogClose>
         <Button type="submit">Save</Button>
       </DialogFooter>
     </Form>
@@ -168,15 +169,14 @@ A dialog in a dialog stacks.
 </Dialog>
 ```
 
-Only `DialogPanel` scrolls. An open dialog keeps its layout when the width
-changes, so its fields keep their text. A maximum width on `DialogPopup`
-applies only to the wide layout.
+Only `DialogPanel` scrolls. An open dialog keeps its layout and its text when
+the width changes. A sheet ignores a maximum width.
 
-The stock coss `dialog` is not a bottom sheet. It sticks to the bottom of a
-phone with square corners, no handle, and no swipe. Only a shared part or the
+The stock coss `dialog` sticks to the bottom of a phone, but with square
+corners and no swipe. Only a shared part or the
 gallery imports it, or `Drawer` and `DrawerPopup`. Lint stops other code
 (`stack/responsive-dialog`). [Lint rules of a project](sync.md#lint-rules-of-a-project)
-has the keys for a project's own dialog and its old files.
+has the keys for a project.
 
 ## Generated source
 

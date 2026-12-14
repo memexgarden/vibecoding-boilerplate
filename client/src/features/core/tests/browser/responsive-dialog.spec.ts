@@ -23,6 +23,7 @@ test.describe("on a phone", () => {
         return box && [box.x, box.width, box.y + box.height];
       })
       .toEqual([0, PHONE.width, PHONE.height]);
+    await expect(gallery.profileCloseIcon).toHaveCount(0);
 
     await gallery.swipeDown(gallery.profileDialog);
 
@@ -75,6 +76,7 @@ test("opens as a centred dialog on a wide screen, and keeps its text in a narrow
   await gallery.goto();
   await gallery.profileTrigger.click();
   await expect(gallery.sheetHandle(gallery.profileDialog)).toHaveCount(0);
+  await expect(gallery.profileCloseIcon).toBeVisible();
   await gallery.displayName.fill("Grace Hopper");
 
   await page.setViewportSize(PHONE);
