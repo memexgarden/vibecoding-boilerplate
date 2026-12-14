@@ -6,6 +6,8 @@
     "feature:list": "node scripts/optional-feature.ts list",
     "feature:add": "node scripts/optional-feature.ts add",
     "feature:update": "node scripts/optional-feature.ts update",
+    "benchmark:render": "node testing/performance/check.mjs --fresh",
+    "ci:local:project": "node testing/performance/check.mjs",
     "check": "pnpm run ci:checks",
     "ci:checks": "pnpm run node-version:check && pnpm --filter server... run build && pnpm run --no-bail --aggregate-output \"/^check:/\"",
     "ci:checks:fast": "pnpm run node-version:check && pnpm --filter server... run build && pnpm run --no-bail --aggregate-output \"/^check:(?!scripts$)/\"",

@@ -307,6 +307,20 @@ try {
   await application.close();
   throw error;
 }
+if (process.send) {
+  // A forked benchmark owns the process. Close its database even if the
+  // parent disappears, then exit without waiting for library timers.
+  process.once("disconnect", () => {
+    void close().then(
+      () => process.exit(0),
+      (error: unknown) => {
+        console.error(error);
+        process.exit(1);
+      },
+    );
+  });
+  process.send("listening");
+}
 async function close() {
   if (closing) {
     return;

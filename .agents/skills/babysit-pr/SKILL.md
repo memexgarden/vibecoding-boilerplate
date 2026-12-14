@@ -21,8 +21,15 @@ runs the local agent review (`pnpm run review:local`), and runs the local CI
 checks (`ci:checks` or `ci:checks:fast`, plus `test:app`,
 `test:browser --forbid-only`, and `test:live-start` whenever their input hashes
 in `scripts/ci-inputs.ts` differ from `origin/main` and earlier passed hashes,
-plus the optional `ci:local:project` script when `package.json` defines it).
+then `ci:local:project`).
 It stops at the first failure and pushes nothing.
+
+For the [local performance benchmark](../../../docs/agents/ci.md#local-performance-benchmark),
+check the result for the current head before shipping. If the PR commands
+already ran the benchmark, use that result. Otherwise run the configured
+`pnpm run ci:local:project` alone. Report each regression flag and stop on
+invalid runs or layout errors. Skip only on the operator's request and
+report the skip. Repeat this check after each new head.
 
 - Findings of the local review: verify each one against the source. Fix the
   real ones, commit, and run it again. When a finding is wrong, or its
