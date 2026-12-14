@@ -334,8 +334,8 @@ Build checks and screen captures take `test` from
 ## The live start check
 
 `pnpm run test:live-start` runs in CI with isolated PostgreSQL and no `.env`.
-It checks owner refusal, restricted access, readiness, connection recovery
-and shutdown on `SIGTERM`.
+It checks readiness, connection recovery and shutdown on `SIGTERM`. Only the
+template also checks owner refusal and restricted access.
 
 ## Coverage
 
