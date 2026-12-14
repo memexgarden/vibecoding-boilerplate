@@ -131,8 +131,7 @@ SVG with the 4-module quiet zone, black on white in both themes, because many
 phone cameras read only dark modules on a light ground. It needs the `uqr`
 package.
 
-`ErrorHistory` has no heading. A caller can supply a `FrameHeader` and
-`FrameTitle`. Set `emptyState="compact"` to show one muted line, with no card, when no rows show. With no errors, it also hides the filters. When filters hide all rows, the filters stay and the line says 'No errors match these filters'.
+For `ErrorHistory`, read [Error tracking](error-tracking.md#sidebar-and-list).
 
 `routes.tsx` is editable app wiring. A project changes its routes and
 signed-in layout there. The session gate wraps protected routes.
@@ -143,6 +142,41 @@ examples and Logic stay shared. The frontend app types and live and test
 composition remain editable starter files.
 
 The gallery shows the stock coss parts first, then the template registry parts, then the project `sections`.
+
+### Dialogs
+
+A dialog of a product page is the responsive dialog, from
+`core/ui/registry/responsive-dialog/responsive-dialog.tsx`. It has the part
+names of the coss `dialog`. Below the `md` breakpoint it is the coss drawer as
+a bottom sheet with a handle, rounded top corners, and no X button. A swipe
+down or a tap beside it closes it. A screen reader needs a `DialogClose` in it.
+
+```tsx
+<Dialog>
+  <DialogTrigger render={<Button />}>Edit name</DialogTrigger>
+  <DialogPopup>
+    <DialogHeader>
+      <DialogTitle>Edit name</DialogTitle>
+    </DialogHeader>
+    <Form className="contents" onSubmit={save}>
+      <DialogPanel>{fields}</DialogPanel>
+      <DialogFooter>
+        <DialogClose render={<Button variant="ghost" />}>Cancel</DialogClose>
+        <Button type="submit">Save</Button>
+      </DialogFooter>
+    </Form>
+  </DialogPopup>
+</Dialog>
+```
+
+Only `DialogPanel` scrolls. An open dialog keeps its layout and its text when
+the width changes. A sheet ignores a maximum width.
+
+The stock coss `dialog` sticks to the bottom of a phone, but with square
+corners and no swipe. Only a shared part or the
+gallery imports it, or `Drawer` and `DrawerPopup`. Lint stops other code
+(`stack/responsive-dialog`). [Lint rules of a project](sync.md#lint-rules-of-a-project)
+has the keys for a project.
 
 ## Generated source
 
@@ -286,16 +320,6 @@ and checks the LICENSE hash. Only a leading use client directive is ignored.
 The check needs the live registry. It does not check adapted particles, project
 CSS, font assets, behavior, or appearance. Run app tests, browser tests, and
 ui:screens. Inspect both widths and themes.
-
-pnpm run ui:style-guide writes ui-style-guide.md from coss.css and the
-generated parts. install-coss.ts runs it after each install. pnpm run
-check:style-guide fails when the guide does not match the parts.
-
-pnpm run check:coss-css compiles the classes of all generated coss parts and
-a breakpoint probe with the compiler of the build. It checks that the CSS
-defines each animate-* and font-* utility that the parts use, and the
-breakpoints. A build has only the classes of the parts that it bundles.
-pnpm run check runs it too.
 
 ## Chat and drag and drop
 

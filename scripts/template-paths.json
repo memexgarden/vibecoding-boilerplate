@@ -335,6 +335,7 @@
     "client/src/features/core/tests/browser/component-library.spec.ts",
     "client/src/features/core/tests/browser/component-library-page-object.ts",
     "client/src/features/core/tests/browser/containers.spec.ts",
+    "client/src/features/core/tests/browser/responsive-dialog.spec.ts",
     "client/src/features/core/tests/browser/sortable-list.spec.ts",
     "client/src/features/core/logic/",
     "client/src/features/core/ui/frontend-app-context.tsx",

@@ -46,9 +46,14 @@ file, CSS module, or CSS-in-JS.
 
 Read `horizontalOverflow` in each 390 px JSON of each state that the change touches. When a value is `true`, fix the overflow before you say that the work is done.
 
+For a dialog, a sheet, a menu, or another overlay, also compare its 390 px
+picture with an existing overlay of the same kind: corners, handle, close
+button, and spacing. An overlay with no overflow can still be the wrong part.
+
 Check each of these against the diff:
 
 - A new page uses the fitting coss parts, not handmade controls.
+- A dialog is the responsive dialog, as `ui-components.md` says.
 - After a conversion, remove props, classes, and wrappers that only served
   the old part. Do not copy page containers or add headings to replace them.
 - Check coss parts, coss particles, shadcn components, blocks, and charts,

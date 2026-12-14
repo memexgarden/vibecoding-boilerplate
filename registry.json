@@ -111,6 +111,28 @@
       ]
     },
     {
+      "name": "responsive-dialog",
+      "type": "registry:ui",
+      "title": "Responsive dialog",
+      "description": "The coss dialog on a wide screen, and the coss drawer as a bottom sheet on a phone, with the part names of the coss dialog.",
+      "registryDependencies": [
+        "@coss/dialog",
+        "@coss/drawer",
+        "@coss/use-media-query",
+        "@coss/utils"
+      ],
+      "files": [
+        {
+          "path": "client/src/features/core/ui/registry/responsive-dialog/responsive-dialog.tsx",
+          "type": "registry:ui"
+        },
+        {
+          "path": "client/src/features/core/ui/registry/responsive-dialog/responsive-dialog-logic.ts",
+          "type": "registry:ui"
+        }
+      ]
+    },
+    {
       "name": "sortable-list",
       "type": "registry:ui",
       "title": "Sortable list",

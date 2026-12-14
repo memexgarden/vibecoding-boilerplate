@@ -5,8 +5,10 @@
  *
  * A value here adds to a list of the template's lint rules, in `.oxlintrc.json`
  * or `lint/api-route-lists.json`, and cannot remove one. Each key loosens a
- * rule, except `removedNames`, which makes lint stricter. A project can also
- * run oxlint a second time with its own config. docs/agents/sync.md has both.
+ * rule, with two exceptions: `removedNames` makes lint stricter, and
+ * `responsiveDialog` changes only the import that a message names. A project
+ * can also run oxlint a second time with its own config. docs/agents/sync.md
+ * has both.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -33,10 +35,20 @@ export interface LocalLoad {
   reason: string;
 }
 
+/** A frontend file that uses the stock dialog or drawer, from the repository root. */
+interface RawDialog {
+  file: string;
+  reason: string;
+}
+
 export interface ProjectOptions {
   compositionFiles: string[];
   localLoads: LocalLoad[];
   noCacheRoutes: NoCacheRoute[];
+  /** This list only gets shorter: an entry that nothing needs stops lint. */
+  rawDialogs: RawDialog[];
+  /** The import path of the project's own responsive dialog. */
+  responsiveDialog?: string;
   /** Names that the project deleted, which no code may use again. */
   removedNames: string[];
   roles: string[];
@@ -54,6 +66,7 @@ export interface ProjectOptions {
 const REASON_LISTS: Record<string, string> = {
   localLoads: "file",
   noCacheRoutes: "route",
+  rawDialogs: "file",
 };
 
 const isNames = (value: unknown): value is string[] =>
@@ -82,6 +95,10 @@ function validate(options: object) {
       if (!isNamesByFeature(value)) {
         throw new Error(`${FILE}: "${key}" must map a feature to its roles.`);
       }
+    } else if (key === "responsiveDialog") {
+      if (typeof value !== "string" || value.trim() === "") {
+        throw new Error(`${FILE}: "${key}" must be an import path.`);
+      }
     } else if (subject) {
       if (!isReasonList(value, subject)) {
         throw new Error(
@@ -96,16 +113,29 @@ function validate(options: object) {
   }
 }
 
+/** Lint never opens a deleted file, so no rule can report its entry. */
+function checkRawDialogFiles(entries: RawDialog[] = []) {
+  for (const { file } of entries) {
+    if (!existsSync(new URL(`../${file}`, import.meta.url))) {
+      throw new Error(
+        `${FILE}: "rawDialogs" lists ${file}, which does not exist. Remove the entry.`,
+      );
+    }
+  }
+}
+
 function read(): ProjectOptions {
   const file = fileURLToPath(new URL(`../${FILE}`, import.meta.url));
   const options = (
     existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}
   ) as Partial<ProjectOptions>;
   validate(options);
+  checkRawDialogFiles(options.rawDialogs);
   return {
     compositionFiles: [],
     localLoads: [],
     noCacheRoutes: [],
+    rawDialogs: [],
     removedNames: [],
     roles: [],
     rolesByFeature: {},

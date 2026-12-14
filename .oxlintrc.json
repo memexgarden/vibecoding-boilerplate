@@ -252,6 +252,7 @@
     "stack/render-handler-logic": "warn",
     "stack/context-logic-state": "error",
     "stack/page-imports": "error",
+    "stack/responsive-dialog": "error",
     "stack/coss-typography": "error",
     "stack/page-classes": [
       "error",

@@ -97,7 +97,8 @@ check failure, and the shell captures the app fallback with an invalid user name
 On a phone, open the sidebar to render that name.
 
 Gallery captures include the open Actions menu, the open Discard changes
-dialog, the open History panel, the open Invoice details popover, and help
+dialog, the responsive dialog alone and with a second dialog open, the open
+History panel, the open Invoice details popover, and help
 shown by keyboard focus. Capture each state at both
 widths and in both themes. A fixed base that predates these states has no
 paired images for them. Report this limit. Do not change the base's commits.

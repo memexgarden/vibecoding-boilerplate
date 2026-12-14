@@ -345,6 +345,74 @@ export class ComponentLibraryPageObject {
     await this.page.mouse.click(0, 0);
   }
 
+  get profileTrigger(): Locator {
+    return this.section("Responsive dialog").getByRole("button", {
+      name: "Edit profile",
+      exact: true,
+    });
+  }
+
+  get profileDialog(): Locator {
+    return this.page.getByRole("dialog", { name: "Edit profile", exact: true });
+  }
+
+  get profileCloseIcon(): Locator {
+    return this.profileDialog.getByRole("button", {
+      name: "Close",
+      exact: true,
+    });
+  }
+
+  get displayName(): Locator {
+    return this.profileDialog.getByLabel("Display name", { exact: true });
+  }
+
+  get saveProfile(): Locator {
+    return this.profileDialog.getByRole("button", {
+      name: "Save profile",
+      exact: true,
+    });
+  }
+
+  get usernameRulesTrigger(): Locator {
+    return this.profileDialog.getByRole("button", {
+      name: "Username rules",
+      exact: true,
+    });
+  }
+
+  get usernameRules(): Locator {
+    return this.page.getByRole("dialog", {
+      name: "Username rules",
+      exact: true,
+    });
+  }
+
+  /** The handle is decoration, so it has no role or name. */
+  sheetHandle(dialog: Locator): Locator {
+    return dialog.locator('[data-slot="drawer-bar"]');
+  }
+
+  async swipeDown(dialog: Locator): Promise<void> {
+    const box = await dialog.boundingBox();
+    if (!box) {
+      throw new Error("The sheet is not visible.");
+    }
+    const x = box.x + box.width / 2;
+    const session = await this.page.context().newCDPSession(this.page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
+      session.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: y === undefined ? [] : [{ x, y }],
+      });
+    await touch("touchStart", box.y + 8);
+    for (let step = 1; step <= 12; step += 1) {
+      await touch("touchMove", box.y + 8 + ((box.height - 16) * step) / 12);
+    }
+    await touch("touchEnd");
+    await session.detach();
+  }
+
   get historyTrigger(): Locator {
     return this.page.getByRole("button", { name: "History 2", exact: true });
   }

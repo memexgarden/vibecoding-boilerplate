@@ -78,7 +78,8 @@ code, documents, or skills. This review reports what the author must fix.
    Compare `gaps` between equivalent blocks, and `column.width` and `column.x`.
    Allow at most 1 px for rounding of positions and gaps. A larger difference
    needs a reason in the request or the documented page pattern. Confirm in
-   the PNG that the measured column is the content column. With no sibling,
+   the PNG that the measured column is the content column. Compare the phone
+   state of an overlay with an existing overlay of the same kind. With no sibling,
    check the shared page pattern and state the comparison limit.
 4. **Visual craft.** List the distinct `gaps` and compare them with the small
    set of spacing tokens in the shared pattern. Flag unexplained one-off

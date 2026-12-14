@@ -40,6 +40,18 @@ features. A local change to a file that needs replacement stops the update.
 Review that change against the two template commits. The optional-feature
 skill describes the checks and the permissions each feature needs.
 
+## Component checks
+
+pnpm run ui:style-guide writes ui-style-guide.md from coss.css and the
+generated parts. install-coss.ts runs it after each install. pnpm run
+check:style-guide fails when the guide does not match the parts.
+
+pnpm run check:coss-css compiles the classes of all generated coss parts and
+a breakpoint probe with the compiler of the build. It checks that the CSS
+defines each animate-* and font-* utility that the parts use, and the
+breakpoints. A build has only the classes of the parts that it bundles.
+pnpm run check runs it too.
+
 ## Local checks and shipping
 
 `pnpm run check` uses `ci:checks` for the default quick checks during

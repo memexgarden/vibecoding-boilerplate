@@ -25,6 +25,7 @@ import type {
   VariableDeclarator,
   Vendor,
 } from "./plugin-types.ts";
+import { responsiveDialog } from "./responsive-dialog.ts";
 import { renderHandlerLogic } from "./render-handler-logic.ts";
 import { pageClasses, pageImports, cossTypography } from "./ui-rules.ts";
 
@@ -315,6 +316,7 @@ const plugin: Plugin = {
     "context-logic-state": contextLogicState,
     "encode-api-params": encodeApiParams,
     "page-imports": pageImports,
+    "responsive-dialog": responsiveDialog,
     "page-classes": pageClasses,
     "coss-typography": cossTypography,
   },
