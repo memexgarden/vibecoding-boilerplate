@@ -282,7 +282,10 @@ Reduced motion limits paint frequency.
   single coss part to rename it, preset its props or restyle it. A composite is
   allowed when it combines several coss parts into a pattern that repeats
   across screens, exposes its own smaller API, adds no visual overrides beyond
-  layout, and lives in `registry/` with a `/components` example. Base
+  layout, and lives in `registry/` with a `/components` example. One
+  composite replaces coss parts: pages use the responsive dialog with the part
+  names of the coss dialog, because the coss dialog is no bottom sheet on a
+  phone. Base
   UI only; shadcn after coss. Frontend turns exactOptionalPropertyTypes
   off so generated files compile without edits. Backend and common keep it on.
 - **React with Vite.** Chosen for a browser app beside a separate Hono API, and

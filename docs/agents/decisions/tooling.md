@@ -114,7 +114,8 @@
   file is outside `lint/`, because the hook and the CI check treat each file in
   that directory as owned. It has no `vendors` key, because a stricter rule needs
   no help from the template: a second oxlint run does it. So each key loosens a
-  rule, except `removedNames`, which refuses names that the project deleted.
+  rule, except `removedNames`, which refuses names that the project deleted,
+  and `responsiveDialog`, which changes only the import that a message names.
   `personOnly` makes each change a person's decision. The one exception is the
   `externalCaller` marker: it takes a write route out of the route contract
   with no entry in `lint.project.json`, for a route that no browser calls, and

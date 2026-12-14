@@ -172,7 +172,6 @@
     "common/src/features/core/errors/",
     "client/src/features/core/ui/theme.css",
     "client/src/features/core/ui/worldbrain.css",
-    "docs/agents/ui-audio.md",
     "docs/agents/ui-components.md",
     "docs/agents/ui-style-guide.md",
     "scripts/coss-style-guide.ts",

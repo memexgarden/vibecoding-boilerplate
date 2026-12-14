@@ -25,8 +25,6 @@ local parts. [UI components](ui-components.md) has the rules.
   and the one-line sidebar entry.
 - [UI components](ui-components.md): the shared components, the theme, and the
   rules for UI. Read before writing or changing UI in `client/`.
-- [Audio parts](ui-audio.md): the waveforms and the audio player. Read before
-  showing one of them.
 - [Optimistic UI](optimistic-ui.md): change state before async business work,
   correct failures, and show them at the place of the change.
 - [Keyed saves](keyed-saves.md): the actions on the items of a list, which run

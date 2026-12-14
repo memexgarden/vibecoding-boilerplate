@@ -91,8 +91,28 @@ Pass a button as `trigger` and handle `onOpenChange`, or use an external control
 After the first expansion, its children stay mounted and keep their width
 while folded. Use the stock panel when folded content should unmount.
 
-For waveforms and audio playback, use `Waveform`, `LiveWaveform`, and
-`AudioPlayer`, as [Audio parts](ui-audio.md) says.
+The template registry has `Waveform`, `LiveWaveform`, and `AudioPlayer` in
+`core/ui/registry/audio/`. They use unchanged audiocn logic from `vendor/audiocn/`
+and coss controls. `Waveform` takes levels, a position, and optional marks.
+`LiveWaveform` takes a level callback or a frame source and uses the source's
+history for its first paint. It stops continuous painting when paused or off
+screen, but paints once when the theme changes. It reduces painting to four
+updates per second when the device requests reduced motion. `AudioPlayer` is controlled. Its
+owner supplies playback, seeking, and milliseconds. It opens no microphone
+and creates no media element. Its slider exposes seconds to screen readers.
+Set `timeLabel` to replace the visible time with a React node. The slider still tells screen readers the audio time in seconds from 0. When `timeLabel` uses a different scale, put the scale in `label`, for example `label="Recording audio time"`.
+At 390 px, the time label has about 80 px beside the slider. A longer `timeLabel` wraps to a second line.
+`Waveform` and `LiveWaveform` keep `min-w-0` but do not grow as flex items
+by default. In a flex row that needs the waveform to fill the remaining space,
+add `className="flex-1"` at the call site.
+A waveform draws at most one bar for each 4 px of width, so bars stay separate at 390 px.
+The live waveform draws the newest samples, one per bar at 50 ms per sample.
+Its time window is the bar count times 50 ms, up to five seconds.
+When a slow frame skips samples, the live waveform repeats the last level. It never draws a zero that the source did not give.
+An empty waveform shows a 1 px border-color baseline.
+An unavailable player shows only the border-color baseline and the text 'Audio unavailable'.
+It has no seek slider and no time readout. Use the audiocn player hook in an audio Service
+or an approved registry integration when the app needs media playback.
 
 For an empty state, an error, an upsell, or another panel that stands in for
 content, use `MessagePanel` from `core/ui/registry/message-panel/message-panel.tsx`.
@@ -111,8 +131,7 @@ SVG with the 4-module quiet zone, black on white in both themes, because many
 phone cameras read only dark modules on a light ground. It needs the `uqr`
 package.
 
-`ErrorHistory` has no heading. A caller can supply a `FrameHeader` and
-`FrameTitle`. Set `emptyState="compact"` to show one muted line, with no card, when no rows show. With no errors, it also hides the filters. When filters hide all rows, the filters stay and the line says 'No errors match these filters'.
+For `ErrorHistory`, read [Error tracking](error-tracking.md#sidebar-and-list).
 
 `routes.tsx` is editable app wiring. A project changes its routes and
 signed-in layout there. The session gate wraps protected routes.
@@ -128,13 +147,13 @@ The gallery shows the stock coss parts first, then the template registry parts, 
 
 A dialog of a product page is the responsive dialog, from
 `core/ui/registry/responsive-dialog/responsive-dialog.tsx`. It has the part
-names of the coss `dialog`. On a wide screen it is the coss dialog. Below the
-`md` breakpoint it is the coss drawer as a bottom sheet: a handle, rounded top
-corners, a swipe down to close, and a stack when one dialog opens another.
+names of the coss `dialog`. Below the `md` breakpoint it is the coss drawer as
+a bottom sheet, with a handle, rounded top corners, and a swipe down to close.
+A dialog in a dialog stacks.
 
 ```tsx
 <Dialog>
-  <DialogTrigger render={<Button variant="outline" />}>Edit name</DialogTrigger>
+  <DialogTrigger render={<Button />}>Edit name</DialogTrigger>
   <DialogPopup>
     <DialogHeader>
       <DialogTitle>Edit name</DialogTitle>
@@ -142,7 +161,6 @@ corners, a swipe down to close, and a stack when one dialog opens another.
     <Form className="contents" onSubmit={save}>
       <DialogPanel>{fields}</DialogPanel>
       <DialogFooter>
-        <DialogClose render={<Button variant="ghost" />}>Cancel</DialogClose>
         <Button type="submit">Save</Button>
       </DialogFooter>
     </Form>
@@ -150,16 +168,15 @@ corners, a swipe down to close, and a stack when one dialog opens another.
 </Dialog>
 ```
 
-Put long content in `DialogPanel`, because only the panel scrolls. An open
-dialog keeps its layout when the width changes, so its fields keep their text.
-A maximum width on `DialogPopup` applies only to the wide layout.
+Only `DialogPanel` scrolls. An open dialog keeps its layout when the width
+changes, so its fields keep their text. A maximum width on `DialogPopup`
+applies only to the wide layout.
 
-The stock coss `dialog` sticks to the bottom of a phone too, but with square
-corners, no handle, and no swipe. It is not the bottom sheet. The lint rule
-`stack/responsive-dialog` stops an import of it, and of `Drawer` and
-`DrawerPopup`, in product code. Only a shared part or the gallery uses them. A
-project names its own dialog and its old files in
-[`lint.project.json`](sync.md#lint-rules-of-a-project).
+The stock coss `dialog` is not a bottom sheet. It sticks to the bottom of a
+phone with square corners, no handle, and no swipe. Only a shared part or the
+gallery imports it, or `Drawer` and `DrawerPopup`. Lint stops other code
+(`stack/responsive-dialog`). [Lint rules of a project](sync.md#lint-rules-of-a-project)
+has the keys for a project's own dialog and its old files.
 
 ## Generated source
 
@@ -303,16 +320,6 @@ and checks the LICENSE hash. Only a leading use client directive is ignored.
 The check needs the live registry. It does not check adapted particles, project
 CSS, font assets, behavior, or appearance. Run app tests, browser tests, and
 ui:screens. Inspect both widths and themes.
-
-pnpm run ui:style-guide writes ui-style-guide.md from coss.css and the
-generated parts. install-coss.ts runs it after each install. pnpm run
-check:style-guide fails when the guide does not match the parts.
-
-pnpm run check:coss-css compiles the classes of all generated coss parts and
-a breakpoint probe with the compiler of the build. It checks that the CSS
-defines each animate-* and font-* utility that the parts use, and the
-breakpoints. A build has only the classes of the parts that it bundles.
-pnpm run check runs it too.
 
 ## Chat and drag and drop
 
