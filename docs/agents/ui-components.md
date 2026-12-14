@@ -91,28 +91,45 @@ Pass a button as `trigger` and handle `onOpenChange`, or use an external control
 After the first expansion, its children stay mounted and keep their width
 while folded. Use the stock panel when folded content should unmount.
 
-The template registry has `Waveform`, `LiveWaveform`, and `AudioPlayer` in
-`core/ui/registry/audio/`. They use unchanged audiocn logic from `vendor/audiocn/`
-and coss controls. `Waveform` takes levels, a position, and optional marks.
-`LiveWaveform` takes a level callback or a frame source and uses the source's
-history for its first paint. It stops continuous painting when paused or off
-screen, but paints once when the theme changes. It reduces painting to four
-updates per second when the device requests reduced motion. `AudioPlayer` is controlled. Its
-owner supplies playback, seeking, and milliseconds. It opens no microphone
-and creates no media element. Its slider exposes seconds to screen readers.
-Set `timeLabel` to replace the visible time with a React node. The slider still tells screen readers the audio time in seconds from 0. When `timeLabel` uses a different scale, put the scale in `label`, for example `label="Recording audio time"`.
-At 390 px, the time label has about 80 px beside the slider. A longer `timeLabel` wraps to a second line.
-`Waveform` and `LiveWaveform` keep `min-w-0` but do not grow as flex items
-by default. In a flex row that needs the waveform to fill the remaining space,
-add `className="flex-1"` at the call site.
-A waveform draws at most one bar for each 4 px of width, so bars stay separate at 390 px.
-The live waveform draws the newest samples, one per bar at 50 ms per sample.
-Its time window is the bar count times 50 ms, up to five seconds.
-When a slow frame skips samples, the live waveform repeats the last level. It never draws a zero that the source did not give.
-An empty waveform shows a 1 px border-color baseline.
-An unavailable player shows only the border-color baseline and the text 'Audio unavailable'.
-It has no seek slider and no time readout. Use the audiocn player hook in an audio Service
-or an approved registry integration when the app needs media playback.
+For waveforms and audio playback, use `Waveform`, `LiveWaveform`, and
+`AudioPlayer`, as [Audio parts](ui-audio.md) says.
+
+### Dialogs
+
+A dialog of a product page is the responsive dialog, from
+`core/ui/registry/responsive-dialog/responsive-dialog.tsx`. It has the part
+names of the coss `dialog`. On a wide screen it is the coss dialog. Below the
+`md` breakpoint it is the coss drawer as a bottom sheet: a handle, rounded top
+corners, a swipe down to close, and a stack when one dialog opens another.
+
+```tsx
+<Dialog>
+  <DialogTrigger render={<Button variant="outline" />}>Edit name</DialogTrigger>
+  <DialogPopup>
+    <DialogHeader>
+      <DialogTitle>Edit name</DialogTitle>
+    </DialogHeader>
+    <Form className="contents" onSubmit={save}>
+      <DialogPanel>{fields}</DialogPanel>
+      <DialogFooter>
+        <DialogClose render={<Button variant="ghost" />}>Cancel</DialogClose>
+        <Button type="submit">Save</Button>
+      </DialogFooter>
+    </Form>
+  </DialogPopup>
+</Dialog>
+```
+
+Put long content in `DialogPanel`, because only the panel scrolls. An open
+dialog keeps its layout when the width changes, so its fields keep their text.
+A maximum width on `DialogPopup` applies only to the wide layout.
+
+The stock coss `dialog` sticks to the bottom of a phone too, but with square
+corners, no handle, and no swipe. It is not the bottom sheet. The lint rule
+`stack/responsive-dialog` stops an import of it, and of `Drawer` and
+`DrawerPopup`, in product code. Only a shared part or the gallery uses them. A
+project names its own dialog and its old files in
+[`lint.project.json`](sync.md#lint-rules-of-a-project).
 
 For an empty state, an error, an upsell, or another panel that stands in for
 content, use `MessagePanel` from `core/ui/registry/message-panel/message-panel.tsx`.

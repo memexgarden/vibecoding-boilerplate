@@ -19,6 +19,7 @@ const STATIC_SPECS = [
   "**/core/tests/browser/component-library.spec.ts",
   "**/core/tests/browser/containers.spec.ts",
   "**/core/tests/browser/sortable-list.spec.ts",
+  "**/core/tests/browser/responsive-dialog.spec.ts",
   "**/core/tests/browser/audio-rendering.spec.ts",
   "**/core/tests/browser/coss-css.spec.ts",
 ];

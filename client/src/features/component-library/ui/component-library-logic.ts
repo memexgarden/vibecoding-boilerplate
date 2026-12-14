@@ -17,6 +17,7 @@ interface ComponentLibraryState {
   retainedOpen: boolean;
   historyOpen: boolean;
   dialogOpen: boolean;
+  profileOpen: boolean;
   lastMenuAction: string | null;
   /** The example form shows its error after a submit with no name. */
   contactNameError: string | null;
@@ -48,6 +49,7 @@ export class ComponentLibraryLogic extends Logic<
         retainedOpen: false,
         historyOpen: false,
         dialogOpen: false,
+        profileOpen: false,
         lastMenuAction: null,
         contactNameError: null,
         submitted: false,
@@ -130,6 +132,10 @@ export class ComponentLibraryLogic extends Logic<
 
   closeDialog(): void {
     this.setState({ dialogOpen: false });
+  }
+
+  setProfileOpen(profileOpen: boolean): void {
+    this.setState({ profileOpen });
   }
 
   chooseMenuAction(action: string): void {

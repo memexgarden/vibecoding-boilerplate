@@ -196,6 +196,23 @@ test("component gallery", async ({ page }) => {
     },
     {
       ...GALLERY,
+      state: "responsive-dialog-open",
+      steps: [
+        { role: "button", name: "Edit profile", action: "click" },
+        { role: "dialog", name: "Edit profile", action: "waitFor" },
+      ],
+    },
+    {
+      ...GALLERY,
+      state: "responsive-dialog-nested",
+      steps: [
+        { role: "button", name: "Edit profile", action: "click" },
+        { role: "button", name: "Username rules", action: "click" },
+        { role: "dialog", name: "Username rules", action: "waitFor" },
+      ],
+    },
+    {
+      ...GALLERY,
       state: "history-open",
       steps: [
         { role: "button", name: "History 2", action: "click" },
