@@ -8,6 +8,7 @@ import { contextLogicState } from "./context-logic-state.ts";
 import { effectReason } from "./effect-reason.ts";
 import { logicDeps } from "./logic-deps.ts";
 import { logicRenderReads } from "./logic-render-reads.ts";
+import { noEffectRunner } from "./no-effect-runner.ts";
 import { describeFile, importVisitors } from "./paths.ts";
 import type {
   AstNode,
@@ -309,6 +310,7 @@ const plugin: Plugin = {
   rules: {
     "vendor-imports": vendorImports,
     "no-component-state": noComponentState,
+    "no-effect-runner": noEffectRunner,
     "logic-render-reads": logicRenderReads,
     "logic-deps": logicDeps,
     "effect-reason": effectReason,

@@ -98,6 +98,19 @@ describe("backend HTTP app", () => {
     expect(backend.services.logger.entries).toEqual([]);
   });
 
+  it("skips a cancelled readiness probe without reporting a database failure", async () => {
+    const { backend, httpApp } = await createFullApplication();
+    await backend.db.destroy();
+    const logged = backend.services.logger.entries.length;
+
+    // The browser transport rejects an aborted request before it reaches Hono.
+    const response = await httpApp.request(`${ORIGIN}/health/ready`, {
+      signal: AbortSignal.abort(),
+    });
+    expect(response.status).toBe(499);
+    expect(backend.services.logger.entries.slice(logged)).toEqual([]);
+  });
+
   it("should report that it is not ready when the database does not respond", async () => {
     const { backend, transport } = await createFullApplication();
     await backend.db.destroy();
@@ -417,6 +430,108 @@ describe("backend HTTP app", () => {
         code: "UNAVAILABLE",
         message: "The service is not available. Try again later.",
       },
+    });
+  });
+
+  it("should answer 499 without reading the session when a read request is already aborted", async () => {
+    const { backend, httpApp } = await createFullApplication();
+    await backend.db.destroy();
+    const logged = backend.services.logger.entries.length;
+
+    const response = await httpApp.request(`${ORIGIN}/api/me`, {
+      headers: { cookie: "better-auth.session_token=test" },
+      signal: AbortSignal.abort(),
+    });
+
+    expect(response.status).toEqual(499);
+    expect(
+      backend.services.logger.entries
+        .slice(logged)
+        .filter(
+          (entry) =>
+            entry.message === "Request failed with an unexpected error",
+        ),
+    ).toEqual([]);
+  });
+
+  it("should suppress a late session result and answer 499 when a read disconnects mid-check", async () => {
+    const { backend, httpApp, owner } = await createFullApplication({
+      authenticated: false,
+    });
+    const signIn = await httpApp.request(`${ORIGIN}/api/session`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: ORIGIN,
+      },
+      body: JSON.stringify({
+        email: TEST_OWNER_CREDENTIALS.email,
+        password: TEST_OWNER_CREDENTIALS.password,
+      }),
+    });
+    expect(signIn.status).toEqual(200);
+    const cookie = signIn.headers
+      .getSetCookie()
+      .map((header) => header.split(";")[0])
+      .filter(Boolean)
+      .join("; ");
+    expect(cookie).not.toEqual("");
+
+    const originalGetSession = backend.services.auth.getSession.bind(
+      backend.services.auth,
+    );
+    let reached!: () => void;
+    let release!: () => void;
+    const sessionReached = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    const sessionReleased = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let pendingLookup: Promise<unknown> | undefined;
+    backend.services.auth.getSession = (props) => {
+      const lookup = originalGetSession(props).then(async (session) => {
+        reached();
+        await sessionReleased;
+        return session;
+      });
+      pendingLookup = lookup;
+      return lookup;
+    };
+
+    const logged = backend.services.logger.entries.length;
+    const controller = new AbortController();
+    try {
+      const responseP = httpApp.request(`${ORIGIN}/api/me`, {
+        headers: { cookie },
+        signal: controller.signal,
+      });
+      await sessionReached;
+      controller.abort();
+
+      const response = await responseP;
+      expect(response.status).toEqual(499);
+    } finally {
+      release();
+      await pendingLookup;
+      backend.services.auth.getSession = originalGetSession;
+    }
+
+    expect(
+      backend.services.logger.entries
+        .slice(logged)
+        .filter(
+          (entry) =>
+            entry.message === "Request failed with an unexpected error",
+        ),
+    ).toEqual([]);
+
+    const after = await httpApp.request(`${ORIGIN}/api/me`, {
+      headers: { cookie },
+    });
+    expect(after.status).toEqual(200);
+    expect(await after.json()).toMatchObject({
+      user: { id: owner.id, email: owner.email },
     });
   });
 });

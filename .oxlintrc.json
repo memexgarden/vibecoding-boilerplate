@@ -246,6 +246,7 @@
         "memoHooks": ["useMemo"]
       }
     ],
+    "stack/no-effect-runner": "error",
     "stack/logic-render-reads": "error",
     "stack/logic-deps": "error",
     "stack/effect-reason": "error",

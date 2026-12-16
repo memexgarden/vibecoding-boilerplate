@@ -109,7 +109,7 @@ const SCRIPT_TESTS_EXCLUDED = [
 ] as const;
 const SCRIPT_TESTS_FORCE_INCLUDE = [
   /^client\/src\/features\/core\/(ui\/(coss\/|coss\.css$)|tests\/)/,
-  /^server\/src\/features\/core\//,
+  /^server\/src\/features\/(core|ai)\//,
 ] as const;
 
 const LIVE_START_FILES = new Set([

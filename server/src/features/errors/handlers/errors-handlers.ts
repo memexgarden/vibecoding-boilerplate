@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import type { AuthEnvironment } from "../../auth/handlers/types.js";
+import { runHandlerEffect } from "../../core/handlers/handler-effect.js";
 import { validator } from "../../core/handlers/validator.js";
 import type { BackendLogic } from "../../core/types.js";
 
@@ -33,10 +34,13 @@ export function createErrorsHandlers({
       ),
       async (context) =>
         context.json({
-          errors: await logic.errors.list({
-            ...context.req.valid("query"),
-            user: context.get("auth").user,
-          }),
+          errors: await runHandlerEffect(
+            logic.errors.list({
+              ...context.req.valid("query"),
+              user: context.get("auth").user,
+            }),
+            context.req.raw,
+          ),
         }),
     )
     .post("/", validator("json", reportSchema), async (context) =>

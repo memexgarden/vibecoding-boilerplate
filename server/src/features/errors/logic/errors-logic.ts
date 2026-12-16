@@ -2,12 +2,13 @@ import {
   diagnosticKey,
   privateReport,
 } from "@app/common/features/core/errors/diagnostics";
-import type { ErrorFilters } from "../storage/types.js";
-import { Logic } from "@app/common/features/core/logic/logic";
 import type { ErrorReport } from "@app/common/features/core/errors/types";
+import { Logic } from "@app/common/features/core/logic/logic";
+import type { Effect } from "effect";
 import type { AuthUser } from "../../auth/services/types.js";
 import { AppError } from "../../core/errors/app-error.js";
 import type { BackendLogicProps } from "../../core/logic/types.js";
+import type { ErrorFilters, TrackedError } from "../storage/types.js";
 
 export class ErrorsLogic extends Logic<
   BackendLogicProps<"errors">,
@@ -26,7 +27,10 @@ export class ErrorsLogic extends Logic<
     );
   }
 
-  list({ user, ...filters }: ErrorFilters & { user: AuthUser }) {
+  list({
+    user,
+    ...filters
+  }: ErrorFilters & { user: AuthUser }): Effect.Effect<TrackedError[]> {
     return this.deps.storage.errors.list({ ...filters, userId: user.id });
   }
 

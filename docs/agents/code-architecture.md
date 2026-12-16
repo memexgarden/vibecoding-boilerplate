@@ -149,26 +149,29 @@ changing one value inside a nested object needs a copy of the object, and the
 object always counts as changed. Nest only collections, such as a list of
 records, and values that are always replaced as a whole.
 
-Run each async operation of a Logic with the protected `executeTask()`.
-A list item action uses [keyed saves](keyed-saves.md) instead.
+Use `executeTask` for async UI actions and [keyed saves](keyed-saves.md) for
+list items. Both accept Promise or Effect factories. UI actions and
+`executeTask` return Promises. Run Effects at task or HTTP boundaries.
+Keep runners out of components, backend Logic, Storage and Services.
 
-- The state declares two fields for each task: `<name>State`, of type
-  `TaskState`, and `<name>Error`, of type `string | null`. Calling
-  `executeTask("<name>", …)` without both fields does not compile.
-- `executeTask` sets `running` before its first `await`, then `success`, or
-  `error` with the error's message. It never throws. Callers and components read
-  the outcome from state.
-- A call made while the same task is running does nothing. Components should
-  also disable the control while the task runs.
-- Do not add separate `busy`, `loading`, or `error` fields for an operation.
-- A task function that stops early because another action cancelled its request
-  returns normally, and the task ends as `success`. The action that cancelled it
-  owns the resulting state.
-- A task that sends a form can declare a third field, `<name>FieldErrors`, of
-  type `TaskFieldErrors | null`. When the backend refuses single fields,
-  `executeTask` puts each field's message there, by the field's path. The
-  component shows each message at its field, and shows `<name>Error` only when
-  there are no field messages.
+Pass the `Effect.tryPromise` signal through the Service to the transport.
+Combine it with any timeout. Discard late results if the SDK cannot stop.
+Submitted keyed saves survive page cleanup.
+
+`CachedLoad` owns shared reads. Choose `run` for a Promise factory or
+`runEffect` for a lazy Effect factory.
+
+- Each task requires `<name>State: TaskState` and `<name>Error: string | null`.
+  TypeScript checks both fields.
+- `executeTask` sets `running` immediately, then `success` or `error`. Read
+  errors from state. The task Promise resolves even on failure.
+- Disable the control while the task runs. Duplicate calls do nothing.
+- Use the task fields for loading and errors.
+- A superseded task that returns normally succeeds. The action that
+  cancelled it owns the resulting state.
+- For forms, declare `<name>FieldErrors: TaskFieldErrors | null` to show
+  backend errors at each field path. Show `<name>Error` only when no field
+  has a message.
 
 `emit` returns a promise. It calls every listener, waits for all listeners, and
 rejects with an `AggregateError` if any listener throws or rejects. Await `emit`
@@ -373,10 +376,11 @@ message for every rule, by the kind of rule, so no rule is without one.
 - When you use a kind of rule that `userMessage` has no sentence for, add the
   sentence there. Until then, the user sees "This value is not valid".
 
-Keep handlers in the feature that owns the operation. The main HTTP application
-registers feature handlers. Handler dependencies should select the required
-features from the shared backend Logic interface with `Pick`, rather than repeat
-the application shape or define a separate collection of Logic classes.
+Register feature handlers in the main HTTP app. Use `Pick` to select the Logic
+each handler needs. Call `runHandlerEffect(work, context.req.raw)` in handlers
+and middleware. It interrupts GET, HEAD and OPTIONS work on disconnect.
+Submitted writes continue. The `stack/no-effect-runner` rule keeps direct
+execution out of HTTP handlers and backend Logic.
 
 Use the same typed API client in live and test setup. Live transport sends HTTP
 requests. Test transport may call the handler application directly with in-memory
@@ -385,10 +389,8 @@ mapping, and handler delegation in that path.
 
 ## Errors
 
-Logic classes and handlers report expected failures by throwing `AppError` with
-a code from one central `AppErrorCode` list. The HTTP layer alone maps each code
-to a status and returns one JSON error body, so Logic never deals with HTTP and
-clients handle one known set of codes.
+For expected failures, throw `AppError` or return `Effect.fail(appError)`.
+Only the HTTP layer maps an `AppErrorCode` to a status and JSON error body.
 
 A project extends the list in its own code. Add the code to `AppErrorCode` and
 its status to `appErrorStatuses`. `ApiErrorResponses` then gives the client the

@@ -1,4 +1,6 @@
 import { describe, expect, it, onTestFinished } from "vitest";
+import { InitializationCancelledError } from "@app/common/features/core/logic/logic";
+import { createApiClient } from "../../../../api/client/api-client.js";
 import { ErrorsLogic } from "./errors-logic.js";
 import { toastManager } from "../../coss/toast.js";
 import {
@@ -354,4 +356,69 @@ describe("Error delivery", () => {
       await backend.db.selectFrom("trackedError").select("id").execute(),
     ).toEqual([]);
   });
+
+  it.each(["request", "response"] as const)(
+    "aborts a held %s history load on cleanup and reloads on restart",
+    async (stage) => {
+      const requests: { pathname: string; signal: AbortSignal | undefined }[] =
+        [];
+      const { logic, frontend, transport } = await setupLogicTest(
+        { skipInitialization: true },
+        (app) => {
+          const observeFetch: typeof globalThis.fetch = (input, init) => {
+            const rawUrl = input instanceof Request ? input.url : String(input);
+            const signal =
+              init?.signal ??
+              (input instanceof Request ? input.signal : undefined);
+            requests.push({ pathname: new URL(rawUrl).pathname, signal });
+            return app.transport.fetch(input, init);
+          };
+          const api = createApiClient({
+            baseUrl: "http://app.test",
+            fetch: observeFetch,
+            errorCapture: app.frontend.services.errorCapture,
+          });
+          return new ErrorsLogic({
+            ...app.frontend,
+            api,
+            userId: app.owner.id,
+            notifications: toastManager,
+          });
+        },
+      );
+      await frontend.api.errors.$post({ json: REPORT });
+
+      const held =
+        stage === "request"
+          ? transport.holdNextRequest()
+          : transport.holdNextResponse();
+      const initializeP = logic.initialize();
+      await held.reached;
+
+      expect(requests).toHaveLength(1);
+      expect(requests[0]?.pathname).toEqual("/api/errors");
+      expect(requests[0]?.signal?.aborted).toBe(false);
+      expect(logic.state.loadState).toEqual("running");
+      expect(logic.state.errors).toEqual([]);
+
+      const cleanupP = logic.cleanup();
+      expect(requests[0]?.signal?.aborted).toBe(true);
+      await expect(initializeP).rejects.toBeInstanceOf(
+        InitializationCancelledError,
+      );
+      await cleanupP;
+      held.release();
+
+      expect(logic.state.loadError).toEqual(null);
+      expect(logic.state.errors).toEqual([]);
+
+      await logic.initialize();
+
+      expect(requests).toHaveLength(2);
+      expect(requests[1]?.signal?.aborted).toBe(false);
+      expect(logic.state.loadState).toEqual("success");
+      expect(logic.state.loadError).toEqual(null);
+      expect(logic.state.errors).toMatchObject([{ key: REPORT.key, count: 1 }]);
+    },
+  );
 });

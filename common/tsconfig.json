@@ -7,6 +7,8 @@
     // See the same options in server/tsconfig.json.
     "composite": true,
     "tsBuildInfoFile": "dist/tsconfig.tsbuildinfo",
+    // Effect declarations reference web APIs. Keep browser globals out of shared code.
+    "skipLibCheck": true,
     "lib": ["ES2023"],
     "types": []
   },

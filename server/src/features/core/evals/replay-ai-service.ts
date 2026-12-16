@@ -1,6 +1,7 @@
 import type {
   AIServiceInterface,
   ModelAnswer,
+  ModelGenerateOptions,
   ModelRequest,
 } from "../../ai/services/types.js";
 
@@ -29,9 +30,15 @@ export class ReplayAIService<
     return this.inner.modelFor(role);
   }
 
-  async generate(request: ModelRequest<Role>): Promise<ModelAnswer> {
+  async generate(
+    request: ModelRequest<Role>,
+    options?: ModelGenerateOptions,
+  ): Promise<ModelAnswer> {
+    options?.signal?.throwIfAborted();
     if (!(request.purpose in this.recorded)) {
-      return this.inner.generate(request);
+      return options === undefined
+        ? this.inner.generate(request)
+        : this.inner.generate(request, options);
     }
     return {
       output: structuredClone(this.recorded[request.purpose]),

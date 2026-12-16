@@ -203,10 +203,9 @@ audio part two times. To wait for the start, use a flag or a promise that
 that extends `Logic`.
 
 Cleanup aborts `this.signal`, and `setState` does nothing until the Logic
-starts again. But async code that waits at an `await` runs on when the wait
-ends. So after an `await`, check the signal before the code writes outside
-the Logic. Keep the signal in a constant before the first `await`: after a
-restart, `this.signal` is a new signal that is not aborted, and `setState`
+starts again. After `await` or `yield*`, check the signal before the code
+writes outside the Logic. Keep the signal in a constant before the first
+wait. After a restart, `this.signal` is a new signal that is not aborted, and `setState`
 takes calls again, so a check of `this.signal` lets the work of the earlier
 run through.
 
@@ -232,7 +231,7 @@ code had moved out of an effect with an `isCancelled` flag, and the move lost
 the cancellation.
 
 The lint rule `architecture/logic-signal` reports such a call in a class that
-extends `Logic` when an `await` or a `.then()` comes before it and no
+extends `Logic` when `await`, `yield*` or `.then()` comes before it and no
 `.aborted` check or `throwIfAborted()` call comes between. A call that takes
 `this.signal` is permitted, and so is `setState`. A branch of an `if` that
 does not run after the `await` does not count. The rule is a warning, because

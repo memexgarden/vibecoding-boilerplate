@@ -1,3 +1,4 @@
+import { Cause, Effect, Exit } from "effect";
 import { type TaskState } from "@app/common/features/core/logic/logic";
 import { LogicPlugin } from "@app/common/features/core/logic/logic-plugin";
 import {
@@ -72,25 +73,28 @@ export class NotesGlobalPlugin extends LogicPlugin<
     // The form starts from the newest saved version, so it always loads.
     ensureNote: (noteId: string) => this.noteLoad.refresh(noteId),
     holdNote: (noteId: string) => this.noteLoad.hold(noteId),
-    removeNote: (noteId: string) => this.removeNote(noteId),
+    removeNote: (noteId: string) =>
+      Effect.runPromise(this.removeNoteEffect(noteId), { signal: this.signal }),
+    removeNoteEffect: (noteId: string) => this.removeNoteEffect(noteId),
     saveNote: (noteId: string, content: { title: string; body: string }) =>
-      this.saveNote(noteId, content),
+      Effect.runPromise(this.saveNoteEffect(noteId, content), {
+        signal: this.signal,
+      }),
+    saveNoteEffect: (
+      noteId: string,
+      content: { title: string; body: string },
+    ) => this.saveNoteEffect(noteId, content),
     createNote: (content: { title: string; body: string }) =>
-      this.createNote(content),
+      Effect.runPromise(this.createNoteEffect(content), {
+        signal: this.signal,
+      }),
+    createNoteEffect: (content: { title: string; body: string }) =>
+      this.createNoteEffect(content),
   });
   private readonly notesLoad = new CachedLoad<void, Note[]>({
-    signal: this.signal,
-    run: (work) => this.executeTask("loadNotes", work),
-    fetch: async (_key, signal) => {
-      const response = await this.deps.api.notes.$get(undefined, {
-        init: { signal },
-      });
-      await requireApiSuccess(response);
-      if (response.status !== 200) {
-        throw new Error("Unexpected notes response");
-      }
-      return (await response.json()).notes;
-    },
+    signal: () => this.signal,
+    runEffect: (work) => this.executeTask("loadNotes", work),
+    fetch: () => this.fetchNotes(),
     // A reload that ends during a delete must not show the note again.
     store: (_key, notes) =>
       this.setState({
@@ -102,26 +106,9 @@ export class NotesGlobalPlugin extends LogicPlugin<
   });
   private readonly pendingDeletes = new Set<string>();
   private readonly noteLoad = new CachedLoad<string, Note>({
-    signal: this.signal,
-    run: (work) => this.executeTask("loadNote", work),
-    fetch: async (noteId, signal) => {
-      const response = await this.deps.api.notes[":noteId"].$get(
-        { param: { noteId: encodeApiParam(noteId) } },
-        { init: { signal } },
-      );
-      try {
-        await requireApiSuccess(response);
-      } catch (error) {
-        if (error instanceof ApiRequestError && error.code === "NOT_FOUND") {
-          this.forgetNote(noteId);
-        }
-        throw error;
-      }
-      if (response.status !== 200) {
-        throw new Error("Unexpected notes response");
-      }
-      return (await response.json()).note;
-    },
+    signal: () => this.signal,
+    runEffect: (work) => this.executeTask("loadNote", work),
+    fetch: (noteId) => this.fetchNote(noteId),
     store: (noteId, note) =>
       this.setState({
         openedNotes: keepUnchanged(this.state.openedNotes, {
@@ -185,46 +172,102 @@ export class NotesGlobalPlugin extends LogicPlugin<
     this.noteLoad.writeMerged();
   }
 
+  private fetchNotes(): Effect.Effect<Note[], unknown> {
+    return Effect.tryPromise({
+      try: async (signal) => {
+        const response = await this.deps.api.notes.$get(undefined, {
+          init: { signal },
+        });
+        await requireApiSuccess(response);
+        if (response.status !== 200) {
+          throw new Error("Unexpected notes response");
+        }
+        return (await response.json()).notes;
+      },
+      catch: (error) => error,
+    });
+  }
+
+  private fetchNote(noteId: string): Effect.Effect<Note, unknown> {
+    return Effect.tapError(
+      Effect.tryPromise({
+        try: async (signal) => {
+          const response = await this.deps.api.notes[":noteId"].$get(
+            { param: { noteId: encodeApiParam(noteId) } },
+            { init: { signal } },
+          );
+          await requireApiSuccess(response);
+          if (response.status !== 200) {
+            throw new Error("Unexpected notes response");
+          }
+          return (await response.json()).note;
+        },
+        catch: (error) => error,
+      }),
+      (error) =>
+        Effect.sync(() => {
+          if (error instanceof ApiRequestError && error.code === "NOT_FOUND") {
+            this.forgetNote(noteId);
+          }
+        }),
+    );
+  }
+
   /**
    * Optimistic. The caller runs it in its own task, so the task state and the
    * error show at the place of the change.
    */
-  private async removeNote(noteId: string): Promise<void> {
-    const previous = this.state.notes;
-    const index = previous?.findIndex((note) => note.id === noteId) ?? -1;
-    const removed = index >= 0 ? previous?.[index] : undefined;
-    // Another delete can put its note back first, so the note goes back
-    // before the first note that came after it, not at its old index.
-    const later = new Set(previous?.slice(index + 1).map((note) => note.id));
-    if (previous && removed) {
-      this.setState({ notes: previous.filter((note) => note.id !== noteId) });
-    }
-    this.forgetNote(noteId);
-    const resets = this.resets;
-    this.pendingDeletes.add(noteId);
-    try {
-      const response = await this.deps.api.notes[":noteId"].$delete(
-        { param: { noteId: encodeApiParam(noteId) } },
-        { init: { signal: this.signal } },
+  private removeNoteEffect(noteId: string): Effect.Effect<void, unknown> {
+    return Effect.suspend(() => {
+      const previous = this.state.notes;
+      const index = previous?.findIndex((note) => note.id === noteId) ?? -1;
+      const removed = index >= 0 ? previous?.[index] : undefined;
+      // Another delete can put its note back first, so the note goes back
+      // before the first note that came after it, not at its old index.
+      const later = new Set(previous?.slice(index + 1).map((note) => note.id));
+      if (previous && removed) {
+        this.setState({ notes: previous.filter((note) => note.id !== noteId) });
+      }
+      this.forgetNote(noteId);
+      const resets = this.resets;
+      this.pendingDeletes.add(noteId);
+      return Effect.onExit(
+        Effect.tryPromise({
+          try: async (signal) => {
+            const response = await this.deps.api.notes[":noteId"].$delete(
+              { param: { noteId: encodeApiParam(noteId) } },
+              { init: { signal: AbortSignal.any([this.signal, signal]) } },
+            );
+            await requireApiSuccess(response);
+          },
+          catch: (error) => error,
+        }),
+        (exit) =>
+          Effect.sync(() => {
+            this.pendingDeletes.delete(noteId);
+            if (!Exit.isFailure(exit) || resets !== this.resets) {
+              return;
+            }
+            const error = Cause.squash(exit.cause);
+            const gone =
+              error instanceof ApiRequestError && error.code === "NOT_FOUND";
+            if (gone) {
+              return;
+            }
+            const current = this.state.notes;
+            if (
+              current &&
+              removed &&
+              !current.some((note) => note.id === noteId)
+            ) {
+              const notes = [...current];
+              const at = notes.findIndex((note) => later.has(note.id));
+              notes.splice(at < 0 ? notes.length : at, 0, removed);
+              this.setState({ notes });
+            }
+          }),
       );
-      await requireApiSuccess(response);
-    } catch (error) {
-      const gone =
-        error instanceof ApiRequestError && error.code === "NOT_FOUND";
-      if (gone || resets !== this.resets) {
-        throw error;
-      }
-      const current = this.state.notes;
-      if (current && removed && !current.some((note) => note.id === noteId)) {
-        const notes = [...current];
-        const at = notes.findIndex((note) => later.has(note.id));
-        notes.splice(at < 0 ? notes.length : at, 0, removed);
-        this.setState({ notes });
-      }
-      throw error;
-    } finally {
-      this.pendingDeletes.delete(noteId);
-    }
+    });
   }
 
   /**
@@ -232,15 +275,20 @@ export class NotesGlobalPlugin extends LogicPlugin<
    * arrive. The caller runs it in its own task, so the task state and the
    * error show at the place of the change.
    */
-  private async createNote(content: {
+  private createNoteEffect(content: {
     title: string;
     body: string;
-  }): Promise<void> {
-    const response = await this.deps.api.notes.$post(
-      { json: content },
-      { init: { signal: this.signal } },
-    );
-    await requireApiSuccess(response);
+  }): Effect.Effect<void, unknown> {
+    return Effect.tryPromise({
+      try: async (signal) => {
+        const response = await this.deps.api.notes.$post(
+          { json: content },
+          { init: { signal: AbortSignal.any([this.signal, signal]) } },
+        );
+        await requireApiSuccess(response);
+      },
+      catch: (error) => error,
+    });
   }
 
   /**
@@ -248,32 +296,45 @@ export class NotesGlobalPlugin extends LogicPlugin<
    * capture it. A failure puts back the saved version, unless a later change
    * replaced the optimistic one.
    */
-  private async saveNote(
+  private saveNoteEffect(
     noteId: string,
     content: { title: string; body: string },
-  ): Promise<void> {
-    const before = {
-      opened: this.state.openedNotes[noteId],
-      listed: this.state.notes?.find(({ id }) => id === noteId),
-    };
-    const optimistic = {
-      opened: before.opened && { ...before.opened, ...content },
-      listed: before.listed && { ...before.listed, ...content },
-    };
-    this.replaceNote(before, optimistic);
-    const resets = this.resets;
-    try {
-      const response = await this.deps.api.notes[":noteId"].$put(
-        { param: { noteId: encodeApiParam(noteId) }, json: content },
-        { init: { signal: this.signal, capture: false } },
+  ): Effect.Effect<void, unknown> {
+    return Effect.suspend(() => {
+      const before = {
+        opened: this.state.openedNotes[noteId],
+        listed: this.state.notes?.find(({ id }) => id === noteId),
+      };
+      const optimistic = {
+        opened: before.opened && { ...before.opened, ...content },
+        listed: before.listed && { ...before.listed, ...content },
+      };
+      this.replaceNote(before, optimistic);
+      const resets = this.resets;
+      return Effect.onExit(
+        Effect.tryPromise({
+          try: async (signal) => {
+            const response = await this.deps.api.notes[":noteId"].$put(
+              { param: { noteId: encodeApiParam(noteId) }, json: content },
+              {
+                init: {
+                  signal: AbortSignal.any([this.signal, signal]),
+                  capture: false,
+                },
+              },
+            );
+            await requireApiSuccess(response);
+          },
+          catch: (error) => error,
+        }),
+        (exit) =>
+          Effect.sync(() => {
+            if (Exit.isFailure(exit) && resets === this.resets) {
+              this.replaceNote(optimistic, before);
+            }
+          }),
       );
-      await requireApiSuccess(response);
-    } catch (error) {
-      if (resets === this.resets) {
-        this.replaceNote(optimistic, before);
-      }
-      throw error;
-    }
+    });
   }
 
   // A rollback compares by identity, so that it does not undo a change that

@@ -5,6 +5,8 @@ interface NotesDraftStorageDeps {
   store: BrowserKeyValueStore;
 }
 
+type DraftListener = (change: "write" | "remove") => void;
+
 function userKeyPrefix(userId: string): string {
   return `notes.draft.${userId}.`;
 }
@@ -15,6 +17,8 @@ function storeKey({ userId, noteId }: NoteDraftOwner): string {
 
 /** Unsaved note text, kept in the browser so that a reload does not lose it. */
 export class NotesDraftStorage {
+  private readonly listeners = new Map<string, Set<DraftListener>>();
+
   constructor(private readonly deps: NotesDraftStorageDeps) {}
 
   /** Returns `null` when nothing is stored, or when the stored value is not a draft. */
@@ -41,12 +45,34 @@ export class NotesDraftStorage {
     return null;
   }
 
+  onChange(owner: NoteDraftOwner, listener: DraftListener): () => void {
+    const key = storeKey(owner);
+    const existing = this.listeners.get(key);
+    const listeners = existing ?? new Set<DraftListener>();
+    if (!existing) {
+      this.listeners.set(key, listeners);
+    }
+    listeners.add(listener);
+    return () => {
+      if (listeners.delete(listener) && listeners.size === 0) {
+        this.listeners.delete(key);
+      }
+    };
+  }
+
   write(owner: NoteDraftOwner, { title, body }: NoteDraft): void {
-    this.deps.store.setItem(storeKey(owner), JSON.stringify({ title, body }));
+    const key = storeKey(owner);
+    this.deps.store.setItem(key, JSON.stringify({ title, body }));
+    this.notify(key, "write");
   }
 
   remove(owner: NoteDraftOwner): void {
-    this.deps.store.removeItem(storeKey(owner));
+    const key = storeKey(owner);
+    const hadItem = this.deps.store.getItem(key) !== null;
+    this.deps.store.removeItem(key);
+    if (hadItem) {
+      this.notify(key, "remove");
+    }
   }
 
   removeAllOf({ userId }: Pick<NoteDraftOwner, "userId">): void {
@@ -62,6 +88,17 @@ export class NotesDraftStorage {
     }
     for (const key of keys) {
       store.removeItem(key);
+      this.notify(key, "remove");
+    }
+  }
+
+  private notify(key: string, change: "write" | "remove"): void {
+    const listeners = this.listeners.get(key);
+    if (!listeners) {
+      return;
+    }
+    for (const listener of Array.from(listeners)) {
+      listener(change);
     }
   }
 }

@@ -1,6 +1,49 @@
-import type { AIServiceInterface, ModelAnswer, ModelRequest } from "./types.js";
+import type {
+  AIServiceInterface,
+  ModelAnswer,
+  ModelGenerateOptions,
+  ModelRequest,
+} from "./types.js";
 
-type Answer<Role extends string> = (request: ModelRequest<Role>) => unknown;
+type Answer<Role extends string> = (
+  request: ModelRequest<Role>,
+  options?: ModelGenerateOptions,
+) => unknown;
+
+function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
+  return (
+    (typeof value === "object" || typeof value === "function") &&
+    value !== null &&
+    "then" in value &&
+    typeof value.then === "function"
+  );
+}
+
+function waitForAnswer(
+  result: unknown,
+  signal: AbortSignal | undefined,
+): Promise<unknown> {
+  if (!isPromiseLike(result) || !signal) {
+    return Promise.resolve(result);
+  }
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      reject(signal.reason);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    Promise.resolve(result).then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(signal.aborted ? signal.reason : error);
+      },
+    );
+  });
+}
 
 /**
  * A model for tests and evals. The caller gives the answer for each purpose.
@@ -37,7 +80,12 @@ export class FakeAIService<
     this.failing = false;
   }
 
-  async generate(request: ModelRequest<Role>): Promise<ModelAnswer> {
+  async generate(
+    request: ModelRequest<Role>,
+    options?: ModelGenerateOptions,
+  ): Promise<ModelAnswer> {
+    const signal = options?.signal;
+    signal?.throwIfAborted();
     this.requests.push(request);
     if (this.failing) {
       throw new Error("The model provider did not answer");
@@ -46,8 +94,12 @@ export class FakeAIService<
     if (!answer) {
       throw new Error(`The fake model has no answer for ${request.purpose}`);
     }
+    const result =
+      options === undefined ? answer(request) : answer(request, options);
+    const output = await waitForAnswer(result, signal);
+    signal?.throwIfAborted();
     return {
-      output: structuredClone(answer(request)),
+      output: structuredClone(output),
       model: this.modelFor(request.role),
       inputTokens: 100,
       outputTokens: 50,

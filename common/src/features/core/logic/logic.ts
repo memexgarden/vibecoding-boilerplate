@@ -1,4 +1,6 @@
+import type { Effect } from "effect";
 import { createSelect } from "./logic-selection.js";
+import { runTask } from "./logic-task.js";
 import {
   EventEmitter,
   type EventListener,
@@ -336,9 +338,9 @@ export abstract class Logic<
    * A task that a cleanup interrupted records nothing when it ends after a
    * restart. The restart gives its fields the values from before it started.
    */
-  protected async executeTask(
+  protected async executeTask<E>(
     name: TaskName<State>,
-    task: () => Promise<void>,
+    task: () => Promise<void> | Effect.Effect<void, E>,
   ): Promise<void> {
     const stateKey = `${name}State` as keyof State;
     const errorKey = `${name}Error` as keyof State;
@@ -349,6 +351,7 @@ export abstract class Logic<
 
     const fieldErrors = (value: TaskFieldErrors | null) =>
       fieldErrorsKey in this.currentState ? { [fieldErrorsKey]: value } : {};
+    const signal = this.signal;
     const current = this.currentState;
     const runningTask: RunningTask<State> = {
       run: this.run,
@@ -367,18 +370,28 @@ export abstract class Logic<
       ...fieldErrors(null),
     } as Partial<State>);
     try {
-      await task();
-      if (runningTask.run === this.run) {
-        this.setState({ [stateKey]: "success" } as Partial<State>);
+      const outcome = await runTask({ task, signal, deps: this.deps, name });
+      // A reset can clear or replace the task without restarting the Logic.
+      if (
+        runningTask.run !== this.run ||
+        this.runningTasks.get(name) !== runningTask ||
+        this.currentState[stateKey] !== "running"
+      ) {
+        return;
       }
-    } catch (error) {
-      // After cleanup starts, setState ignores this, so a cancelled task
-      // records no error.
-      if (runningTask.run === this.run) {
+      if (outcome.kind === "success") {
+        this.setState({ [stateKey]: "success" } as Partial<State>);
+      } else if (outcome.kind === "interrupted") {
+        this.setState(runningTask.before);
+      } else {
+        // After cleanup starts, setState ignores this, so a cancelled task
+        // records no error.
         this.setState({
           [stateKey]: "error",
-          [errorKey]: error instanceof Error ? error.message : String(error),
-          ...fieldErrors(readFieldErrors(error)),
+          [errorKey]: outcome.message,
+          ...fieldErrors(
+            outcome.kind === "error" ? readFieldErrors(outcome.error) : null,
+          ),
         } as Partial<State>);
       }
     } finally {

@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import {
   Logic,
   type TaskFieldErrors,
@@ -59,23 +60,31 @@ export class NotesLogic extends Logic<
     await this.deps.notes.ensureNotes();
   }
 
-  async create(): Promise<void> {
-    await this.executeTask("create", async () => {
-      const { title, body } = this.plugins.draft.state;
-      await this.deps.notes.createNote({ title, body });
-      this.plugins.draft.discard();
+  create(): Promise<void> {
+    return this.executeTask("create", () => {
+      // A submitted create must update the global cache even after page cleanup.
+      return Effect.uninterruptible(
+        this.plugins.draft
+          .submit({
+            signal: this.signal,
+            write: (draft) => this.deps.notes.createNoteEffect(draft),
+          })
+          .pipe(Effect.asVoid),
+      );
     });
   }
 
   /** Delete a note, and the unsaved changes to it in browser storage. */
   remove(noteId: string): Promise<boolean> {
-    return this.plugins.saves.save(noteId, async () => {
-      await this.deps.notes.removeNote(noteId);
-      // oxlint-disable-next-line architecture/logic-signal -- The server deleted the note, so its draft must go also after the page closed.
-      this.deps.storage.notesDrafts.remove({
-        userId: this.deps.userId,
-        noteId,
-      });
-    });
+    return this.plugins.saves.save(noteId, () =>
+      Effect.gen({ self: this }, function* () {
+        yield* this.deps.notes.removeNoteEffect(noteId);
+        // oxlint-disable-next-line architecture/logic-signal -- A deleted note cannot keep its draft after page cleanup.
+        this.deps.storage.notesDrafts.remove({
+          userId: this.deps.userId,
+          noteId,
+        });
+      }),
+    );
   }
 }

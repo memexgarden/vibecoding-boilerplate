@@ -31,9 +31,15 @@ export interface ModelAnswer {
   outputTokens: number | null;
 }
 
+// Kept out of ModelRequest so recorded inputs and hashes stay serializable.
+export interface ModelGenerateOptions {
+  signal?: AbortSignal | undefined;
+}
+
 /**
- * A language model. `generate` rejects when the provider does not answer, or
- * declines, or stops before the answer is complete.
+ * A language model. `generate` rejects when the provider does not answer,
+ * declines, or stops before the answer is complete, or when the caller
+ * aborts `options.signal`.
  */
 export interface AIServiceInterface<Role extends string = string> {
   /** `false` while the service has no key for the provider. */
@@ -41,5 +47,8 @@ export interface AIServiceInterface<Role extends string = string> {
   /** `null` removes the key, and each request then rejects. */
   setApiKey(apiKey: string | null): void;
   modelFor(role: Role): string;
-  generate(request: ModelRequest<Role>): Promise<ModelAnswer>;
+  generate(
+    request: ModelRequest<Role>,
+    options?: ModelGenerateOptions,
+  ): Promise<ModelAnswer>;
 }

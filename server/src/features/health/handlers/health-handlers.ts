@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { runHandlerEffect } from "../../core/handlers/handler-effect.js";
 import type { BackendLogic } from "../../core/types.js";
 
 interface HealthHandlerProps {
@@ -13,7 +14,10 @@ export function createHealthHandlers({ logic }: HealthHandlerProps) {
       .get("/", (context) => context.json({ status: "ok" }))
       // Readiness: what every request depends on also answers.
       .get("/ready", async (context) => {
-        await logic.health.checkReadiness();
+        await runHandlerEffect(
+          logic.health.checkReadinessEffect(),
+          context.req.raw,
+        );
         return context.json({ status: "ready" });
       })
   );
