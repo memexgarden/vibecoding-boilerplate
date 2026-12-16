@@ -250,15 +250,16 @@ and `pnpm run test:e2e:mutate` run through the
 [focused CI workflow](ci.md#focused-regression-proof). The root `e2e.config.ts`
 forwards to `testing/e2e/e2e.config.ts`.
 
-`pnpm run test:browser` runs the Playwright build checks. Local `pr:ready`
-loops and ready PR CI run `test:browser --forbid-only` and `test:live-start`
-when their `scripts/ci-inputs.ts` hash has no passed marker. Product workflows
-belong in `testing/e2e/scenarios/`.
+`pnpm run test:browser` runs Playwright. Local `pr:ready` and ready PR CI
+run `test:browser --forbid-only` and `test:live-start` for each
+`scripts/ci-inputs.ts` hash without a pass. Product workflows belong in
+`testing/e2e/scenarios/`.
 
 ### Build checks
 
 `client/src/features/core/tests/browser/` checks built assets, routes,
 cross-origin cookies, API base URLs, and error boundaries across two origins.
+Playwright sets `BUILD_COMPONENT_GALLERY=1` for tests and `ui:screens`.
 Static UI specs listed in `STATIC_SPECS` in `client/playwright.config.ts` run
 in parallel with `needsBackend: false` and abort `BACKEND_ORIGIN` requests.
 Backend specs run with `workers: 1` and take `acquireBackendPortLock()` before

@@ -14,7 +14,6 @@ import {
   useMatch,
 } from "react-router";
 import { NoteEditPage } from "../../notes/ui/note-edit-page.js";
-import { ComponentLibraryPage } from "../../component-library/ui/component-library-page.js";
 import { NotesPage } from "../../notes/ui/notes-page.js";
 import {
   useGlobalPlugin,
@@ -45,6 +44,11 @@ import { PageErrorFallback } from "./error-fallbacks.js";
 import type { ProtectedPageContext } from "./signed-in-user.js";
 import { ErrorsSidebarEntry } from "./registry/errors/errors-sidebar-entry.js";
 import { useErrors } from "./registry/errors/error-tracking-provider.js";
+
+// A static import keeps example modules in the build even without the route.
+const gallery = import.meta.env.COMPONENT_GALLERY
+  ? await import("../../component-library/ui/component-library-page.js")
+  : null;
 
 function ProtectedLayout() {
   const errors = useErrors();
@@ -189,15 +193,16 @@ function routeElements() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/sign-up" element={<SignUpPage />} />
       </Route>
-      <Route
-        element={
-          <main className="ui-page-content">
-            <Outlet />
-          </main>
-        }
-      >
-        <Route path="/components" element={<ComponentLibraryPage />} />
-      </Route>
+      {gallery && (
+        <Route
+          path="/components"
+          element={
+            <main className="ui-page-content">
+              <gallery.ComponentLibraryPage />
+            </main>
+          }
+        />
+      )}
       <Route element={<SessionGate />}>
         <Route
           element={

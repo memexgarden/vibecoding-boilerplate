@@ -1,10 +1,11 @@
 # UI components
 
-Use stock coss UI on Base UI. Pages import its defining files directly, with
-stock props, variants, and sizes. Do not add a pass-through wrapper around one
-coss part or edit generated files. Shared composites of several coss parts
-belong in `registry/` (for example `MessagePanel`). Use plain Tailwind markup
-for page layout. /components shows the parts.
+Import stock coss parts on Base UI from their defining files. Keep their
+props, variants and sizes. Do not add a pass-through wrapper around one
+part or edit generated files. Put shared composites such as `MessagePanel`
+in `registry/`. Use plain Tailwind markup for page layout.
+
+Open `/components` in development. Production omits the route and examples.
 
 ## Foundation
 
