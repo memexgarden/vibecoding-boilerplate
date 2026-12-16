@@ -79,6 +79,7 @@
   "description": "",
   "keywords": [],
   "author": "WorldBrain",
+  "license": "MIT",
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
