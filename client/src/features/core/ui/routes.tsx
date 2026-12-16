@@ -2,7 +2,6 @@ import { Alert, AlertDescription } from "./coss/alert.js";
 import { CircleXIcon, LogOutIcon, ShieldCheckIcon } from "lucide-react";
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import { StickyNoteIcon } from "lucide-react";
-import { lazy, Suspense } from "react";
 import {
   Link,
   Navigate,
@@ -47,12 +46,8 @@ import { ErrorsSidebarEntry } from "./registry/errors/errors-sidebar-entry.js";
 import { useErrors } from "./registry/errors/error-tracking-provider.js";
 
 // A static import keeps example modules in the build even without the route.
-const ComponentLibraryPage = import.meta.env.COMPONENT_GALLERY
-  ? lazy(async () => {
-      const gallery =
-        await import("../../component-library/ui/component-library-page.js");
-      return { default: gallery.ComponentLibraryPage };
-    })
+const gallery = import.meta.env.COMPONENT_GALLERY
+  ? await import("../../component-library/ui/component-library-page.js")
   : null;
 
 function ProtectedLayout() {
@@ -198,14 +193,12 @@ function routeElements() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/sign-up" element={<SignUpPage />} />
       </Route>
-      {ComponentLibraryPage && (
+      {gallery && (
         <Route
           path="/components"
           element={
             <main className="ui-page-content">
-              <Suspense fallback={null}>
-                <ComponentLibraryPage />
-              </Suspense>
+              <gallery.ComponentLibraryPage />
             </main>
           }
         />
