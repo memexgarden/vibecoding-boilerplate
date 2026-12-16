@@ -66,6 +66,10 @@ CI checks. When each step passes, it prints any black-box coverage or
 branch, marks a draft PR ready, and prints the PR URL. It stops at the first
 failure, and its last message says what to do.
 
+When it refuses, stop and tell the person why. Do not mark the PR ready or
+push another way (`gh pr ready`, the GitHub page, `git push --no-verify`)
+unless the person explicitly commands that action.
+
 The review and the check do not run again when they passed at the same
 head. The review runs again when its pass was before the PR existed, because
 only a review with a PR checks the rules about the PR description. It also
