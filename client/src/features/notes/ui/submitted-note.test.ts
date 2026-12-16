@@ -454,12 +454,15 @@ describe("Submitted note writes after page close", () => {
   });
 
   it("keeps note reads interruptible when an edit page closes", async () => {
-    const { backend, logic, noteId, transport } = await setupEditTest();
-    await backend.db
-      .updateTable("note")
-      .set({ title: "Updated elsewhere" })
-      .where("id", "=", noteId)
-      .execute();
+    const { createBrowserTransport, logic, noteId, transport } =
+      await setupEditTest();
+    const other = createBrowserTransport();
+    const response = await other.fetch(`http://app.test/api/notes/${noteId}`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...SAVED, title: "Updated elsewhere" }),
+    });
+    expect(response.status).toBe(200);
 
     const held = transport.holdNextResponse();
     const loadP = logic.load();

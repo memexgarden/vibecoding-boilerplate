@@ -11,6 +11,9 @@ test("checks the signal after an await before a write outside the Logic", async 
     [logic("deps")]: inClass([
       "  async load() { await this.deps.api.get(); this.deps.cache.set(1); }",
     ]),
+    [logic("effect")]: inClass([
+      "  load() { return Effect.gen({ self: this }, function* () { yield* this.deps.api.get(); this.deps.cache.set(1); }); }",
+    ]),
     [logic("task")]: inClass([
       '  async load() { await this.executeTask("load", async () => { const a = await this.deps.api.get({ signal: this.signal }); this.deps.cache.set(a); }); }',
     ]),
@@ -44,6 +47,7 @@ test("checks the signal after an await before a write outside the Logic", async 
     ].join("\n"),
 
     [logic("allowed")]: inClass([
+      "  effect() { const signal = this.signal; return Effect.gen({ self: this }, function* () { yield* this.deps.api.get(); if (signal.aborted) return; this.deps.cache.set(1); }); }",
       "  async check() { await this.deps.api.get(); if (this.signal.aborted) { return; } this.deps.cache.set(1); }",
       "  async thrown() { await this.deps.api.get(); this.signal.throwIfAborted(); this.events.emit({}); }",
       "  async passed() { await this.deps.api.get(); await this.deps.api.put({ init: { signal: this.signal } }); }",
@@ -71,6 +75,7 @@ test("checks the signal after an await before a write outside the Logic", async 
     [
       "check-too-early",
       "deps",
+      "effect",
       "event",
       "input-destructured",
       "input",

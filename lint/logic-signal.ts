@@ -2,7 +2,7 @@
 // that. But async code that waits at an `await` still runs on when the wait
 // ends. When it then writes outside the Logic, the write happens for a page
 // that is closed: a cache write, a new request, an event, a call of an input
-// callback, or a navigation. So after an `await`, such a call must come after
+// callback, or a navigation. So after an `await` or `yield*`, such a call must come after
 // a check of the signal, or take the signal itself.
 import { currentFile } from "./architecture-shared.ts";
 import type { AstNode, CallExpression, Node, Rule } from "./plugin-types.ts";
@@ -72,6 +72,8 @@ const ownNodes = (fn: FunctionNode) => {
 
 const isWait = (node: AstNode) =>
   node.type === "AwaitExpression" ||
+  (node.type === "YieldExpression" &&
+    (node as { delegate?: boolean }).delegate) ||
   (node.type === "ForOfStatement" && (node as { await?: boolean }).await);
 
 const isGuard = (node: AstNode) =>
@@ -144,7 +146,7 @@ const isPromiseCallback = (fn: FunctionNode) => {
   );
 };
 
-/** Whether an `await` runs before the call, with no check of the signal between them. */
+/** Whether a wait runs before the call, with no check of the signal between them. */
 const unguarded = (call: CallExpression) => {
   const fn = enclosingFunction(call);
   if (!fn) {
@@ -188,12 +190,12 @@ export const logicSignal: Rule = {
     type: "problem",
     docs: {
       description:
-        "After an await, a UI Logic checks its signal before it writes outside the Logic.",
+        "After a wait, a UI Logic checks its signal before it writes outside the Logic.",
     },
     schema: [],
     messages: {
       signal:
-        "This call writes outside the Logic after an `await`, and nothing checks `this.signal` between them. When the Logic is cleaned up during the wait, setState does nothing, but this call still runs for a closed page. Keep `this.signal` in a constant before the await, because a restart replaces it, and check `if (signal.aborted) return;` or call `signal.throwIfAborted()` after the await, or pass the signal to this call. When the call must run also after cleanup, disable the rule on this line and give the reason. See docs/agents/ui-logic.md.",
+        "This call writes outside the Logic after an `await` or `yield*`, and nothing checks `this.signal` between them. When the Logic is cleaned up during the wait, setState does nothing, but this call still runs for a closed page. Keep `this.signal` in a constant before the wait, because a restart replaces it, and check `if (signal.aborted) return;` or call `signal.throwIfAborted()` after the wait, or pass the signal to this call. When the call must run also after cleanup, disable the rule on this line and give the reason. See docs/agents/ui-logic.md.",
     },
   },
   create(context) {

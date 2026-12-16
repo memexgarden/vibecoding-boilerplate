@@ -62,16 +62,11 @@ export class NotesLogic extends Logic<
 
   create(): Promise<void> {
     return this.executeTask("create", () => {
-      const signal = this.signal;
-      const submission = this.plugins.draft.snapshot();
-      // A submitted create must finish after page close so the global cache
-      // merges the response; the global signal still cancels on teardown.
+      // A submitted create must update the global cache even after page cleanup.
       return Effect.uninterruptible(
-        Effect.gen({ self: this }, function* () {
-          yield* this.deps.notes.createNoteEffect(submission.draft);
-          this.plugins.draft.completeSubmission(submission, {
-            clearForm: !signal.aborted,
-          });
+        this.plugins.draft.submit({
+          signal: this.signal,
+          write: (draft) => this.deps.notes.createNoteEffect(draft),
         }),
       );
     });
@@ -82,7 +77,7 @@ export class NotesLogic extends Logic<
     return this.plugins.saves.save(noteId, () =>
       Effect.gen({ self: this }, function* () {
         yield* this.deps.notes.removeNoteEffect(noteId);
-        // The server deleted the note, so its draft must go also after the page closed.
+        // oxlint-disable-next-line architecture/logic-signal -- A deleted note cannot keep its draft after page cleanup.
         this.deps.storage.notesDrafts.remove({
           userId: this.deps.userId,
           noteId,

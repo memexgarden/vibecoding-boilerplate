@@ -5,7 +5,7 @@ interface NotesDraftStorageDeps {
   store: BrowserKeyValueStore;
 }
 
-type DraftRemovalListener = () => void;
+type DraftListener = (change: "write" | "remove") => void;
 
 function userKeyPrefix(userId: string): string {
   return `notes.draft.${userId}.`;
@@ -17,12 +17,7 @@ function storeKey({ userId, noteId }: NoteDraftOwner): string {
 
 /** Unsaved note text, kept in the browser so that a reload does not lose it. */
 export class NotesDraftStorage {
-  private nextRevision = 0;
-  private readonly revisions = new Map<string, number>();
-  private readonly removalListeners = new Map<
-    string,
-    Set<DraftRemovalListener>
-  >();
+  private readonly listeners = new Map<string, Set<DraftListener>>();
 
   constructor(private readonly deps: NotesDraftStorageDeps) {}
 
@@ -50,21 +45,17 @@ export class NotesDraftStorage {
     return null;
   }
 
-  revision(owner: NoteDraftOwner): number {
-    return this.revisions.get(storeKey(owner)) ?? 0;
-  }
-
-  onRemove(owner: NoteDraftOwner, listener: DraftRemovalListener): () => void {
+  onChange(owner: NoteDraftOwner, listener: DraftListener): () => void {
     const key = storeKey(owner);
-    const existing = this.removalListeners.get(key);
-    const listeners = existing ?? new Set<DraftRemovalListener>();
+    const existing = this.listeners.get(key);
+    const listeners = existing ?? new Set<DraftListener>();
     if (!existing) {
-      this.removalListeners.set(key, listeners);
+      this.listeners.set(key, listeners);
     }
     listeners.add(listener);
     return () => {
       if (listeners.delete(listener) && listeners.size === 0) {
-        this.removalListeners.delete(key);
+        this.listeners.delete(key);
       }
     };
   }
@@ -72,16 +63,15 @@ export class NotesDraftStorage {
   write(owner: NoteDraftOwner, { title, body }: NoteDraft): void {
     const key = storeKey(owner);
     this.deps.store.setItem(key, JSON.stringify({ title, body }));
-    this.revisions.set(key, ++this.nextRevision);
+    this.notify(key, "write");
   }
 
   remove(owner: NoteDraftOwner): void {
     const key = storeKey(owner);
     const hadItem = this.deps.store.getItem(key) !== null;
     this.deps.store.removeItem(key);
-    this.revisions.delete(key);
     if (hadItem) {
-      this.notifyRemoved(key);
+      this.notify(key, "remove");
     }
   }
 
@@ -98,18 +88,17 @@ export class NotesDraftStorage {
     }
     for (const key of keys) {
       store.removeItem(key);
-      this.revisions.delete(key);
-      this.notifyRemoved(key);
+      this.notify(key, "remove");
     }
   }
 
-  private notifyRemoved(key: string): void {
-    const listeners = this.removalListeners.get(key);
+  private notify(key: string, change: "write" | "remove"): void {
+    const listeners = this.listeners.get(key);
     if (!listeners) {
       return;
     }
     for (const listener of Array.from(listeners)) {
-      listener();
+      listener(change);
     }
   }
 }

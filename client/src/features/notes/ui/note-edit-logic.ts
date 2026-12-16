@@ -100,24 +100,20 @@ export class NoteEditLogic extends Logic<
   save(): Promise<void> {
     return this.executeTask("save", () => {
       const signal = this.signal;
-      const submission = this.plugins.draft.snapshot();
       return Effect.tapError(
         // A submitted save must finish after page close so the global cache
         // merges the response; the global signal still cancels on teardown.
         Effect.uninterruptible(
           Effect.gen({ self: this }, function* () {
-            yield* this.deps.notes.saveNoteEffect(
-              this.deps.noteId,
-              submission.draft,
-            );
-            const stillCurrent = this.plugins.draft.completeSubmission(
-              submission,
-              { clearForm: !signal.aborted },
-            );
+            const stillCurrent = yield* this.plugins.draft.submit({
+              signal,
+              write: (draft) =>
+                this.deps.notes.saveNoteEffect(this.deps.noteId, draft),
+            });
             if (!signal.aborted && stillCurrent) {
               this.setState({ isDone: true });
             }
-            // The server saved the note, so the save error is resolved also after the page closed.
+            // The server saved the note. Clear the error even if the page closed.
             yield* Effect.tryPromise({
               try: () => this.deps.services.errorCapture.resolve("notes:save"),
               catch: (error) => error,

@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { LogicPlugin } from "@app/common/features/core/logic/logic-plugin";
 import type { AuthEvents } from "../../auth/types.js";
 import type { FrontendLogicProps } from "../../core/logic/types.js";
@@ -13,11 +14,6 @@ interface NoteDraftState {
   body: string;
   /** True when the fields came from browser storage, not from the saved note. */
   isRestored: boolean;
-}
-
-interface NoteDraftSubmission {
-  draft: NoteDraft;
-  revision: number;
 }
 
 const EMPTY = {
@@ -52,8 +48,10 @@ export class NoteDraftPlugin extends LogicPlugin<
     // saved note values when an older save removes its stored draft.
     if (this.deps.owner.noteId === null) {
       this.registerCleanup(
-        this.deps.storage.notesDrafts.onRemove(this.deps.owner, () => {
-          this.setState(EMPTY);
+        this.deps.storage.notesDrafts.onChange(this.deps.owner, (change) => {
+          if (change === "remove") {
+            this.setState(EMPTY);
+          }
         }),
       );
     }
@@ -82,31 +80,39 @@ export class NoteDraftPlugin extends LogicPlugin<
     }
   }
 
-  snapshot(): NoteDraftSubmission {
-    return {
-      draft: { title: this.state.title, body: this.state.body },
-      revision: this.deps.storage.notesDrafts.revision(this.deps.owner),
-    };
-  }
-
-  completeSubmission(
-    submission: NoteDraftSubmission,
-    options?: { clearForm?: boolean },
-  ): boolean {
-    const { owner, storage } = this.deps;
-    const { draft, revision } = submission;
-    if (storage.notesDrafts.revision(owner) !== revision) {
-      return false;
-    }
-    // A different tab can change the stored text without editing this form.
-    const stored = storage.notesDrafts.read(owner);
-    if (stored?.title === draft.title && stored.body === draft.body) {
-      storage.notesDrafts.remove(owner);
-    }
-    if (options?.clearForm) {
-      this.setState(EMPTY);
-    }
-    return true;
+  submit<E>({
+    write,
+    signal,
+  }: {
+    write: (draft: NoteDraft) => Effect.Effect<unknown, E>;
+    signal: AbortSignal;
+  }): Effect.Effect<boolean, E> {
+    return Effect.suspend(() => {
+      const { owner, storage } = this.deps;
+      const { title, body } = this.state;
+      // Another form can edit the draft and then restore the same text.
+      let changed = false;
+      const stop = storage.notesDrafts.onChange(owner, () => {
+        changed = true;
+      });
+      return Effect.suspend(() => write({ title, body })).pipe(
+        Effect.ensuring(Effect.sync(stop)),
+        Effect.map(() => {
+          if (changed) {
+            return false;
+          }
+          // Another tab can change the stored text without editing this form.
+          const stored = storage.notesDrafts.read(owner);
+          if (stored?.title === title && stored.body === body) {
+            storage.notesDrafts.remove(owner);
+          }
+          if (!signal.aborted) {
+            this.setState(EMPTY);
+          }
+          return true;
+        }),
+      );
+    });
   }
 
   discard(): void {
