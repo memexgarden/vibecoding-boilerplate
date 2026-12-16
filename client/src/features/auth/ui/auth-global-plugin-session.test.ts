@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { createApiClient } from "../../api/client/api-client.js";
 import { AuthGlobalPlugin } from "./auth-global-plugin.js";
 import {
   setupLogicTest,
@@ -13,6 +14,34 @@ import { TEST_OWNER_CREDENTIALS } from "../../core/tests/test-owner.js";
 
 function setupTest(params: LogicTestParams = {}) {
   return setupLogicTest(params, (app) => new AuthGlobalPlugin(app.frontend));
+}
+
+interface ObservedRequest {
+  method: string;
+  pathname: string;
+  signal: AbortSignal | undefined;
+}
+
+function setupObservedTest(params: LogicTestParams = {}) {
+  const requests: ObservedRequest[] = [];
+  return setupLogicTest(params, (app) => {
+    const observeFetch: typeof globalThis.fetch = (input, init) => {
+      const rawUrl = input instanceof Request ? input.url : String(input);
+      const url = new URL(rawUrl);
+      const method =
+        init?.method ?? (input instanceof Request ? input.method : "GET");
+      const signal =
+        init?.signal ?? (input instanceof Request ? input.signal : undefined);
+      requests.push({ method, pathname: url.pathname, signal });
+      return app.transport.fetch(input, init);
+    };
+    const api = createApiClient({
+      baseUrl: "http://app.test",
+      fetch: observeFetch,
+      errorCapture: app.frontend.services.errorCapture,
+    });
+    return new AuthGlobalPlugin({ ...app.frontend, api });
+  }).then((test) => ({ ...test, requests }));
 }
 
 describe("AuthGlobalPlugin session tests", () => {
@@ -279,5 +308,78 @@ describe("AuthGlobalPlugin session tests", () => {
     expect(logic.state.loadSessionState).toEqual("running");
     expect(logic.state.loadSessionError).toEqual(null);
     expect(logic.state.isSignedIn).toEqual(false);
+  });
+
+  it("should abort in-flight session and sign-up status reads on cleanup and reload on restart", async () => {
+    const { logic, owner, requests, transport } = await setupObservedTest({
+      accountMode: "openSignUp",
+      skipInitialization: true,
+    });
+    const heldFirst = transport.holdNextRequest();
+    const heldSecond = transport.holdNextRequest();
+
+    const initializeP = logic.initialize();
+    await Promise.all([heldFirst.reached, heldSecond.reached]);
+
+    expect(requests).toHaveLength(2);
+    const sessionRequest = requests.find(
+      (request) => request.pathname === "/api/me",
+    );
+    const signUpRequest = requests.find(
+      (request) => request.pathname === "/api/sign-up",
+    );
+    expect(sessionRequest?.signal?.aborted).toBe(false);
+    expect(signUpRequest?.signal?.aborted).toBe(false);
+
+    const cleanupP = logic.cleanup();
+    expect(sessionRequest?.signal?.aborted).toBe(true);
+    expect(signUpRequest?.signal?.aborted).toBe(true);
+    await expect(initializeP).rejects.toBeInstanceOf(
+      InitializationCancelledError,
+    );
+    await cleanupP;
+    heldFirst.release();
+    heldSecond.release();
+
+    expect(logic.state.loadSessionError).toEqual(null);
+    expect(logic.state.loadSignUpStatusError).toEqual(null);
+    expect(logic.state.isSignedIn).toEqual(false);
+    expect(logic.state.isSignUpOpen).toEqual(false);
+
+    await logic.initialize();
+
+    expect(requests).toHaveLength(4);
+    expect(logic.state.loadSessionState).toEqual("success");
+    expect(logic.state.loadSessionError).toEqual(null);
+    expect(logic.state.isSignedIn).toEqual(true);
+    expect(logic.state.userName).toEqual(owner.name);
+    expect(logic.state.loadSignUpStatusState).toEqual("success");
+    expect(logic.state.loadSignUpStatusError).toEqual(null);
+    expect(logic.state.isSignUpOpen).toEqual(true);
+  });
+
+  it("should abort an in-flight session refresh when another request rejects the session", async () => {
+    const { backend, frontend, logic, requests, transport } =
+      await setupObservedTest();
+    const held = transport.holdNextResponse();
+
+    const refreshP = logic.refresh();
+    await held.reached;
+    const refreshRequest = requests.at(-1);
+    expect(refreshRequest?.pathname).toEqual("/api/me");
+    expect(refreshRequest?.signal?.aborted).toBe(false);
+
+    await backend.db.deleteFrom("session").execute();
+    const rejected = await frontend.api.me.$get();
+    expect(rejected.status).toEqual(401);
+    expect(refreshRequest?.signal?.aborted).toBe(true);
+
+    held.release();
+    await refreshP;
+
+    expect(logic.state.loadSessionState).toEqual("success");
+    expect(logic.state.loadSessionError).toEqual(null);
+    expect(logic.state.isSignedIn).toEqual(false);
+    expect(logic.state.userId).toEqual(null);
   });
 });

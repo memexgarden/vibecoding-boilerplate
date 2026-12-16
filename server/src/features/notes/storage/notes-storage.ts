@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type { AbortableQueryOptions } from "kysely";
+import { readQueryOptions } from "../../core/storage/read-query.js";
 import type { BackendStorageProps } from "../../core/storage/types.js";
 import type { Note } from "./types.js";
 
@@ -9,14 +9,6 @@ const NOTE_COLUMNS = ["id", "title", "body", "createdAt", "updatedAt"] as const;
 export class NotesStorage {
   constructor(private readonly deps: BackendStorageProps) {}
 
-  private readOptions(signal: AbortSignal): AbortableQueryOptions {
-    return {
-      signal,
-      inflightQueryAbortStrategy:
-        this.deps.readQueryAbortStrategy ?? "ignore query",
-    };
-  }
-
   listForUser({ userId }: { userId: string }): Effect.Effect<Note[]> {
     return Effect.promise((signal) =>
       this.deps.db
@@ -25,7 +17,7 @@ export class NotesStorage {
         .where("userId", "=", userId)
         .orderBy("updatedAt", "desc")
         .orderBy("id")
-        .execute(this.readOptions(signal)),
+        .execute(readQueryOptions(this.deps, signal)),
     );
   }
 
@@ -42,7 +34,7 @@ export class NotesStorage {
         .select(NOTE_COLUMNS)
         .where("id", "=", id)
         .where("userId", "=", userId)
-        .executeTakeFirst(this.readOptions(signal)),
+        .executeTakeFirst(readQueryOptions(this.deps, signal)),
     );
   }
 

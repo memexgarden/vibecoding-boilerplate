@@ -1,13 +1,11 @@
-import { Cause, Effect, Exit } from "effect";
 import { Hono } from "hono";
-import { HTTPException } from "hono/http-exception";
-import type { UnofficialStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 import type { AuthEnvironment } from "../../auth/handlers/types.js";
 import {
   respondWithChanges,
   returnsChanges,
 } from "../../core/handlers/change-envelope.js";
+import { runHandlerEffect } from "../../core/handlers/handler-effect.js";
 import { validator } from "../../core/handlers/validator.js";
 import type { BackendLogic } from "../../core/types.js";
 
@@ -22,37 +20,13 @@ interface NotesHandlerProps {
   logic: Pick<BackendLogic, "notes">;
 }
 
-// Keep client disconnects out of server error logs.
-function clientClosed(signal: AbortSignal): HTTPException {
-  return new HTTPException(499 as UnofficialStatusCode, {
-    cause: signal.reason,
-  });
-}
-
-async function runHandlerEffect<A, E>(
-  effect: Effect.Effect<A, E>,
-  signal?: AbortSignal,
-): Promise<A> {
-  if (signal?.aborted) {
-    throw clientClosed(signal);
-  }
-  const exit = await Effect.runPromiseExit(effect, { signal });
-  if (Exit.isSuccess(exit)) {
-    return exit.value;
-  }
-  if (Cause.hasInterruptsOnly(exit.cause) && signal?.aborted) {
-    throw clientClosed(signal);
-  }
-  throw Cause.squash(exit.cause);
-}
-
 /** Routes for the signed-in user's own notes. Mount them behind the session gate. */
 export function createNotesHandlers({ logic }: NotesHandlerProps) {
   return new Hono<AuthEnvironment>()
     .get("/", async (context) => {
       const notes = await runHandlerEffect(
         logic.notes.list({ user: context.get("auth").user }),
-        context.req.raw.signal,
+        context.req.raw,
       );
       return context.json({ notes });
     })
@@ -66,6 +40,7 @@ export function createNotesHandlers({ logic }: NotesHandlerProps) {
             ...context.req.valid("json"),
             user: context.get("auth").user,
           }),
+          context.req.raw,
         );
         return respondWithChanges(
           context,
@@ -81,7 +56,7 @@ export function createNotesHandlers({ logic }: NotesHandlerProps) {
           id: context.req.valid("param").noteId,
           user: context.get("auth").user,
         }),
-        context.req.raw.signal,
+        context.req.raw,
       );
       return context.json({ note });
     })
@@ -97,6 +72,7 @@ export function createNotesHandlers({ logic }: NotesHandlerProps) {
             id: context.req.valid("param").noteId,
             user: context.get("auth").user,
           }),
+          context.req.raw,
         );
         return respondWithChanges(context, null, {
           notes: { upsert: [note] },
@@ -114,6 +90,7 @@ export function createNotesHandlers({ logic }: NotesHandlerProps) {
             id: noteId,
             user: context.get("auth").user,
           }),
+          context.req.raw,
         );
         return respondWithChanges(context, null, {
           notes: { remove: [noteId] },

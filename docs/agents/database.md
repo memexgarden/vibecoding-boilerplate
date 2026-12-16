@@ -5,14 +5,17 @@ of the architecture does not depend on the database. These rules do, so they
 have a file of their own, and a project on another database can replace this
 one file.
 
-## Effect in Notes
+## Cancellation
 
 Wrap the entire Kysely transaction in one lazy Effect. Keep the callback
 Promise-based. Reject it on failure. Returning a failed Effect Exit as a
 value can commit the transaction. An interrupted wait does not prove rollback.
 
-For reads, pass the Effect signal to Kysely. The live PostgreSQL root selects
-`cancel query`. PGlite uses `ignore query`, which stops the wait only.
+For request-owned reads, pass `readQueryOptions(this.deps, signal)` from
+`core/storage/read-query.ts` to the Kysely query inside `Effect.promise`.
+The live PostgreSQL root selects `cancel query`.
+PGlite uses `ignore query`, which stops the wait only. Do not attach the
+client's signal to a submitted write, a migration or a maintenance task.
 
 ## Transactions
 

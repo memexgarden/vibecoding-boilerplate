@@ -2,6 +2,7 @@ import type {
   AIServiceInterface,
   ModelAnswer,
   ModelContent,
+  ModelGenerateOptions,
   ModelRequest,
 } from "./types.js";
 
@@ -21,6 +22,8 @@ export interface AnthropicConfiguration<Role extends string> {
   fallbackOnRefusal?: boolean;
   /** Optional `fetch` for external HTTP replay tests. Defaults to `globalThis.fetch`. */
   fetch?: typeof globalThis.fetch;
+  /** Per-request deadline in milliseconds. Defaults to five minutes. */
+  timeoutMs?: number;
 }
 
 // A long input, such as the transcript of a long meeting, can make a request
@@ -102,7 +105,12 @@ export class AnthropicAIService<
     return this.deps.models[role];
   }
 
-  async generate(request: ModelRequest<Role>): Promise<ModelAnswer> {
+  async generate(
+    request: ModelRequest<Role>,
+    options?: ModelGenerateOptions,
+  ): Promise<ModelAnswer> {
+    const callerSignal = options?.signal;
+    callerSignal?.throwIfAborted();
     const apiKey = this.apiKey;
     if (apiKey === null) {
       throw new Error("The model provider is not configured");
@@ -111,42 +119,60 @@ export class AnthropicAIService<
     const withFallback =
       this.deps.fallbackOnRefusal === true &&
       model.startsWith(FALLBACK_MODEL_PREFIX);
-    const response = await (this.deps.fetch ?? globalThis.fetch)(
-      new URL("/v1/messages", this.deps.baseUrl),
-      {
-        method: "POST",
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: {
-          "content-type": "application/json",
-          "x-api-key": apiKey,
-          "anthropic-version": "2023-06-01",
-          ...(withFallback
-            ? { "anthropic-beta": "server-side-fallback-2026-07-01" }
-            : {}),
-        },
-        body: JSON.stringify({
-          model,
-          max_tokens: request.maxTokens,
-          system: request.system,
-          messages: [{ role: "user", content: request.content.map(toBlock) }],
-          output_config: {
-            format: { type: "json_schema", schema: request.schema },
-          },
-          ...(this.deps.thinkingOffRoles?.includes(request.role)
-            ? thinkingOff(model)
-            : {}),
-          ...(withFallback ? { fallbacks: "default" } : {}),
-        }),
-      },
+    const timeoutSignal = AbortSignal.timeout(
+      this.deps.timeoutMs ?? TIMEOUT_MS,
     );
-    if (!response.ok) {
-      // The body names the problem, and it holds none of the request: it is
-      // the error that the API writes about the request.
-      throw new Error(
-        `The model provider answered ${response.status}: ${(await response.text()).slice(0, 500)}`,
+    const signal = callerSignal
+      ? AbortSignal.any([callerSignal, timeoutSignal])
+      : timeoutSignal;
+    let body: MessagesResponse;
+    try {
+      const response = await (this.deps.fetch ?? globalThis.fetch)(
+        new URL("/v1/messages", this.deps.baseUrl),
+        {
+          method: "POST",
+          signal,
+          headers: {
+            "content-type": "application/json",
+            "x-api-key": apiKey,
+            "anthropic-version": "2023-06-01",
+            ...(withFallback
+              ? { "anthropic-beta": "server-side-fallback-2026-07-01" }
+              : {}),
+          },
+          body: JSON.stringify({
+            model,
+            max_tokens: request.maxTokens,
+            system: request.system,
+            messages: [{ role: "user", content: request.content.map(toBlock) }],
+            output_config: {
+              format: { type: "json_schema", schema: request.schema },
+            },
+            ...(this.deps.thinkingOffRoles?.includes(request.role)
+              ? thinkingOff(model)
+              : {}),
+            ...(withFallback ? { fallbacks: "default" } : {}),
+          }),
+        },
       );
+      signal.throwIfAborted();
+      if (!response.ok) {
+        // The body names the problem, and it holds none of the request: it is
+        // the error that the API writes about the request.
+        const errorText = (await response.text()).slice(0, 500);
+        signal.throwIfAborted();
+        throw new Error(
+          `The model provider answered ${response.status}: ${errorText}`,
+        );
+      }
+      body = (await response.json()) as MessagesResponse;
+      signal.throwIfAborted();
+    } catch (error) {
+      if (signal.aborted) {
+        signal.throwIfAborted();
+      }
+      throw error;
     }
-    const body = (await response.json()) as MessagesResponse;
     if (body.stop_reason === "refusal") {
       throw new Error("The model declined the request");
     }

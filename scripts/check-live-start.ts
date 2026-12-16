@@ -19,11 +19,14 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { setTimeout as wait } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseEnv } from "node:util";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const TIME_LIMIT_MS = 60_000;
+const LOCK_POLL_ATTEMPTS = 200;
+const LOCK_POLL_INTERVAL_MS = 25;
 // The database script runs this file again with this argument, after the
 // database answers and has the migrations.
 const WITH_DATABASE = "--with-database";
@@ -31,12 +34,23 @@ const WITH_DATABASE = "--with-database";
 // then counts for this address, not for a person who uses the same database.
 const CALLER_ADDRESS = "192.0.2.10";
 
+interface PgQueryResult<Row = Record<string, unknown>> {
+  rows: Row[];
+}
+
 /** The part of the `pg` client that this check uses. */
 interface PgClient {
   connect(): Promise<void>;
-  query(sql: string, values?: string[]): Promise<unknown>;
+  query<Row = Record<string, unknown>>(
+    sql: string,
+    values?: (string | number)[],
+  ): Promise<PgQueryResult<Row>>;
   end(): Promise<void>;
 }
+
+type ReadOutcome =
+  | { status: "response"; response: Response }
+  | { status: "error"; error: unknown };
 
 /** The server process: its output is a pipe, its input is closed. */
 type ServerProcess = ChildProcessByStdio<null, Readable, null>;
@@ -133,13 +147,18 @@ async function expectStatus({
   url: string;
   expected: number;
   init?: RequestInit;
-}): Promise<void> {
+}): Promise<Response> {
   const response = await fetch(url, init);
   if (response.status !== expected) {
     throw new Error(
       `${init?.method ?? "GET"} ${new URL(url).pathname} answered ${response.status}, not ${expected}: ${await response.text()}`,
     );
   }
+  return response;
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function databaseClient(connectionString = process.env.DATABASE_URL): PgClient {
@@ -181,9 +200,187 @@ async function waitUntilReady(url: string): Promise<void> {
   );
 }
 
+async function signUpSessionCookie(url: string): Promise<string> {
+  const origin = process.env.BETTER_AUTH_URL;
+  if (!origin) {
+    throw new Error("BETTER_AUTH_URL is not set.");
+  }
+  const response = await expectStatus({
+    url: `${url}/api/sign-up`,
+    expected: 201,
+    init: {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        origin: new URL(origin).origin,
+        "x-forwarded-for": CALLER_ADDRESS,
+      },
+      body: JSON.stringify({
+        name: "Live Check",
+        email: "live-check@example.test",
+        password: randomBytes(24).toString("hex"),
+      }),
+    },
+  });
+  await response.body?.cancel();
+  const cookie = response.headers
+    .getSetCookie()
+    .map((header) => header.split(";", 1)[0]?.trim() ?? "")
+    .filter(Boolean)
+    .join("; ");
+  if (!cookie) {
+    throw new Error("POST /api/sign-up returned no session cookie.");
+  }
+  return cookie;
+}
+
+const BLOCKED_ERRORS_READ_SQL = `select a.pid from pg_stat_activity a
+join pg_locks l on l.pid = a.pid
+where a.datname = current_database() and a.usename = $1 and a.pid <> pg_backend_pid()
+and a.state = 'active' and a.wait_event_type = 'Lock'
+and l.locktype = 'relation' and l.relation = 'tracked_error'::regclass and not l.granted`;
+
+const RUNNING_ERRORS_READ_SQL = `select a.pid from pg_stat_activity a
+left join pg_locks l on l.pid = a.pid and l.locktype = 'relation'
+and l.relation = 'tracked_error'::regclass and not l.granted
+where a.datname = current_database() and a.usename = $1 and a.pid <> pg_backend_pid()
+and ((a.pid = $2 and a.state = 'active') or l.pid is not null)`;
+
+async function waitForBlockedErrorsRead(
+  admin: PgClient,
+  role: string,
+  readState: { outcome: ReadOutcome | undefined },
+): Promise<number> {
+  for (let attempt = 0; attempt < LOCK_POLL_ATTEMPTS; attempt += 1) {
+    const { outcome } = readState;
+    if (outcome?.status === "response") {
+      throw new Error(
+        `GET /api/errors answered ${outcome.response.status} before blocking on tracked_error.`,
+      );
+    }
+    if (outcome?.status === "error") {
+      throw new Error(
+        `GET /api/errors failed before blocking on tracked_error: ${errorMessage(outcome.error)}`,
+      );
+    }
+    // Clear the transaction stats snapshot so pg_stat_activity shows live state.
+    await admin.query("select pg_stat_clear_snapshot()");
+    const { rows } = await admin.query<{ pid: number }>(
+      BLOCKED_ERRORS_READ_SQL,
+      [role],
+    );
+    const [blocked] = rows;
+    if (blocked) {
+      return Number(blocked.pid);
+    }
+    await wait(LOCK_POLL_INTERVAL_MS);
+  }
+  throw new Error(
+    "GET /api/errors did not block on tracked_error as the runtime role.",
+  );
+}
+
+async function waitForBackendQueryToStop(
+  admin: PgClient,
+  role: string,
+  pid: number,
+): Promise<void> {
+  for (let attempt = 0; attempt < LOCK_POLL_ATTEMPTS; attempt += 1) {
+    await admin.query("select pg_stat_clear_snapshot()");
+    const { rows } = await admin.query<{ pid: number }>(
+      RUNNING_ERRORS_READ_SQL,
+      [role, pid],
+    );
+    if (rows.length === 0) {
+      return;
+    }
+    await wait(LOCK_POLL_INTERVAL_MS);
+  }
+  throw new Error(
+    "The blocked GET /api/errors query did not stop after the request aborted.",
+  );
+}
+
+async function checkErrorsReadCancellation(
+  url: string,
+  role: string,
+): Promise<void> {
+  const cookie = await signUpSessionCookie(url);
+  const admin = databaseClient();
+  await admin.connect();
+  let inTransaction = false;
+  try {
+    await admin.query("begin");
+    inTransaction = true;
+    await admin.query("lock table tracked_error in access exclusive mode");
+
+    const controller = new AbortController();
+    const readState: { outcome: ReadOutcome | undefined } = {
+      outcome: undefined,
+    };
+    const pendingRead = fetch(`${url}/api/errors`, {
+      headers: { cookie },
+      signal: controller.signal,
+    }).then(
+      (response): ReadOutcome => {
+        readState.outcome = { status: "response", response };
+        return readState.outcome;
+      },
+      (error: unknown): ReadOutcome => {
+        readState.outcome = { status: "error", error };
+        return readState.outcome;
+      },
+    );
+    try {
+      const pid = await waitForBlockedErrorsRead(admin, role, readState);
+      controller.abort();
+      const outcome = await pendingRead;
+      if (outcome.status === "response") {
+        throw new Error(
+          `Aborted GET /api/errors answered ${outcome.response.status} instead of aborting.`,
+        );
+      }
+      const { error } = outcome;
+      if (!(error instanceof Error) || error.name !== "AbortError") {
+        throw new Error(
+          `Aborted GET /api/errors failed unexpectedly: ${errorMessage(error)}`,
+        );
+      }
+      await waitForBackendQueryToStop(admin, role, pid);
+    } finally {
+      if (!controller.signal.aborted) {
+        controller.abort();
+      }
+      const outcome = await pendingRead;
+      if (outcome.status === "response") {
+        await outcome.response.body?.cancel().catch(() => undefined);
+      }
+    }
+
+    await admin.query("rollback");
+    inTransaction = false;
+  } finally {
+    if (inTransaction) {
+      await admin.query("rollback").catch(() => undefined);
+    }
+    await admin.end();
+  }
+
+  const afterRelease = await expectStatus({
+    url: `${url}/api/errors`,
+    expected: 200,
+    init: { headers: { cookie } },
+  });
+  const body = (await afterRelease.json()) as { errors?: unknown };
+  if (!Array.isArray(body.errors)) {
+    throw new Error("GET /api/errors did not return an errors array.");
+  }
+}
+
 async function checkServer(
   { server, exited }: ServerHandle,
   role: string,
+  inTemplate: boolean,
 ): Promise<void> {
   const url = await waitForServerUrl({ server, exited });
 
@@ -208,6 +405,10 @@ async function checkServer(
       }),
     },
   });
+
+  if (inTemplate) {
+    await checkErrorsReadCancellation(url, role);
+  }
 
   // The server must stay up when the database closes its connections, and
   // must connect again for the next request.
@@ -250,7 +451,10 @@ async function checkDatabaseUrlIsOutOfTheSharedSettings(): Promise<void> {
   }
 }
 
-async function runCheck(databaseUrl: string): Promise<void> {
+async function runCheck(
+  databaseUrl: string,
+  inTemplate: boolean,
+): Promise<void> {
   const server = spawn(
     process.execPath,
     ["server/dist/features/core/server/start.js"],
@@ -259,6 +463,9 @@ async function runCheck(databaseUrl: string): Promise<void> {
       stdio: ["ignore", "pipe", "inherit"],
       env: {
         ...serverEnvironment(),
+        // Only the template's disposable live check enables open sign-up, so
+        // it can authenticate through /api/sign-up for the cancellation check.
+        ...(inTemplate ? { APP_ACCOUNT_MODE: "open-sign-up" } : {}),
         DATABASE_URL: databaseUrl,
       },
     },
@@ -275,7 +482,11 @@ async function runCheck(databaseUrl: string): Promise<void> {
   }, TIME_LIMIT_MS);
 
   try {
-    await checkServer({ server, exited }, new URL(databaseUrl).username);
+    await checkServer(
+      { server, exited },
+      new URL(databaseUrl).username,
+      inTemplate,
+    );
     await checkDatabaseUrlIsOutOfTheSharedSettings();
     console.log("The live server started, answered, and stopped.");
   } catch (error) {
@@ -386,7 +597,7 @@ async function checkWithRestrictedLogin(ownerUrl: string): Promise<void> {
       if (inTemplate) {
         await checkRuntimeIsRestricted(url.href);
       }
-      await runCheck(url.href);
+      await runCheck(url.href, inTemplate);
     } finally {
       await admin.query(`drop owned by ${role}`);
       await admin.query(`drop role ${role}`);

@@ -150,15 +150,16 @@ object always counts as changed. Nest only collections, such as a list of
 records, and values that are always replaced as a whole.
 
 Use `executeTask` for async UI actions and [keyed saves](keyed-saves.md) for
-list items. Pass a factory that returns a Promise or a lazy Effect. Keep the
-action and `executeTask` awaitable as Promises. Run Effects at the task or
-HTTP boundary. Keep runners out of components, backend Logic, Storage and
-Services. Forward cancellation to the transport. The cache owns shared reads.
+list items. Both accept Promise or Effect factories. UI actions and
+`executeTask` return Promises. Run Effects at task or HTTP boundaries.
+Keep runners out of components, backend Logic, Storage and Services.
+
+Pass the `Effect.tryPromise` signal through the Service to the transport.
+Combine it with any timeout. Discard late results if the SDK cannot stop.
 Submitted keyed saves survive page cleanup.
 
-In `CachedLoad`, use `run` when the callback calls or awaits a Promise
-factory. Use `runEffect` to pass a lazy Effect factory to `executeTask`.
-Choose one runner per cache.
+`CachedLoad` owns shared reads. Choose `run` for a Promise factory or
+`runEffect` for a lazy Effect factory.
 
 - Each task requires `<name>State: TaskState` and `<name>Error: string | null`.
   TypeScript checks both fields.
@@ -375,10 +376,11 @@ message for every rule, by the kind of rule, so no rule is without one.
 - When you use a kind of rule that `userMessage` has no sentence for, add the
   sentence there. Until then, the user sees "This value is not valid".
 
-Keep handlers in the feature that owns the operation. The main HTTP application
-registers feature handlers. Handler dependencies should select the required
-features from the shared backend Logic interface with `Pick`, rather than repeat
-the application shape or define a separate collection of Logic classes.
+Register feature handlers in the main HTTP app. Use `Pick` to select the Logic
+each handler needs. Call `runHandlerEffect(work, context.req.raw)` in handlers
+and middleware. It interrupts GET, HEAD and OPTIONS work on disconnect.
+Submitted writes continue. The `stack/no-effect-runner` rule keeps direct
+execution out of HTTP handlers and backend Logic.
 
 Use the same typed API client in live and test setup. Live transport sends HTTP
 requests. Test transport may call the handler application directly with in-memory
@@ -387,10 +389,8 @@ mapping, and handler delegation in that path.
 
 ## Errors
 
-Logic classes and handlers report expected failures by throwing `AppError` with
-a code from one central `AppErrorCode` list. The HTTP layer alone maps each code
-to a status and returns one JSON error body, so Logic never deals with HTTP and
-clients handle one known set of codes.
+For expected failures, throw `AppError` or return `Effect.fail(appError)`.
+Only the HTTP layer maps an `AppErrorCode` to a status and JSON error body.
 
 A project extends the list in its own code. Add the code to `AppErrorCode` and
 its status to `appErrorStatuses`. `ApiErrorResponses` then gives the client the

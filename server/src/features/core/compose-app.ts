@@ -40,13 +40,14 @@ function createStorage({
   db,
   readQueryAbortStrategy,
 }: BackendStorageProps): BackendStorage {
+  const storageProps: BackendStorageProps = { db, readQueryAbortStrategy };
   return {
-    errors: new ErrorsStorage({ db }),
-    activity: new ActivityStorage({ db }),
-    auth: new AuthStorage({ db }),
-    health: new HealthStorage({ db }),
-    migration: new MigrationStorage({ db }),
-    notes: new NotesStorage({ db, readQueryAbortStrategy }),
+    errors: new ErrorsStorage(storageProps),
+    activity: new ActivityStorage(storageProps),
+    auth: new AuthStorage(storageProps),
+    health: new HealthStorage(storageProps),
+    migration: new MigrationStorage(storageProps),
+    notes: new NotesStorage(storageProps),
   };
 }
 

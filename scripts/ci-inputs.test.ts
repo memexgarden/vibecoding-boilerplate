@@ -62,6 +62,13 @@ test("job input filters classify UI, server, docs, script, and shared files accu
     scriptTests: boolean;
   }[] = [
     {
+      file: "server/src/features/ai/services/anthropic-ai-service.ts",
+      appTests: true,
+      browser: true,
+      liveStart: true,
+      scriptTests: true,
+    },
+    {
       file: "client/src/features/notes/ui/notes-page.tsx",
       appTests: false,
       browser: true,

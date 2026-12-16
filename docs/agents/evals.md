@@ -14,6 +14,10 @@ Use an eval to choose a model, and to see the effect of a change to a prompt.
   Anthropic Messages API, and `FakeAIService` gives a fixed answer for each
   purpose. `Role` names the work of a request, such as `"extraction"`. Each
   project gives its own roles, and the deployment chooses a model for each one.
+  Pass `ai.generate(request, { signal })` the caller's signal. Anthropic
+  requests stop on cancellation or timeout. The signal stays out of the
+  recorded input and the replay key. A disconnect cannot guarantee that
+  the provider stopped billing for a request it already received.
 - `server/src/features/core/evals/`: `types.ts` has `EvalDefinition`, the
   interface that a project gives the harness. `index.ts` is the composition
   root of the evals. `RecordingAIService` keeps each call with its tokens and

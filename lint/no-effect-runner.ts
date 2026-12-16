@@ -1,7 +1,8 @@
-// Effect workflows execute at process boundaries (handlers, CLI scripts, tests,
-// and central Logic task runners), not inside Service, Storage, or React
-// presentation components.
-import { describeFile, type FileDescription } from "./paths.ts";
+// Effect workflows run at process boundaries (the shared HTTP handler runner,
+// CLI scripts, tests, and central Logic task runners), not directly inside
+// backend Logic, HTTP handlers, Services, Storage, or React presentation
+// components.
+import { describeFile, isListed, type FileDescription } from "./paths.ts";
 import type {
   AstNode,
   CallExpression,
@@ -28,23 +29,37 @@ const RUNNER_NAMES = new Set([
 
 const SPEC_FILE = /\.spec\.[cm]?[jt]sx?$/;
 const JSX_FILE = /\.[jt]sx$/;
+const HANDLER_EFFECT_HELPER = "features/core/handlers/handler-effect.ts";
+const HTTP_APP_FILE = "features/core/server/http-app.ts";
 
-function isRestrictedFile(file: FileDescription | null): boolean {
+function restrictedMessageId(
+  file: FileDescription | null,
+): "runner" | "handlerRunner" | null {
   if (!file || file.isTest || SPEC_FILE.test(file.file)) {
-    return false;
+    return null;
+  }
+  if (file.workspace.endsWith("/server")) {
+    if (isListed(file, [HANDLER_EFFECT_HELPER])) {
+      return null;
+    }
+    if (file.role === "handlers" || isListed(file, [HTTP_APP_FILE])) {
+      return "handlerRunner";
+    }
+    if (file.role === "logic") {
+      return "runner";
+    }
+  }
+  if (file.role === "services" || file.role === "storage") {
+    return "runner";
   }
   if (
-    file.role === "services" ||
-    file.role === "storage" ||
-    (file.workspace.endsWith("/server") && file.role === "logic")
-  ) {
-    return true;
-  }
-  return (
     file.workspace.endsWith("/client") &&
     file.role === "ui" &&
     JSX_FILE.test(file.file)
-  );
+  ) {
+    return "runner";
+  }
+  return null;
 }
 
 function unwrapExpression(node: AstNode | null | undefined): AstNode | null {
@@ -75,17 +90,20 @@ export const noEffectRunner: Rule = {
     type: "problem",
     docs: {
       description:
-        "Backend Logic, Services, Storage, and React components do not execute Effects directly.",
+        "Backend Logic, HTTP handlers outside handler-effect.ts, Services, Storage, and React components do not run Effects directly.",
     },
     schema: [],
     messages: {
       runner:
-        "Do not execute an Effect with `{{runner}}` in backend Logic, a Service, Storage, or a React component. Return an Effect from Service and Storage methods, and call Logic actions from components. Execute Effects at a boundary such as `executeTask`, a handler, or a CLI script. See docs/agents/code-architecture.md.",
+        "Do not run an Effect with `{{runner}}` in backend Logic, a Service, Storage, or a React component. Return an Effect from backend Logic, Service, and Storage methods, and call Logic actions from components. Run Effects at a boundary such as `executeTask`, `runHandlerEffect`, or a CLI script. See docs/agents/code-architecture.md.",
+      handlerRunner:
+        "Do not run an Effect directly with `{{runner}}` in an HTTP handler. Use `runHandlerEffect` from `features/core/handlers/handler-effect.ts` so client disconnects map to status 499 instead of server errors. See docs/agents/code-architecture.md.",
     },
   },
   create(context) {
     const file = describeFile(context.filename ?? context.getFilename());
-    if (!isRestrictedFile(file)) {
+    const messageId = restrictedMessageId(file);
+    if (!messageId) {
       return {};
     }
 
@@ -283,7 +301,7 @@ export const noEffectRunner: Rule = {
           if (direct) {
             context.report({
               node: call,
-              messageId: "runner",
+              messageId,
               data: { runner: direct },
             });
             continue;
@@ -294,7 +312,7 @@ export const noEffectRunner: Rule = {
               if (piped) {
                 context.report({
                   node: argument,
-                  messageId: "runner",
+                  messageId,
                   data: { runner: piped },
                 });
               }

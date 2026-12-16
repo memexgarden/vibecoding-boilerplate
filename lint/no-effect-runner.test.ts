@@ -8,8 +8,13 @@ const service = (name: string) =>
 const runFromEffect = (runner: string) =>
   `import { Effect } from "effect";\nexport const run = () => Effect.${runner}(Effect.succeed(1));\n`;
 
-test("blocks direct Effect execution in backend Logic, Service, Storage, and React components", async (context) => {
+test("blocks direct Effect execution in backend Logic, HTTP handlers, Service, Storage, and React components", async (context) => {
   const problems = await lint(context, {
+    "server/src/features/core/handlers/error-responses.ts":
+      runFromEffect("runPromiseExit"),
+    "server/src/features/core/server/http-app.ts": runFromEffect("runPromise"),
+    "server/src/features/notes/handlers/notes-handlers.ts":
+      runFromEffect("runPromise"),
     "server/src/features/notes/logic/notes-logic.ts": runFromEffect("runSync"),
     "server/src/features/notes/services/demo-service.ts":
       runFromEffect("runPromise"),
@@ -32,6 +37,9 @@ test("blocks direct Effect execution in backend Logic, Service, Storage, and Rea
       "client/src/features/notes/storage/demo-storage.ts: stack(no-effect-runner)",
       "client/src/features/notes/ui/demo-page.tsx: stack(no-effect-runner)",
       "common/src/features/core/services/demo-service.ts: stack(no-effect-runner)",
+      "server/src/features/core/handlers/error-responses.ts: stack(no-effect-runner)",
+      "server/src/features/core/server/http-app.ts: stack(no-effect-runner)",
+      "server/src/features/notes/handlers/notes-handlers.ts: stack(no-effect-runner)",
       "server/src/features/notes/logic/notes-logic.ts: stack(no-effect-runner)",
       "server/src/features/notes/services/demo-service.ts: stack(no-effect-runner)",
       "server/src/features/notes/storage/demo-storage.ts: stack(no-effect-runner)",
@@ -107,11 +115,11 @@ test("ignores non-runner Effect helpers and unrelated functions with runner name
   );
 });
 
-test("allows Effect execution in handlers, CLI scripts, tests, and central task runners", async (context) => {
+test("allows Effect execution in handler-effect.ts, CLI scripts, tests, and central task runners", async (context) => {
   const problems = await lint(context, {
-    "server/src/features/notes/handlers/notes-handlers.ts":
-      runFromEffect("runPromise"),
-    "server/src/features/core/server/http-app.ts": runFromEffect("runPromise"),
+    "server/src/features/core/handlers/handler-effect.ts":
+      runFromEffect("runPromiseExit"),
+    "server/src/features/core/server/start.ts": runFromEffect("runPromise"),
     "server/src/features/core/scripts/migrate.ts": runFromEffect("runPromise"),
     "scripts/run-tool.ts": runFromEffect("runPromise"),
     "common/src/features/core/logic/logic.ts": runFromEffect("runPromiseExit"),
@@ -119,6 +127,11 @@ test("allows Effect execution in handlers, CLI scripts, tests, and central task 
       runFromEffect("runPromiseExit"),
     "client/src/features/notes/ui/notes-logic.ts":
       runFromEffect("runPromiseExit"),
+    "server/src/features/notes/handlers/notes-handlers.test.ts":
+      runFromEffect("runPromise"),
+    "server/src/features/notes/handlers/notes-handlers.spec.ts":
+      runFromEffect("runPromise"),
+    "server/src/features/core/tests/api.ts": runFromEffect("runPromise"),
     "server/src/features/notes/services/demo-service.test.ts":
       runFromEffect("runPromise"),
     "server/src/features/notes/storage/demo-storage.test.ts":
