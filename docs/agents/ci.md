@@ -99,7 +99,8 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
     Vitest entry point and fails if any Vitest test loads an excluded file.
   - `scriptTests` (`scripts-passed-<hash>`): excludes feature `src/` and E2E
     scenario/page-object files while keeping `server/src/features/core/`,
-    `client/src/features/core/tests/`, and coss CSS sources.
+    `server/src/features/ai/`, `client/src/features/core/tests/`, and coss CSS
+    sources.
   - `browser` (`browser-passed-<hash>`): includes `client` except Vitest
     `*.test.ts` and `*.test.tsx` files, `server`, `common`, and shared root
     workflow and toolchain files.
