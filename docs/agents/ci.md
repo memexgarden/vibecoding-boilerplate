@@ -228,7 +228,10 @@ New projects include a rendering benchmark. Install Chromium once with
 jobs. Run `pnpm run benchmark:render` alone for fresh measurements.
 
 The runner uses the build commands and isolated database from the web
-test harness. It starts the app on loopback and blocks external HTTP
+test harness. For `/components`, the runner sets `BUILD_COMPONENT_GALLERY=1`
+for the build. Keep this setting out of deployments. By default, Vite
+rejects any output chunk that contains a module from the gallery.
+The runner starts the app on loopback and blocks external HTTP
 requests. Chromium opens the component library, expands and collapses
 the retained panel, scrolls away and returns. Each of five runs at 1280
 and 390 px uses a new browser context.

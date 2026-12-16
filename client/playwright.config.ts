@@ -66,7 +66,7 @@ export default defineConfig<BrowserTestOptions>({
     // Build the frontend with the backend's origin in it, then serve the
     // files as a static host does.
     command: `vite build --outDir ${BUILD_DIRECTORY} && vite preview --outDir ${BUILD_DIRECTORY} --host 127.0.0.1 --port ${FRONTEND_PORT} --strictPort`,
-    env: { VITE_API_BASE_URL: BACKEND_ORIGIN },
+    env: { VITE_API_BASE_URL: BACKEND_ORIGIN, BUILD_COMPONENT_GALLERY: "1" },
     url: FRONTEND_ORIGIN,
     reuseExistingServer: false,
   },
