@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import {
   Logic,
   type TaskFieldErrors,
@@ -77,40 +78,70 @@ export class NoteEditLogic extends Logic<
     }
   }
 
-  async load(): Promise<void> {
-    await this.executeTask("load", async () => {
-      const { notes, noteId } = this.deps;
-      await notes.ensureNote(noteId);
-      const note = notes.state.openedNotes[noteId];
-      if (!note || notes.state.loadNoteState === "error") {
-        throw new Error(notes.state.loadNoteError ?? "Unable to open the note");
-      }
-      this.plugins.draft.startFrom(note);
-    });
+  load(): Promise<void> {
+    return this.executeTask("load", () =>
+      Effect.gen({ self: this }, function* () {
+        const { notes, noteId } = this.deps;
+        yield* Effect.tryPromise({
+          try: () => notes.ensureNote(noteId),
+          catch: (error) => error,
+        });
+        const note = notes.state.openedNotes[noteId];
+        if (!note || notes.state.loadNoteState === "error") {
+          return yield* Effect.fail(
+            new Error(notes.state.loadNoteError ?? "Unable to open the note"),
+          );
+        }
+        this.plugins.draft.startFrom(note);
+      }),
+    );
   }
 
-  async save(): Promise<void> {
-    await this.executeTask("save", async () => {
-      const { title, body } = this.plugins.draft.state;
-      try {
-        await this.deps.notes.saveNote(this.deps.noteId, { title, body });
-        this.plugins.draft.discard();
-        this.setState({ isDone: true });
-        // oxlint-disable-next-line architecture/logic-signal -- The server saved the note, so the save error is resolved also after the page closed.
-        await this.deps.services.errorCapture.resolve("notes:save");
-      } catch (failure) {
-        if (!this.signal.aborted && isReportableApiFailure(failure)) {
-          await this.deps.services.errorCapture.capture({
-            level: "error",
-            key: "notes:save",
-            title: "The note could not be saved",
-            message:
-              failure instanceof Error ? failure.message : String(failure),
-            source: "frontend",
-          });
-        }
-        throw failure;
-      }
+  save(): Promise<void> {
+    return this.executeTask("save", () => {
+      const signal = this.signal;
+      const submission = this.plugins.draft.snapshot();
+      return Effect.tapError(
+        // A submitted save must finish after page close so the global cache
+        // merges the response; the global signal still cancels on teardown.
+        Effect.uninterruptible(
+          Effect.gen({ self: this }, function* () {
+            yield* this.deps.notes.saveNoteEffect(
+              this.deps.noteId,
+              submission.draft,
+            );
+            const stillCurrent = this.plugins.draft.completeSubmission(
+              submission,
+              { clearForm: !signal.aborted },
+            );
+            if (!signal.aborted && stillCurrent) {
+              this.setState({ isDone: true });
+            }
+            // The server saved the note, so the save error is resolved also after the page closed.
+            yield* Effect.tryPromise({
+              try: () => this.deps.services.errorCapture.resolve("notes:save"),
+              catch: (error) => error,
+            });
+          }),
+        ),
+        (failure) =>
+          !signal.aborted && isReportableApiFailure(failure)
+            ? Effect.tryPromise({
+                try: () =>
+                  this.deps.services.errorCapture.capture({
+                    level: "error",
+                    key: "notes:save",
+                    title: "The note could not be saved",
+                    message:
+                      failure instanceof Error
+                        ? failure.message
+                        : String(failure),
+                    source: "frontend",
+                  }),
+                catch: (error) => error,
+              })
+            : Effect.void,
+      );
     });
   }
 

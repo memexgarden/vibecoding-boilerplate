@@ -149,26 +149,28 @@ changing one value inside a nested object needs a copy of the object, and the
 object always counts as changed. Nest only collections, such as a list of
 records, and values that are always replaced as a whole.
 
-Run each async operation of a Logic with the protected `executeTask()`.
-A list item action uses [keyed saves](keyed-saves.md) instead.
+Use `executeTask` for async UI actions and [keyed saves](keyed-saves.md) for
+list items. Pass a factory that returns a Promise or a lazy Effect. Keep the
+action and `executeTask` awaitable as Promises. Run Effects at the task or
+HTTP boundary. Keep runners out of components, backend Logic, Storage and
+Services. Forward cancellation to the transport. The cache owns shared reads.
+Submitted keyed saves survive page cleanup.
 
-- The state declares two fields for each task: `<name>State`, of type
-  `TaskState`, and `<name>Error`, of type `string | null`. Calling
-  `executeTask("<name>", …)` without both fields does not compile.
-- `executeTask` sets `running` before its first `await`, then `success`, or
-  `error` with the error's message. It never throws. Callers and components read
-  the outcome from state.
-- A call made while the same task is running does nothing. Components should
-  also disable the control while the task runs.
-- Do not add separate `busy`, `loading`, or `error` fields for an operation.
-- A task function that stops early because another action cancelled its request
-  returns normally, and the task ends as `success`. The action that cancelled it
-  owns the resulting state.
-- A task that sends a form can declare a third field, `<name>FieldErrors`, of
-  type `TaskFieldErrors | null`. When the backend refuses single fields,
-  `executeTask` puts each field's message there, by the field's path. The
-  component shows each message at its field, and shows `<name>Error` only when
-  there are no field messages.
+In `CachedLoad`, use `run` when the callback calls or awaits a Promise
+factory. Use `runEffect` to pass a lazy Effect factory to `executeTask`.
+Choose one runner per cache.
+
+- Each task requires `<name>State: TaskState` and `<name>Error: string | null`.
+  TypeScript checks both fields.
+- `executeTask` sets `running` immediately, then `success` or `error`. Read
+  errors from state. The task Promise resolves even on failure.
+- Disable the control while the task runs. Duplicate calls do nothing.
+- Use the task fields for loading and errors.
+- A superseded task that returns normally succeeds. The action that
+  cancelled it owns the resulting state.
+- For forms, declare `<name>FieldErrors: TaskFieldErrors | null` to show
+  backend errors at each field path. Show `<name>Error` only when no field
+  has a message.
 
 `emit` returns a promise. It calls every listener, waits for all listeners, and
 rejects with an `AggregateError` if any listener throws or rejects. Await `emit`

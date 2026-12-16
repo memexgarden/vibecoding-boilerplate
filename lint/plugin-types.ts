@@ -40,6 +40,7 @@ export interface AstNode extends Node {
 /** A property or a spread element of an object expression. */
 interface ObjectMember extends Node {
   argument?: AstNode;
+  computed?: boolean;
   key?: Name;
   value?: AstNode;
 }

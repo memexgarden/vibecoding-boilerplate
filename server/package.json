@@ -32,6 +32,7 @@
     "@hono/zod-validator": "0.9.1",
     "@app/common": "workspace:*",
     "better-auth": "1.7.30",
+    "effect": "4.2.1",
     "hono": "5.0.1",
     "kysely": "0.29.9",
     "pg": "8.23.1",

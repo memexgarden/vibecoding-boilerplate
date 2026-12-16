@@ -5,6 +5,8 @@ interface NotesDraftStorageDeps {
   store: BrowserKeyValueStore;
 }
 
+type DraftRemovalListener = () => void;
+
 function userKeyPrefix(userId: string): string {
   return `notes.draft.${userId}.`;
 }
@@ -15,6 +17,13 @@ function storeKey({ userId, noteId }: NoteDraftOwner): string {
 
 /** Unsaved note text, kept in the browser so that a reload does not lose it. */
 export class NotesDraftStorage {
+  private nextRevision = 0;
+  private readonly revisions = new Map<string, number>();
+  private readonly removalListeners = new Map<
+    string,
+    Set<DraftRemovalListener>
+  >();
+
   constructor(private readonly deps: NotesDraftStorageDeps) {}
 
   /** Returns `null` when nothing is stored, or when the stored value is not a draft. */
@@ -41,12 +50,39 @@ export class NotesDraftStorage {
     return null;
   }
 
+  revision(owner: NoteDraftOwner): number {
+    return this.revisions.get(storeKey(owner)) ?? 0;
+  }
+
+  onRemove(owner: NoteDraftOwner, listener: DraftRemovalListener): () => void {
+    const key = storeKey(owner);
+    const existing = this.removalListeners.get(key);
+    const listeners = existing ?? new Set<DraftRemovalListener>();
+    if (!existing) {
+      this.removalListeners.set(key, listeners);
+    }
+    listeners.add(listener);
+    return () => {
+      if (listeners.delete(listener) && listeners.size === 0) {
+        this.removalListeners.delete(key);
+      }
+    };
+  }
+
   write(owner: NoteDraftOwner, { title, body }: NoteDraft): void {
-    this.deps.store.setItem(storeKey(owner), JSON.stringify({ title, body }));
+    const key = storeKey(owner);
+    this.deps.store.setItem(key, JSON.stringify({ title, body }));
+    this.revisions.set(key, ++this.nextRevision);
   }
 
   remove(owner: NoteDraftOwner): void {
-    this.deps.store.removeItem(storeKey(owner));
+    const key = storeKey(owner);
+    const hadItem = this.deps.store.getItem(key) !== null;
+    this.deps.store.removeItem(key);
+    this.revisions.delete(key);
+    if (hadItem) {
+      this.notifyRemoved(key);
+    }
   }
 
   removeAllOf({ userId }: Pick<NoteDraftOwner, "userId">): void {
@@ -62,6 +98,18 @@ export class NotesDraftStorage {
     }
     for (const key of keys) {
       store.removeItem(key);
+      this.revisions.delete(key);
+      this.notifyRemoved(key);
+    }
+  }
+
+  private notifyRemoved(key: string): void {
+    const listeners = this.removalListeners.get(key);
+    if (!listeners) {
+      return;
+    }
+    for (const listener of Array.from(listeners)) {
+      listener();
     }
   }
 }

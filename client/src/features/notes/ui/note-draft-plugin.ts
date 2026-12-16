@@ -15,6 +15,11 @@ interface NoteDraftState {
   isRestored: boolean;
 }
 
+interface NoteDraftSubmission {
+  draft: NoteDraft;
+  revision: number;
+}
+
 const EMPTY = {
   title: "",
   body: "",
@@ -43,9 +48,20 @@ export class NoteDraftPlugin extends LogicPlugin<
       this.deps.storage.notesDrafts.removeAllOf({ userId });
       this.setState(EMPTY);
     });
+    // Only the create form clears on external removal; an edit form keeps the
+    // saved note values when an older save removes its stored draft.
+    if (this.deps.owner.noteId === null) {
+      this.registerCleanup(
+        this.deps.storage.notesDrafts.onRemove(this.deps.owner, () => {
+          this.setState(EMPTY);
+        }),
+      );
+    }
     const stored = this.deps.storage.notesDrafts.read(this.deps.owner);
     if (stored) {
       this.setState({ ...stored, isRestored: true });
+    } else {
+      this.setState(EMPTY);
     }
   }
 
@@ -64,6 +80,33 @@ export class NoteDraftPlugin extends LogicPlugin<
     if (!this.state.isRestored) {
       this.setState({ title, body });
     }
+  }
+
+  snapshot(): NoteDraftSubmission {
+    return {
+      draft: { title: this.state.title, body: this.state.body },
+      revision: this.deps.storage.notesDrafts.revision(this.deps.owner),
+    };
+  }
+
+  completeSubmission(
+    submission: NoteDraftSubmission,
+    options?: { clearForm?: boolean },
+  ): boolean {
+    const { owner, storage } = this.deps;
+    const { draft, revision } = submission;
+    if (storage.notesDrafts.revision(owner) !== revision) {
+      return false;
+    }
+    // A different tab can change the stored text without editing this form.
+    const stored = storage.notesDrafts.read(owner);
+    if (stored?.title === draft.title && stored.body === draft.body) {
+      storage.notesDrafts.remove(owner);
+    }
+    if (options?.clearForm) {
+      this.setState(EMPTY);
+    }
+    return true;
   }
 
   discard(): void {

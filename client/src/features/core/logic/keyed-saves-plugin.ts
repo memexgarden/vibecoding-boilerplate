@@ -1,8 +1,16 @@
+import { Effect } from "effect";
 import {
   readFieldErrors,
   type TaskFieldErrors,
 } from "@app/common/features/core/logic/logic";
 import { LogicPlugin } from "@app/common/features/core/logic/logic-plugin";
+
+function runSaveWork<E>(
+  work: () => Promise<void> | Effect.Effect<void, E>,
+): Promise<void> {
+  const result = work();
+  return Effect.isEffect(result) ? Effect.runPromise(result) : result;
+}
 
 interface KeyedSavesState {
   /** How many saves of each key run or wait. A key with none has no entry. */
@@ -54,7 +62,10 @@ export class KeyedSavesPlugin extends LogicPlugin<object, KeyedSavesState> {
    * key and resolves `false`, as does a save that did not run. It never
    * rejects.
    */
-  save(key: string, work: () => Promise<void>): Promise<boolean> {
+  save<E = unknown>(
+    key: string,
+    work: () => Promise<void> | Effect.Effect<void, E>,
+  ): Promise<boolean> {
     const waitsFor = this.lastByKey.get(key);
     const page = this.page;
     const { [key]: _error, ...errorsByKey } = this.saved.errorsByKey;
@@ -71,7 +82,7 @@ export class KeyedSavesPlugin extends LogicPlugin<object, KeyedSavesState> {
         await page;
       }
       try {
-        await work();
+        await runSaveWork(work);
         return true;
       } catch (error) {
         const fields = readFieldErrors(error);
@@ -100,13 +111,15 @@ export class KeyedSavesPlugin extends LogicPlugin<object, KeyedSavesState> {
    * values from before a failed edit. A failure rejects, so that the task of
    * the caller keeps the error.
    */
-  async savePage(work: () => Promise<void>): Promise<void> {
+  async savePage<E = unknown>(
+    work: () => Promise<void> | Effect.Effect<void, E>,
+  ): Promise<void> {
     const run = Promise.all([this.page, ...this.lastByKey.values()]).then(
       async (saved) => {
         if (saved.includes(false)) {
           throw new Error(PAGE_SAVE_SKIPPED);
         }
-        await work();
+        await runSaveWork(work);
       },
     );
     const page = run.catch(() => undefined);

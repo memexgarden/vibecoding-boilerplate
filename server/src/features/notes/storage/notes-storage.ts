@@ -1,3 +1,5 @@
+import { Effect } from "effect";
+import type { AbortableQueryOptions } from "kysely";
 import type { BackendStorageProps } from "../../core/storage/types.js";
 import type { Note } from "./types.js";
 
@@ -7,14 +9,24 @@ const NOTE_COLUMNS = ["id", "title", "body", "createdAt", "updatedAt"] as const;
 export class NotesStorage {
   constructor(private readonly deps: BackendStorageProps) {}
 
-  listForUser({ userId }: { userId: string }): Promise<Note[]> {
-    return this.deps.db
-      .selectFrom("note")
-      .select(NOTE_COLUMNS)
-      .where("userId", "=", userId)
-      .orderBy("updatedAt", "desc")
-      .orderBy("id")
-      .execute();
+  private readOptions(signal: AbortSignal): AbortableQueryOptions {
+    return {
+      signal,
+      inflightQueryAbortStrategy:
+        this.deps.readQueryAbortStrategy ?? "ignore query",
+    };
+  }
+
+  listForUser({ userId }: { userId: string }): Effect.Effect<Note[]> {
+    return Effect.promise((signal) =>
+      this.deps.db
+        .selectFrom("note")
+        .select(NOTE_COLUMNS)
+        .where("userId", "=", userId)
+        .orderBy("updatedAt", "desc")
+        .orderBy("id")
+        .execute(this.readOptions(signal)),
+    );
   }
 
   findForUser({
@@ -23,13 +35,15 @@ export class NotesStorage {
   }: {
     userId: string;
     id: string;
-  }): Promise<Note | undefined> {
-    return this.deps.db
-      .selectFrom("note")
-      .select(NOTE_COLUMNS)
-      .where("id", "=", id)
-      .where("userId", "=", userId)
-      .executeTakeFirst();
+  }): Effect.Effect<Note | undefined> {
+    return Effect.promise((signal) =>
+      this.deps.db
+        .selectFrom("note")
+        .select(NOTE_COLUMNS)
+        .where("id", "=", id)
+        .where("userId", "=", userId)
+        .executeTakeFirst(this.readOptions(signal)),
+    );
   }
 
   create(note: { userId: string; title: string; body: string }): Promise<Note> {

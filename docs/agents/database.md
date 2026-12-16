@@ -5,6 +5,15 @@ of the architecture does not depend on the database. These rules do, so they
 have a file of their own, and a project on another database can replace this
 one file.
 
+## Effect in Notes
+
+Wrap the entire Kysely transaction in one lazy Effect. Keep the callback
+Promise-based. Reject it on failure. Returning a failed Effect Exit as a
+value can commit the transaction. An interrupted wait does not prove rollback.
+
+For reads, pass the Effect signal to Kysely. The live PostgreSQL root selects
+`cancel query`. PGlite uses `ignore query`, which stops the wait only.
+
 ## Transactions
 
 When an operation needs several writes to succeed or fail together, the backend
