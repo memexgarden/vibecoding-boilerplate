@@ -64,10 +64,12 @@ export class NotesLogic extends Logic<
     return this.executeTask("create", () => {
       // A submitted create must update the global cache even after page cleanup.
       return Effect.uninterruptible(
-        this.plugins.draft.submit({
-          signal: this.signal,
-          write: (draft) => this.deps.notes.createNoteEffect(draft),
-        }),
+        this.plugins.draft
+          .submit({
+            signal: this.signal,
+            write: (draft) => this.deps.notes.createNoteEffect(draft),
+          })
+          .pipe(Effect.asVoid),
       );
     });
   }
