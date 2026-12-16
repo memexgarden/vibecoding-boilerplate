@@ -2,7 +2,9 @@ import { fork, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { createRequire } from "node:module";
+import process from "node:process";
 import { buildCommands } from "../e2e/project.ts";
+import { scenario } from "../performance.project.mjs";
 import { journey } from "./journey.mjs";
 
 const { chromium } = createRequire(
@@ -14,7 +16,13 @@ export const phases = ["open", "expand", "collapse", "scroll", "return"];
 
 export async function measure(emit) {
   for (const { executable, args } of buildCommands) {
-    execFileSync(executable, args, { stdio: "inherit" });
+    execFileSync(executable, args, {
+      stdio: "inherit",
+      env:
+        scenario.path === "/components"
+          ? { ...process.env, BUILD_COMPONENT_GALLERY: "1" }
+          : process.env,
+    });
   }
   const socket = createServer();
   socket.listen(0, "127.0.0.1");

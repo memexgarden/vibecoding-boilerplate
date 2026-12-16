@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import babel from "@rolldown/plugin-babel";
@@ -102,7 +103,27 @@ function writeAppName(): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => {
+function rejectGalleryChunks(): Plugin {
+  return {
+    name: "reject-gallery-chunks",
+    apply: "build",
+    generateBundle(_options, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== "chunk") {
+          continue;
+        }
+        const example = chunk.moduleIds.find((id) =>
+          id.includes("/src/features/component-library/"),
+        );
+        if (example) {
+          this.error(`Production chunk ${chunk.fileName} includes ${example}`);
+        }
+      }
+    },
+  };
+}
+
+export default defineConfig(({ command, mode }) => {
   // The backend takes HOST and PORT from the process environment, then from
   // the root `.env`. Read them the same way, so the proxy follows the backend.
   const env = loadEnv(mode, fileURLToPath(new URL("..", import.meta.url)), [
@@ -110,12 +131,16 @@ export default defineConfig(({ mode }) => {
     "PORT",
   ]);
   const backendOrigin = `http://${env.HOST || "127.0.0.1"}:${env.PORT || "3000"}`;
+  const gallery =
+    command === "serve" || process.env.BUILD_COMPONENT_GALLERY === "1";
 
   return {
+    define: { "import.meta.env.COMPONENT_GALLERY": gallery },
     resolve: {
       alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
     },
     plugins: [
+      !gallery && rejectGalleryChunks(),
       tailwindcss(),
       // After Tailwind: the dev server adds its utilities sheet to the
       // compiled foundation. See build/chunk-utilities.ts.
