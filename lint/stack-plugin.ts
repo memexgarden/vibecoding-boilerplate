@@ -5,6 +5,7 @@
  * plugin's configuration, not the architecture rules.
  */
 import { contextLogicState } from "./context-logic-state.ts";
+import { effectFactory } from "./effect-factory.ts";
 import { effectReason } from "./effect-reason.ts";
 import { logicDeps } from "./logic-deps.ts";
 import { logicRenderReads } from "./logic-render-reads.ts";
@@ -314,6 +315,8 @@ const plugin: Plugin = {
     "logic-render-reads": logicRenderReads,
     "logic-deps": logicDeps,
     "effect-reason": effectReason,
+    // `scripts/check-effect.ts` runs this rule on changed operations only.
+    "effect-factory": effectFactory,
     "render-handler-logic": renderHandlerLogic,
     "context-logic-state": contextLogicState,
     "encode-api-params": encodeApiParams,

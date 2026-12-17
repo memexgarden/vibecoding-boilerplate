@@ -50,6 +50,18 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
   failure and show the error at the place of the change. Follow
   [optimistic UI](docs/agents/optimistic-ui.md). This is a pattern, not a helper.
 
+- Use Effect for each new async operation that the application owns. When a
+  change alters what an existing Promise operation does, change that
+  operation to Effect in the same change. Do not copy nearby Promise code. It
+  is old. Change only the affected operation, and wrap its Promise
+  dependencies lazily where it calls them. A comment, formatting, a type-only
+  edit, a mechanical rename or an unrelated synchronous change does not
+  trigger the change. When the change needs a separate risky change, name the
+  blocker and link a follow-up issue in the pull request. This exception is
+  for existing work only.
+  [Code architecture](docs/agents/code-architecture.md#effect-for-async-work)
+  has the rule.
+
 - Avoid barrel exports. Do not add `index` files that re-export many modules.
   Import from defining modules. Use explicit exports from a `types.ts` when a
   feature needs to expose a public API.
@@ -266,6 +278,11 @@ issue tracker. [Beads](docs/agents/beads.md) describes it.
   or a decision that the code depends on goes in `docs/agents/`.
 - When your work completes an issue, close it:
   `pnpm exec bd close <ID> --reason="..."`.
+- When a change needs a step at the next deploy, such as a hosted variable, a
+  migration, or a setting of another service, file a release step in the same
+  change, as [release steps](docs/agents/beads.md#release-steps) says. End the
+  subject of the commit with its ID in parentheses. In the handoff, give the
+  IDs of the release steps, not a list of steps.
 - A task that one session finishes needs no issue. The task list of your agent
   tool is enough, and it writes no file.
 

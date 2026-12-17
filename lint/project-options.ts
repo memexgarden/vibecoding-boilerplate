@@ -5,12 +5,14 @@
  *
  * A value here adds to a list of the template's lint rules, in `.oxlintrc.json`
  * or `lint/api-route-lists.json`, and cannot remove one. Each key loosens a
- * rule, with two exceptions: `removedNames` makes lint stricter, and
- * `responsiveDialog` changes only the import that a message names. A project
- * can also run oxlint a second time with its own config. docs/agents/sync.md
- * has both.
+ * rule, with three exceptions: `removedNames` makes lint stricter,
+ * `effectSourceRoots` adds folders to `pnpm run check:effect`, so it makes that
+ * check stricter, and `responsiveDialog` changes only the import that a
+ * message names. A project can also run oxlint a second time with its own
+ * config. docs/agents/sync.md has both.
  */
 import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const FILE = "lint.project.json";
@@ -43,6 +45,8 @@ interface RawDialog {
 
 export interface ProjectOptions {
   compositionFiles: string[];
+  /** Folders from the repository root that `pnpm run check:effect` also reads. */
+  effectSourceRoots: string[];
   localLoads: LocalLoad[];
   noCacheRoutes: NoCacheRoute[];
   /** This list only gets shorter: an entry that nothing needs stops lint. */
@@ -69,6 +73,15 @@ const REASON_LISTS: Record<string, string> = {
   rawDialogs: "file",
 };
 
+const isFolderPath = (value: string) => {
+  const folder = value.replace(/\/$/, "");
+  // Git gives paths with one `/` between parts, so the check could not match a
+  // root such as `client//web`, and would skip its files with no error.
+  return (
+    !/[\\*?[]/.test(folder) &&
+    !folder.split("/").some((part) => ["", ".", ".."].includes(part))
+  );
+};
 const isNames = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((name) => typeof name === "string");
 const isReasonList = (value: unknown, subject: string) =>
@@ -99,6 +112,12 @@ function validate(options: object) {
       if (typeof value !== "string" || value.trim() === "") {
         throw new Error(`${FILE}: "${key}" must be an import path.`);
       }
+    } else if (key === "effectSourceRoots") {
+      if (!isNames(value) || !value.every(isFolderPath)) {
+        throw new Error(
+          `${FILE}: each entry of "${key}" must be a folder path from the repository root, such as "client/touchpoints/web".`,
+        );
+      }
     } else if (subject) {
       if (!isReasonList(value, subject)) {
         throw new Error(
@@ -114,25 +133,43 @@ function validate(options: object) {
 }
 
 /** Lint never opens a deleted file, so no rule can report its entry. */
-function checkRawDialogFiles(entries: RawDialog[] = []) {
-  for (const { file } of entries) {
-    if (!existsSync(new URL(`../${file}`, import.meta.url))) {
+function checkFiles({
+  root,
+  key,
+  entries,
+}: {
+  root: string;
+  key: string;
+  entries: string[];
+}) {
+  for (const entry of entries) {
+    if (!existsSync(path.join(root, entry))) {
       throw new Error(
-        `${FILE}: "rawDialogs" lists ${file}, which does not exist. Remove the entry.`,
+        `${FILE}: "${key}" lists ${entry}, which does not exist. Remove the entry.`,
       );
     }
   }
 }
 
-function read(): ProjectOptions {
-  const file = fileURLToPath(new URL(`../${FILE}`, import.meta.url));
+export function readProjectOptions(root: string): ProjectOptions {
+  const file = path.join(root, FILE);
   const options = (
     existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {}
   ) as Partial<ProjectOptions>;
   validate(options);
-  checkRawDialogFiles(options.rawDialogs);
+  checkFiles({
+    root,
+    key: "rawDialogs",
+    entries: (options.rawDialogs ?? []).map((dialog) => dialog.file),
+  });
+  checkFiles({
+    root,
+    key: "effectSourceRoots",
+    entries: options.effectSourceRoots ?? [],
+  });
   return {
     compositionFiles: [],
+    effectSourceRoots: [],
     localLoads: [],
     noCacheRoutes: [],
     rawDialogs: [],
@@ -147,4 +184,6 @@ function read(): ProjectOptions {
 }
 
 /** A project that has no file reads the empty lists. */
-export const projectOptions = read();
+export const projectOptions = readProjectOptions(
+  fileURLToPath(new URL("..", import.meta.url)),
+);

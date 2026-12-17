@@ -14,6 +14,9 @@ local parts. [UI components](ui-components.md) has the rules.
   code in any workspace.
 - [UI Logic in React](ui-logic.md): how a component owns and observes a UI
   Logic. Read before changing how a component uses a Logic.
+- [Derived values in UI Logic](ui-derived-values.md): one cached result from
+  the state of more than one source, for React and for other code. Read before
+  a calculation combines a Logic, a plugin, or a reader.
 - [Server data in UI Logic](ui-server-data.md): where server data lives in
   the frontend, and how a global plugin loads it. Read before a Logic loads
   or changes server data.
@@ -27,6 +30,9 @@ local parts. [UI components](ui-components.md) has the rules.
   rules for UI. Read before writing or changing UI in `client/`.
 - [Optimistic UI](optimistic-ui.md): change state before async business work,
   correct failures, and show them at the place of the change.
+- [Effect operations](effect.md): how to write an async operation with
+  Effect, and what `check:effect` checks. Read before adding or changing
+  async work.
 - [Keyed saves](keyed-saves.md): the actions on the items of a list, which run
   at the same time and do not wait for each other. Read before adding an
   action to each row or card of a page.
@@ -55,8 +61,9 @@ local parts. [UI components](ui-components.md) has the rules.
 - [Project hooks](project-hooks.md): how a project adds its own agent hooks
   without changing a template file. Read before you add a guard or a check
   that runs before a tool call.
-- [Beads](beads.md): the issue tracker, its version, and how to join it or
-  turn it on. Read before setting up beads.
+- [Beads](beads.md): the issue tracker, its version, how to join it or turn
+  it on, and the steps of a release. Read before setting up beads, and before
+  a change that needs a step at the next deploy.
 - [Agent review](agent-review.md): the review of each pull request by models
   in CI, and the settings that a repository needs for it. Read before a change
   to its rules, its workflow, or its secrets, and before you turn it on.

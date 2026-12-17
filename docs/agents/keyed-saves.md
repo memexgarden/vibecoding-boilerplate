@@ -23,7 +23,8 @@ button must be disabled while one delete runs, and the user must wait.
 ## How it works
 
 - Give the Logic the plugin as `saves: () => new KeyedSavesPlugin()`, and call
-  `this.plugins.saves.save(itemId, async () => { … })`.
+  `this.plugins.saves.save(itemId, () => Effect.gen({ self: this }, …))` with
+  a lazy Effect factory, as [Effect operations](effect.md#ui-logic) shows.
 - When no save of the key runs, the save starts in the call. Its optimistic
   change shows in the same frame as the click.
 - Saves of different keys run at the same time.
@@ -66,8 +67,9 @@ while the Logic is closed, and shows it when the Logic starts again.
 The work of a save follows [optimistic UI](optimistic-ui.md): change the state
 first, and correct only the changed item on failure. A save that waits for an
 earlier save of its key shows its change when it starts, after the save before
-it. Report a request failure as [error tracking](error-tracking.md) says, and
-rethrow it so that the plugin keeps the error under the key.
+it. Report a request failure as [error tracking](error-tracking.md) says, with
+`Effect.tapError`, so that the Effect still fails and the plugin keeps the
+error under the key.
 
 ## Tests
 

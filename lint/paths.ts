@@ -10,7 +10,7 @@ import type {
 } from "./plugin-types.ts";
 
 const SOURCE_EXTENSION = /\.(?:d\.)?[cm]?[jt]sx?$/;
-const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
+export const TEST_FILE = /\.test\.[cm]?[jt]sx?$/;
 
 export interface FileDescription {
   workspace: string;
