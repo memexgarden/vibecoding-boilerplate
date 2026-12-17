@@ -45,6 +45,7 @@ export function NotesPage() {
     },
   });
   const saves = useLogicState(logic.plugins.saves);
+  const missingNoteErrors = useLogicState(logic.missingNoteErrors);
   const notes = notesState.notes;
   const loading = notes === null && notesState.loadNotesState !== "error";
   const creating = state.createState === "running";
@@ -115,17 +116,12 @@ export function NotesPage() {
           </AlertAction>
         </Alert>
       )}
-      {/* A failed delete puts its note back, and the row shows the error.
-          A note that the backend no longer has stays away, so its error
-          shows here. */}
-      {Object.entries(saves.errorsByKey)
-        .filter(([noteId]) => !notes?.some((note) => note.id === noteId))
-        .map(([noteId, error]) => (
-          <Alert key={noteId} variant="error">
-            <CircleXIcon aria-hidden="true" />
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ))}
+      {missingNoteErrors.map(({ noteId, error }) => (
+        <Alert key={noteId} variant="error">
+          <CircleXIcon aria-hidden="true" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ))}
       {notes !== null && (
         <Card>
           <CardPanel>

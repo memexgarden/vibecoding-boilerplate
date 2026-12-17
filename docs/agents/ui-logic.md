@@ -106,6 +106,8 @@ changes by `Object.is`. For conditional reads, `{ track: true }` follows
 the fields the selector reads, at a cost on each write. Return plain data
 from a tracked selector. For a class instance, map, set or callback that
 holds state objects, use explicit inputs so it receives the original objects.
+For a value from more than one Logic, plugin or reader, use
+[derived values](ui-derived-values.md).
 
 The record lasts as long as the component, so a read that React Compiler skips
 on a later render stays in it. After the commit, a read from a handler, an

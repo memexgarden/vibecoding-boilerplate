@@ -1,4 +1,5 @@
 import { Effect } from "effect";
+import { derived } from "@app/common/features/core/logic/derived";
 import {
   Logic,
   type TaskFieldErrors,
@@ -16,6 +17,11 @@ type NotesProps = FrontendLogicProps<"notesDrafts", never, "notes"> & {
   authEvents: AuthEvents;
   notes: NotesReader;
 };
+
+interface MissingNoteError {
+  noteId: string;
+  error: string;
+}
 
 interface NotesState {
   createState: TaskState;
@@ -54,6 +60,27 @@ export class NotesLogic extends Logic<
       },
     });
   }
+
+  /**
+   * The delete errors of notes that are not in the list, so no row can show
+   * them: a failed delete puts its note back, but a note that the backend no
+   * longer has stays away.
+   */
+  readonly missingNoteErrors = derived({
+    sources: [this.plugins.saves, this.deps.notes],
+    compute: (saves, notes): readonly MissingNoteError[] =>
+      Object.entries(saves.errorsByKey)
+        .filter(([noteId]) => !notes.notes?.some(({ id }) => id === noteId))
+        .map(([noteId, error]) => ({ noteId, error })),
+    // A new array with the same entries is no change.
+    equals: (previous, next) =>
+      previous.length === next.length &&
+      previous.every(
+        (entry, index) =>
+          entry.noteId === next[index]?.noteId &&
+          entry.error === next[index]?.error,
+      ),
+  });
 
   protected override async onInitialize(): Promise<void> {
     this.registerCleanup(this.deps.notes.holdNotes());

@@ -20,6 +20,10 @@
       "types": "./dist/features/core/events/event-emitter.d.ts",
       "default": "./dist/features/core/events/event-emitter.js"
     },
+    "./features/core/logic/derived": {
+      "types": "./dist/features/core/logic/derived.d.ts",
+      "default": "./dist/features/core/logic/derived.js"
+    },
     "./features/core/logic/logic-plugin": {
       "types": "./dist/features/core/logic/logic-plugin.d.ts",
       "default": "./dist/features/core/logic/logic-plugin.js"

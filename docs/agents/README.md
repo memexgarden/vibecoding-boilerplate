@@ -14,6 +14,9 @@ local parts. [UI components](ui-components.md) has the rules.
   code in any workspace.
 - [UI Logic in React](ui-logic.md): how a component owns and observes a UI
   Logic. Read before changing how a component uses a Logic.
+- [Derived values in UI Logic](ui-derived-values.md): one cached result from
+  the state of more than one source, for React and for other code. Read before
+  a calculation combines a Logic, a plugin, or a reader.
 - [Server data in UI Logic](ui-server-data.md): where server data lives in
   the frontend, and how a global plugin loads it. Read before a Logic loads
   or changes server data.
