@@ -115,7 +115,10 @@
   that directory as owned. It has no `vendors` key, because a stricter rule needs
   no help from the template: a second oxlint run does it. So each key loosens a
   rule, except `removedNames`, which refuses names that the project deleted,
-  and `responsiveDialog`, which changes only the import that a message names.
+  `responsiveDialog`, which changes only the import that a message names, and
+  `effectSourceRoots`, which adds folders outside `<workspace>/src/` to
+  `pnpm run check:effect`. That check compares the branch with its base, which
+  a second oxlint run cannot do, and the template owns its script.
   `personOnly` makes each change a person's decision. The one exception is the
   `externalCaller` marker: it takes a write route out of the route contract
   with no entry in `lint.project.json`, for a route that no browser calls, and

@@ -75,11 +75,11 @@ const REASON_LISTS: Record<string, string> = {
 
 const isFolderPath = (value: string) => {
   const folder = value.replace(/\/$/, "");
+  // Git gives paths with one `/` between parts, so the check could not match a
+  // root such as `client//web`, and would skip its files with no error.
   return (
-    folder !== "" &&
-    !folder.startsWith("/") &&
     !/[\\*?[]/.test(folder) &&
-    !folder.split("/").some((part) => part === "." || part === "..")
+    !folder.split("/").some((part) => ["", ".", ".."].includes(part))
   );
 };
 const isNames = (value: unknown): value is string[] =>

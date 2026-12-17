@@ -250,6 +250,10 @@ test("stops lint when the project file has a key or a value that it cannot read"
       /each entry of "effectSourceRoots" must be a folder path/,
     ],
     [
+      '{ "effectSourceRoots": ["client//touchpoints/web"] }',
+      /each entry of "effectSourceRoots" must be a folder path/,
+    ],
+    [
       '{ "effectSourceRoots": ["client/missing"] }',
       /"effectSourceRoots" lists client\/missing, which does not exist/,
     ],
