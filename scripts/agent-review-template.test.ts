@@ -44,7 +44,7 @@ async function syncRepository(
     path.join(directory, "template-version.json"),
     JSON.stringify(
       {
-        template: "https://github.com/WorldBrain/worldbrain-boilerplate.git",
+        template: "https://github.com/memexgarden/vibecoding-boilerplate.git",
         commit: oldCommit,
         skipped: [],
         ...(ownPaths.length > 0 && { ownPaths }),
@@ -64,7 +64,7 @@ async function syncRepository(
     path.join(directory, "template-version.json"),
     JSON.stringify(
       {
-        template: "https://github.com/WorldBrain/worldbrain-boilerplate.git",
+        template: "https://github.com/memexgarden/vibecoding-boilerplate.git",
         commit: newCommit,
         skipped: [],
         ...(ownPaths.length > 0 && { ownPaths }),
