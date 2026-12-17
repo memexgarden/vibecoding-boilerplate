@@ -154,7 +154,8 @@ test("reports new and changed operations, and passes old ones, moves, and other 
       [
         "    // Loads the notes.",
         "    return this.executeTask('load', async (): Promise<void> => {",
-        "      const notes = (await this.deps.api.list()) as unknown[];",
+        "      type Notes = unknown[];",
+        "      const notes = (await this.deps.api.list()) as Notes;",
         "",
         "      this.setState({",
         "        notes,",

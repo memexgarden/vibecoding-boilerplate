@@ -23,7 +23,6 @@ function setup() {
       return a.count + b.count;
     },
   });
-  // A derived value as the input of another one.
   const parity = derived({
     sources: [sum, right],
     compute: (total, b) => {

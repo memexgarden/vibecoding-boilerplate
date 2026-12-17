@@ -72,7 +72,6 @@ export class NotesLogic extends Logic<
       Object.entries(saves.errorsByKey)
         .filter(([noteId]) => !notes.notes?.some(({ id }) => id === noteId))
         .map(([noteId, error]) => ({ noteId, error })),
-    // A new array with the same entries is no change.
     equals: (previous, next) =>
       previous.length === next.length &&
       previous.every(

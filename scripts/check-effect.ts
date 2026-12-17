@@ -134,7 +134,7 @@ function pullRequestBase(repo: string, env: NodeJS.ProcessEnv) {
   return { commit, from: `the merge base with ${baseSha.slice(0, 12)}` };
 }
 
-/** `null` when a local checkout has no branch to compare with. */
+/** `skipped` when a local checkout has no branch to compare with. */
 function findBase(
   repo: string,
   env: NodeJS.ProcessEnv,

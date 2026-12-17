@@ -31,6 +31,13 @@ const IGNORED_KEYS = new Set([
   "returnType",
 ]);
 
+// A type declaration inside a callback has no runtime behavior.
+const TYPE_DECLARATIONS = new Set([
+  "TSTypeAliasDeclaration",
+  "TSInterfaceDeclaration",
+  "TSDeclareFunction",
+]);
+
 const TYPE_WRAPPERS = new Set([
   "ParenthesizedExpression",
   "TSAsExpression",
@@ -42,7 +49,12 @@ const TYPE_WRAPPERS = new Set([
 
 function shape(value: unknown): unknown {
   if (Array.isArray(value)) {
-    return value.map(shape);
+    return value
+      .filter(
+        (item: { type?: unknown } | null) =>
+          !TYPE_DECLARATIONS.has(String(item?.type)),
+      )
+      .map(shape);
   }
   if (typeof value === "bigint") {
     return `${value}n`;
