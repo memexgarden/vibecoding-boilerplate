@@ -278,6 +278,11 @@ issue tracker. [Beads](docs/agents/beads.md) describes it.
   or a decision that the code depends on goes in `docs/agents/`.
 - When your work completes an issue, close it:
   `pnpm exec bd close <ID> --reason="..."`.
+- When a change needs a step at the next deploy, such as a hosted variable, a
+  migration, or a setting of another service, file a release step in the same
+  change, as [release steps](docs/agents/beads.md#release-steps) says. End the
+  subject of the commit with its ID in parentheses. In the handoff, give the
+  IDs of the release steps, not a list of steps.
 - A task that one session finishes needs no issue. The task list of your agent
   tool is enough, and it writes no file.
 

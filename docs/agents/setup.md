@@ -277,7 +277,7 @@ models in CI: its rules, its labels, and the secrets of its models.
 ## Beads issue tracker
 
 [Beads](beads.md) describes the issue tracker: its version, how to join a
-project that uses it, and how to turn it on in a new project.
+project that uses it, how to turn it on in a new project, and release steps.
 
 ## Production
 
@@ -298,10 +298,10 @@ other host.
 - Use an HTTPS `BETTER_AUTH_URL`. Session cookies are then `Secure`.
 - Run `pnpm run db:migrate` before the first start and before the start of
   each new version. The server does not migrate by itself.
+- Before you deploy a new version, run `pnpm run release:check --ref <commit>`.
+  It lists the open [release steps](beads.md#release-steps) in order.
 - Before the first deploy of a database with data, set `hasDeployedDatabase`
-  to `true` in `server/src/features/core/database/deployment.json`.
-  `pnpm run check` then fails on a change to the SQL of a migration that is
-  on `main`. A change that sends the same SQL, such as a comment, passes.
+  to `true`. [Database](database.md#database-schema) says what it changes.
 - When a user lost the password, run
   `pnpm --filter server run auth:reset-password` on the host, in an
   interactive terminal and with the server's environment.
