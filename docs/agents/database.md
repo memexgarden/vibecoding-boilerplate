@@ -24,14 +24,20 @@ Logic method runs them in `this.deps.transaction()`. A Logic class gets
 `transaction` when its props type includes `BackendTransactionProps`.
 
 ```ts
-return this.deps.transaction(async (storage) => {
-  const note = await storage.notes.create({ userId, title, body });
-  await storage.activity.record({
-    userId,
-    action: "note.created",
-    subjectId: note.id,
-  });
-  return note;
+// The whole transaction is one Effect. A failure rejects the callback, so the
+// transaction rolls back.
+return Effect.tryPromise({
+  try: () =>
+    this.deps.transaction(async (storage) => {
+      const note = await storage.notes.create({ userId, title, body });
+      await storage.activity.record({
+        userId,
+        action: "note.created",
+        subjectId: note.id,
+      });
+      return note;
+    }),
+  catch: (error) => error,
 });
 ```
 

@@ -28,10 +28,11 @@ feature must be added to.
      `server/src/features/core/database/database.ts`.
 3. Write the backend Storage class in `storage/<feature>-storage.ts`. Limit
    each query to the records that the user can read.
-4. Write the backend Logic class in `logic/<feature>-logic.ts`. An operation
-   with several writes runs them as `database.md` (Transactions) says.
+4. Write the backend Logic class in `logic/<feature>-logic.ts`. Each
+   operation returns an Effect. An operation with several writes runs them as
+   `database.md` (Transactions) says.
 5. Write the routes in `handlers/<feature>-handlers.ts`. Validate each input
-   with `validator()`.
+   with `validator()`, and run each operation with `runHandlerEffect`.
 6. Add the feature to the backend composition. All three are necessary:
    - `server/src/features/core/types.ts`: the Storage and Logic collections.
    - `server/src/features/core/compose-app.ts`: `createStorage`, and the
@@ -48,15 +49,16 @@ feature must be added to.
    default for UI-driven behavior, and pure unit tests for stateless helpers.
    No file-pairing or code-coverage quota requires a test beside every class.
    An action on each row or card of a list runs with `KeyedSavesPlugin`, not
-   `executeTask`, as `docs/agents/keyed-saves.md` says.
+   `executeTask`, as `docs/agents/keyed-saves.md` says. Give each task and
+   save a lazy Effect factory, as `docs/agents/effect.md` says.
 9. Write the page component, and add its route and its navigation link in
    `client/src/features/core/ui/routes.tsx`.
 10. Give the feature a global plugin. Lint stops each API call outside a
     `*-global-plugin.ts`. Follow the `notes` feature, and read
     `docs/agents/ui-server-data.md`:
     - Write `ui/<feature>-global-plugin.ts` with a `CachedLoad` for each kind
-      of data. It loads nothing in `onInitialize()`, and its data field is
-      `null` until the first load.
+      of data, with `runEffect`. It loads nothing in `onInitialize()`, and
+      its data field is `null` until the first load.
     - Add it to `client/src/features/core/ui/global-plugins.ts`.
     - Export the type of its reader from the feature's `types.ts`.
     - Give the reader to the page's Logic in `deps`, with
