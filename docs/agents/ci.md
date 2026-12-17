@@ -33,8 +33,9 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
 
 ## Decisions
 
-- **CI runs on self-hosted runners on Railway, and each job that gets a
-  secret or a token that can write stays on GitHub.** The organization used its 2,000 free minutes of November 2026
+- **CI of a private repository runs on self-hosted runners on Railway, and
+  each job that gets a secret or a token that can write stays on GitHub.** The
+  organization used its 2,000 free minutes of November 2026
   in seven days, and the minutes after that cost about $50 to $80 a month.
   Railway bills the CPU and memory that the jobs use, an estimated $15 a
   month, and the team already has a Railway workspace. Managed runners from
@@ -43,7 +44,9 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   same as Railway and needs upkeep. The jobs of one Railway runner share its
   disk, so only jobs that get no secret run there. The variable `CI_RUNNER`
   chooses the runners, so a change of one variable gives a project GitHub's
-  runners again.
+  runners again. A public repository, such as the template, uses GitHub's
+  runners. They are free for it, and the organization's runner group does not
+  serve it.
 - **CI installs the test browser without its system packages, and without a
   cache.** On the GitHub runner, `--with-deps` took 21 of the step's 26
   seconds and added only fonts, which no test needs. The download takes 4

@@ -260,8 +260,10 @@ access to the repository can make them. The commands use `R=<owner>/<repo>`.
 
 - **A ruleset that requires the "Agent review" check on `main`.** Without it,
   a failed review does not stop a merge. On the GitHub Free plan, a private
-  repository cannot require a check. The template's ruleset also requires "CI
-  passed" and "Template-owned files". This command makes the same ruleset:
+  repository cannot require a check. A project's ruleset also requires "CI
+  passed" and "Template-owned files". This command makes that ruleset. The
+  template's ruleset leaves out "Template-owned files", because the template
+  is public and GitHub does not start its `pull_request_target` job:
 
   ```sh
   gh api --method POST repos/$R/rulesets --input - <<'EOF'
