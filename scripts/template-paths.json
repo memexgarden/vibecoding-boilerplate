@@ -217,6 +217,8 @@
     "scripts/eval-verify.test.ts",
     "scripts/issues-join.ts",
     "scripts/issues-join.test.ts",
+    "scripts/release-check.ts",
+    "scripts/release-check.test.ts",
     "workflows/workflow-issues-join.yaml",
     "client/src/features/core/ui/coss.css",
     "scripts/coss-source.ts",

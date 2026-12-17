@@ -99,14 +99,72 @@ prefix with `--prefix <name>`.
   which describes beads in general and has its own instructions for agents.
 - `bd dolt push` makes `refs/dolt/data`.
 
+## Release steps
+
+A change can need a step at the next deploy: a hosted variable to set, a
+bucket to make, a migration to run, a setting of another service such as a
+Stripe webhook, or an order such as "the backend before the web app". Beads
+keeps these steps, so that the person who releases does not collect them
+from the handoffs of each thread.
+
+- One open milestone with the label `release:next` holds the steps of the
+  next release. When no milestone is open, make one:
+  `pnpm exec bd create --type milestone --title "Next release" --labels release:next`.
+- Each step is a task with the label `release-step`, and a kind label when
+  one fits: `step:env`, `step:migration`, `step:infra`, `step:third-party`,
+  `step:manual`, or `step:order`. Write the title as a command. Write a
+  description that an agent in a new session can act on. Name each variable
+  and service, and never write its value.
+- `--deps blocks:<milestone>` makes the step block the milestone, and
+  `bd close` refuses the milestone while a step is open. To put one step
+  before another, run `pnpm exec bd dep add <later step> <earlier step>`.
+- A step that only a person can do gets a human gate:
+  `pnpm exec bd gate create --type human --blocks <step>`. `bd close` refuses
+  the step while the gate is open. Only the person resolves the gate, with
+  `pnpm exec bd gate resolve <gate>`.
+- The commit that makes the step necessary ends its subject with the step ID
+  in parentheses, such as `Add the Stripe webhook route (app-a1b)`.
+  `bd orphans` finds an ID only in that form, and
+  `pnpm exec bd orphans --label release-step` lists the open steps that a
+  commit on the current branch names.
+
+For example:
+
+```sh
+pnpm exec bd create --title="Set STRIPE_WEBHOOK_SECRET on the hosted backend" \
+  --description="..." --labels=release-step,step:env --deps=blocks:<milestone>
+```
+
+### Check and close a release
+
+`pnpm run release:check --ref <commit to deploy>` lists the open steps of the
+milestone, and each other open task with the label `release-step`, in the
+order of their dependencies. For each step it names the steps and gates that
+come first and the commits that need the step. It fails while a step is
+open. A step that only commits on other branches name is not part of this
+release, and it does not fail the check. The template has no command that
+reads the migration ledger or the variable names of a host without a change,
+so the check tells you to check each step by hand.
+
+After the release:
+
+1. Close each step that is done: `pnpm exec bd close <step>`.
+2. Remove each open step from the milestone:
+   `pnpm exec bd dep remove <milestone> <step>`. Then close the milestone.
+3. Make the next milestone, and add each open step to it:
+   `pnpm exec bd dep add <new milestone> <step>`.
+4. Run `pnpm exec bd dolt push`.
+
 ## Stop the use of beads
 
 1. In the template and in each project, keep a copy of the issues if you want
    one: `pnpm exec bd export -o <file>`.
 2. In the template, remove the "Issue tracking" section and the beads lines
    of `AGENTS.md` and `docs/agents/README.md`, the `plan-in-docs` rule of the
-   agent review, this section, and the `@beads/bd` package with its entries in
-   `pnpm-workspace.yaml`, `knip.jsonc`, `renovate.json`, and
+   agent review, this section, `release:check` with
+   `scripts/release-check*.ts` and its lines in `setup.md` and
+   `scripts/template-paths.json`, and the `@beads/bd` package with its
+   entries in `pnpm-workspace.yaml`, `knip.jsonc`, `renovate.json`, and
    `.prettierignore`. Then sync each project.
 3. In the template and in each project, delete `.beads/` and the beads lines
    in `.gitignore`, and delete the data on GitHub:
