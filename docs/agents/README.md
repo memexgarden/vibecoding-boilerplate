@@ -14,6 +14,9 @@ local parts. [UI components](ui-components.md) has the rules.
   code in any workspace.
 - [UI Logic in React](ui-logic.md): how a component owns and observes a UI
   Logic. Read before changing how a component uses a Logic.
+- [Derived values in UI Logic](ui-derived-values.md): one cached result from
+  the state of more than one source, for React and for other code. Read before
+  a calculation combines a Logic, a plugin, or a reader.
 - [Server data in UI Logic](ui-server-data.md): where server data lives in
   the frontend, and how a global plugin loads it. Read before a Logic loads
   or changes server data.
@@ -27,6 +30,9 @@ local parts. [UI components](ui-components.md) has the rules.
   rules for UI. Read before writing or changing UI in `client/`.
 - [Optimistic UI](optimistic-ui.md): change state before async business work,
   correct failures, and show them at the place of the change.
+- [Effect operations](effect.md): how to write an async operation with
+  Effect, and what `check:effect` checks. Read before adding or changing
+  async work.
 - [Keyed saves](keyed-saves.md): the actions on the items of a list, which run
   at the same time and do not wait for each other. Read before adding an
   action to each row or card of a page.

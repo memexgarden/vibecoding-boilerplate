@@ -1,6 +1,6 @@
 # Code architecture
 
-Use this guide when you are changing existing code, writing new code, moving files, or deciding where business logic belongs.
+Use this guide when you write, change or move code, or decide where business logic belongs.
 
 ## Class roles
 
@@ -116,8 +116,7 @@ Each feature may import a shared feature, and a shared feature imports only
 
 Put useful tests beside their code as `<file>.test.ts`; no file needs a paired
 test. Cross-feature tests and shared fixtures live in `features/core/tests/`.
-New black box tests live in `testing/e2e/` (`scenarios/`, `page-objects/`,
-`fixtures.ts`, `black-box-coverage.json`). [Testing](testing.md) defines each layer.
+[Testing](testing.md) defines each layer, black box tests included.
 
 ### `common` workspace
 
@@ -150,33 +149,14 @@ object always counts as changed. Nest only collections, such as a list of
 records, and values that are always replaced as a whole.
 
 Use `executeTask` for async UI actions and [keyed saves](keyed-saves.md) for
-list items. Both accept Promise or Effect factories. UI actions and
-`executeTask` return Promises. Run Effects at task or HTTP boundaries.
-Keep runners out of components, backend Logic, Storage and Services.
+list items, with [Effect factories](#effect-for-async-work). `CachedLoad` owns
+shared reads. Keep runners out of components, backend Logic, Storage and
+Services. Submitted keyed saves survive page cleanup.
+[Optimistic UI](optimistic-ui.md#task-state) has the task state rules.
 
-Pass the `Effect.tryPromise` signal through the Service to the transport.
-Combine it with any timeout. Discard late results if the SDK cannot stop.
-Submitted keyed saves survive page cleanup.
-
-`CachedLoad` owns shared reads. Choose `run` for a Promise factory or
-`runEffect` for a lazy Effect factory.
-
-- Each task requires `<name>State: TaskState` and `<name>Error: string | null`.
-  TypeScript checks both fields.
-- `executeTask` sets `running` immediately, then `success` or `error`. Read
-  errors from state. The task Promise resolves even on failure.
-- Disable the control while the task runs. Duplicate calls do nothing.
-- Use the task fields for loading and errors.
-- A superseded task that returns normally succeeds. The action that
-  cancelled it owns the resulting state.
-- For forms, declare `<name>FieldErrors: TaskFieldErrors | null` to show
-  backend errors at each field path. Show `<name>Error` only when no field
-  has a message.
-
-`emit` returns a promise. It calls every listener, waits for all listeners, and
-rejects with an `AggregateError` if any listener throws or rejects. Await `emit`
-when the caller needs the outcome. Use `emitDetached` when the caller does not
-need to wait or see listener failures. It returns at once and discards them.
+`emit` calls every listener, waits for all of them, and rejects with an
+`AggregateError` if any listener throws or rejects. Await it when the caller
+needs the outcome. `emitDetached` returns at once and discards the failures.
 
 Do not await `cleanup()` from the same Logic or LogicPlugin's `onInitialize()`.
 Initialization waits for `onInitialize()`, and cleanup waits for initialization.
@@ -188,8 +168,29 @@ which stops early, and `initialize()` rejects with
 When cleanup starts, the Logic's `signal` aborts, and `setState()` does
 nothing until a restart gives a new `signal`. Keep the signal in a constant
 before an `await`, and pass it to async work so teardown cancels it. A keyed
-save does not take it. Add no
-"closed" flags to Logic classes.
+save does not take it. Add no "closed" flags to Logic classes.
+
+## Effect for async work
+
+Use Effect for each new async operation that the application owns. When a
+change alters what an existing Promise operation does, change that operation
+to Effect in the same change. Do not copy nearby Promise code. It is old.
+
+A change to a request, to result handling, to what it stores, to an error
+path, to a retry policy or to cancellation alters the operation. A comment, a
+layout or type-only edit, a mechanical rename, an unrelated synchronous change
+or an edit to another method does not. Change only the affected operation, and
+wrap its Promise dependencies lazily where it calls them. When the change needs
+a separate risky change, name the blocker and link a follow-up issue in the
+pull request. This exception is for old work only.
+
+The rule applies to Logic, plugins, Services, Storage, handlers and background
+work. Synchronous code, such as a derived value, stays synchronous. Classes,
+constructor injection, state ownership, public contracts, tests and tooling
+stay.
+
+[Effect operations](effect.md) shows how, and what `pnpm run check:effect`
+checks.
 
 ## Dependency flow
 

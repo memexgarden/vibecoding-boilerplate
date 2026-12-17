@@ -19,6 +19,7 @@
     "check:hooks": "pnpm run test:hooks",
     "check:lint-rules": "pnpm run test:lint-rules",
     "check:migrations": "node scripts/check-migrations.ts",
+    "check:effect": "node scripts/check-effect.ts",
     "check:file-size": "node scripts/check-file-size.ts",
     "check:react-compiler": "node scripts/check-react-compiler.ts",
     "check:pnpm-version": "node scripts/check-pnpm-version.ts",

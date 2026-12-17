@@ -151,6 +151,22 @@ lint, and lint fails the pull request without this review. A lint rule can
 miss some forms of its rule, such as a value that comes through a variable with
 another name. Report such a form.
 
+Check each added async operation, and each one whose behavior the change
+alters, against "Effect for async work" in `code-architecture.md` and against
+`docs/agents/effect.md`. This includes a helper function, a method that
+returns a Promise to a task or a save, and a changed line inside an old
+Promise method. A change to a request, to result handling, to what it
+stores, to an error path, to a retry policy or to cancellation alters the
+operation. A comment, layout, a type-only edit, a mechanical rename or an edit
+to another method does not. Quote the changed line, not the old code around
+it. An operation may stay a Promise only when a caller needs the Promise, or
+when the pull request names a concrete blocker and a follow-up issue. This
+also applies to the reason of a `stack/effect-factory` disable comment.
+Report a lazy wrapper that keeps every step in one async function, such as
+`() => Effect.promise(() => this.saveAsync())`. `pnpm run check:effect`
+reports an inline async function given to `this.executeTask` or to a keyed
+save, and a `CachedLoad` with `run`. Do not report those.
+
 Examples: a Storage class that holds a business rule, such as a check of who
 can see a record, which belongs in a Logic class. A second Storage class for
 one feature, which must have one Storage class for all its tables. Quote the
