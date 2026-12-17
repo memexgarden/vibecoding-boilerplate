@@ -101,6 +101,23 @@ the unstaged and the new files. In CI, a missing base fails the check. In a
 project, the check skips the files that the template owns, because the CI of
 the template checks them.
 
+The check reads the TypeScript files in `<workspace>/src/`. A project that
+keeps Logic code in other folders lists them in `effectSourceRoots` of
+`lint.project.json`, as folder paths from the repository root:
+
+```json
+{
+  "effectSourceRoots": [
+    "client/touchpoints/web",
+    "client/touchpoints/mobile/src"
+  ]
+}
+```
+
+The check then also reads the TypeScript files in those folders, except tests
+and type declarations. A listed folder that does not exist stops lint and the
+check. Without the key, the check reads only `<workspace>/src/`.
+
 The check fails on a new or changed inline async factory:
 
 - an async function given to `this.executeTask`;

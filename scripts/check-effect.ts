@@ -22,6 +22,10 @@
 //   with `origin/main` or `main`. Without one, the check says that it did not
 //   run, and fails in CI.
 //
+// The check reads the TypeScript files in `<workspace>/src/` and in the folders
+// that `effectSourceRoots` of `lint.project.json` lists. It does not read
+// tests, type declarations, or `features/core/tests/`.
+//
 // The working tree has the staged, the unstaged, and the new files. In a
 // project, the check skips the files that the template owns: the project
 // cannot change them, and the CI of the template checks them.
@@ -38,6 +42,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { readProjectOptions } from "../lint/project-options.ts";
 import {
   isProjectPath,
   matchesPath,
@@ -188,8 +193,16 @@ function findBase(
   };
 }
 
-const isProduction = (file: string) =>
-  SOURCE.test(file) && !NOT_PRODUCTION.test(file);
+const TYPESCRIPT = /\.(?:ts|tsx|mts|cts)$/;
+
+function isProduction({ roots }: { roots: string[] }) {
+  const prefixes = roots.map((root) => `${root.replace(/\/$/, "")}/`);
+  return (file: string) =>
+    (SOURCE.test(file) ||
+      (TYPESCRIPT.test(file) &&
+        prefixes.some((prefix) => file.startsWith(prefix)))) &&
+    !NOT_PRODUCTION.test(file);
+}
 
 function isTemplateFile(repo: string): (file: string) => boolean {
   const versionPath = path.join(repo, VERSION_FILE);
@@ -208,10 +221,15 @@ function isTemplateFile(repo: string): (file: string) => boolean {
 }
 
 /** The changed production files, in the working tree and at the base. */
-function changedFiles(
-  repo: string,
-  base: string,
-): { current: string[]; previous: string[] } {
+function changedFiles({
+  repo,
+  base,
+  roots,
+}: {
+  repo: string;
+  base: string;
+  roots: string[];
+}): { current: string[]; previous: string[] } {
   const diff = git(repo, [
     "-c",
     "core.quotePath=false",
@@ -255,9 +273,10 @@ function changedFiles(
     current.add(file);
   }
   const fromTemplate = isTemplateFile(repo);
+  const inScope = isProduction({ roots });
   const checked = (files: Set<string>) =>
     [...files]
-      .filter((file) => isProduction(file) && !fromTemplate(file))
+      .filter((file) => inScope(file) && !fromTemplate(file))
       .toSorted();
   return { current: checked(current), previous: checked(previous) };
 }
@@ -370,7 +389,14 @@ function main(): number {
     console.log(`The Effect check did not run: ${base.skipped}`);
     return 0;
   }
-  const files = changedFiles(repo, base.commit);
+  let roots: string[];
+  try {
+    roots = readProjectOptions(repo).effectSourceRoots;
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    return 1;
+  }
+  const files = changedFiles({ repo, base: base.commit, roots });
   const findings = newOperations(repo, base.commit, files);
   const compared = `${files.current.length} changed production file(s) with ${base.from} (${base.commit.slice(0, 12)})`;
   if (findings.length === 0) {

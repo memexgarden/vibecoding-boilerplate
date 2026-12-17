@@ -228,6 +228,10 @@ file has the template's rules. Each key is optional:
   message then names it in place of the template's. It loosens nothing.
 - `removedNames`: names that the project deleted, which no code may use
   again. This key makes lint stricter.
+- `effectSourceRoots`: folders outside `<workspace>/src/` that
+  `pnpm run check:effect` also checks, as paths from the repository root. This
+  key makes the check stricter. See
+  [Effect operations](effect.md#the-check).
 
 An unknown key stops lint. The file has no `vendors` key, because a vendor rule
 is stricter, and it goes in the second run.
