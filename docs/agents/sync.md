@@ -17,6 +17,17 @@ or a script restart. `finish` fetches `main` again to check membership, not to
 advance the target. An explicit new target requires the previous sync to
 finish at a clean checkpoint. A branch-only commit is not a valid target.
 
+`plan` follows the first parents of the pinned template history. Each merge
+shows the pull request title, the text under `## Intent` when the merge
+message has it, and a count for each action. It lists the individual commits
+that the merge brought into `main`. A direct commit has its own line. Review
+these groups before starting Swamp, which runs `apply` after `plan` succeeds.
+
+The groups affect only the display. `apply` keeps the topological order of
+the individual commits, which can differ from the order of the merges.
+`skip` takes the ID of an individual commit. Before omitting a group, check
+for fixes that the project needs and the commits those fixes depend on.
+
 Sync has two phases. First apply the changes, install dependencies, run local
 checks, then run `finish`. That step checks ownership and commits any changed
 lockfile and the template version. It records the final source head beside

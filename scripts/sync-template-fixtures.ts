@@ -130,6 +130,7 @@ export const SYNC_SCRIPTS = [
   "sync-template.ts",
   "sync-template-common.ts",
   "sync-template-plan.ts",
+  "pr-intent.ts",
   "sync-template-package.ts",
   "sync-template-roots.ts",
   "sync-template-apply.ts",

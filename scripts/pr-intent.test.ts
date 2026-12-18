@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { pullRequestIntent } from "./pr-intent.ts";
+
+test("the check reads the PR body as data and rejects the unchanged template", async (context) => {
+  const folder = await mkdtemp(path.join(os.tmpdir(), "pr-intent-"));
+  context.after(() => rm(folder, { recursive: true, force: true }));
+  const event = path.join(folder, "event.json");
+  const template = await readFile(
+    new URL("../.github/pull_request_template.md", import.meta.url),
+    "utf8",
+  );
+  const check = async (body: string) => {
+    await writeFile(event, JSON.stringify({ pull_request: { body } }));
+    return spawnSync(
+      process.execPath,
+      [path.join(import.meta.dirname, "pr-intent.ts")],
+      {
+        env: { ...process.env, GITHUB_EVENT_PATH: event },
+        encoding: "utf8",
+      },
+    );
+  };
+  const empty = await check(template);
+  assert.equal(empty.status, 1);
+  assert.match(empty.stderr, /## Intent/);
+  const filled = await check(
+    template.replace("## Intent", "## Intent\nSearch saved pages offline."),
+  );
+  assert.equal(filled.status, 0, filled.stderr);
+});
+
+test("only text in the intent section counts", () => {
+  for (const body of [
+    null,
+    "Other text",
+    "## Intent\n\n## Changes\nSomething",
+    "## Intent\n<!-- a\ncomment -->\n### Tests\nPassed",
+    "```md\n## Intent\nAn example\n```",
+    "## Intent\n~~~\nexample\n~~~",
+  ]) {
+    assert.equal(pullRequestIntent(body), "");
+  }
+  assert.equal(
+    pullRequestIntent(
+      "Summary\r\n## intent\r\nSearch saved\r\npages offline.\r\n## Checks\r\nPassed",
+    ),
+    "Search saved pages offline.",
+  );
+});

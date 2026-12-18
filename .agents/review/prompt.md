@@ -88,6 +88,17 @@ exist, and each `pnpm run <name>` must name a script of the root
 a reference link (`[setup][1]` with `[1]: setup.md`), a script that a code
 comment names, or `pnpm <name>` without `run`.
 
+### pull-request-scope
+
+Resolution: fix-required
+
+When the description has an `## Intent` section, compare the stated outcome
+with the changes. Report a change that clearly contradicts that outcome or
+adds unrelated work. Quote the changed lines in the file and explain the
+conflict. Allow prerequisites, tests, documentation and fixes needed for the
+requested change. A template sync can bring several features into a project.
+Do not infer a missing motive or require the original prompt.
+
 ### testing-policy
 
 Resolution: fix-required
