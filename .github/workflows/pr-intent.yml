@@ -15,7 +15,11 @@ concurrency:
 jobs:
   intent:
     name: PR intent
+    # A project that puts several changes in one pull request can save runner
+    # time. It sets the variable PR_INTENT to "off", and then no runner
+    # starts. GitHub counts the skipped job as passed.
     if: >-
+      vars.PR_INTENT != 'off' &&
       github.event.pull_request.draft == false &&
       github.event.pull_request.user.login != 'renovate[bot]' &&
       github.event.pull_request.user.login != 'dependabot[bot]'
