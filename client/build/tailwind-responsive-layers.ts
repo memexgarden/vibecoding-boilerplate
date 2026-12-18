@@ -1,4 +1,4 @@
-// The width buckets follow the breakpoints in worldbrain.css, which are the
+// The width buckets follow the breakpoints in template.css, which are the
 // coss values. `theme.css` declares the same layer order as
 // `TAILWIND_UTILITY_LAYER_DECLARATION`.
 const RESPONSIVE_BUCKETS = [

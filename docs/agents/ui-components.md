@@ -37,7 +37,7 @@ Open `/components` in development. Production omits the route and examples.
 3. A shadcn component, block, or chart at https://ui.shadcn.com/docs/components,
    https://ui.shadcn.com/blocks, or https://ui.shadcn.com/charts, in its Base UI
    version. Use one only when coss has no part or particle for the need.
-4. A WorldBrain core part.
+4. A template core part.
 5. A project part.
 6. A local part.
 
@@ -185,7 +185,7 @@ Paths below start at client/src/features/core/ui/.
 
 - coss/ contains CLI output and the upstream MIT LICENSE.
 - components/ contains project parts. A template sync keeps them.
-- core/ is empty by design. There are no WorldBrain wrapper parts.
+- core/ is empty by design. There are no template wrapper parts.
 - registry/ holds only template parts. List them in the root registry.json.
   Both paths are template-owned.
 - project-registry/ holds project parts. List them in the root
@@ -246,13 +246,13 @@ and existing UI Logic outside coss/. Do not add Next.js or copy demo state.
   tw-animate-css.
 - The installer moves coss animation and font variables from .theme into
   @theme. It keeps their values and keyframes. The byte check uses this same
-  transform. WorldBrain font mappings select the local Fontsource fonts.
-- worldbrain.css loads Inter Variable and Geist Mono Variable from Fontsource.
+  transform. Template font mappings select the local Fontsource fonts.
+- template.css loads Inter Variable and Geist Mono Variable from Fontsource.
   They replace the three coss Next font registry items in Vite.
-- worldbrain.css sets Tailwind breakpoints to the stock coss hook values,
+- template.css sets Tailwind breakpoints to the stock coss hook values,
   including md at 800px. check:coss-css checks all seven values.
 - project.css holds project additions. A template sync keeps it.
-- theme.css declares the layer order, then imports coss, WorldBrain, then
+- theme.css declares the layer order, then imports coss, the template styles, then
   project CSS. app.css loads the theme. These files make the foundation
   sheet: tokens, base rules, and fonts, with no utilities.
 - client/build/chunk-utilities.ts gives each output chunk a sheet with the
@@ -266,7 +266,7 @@ and existing UI Logic outside coss/. Do not add Next.js or copy demo state.
 Keep the layer order and Preflight. Use coss color roles, not a second palette.
 Layout tokens supply page widths and heading line heights, not control sizes.
 BrowserColorSchemeService sets .dark before React starts and respects the
-light or dark data-theme override. WorldBrain sets native color-scheme.
+light or dark data-theme override. The template sets native color-scheme.
 Use cn from coss/lib/utils.ts. The stock mono font uses
 @fontsource-variable/geist-mono, not geist or next/font.
 

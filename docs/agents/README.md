@@ -5,7 +5,7 @@ root `AGENTS.md` short so both Codex and Claude Code receive the same core
 instructions.
 
 For UI, check coss parts, coss particles, shadcn components, blocks, and
-charts in their Base UI version, WorldBrain core parts, project parts, then
+charts in their Base UI version, template core parts, project parts, then
 local parts. [UI components](ui-components.md) has the rules.
 
 ## Documents
