@@ -175,6 +175,11 @@ corrections and omit instructions about the development process.
   it off. So the hook `.agents/hooks/guard-pr-commands.ts` stops an agent's
   `gh pr create` without `--draft`, `gh pr ready`, and
   `git push --no-verify`.
+- When `pr:ship` or `pr:push` refuses, for example because the local review
+  has open findings, stop and tell the person why. Make a pull request ready
+  or push to one any other way (`gh pr ready`, the GitHub page,
+  `git push --no-verify`) only on the person's explicit command for that
+  action. Permission to merge past a failed check is not that command.
 - `pnpm run pr:ship` merges `origin/main`, runs `review:local` (with the pull
   request's title and description), and runs the local CI checks that mirror
   `ci.yml` (`ci:checks` or `ci:checks:fast`, plus `test:app`,
