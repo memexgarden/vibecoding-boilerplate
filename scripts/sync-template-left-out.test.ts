@@ -404,10 +404,6 @@ test("leaves out each change to the issues of the template, also in a project wi
   assert.equal(git(project, "ls-files", ".beads/metadata.json"), "");
 });
 
-/**
- * Two template commits: the first adds a guide that the template owns, and
- * the second gives the guide to each project and changes its text.
- */
 async function ownGuideThenGiveItBack(template: string) {
   const file = "CONTRIBUTING.md";
   const pathsFile = "scripts/template-paths.json";

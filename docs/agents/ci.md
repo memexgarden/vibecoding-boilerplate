@@ -24,8 +24,8 @@ template permits one, with its rule `single-purpose` in
 
 - Deletes the rule, and says in `CONTRIBUTING.md` that a pull request can have
   more than one change.
-- Gives each outcome under the one `## Intent` heading, as a list item or a
-  paragraph. A heading below it ends the section.
+- Gives each outcome as a list item under the one `## Intent` heading. A
+  heading below it ends the section.
 - Keeps each change in its own commits, as the `make-commits` skill says.
 
 ## Runners
