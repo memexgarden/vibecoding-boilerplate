@@ -201,6 +201,15 @@ test("turns a new clone of the template into a project", async (context) => {
   for (const file of TEMPLATE_ONLY_FILES) {
     assert.equal(existsSync(path.join(clone, file)), false, file);
   }
+  // A new project starts with one purpose in each pull request, and owns the
+  // files that let it choose otherwise.
+  for (const file of ["CONTRIBUTING.md", ".agents/review/project-rules.md"]) {
+    assert.equal(
+      await readClone(clone, file),
+      await readClone(template, file),
+      file,
+    );
+  }
   // Each file that the script wrote has the format that the check requires.
   execFileSync(
     path.join(repoRoot, "node_modules/.bin/prettier"),

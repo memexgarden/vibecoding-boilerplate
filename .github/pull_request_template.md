@@ -1,6 +1,6 @@
 ## Intent
 
-<!-- What should change? Include the reason if you know it. -->
+<!-- What should change? Include the reason if you know it. When the project permits more than one outcome, give each one a list item. -->
 
 ## Changes
 
