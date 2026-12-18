@@ -357,6 +357,69 @@ test("in a project, skips the files that the template owns", (context) => {
   );
 });
 
+const files = (result: { findings: string[] }) =>
+  result.findings.map((finding) => finding.split(":")[0]);
+
+test("checks the folders that a project lists in effectSourceRoots", (context) => {
+  const web = "client/touchpoints/web/auth/entry-logic.ts";
+  const mobile = "client/touchpoints/mobile/src/entry-logic.ts";
+  const old = `${UI}/old-logic.ts`;
+  const repo = repository(context, {
+    [web]: LEGACY,
+    [mobile]: LEGACY,
+    [old]: LEGACY,
+  });
+  const changed = edit(LEGACY, "api.list();", "api.list({ all: true });");
+  write(repo, {
+    [web]: changed,
+    [mobile]: changed,
+    [old]: changed,
+    "client/touchpoints/web/auth/entry-logic.test.ts": [
+      "export class EntryLogic {",
+      "  load() {",
+      '    return this.executeTask("load", async () => { await this.deps.api.list(); });',
+      "  }",
+      "}",
+      "",
+    ].join("\n"),
+  });
+
+  const without = check(repo);
+  assert.equal(without.status, 1, without.stdout + without.stderr);
+  assert.deepEqual(files(without), [old]);
+
+  write(repo, {
+    "lint.project.json": JSON.stringify({
+      effectSourceRoots: [
+        "client/touchpoints/web",
+        "client/touchpoints/mobile/src/",
+      ],
+    }),
+  });
+  const listed = check(repo);
+  assert.equal(listed.status, 1, listed.stdout + listed.stderr);
+  assert.deepEqual(files(listed), [mobile, web, old].toSorted());
+
+  write(repo, {
+    "lint.project.json": JSON.stringify({ effectSourceRoots: ["../outside"] }),
+  });
+  const outside = check(repo);
+  assert.equal(outside.status, 1);
+  assert.match(
+    outside.stderr,
+    /must be a folder path from the repository root/,
+  );
+
+  write(repo, {
+    "lint.project.json": JSON.stringify({
+      effectSourceRoots: ["client/missing"],
+    }),
+  });
+  const missing = check(repo);
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /does not exist/);
+});
+
 test("the check of a push compares with the commit before the push", (context) => {
   const repo = repository(context, { [`${UI}/old-logic.ts`]: LEGACY });
   const before = git(repo, "rev-parse", "HEAD");

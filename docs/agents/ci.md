@@ -3,6 +3,34 @@
 How the GitHub Actions workflows of the template check a pull request, and
 why. `ci.yml` has the jobs, and its comments say what each step does.
 
+## Pull request intent
+
+In GitHub Settings, under General and Pull Requests, allow only merge commits.
+Disable squash and rebase merging. Set the default merge message to "Pull
+request title and description". This lets [template sync](sync.md) read the
+intent from Git and group the original commits by pull request.
+
+After `pr-intent.yml` reaches the default branch, require "PR intent" in the
+[branch ruleset](agent-review.md). It reads the description as data and runs
+only the script from the default branch. It checks for text under `## Intent`
+when a pull request opens, changes, reopens or becomes ready. Drafts and
+updates from Renovate and Dependabot skip the check. The agent review compares
+the changes with the intent.
+
+Each project decides if a pull request can have more than one purpose. The
+template permits one, with its rule `single-purpose` in
+`.agents/review/project-rules.md`. A project owns that file and
+`CONTRIBUTING.md`. To put more than one change in a pull request, a project:
+
+- Deletes the rule, and says in `CONTRIBUTING.md` that a pull request can have
+  more than one change.
+- Gives each outcome as a list item under the one `## Intent` heading. A
+  heading below it ends the section.
+- Keeps each change in its own commits, as the `make-commits` skill says.
+- Can run `gh variable set PR_INTENT --body off`. Then the job starts no
+  runner. GitHub counts the skipped job as passed, also for a ruleset that
+  requires "PR intent". The agent review still reads `## Intent`.
+
 ## Runners
 
 The jobs of `ci.yml` and `start-project.yml` run on the runners that the
@@ -18,9 +46,9 @@ gh variable set CI_RUNNER --body railway
 gh variable delete CI_RUNNER
 ```
 
-A public repository does not set the variable. The runner group of the
-organization does not serve public repositories, so its jobs wait in the
-queue, and GitHub's standard runners are free for public repositories.
+A public repository does not set the variable. The organization's runner
+group does not serve it, so the jobs wait in the queue. GitHub's runners are
+free for it.
 
 The jobs on one Railway runner share its disk, so a job that gets a secret,
 or a token that can write, must stay on GitHub's runners. Do not give
@@ -44,9 +72,7 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
   same as Railway and needs upkeep. The jobs of one Railway runner share its
   disk, so only jobs that get no secret run there. The variable `CI_RUNNER`
   chooses the runners, so a change of one variable gives a project GitHub's
-  runners again. A public repository, such as the template, uses GitHub's
-  runners. They are free for it, and the organization's runner group does not
-  serve it.
+  runners again.
 - **CI installs the test browser without its system packages, and without a
   cache.** On the GitHub runner, `--with-deps` took 21 of the step's 26
   seconds and added only fonts, which no test needs. The download takes 4

@@ -55,6 +55,12 @@ test("finds the inline async factories of tasks, keyed saves, and the run option
       [file("task-logic.test")]: logic([
         '  load() { return this.executeTask("load", async () => { await get(); }); }',
       ]),
+      "client/touchpoints/web/auth/entry-logic.ts": logic([
+        '  load() { return this.executeTask("load", async () => { await get(); }); }',
+      ]),
+      "client/touchpoints/web/auth/entry-logic.test.ts": logic([
+        '  load() { return this.executeTask("load", async () => { await get(); }); }',
+      ]),
     },
     { rules: { "stack/effect-factory": "error" } },
   );
@@ -67,6 +73,7 @@ test("finds the inline async factories of tasks, keyed saves, and the run option
       "client/src/features/notes/ui/page-logic.ts: stack(effect-factory)",
       "client/src/features/notes/ui/saves-logic.ts: stack(effect-factory)",
       "client/src/features/notes/ui/task-logic.ts: stack(effect-factory)",
+      "client/touchpoints/web/auth/entry-logic.ts: stack(effect-factory)",
     ],
   );
 });

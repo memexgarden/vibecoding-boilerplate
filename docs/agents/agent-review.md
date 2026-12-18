@@ -28,17 +28,18 @@ in the same pull request still get the review.
   from the template. When a script, a test, or lint can check a part of a
   rule, it checks that part, and the rule in `prompt.md` keeps only the part
   that needs judgment.
-- A project adds its own rules in `.agents/review/project-rules.md`. The
-  project owns this file, and a sync never changes it. Without the file, the
-  review uses only the general rules.
+- A project adds its own rules in `.agents/review/project-rules.md`, which it
+  owns. A sync gives the template's file only to a project without one, and
+  only once. The template's rule `single-purpose` is optional, as
+  [CI](ci.md#pull-request-intent) says.
 
 In `.agents/review/project-rules.md`, give each rule a heading such as
 `### release-note`. Start its body with `Resolution: fix-required` or
 `Resolution: maintainer-approval`. A missing or invalid policy requires a fix.
 A project rule cannot replace a general rule with the same name.
-Below the policy, say what to report, and give one example, as the rules in `prompt.md` do. The model gets the file from its
-first `###` heading to its end. The review deletes a finding whose rule
-is in neither file. For example:
+Below the policy, say what to report, with one example. The model gets the
+file from its first `###` heading to its end. The review deletes a finding
+whose rule is in neither file. For example:
 
 ```md
 ### release-note
@@ -260,10 +261,8 @@ access to the repository can make them. The commands use `R=<owner>/<repo>`.
 
 - **A ruleset that requires the "Agent review" check on `main`.** Without it,
   a failed review does not stop a merge. On the GitHub Free plan, a private
-  repository cannot require a check. A project's ruleset also requires "CI
-  passed" and "Template-owned files". This command makes that ruleset. The
-  template's ruleset leaves out "Template-owned files", because the template
-  is public and GitHub does not start its `pull_request_target` job:
+  repository cannot require a check. The example also requires "PR intent",
+  "CI passed" and "Template-owned files":
 
   ```sh
   gh api --method POST repos/$R/rulesets --input - <<'EOF'
@@ -294,6 +293,7 @@ access to the repository can make them. The commands use `R=<owner>/<repo>`.
           "strict_required_status_checks_policy": true,
           "do_not_enforce_on_create": false,
           "required_status_checks": [
+            { "context": "PR intent", "integration_id": 15368 },
             { "context": "CI passed", "integration_id": 15368 },
             { "context": "Template-owned files", "integration_id": 15368 },
             { "context": "Agent review", "integration_id": 15368 }

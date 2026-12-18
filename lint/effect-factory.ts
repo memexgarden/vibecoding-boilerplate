@@ -5,8 +5,10 @@
 // `scripts/check-effect.ts` runs it on the changed files of a branch, on both
 // sides of the change, and reports only the operations whose syntax changed.
 // Each message ends with that syntax hash, which the check reads and removes.
+// The check chooses the files, also folders outside `src/` that a project
+// lists, so the rule reads each file that it gets, except test files.
 import { createHash } from "node:crypto";
-import { describeFile } from "./paths.ts";
+import { TEST_FILE } from "./paths.ts";
 import type {
   AstNode,
   CallExpression,
@@ -149,8 +151,8 @@ export const effectFactory: Rule = {
     },
   },
   create(context) {
-    const file = describeFile(context.filename ?? context.getFilename());
-    if (!file || file.isTest) {
+    const filename = (context.filename ?? context.getFilename()).split(/[\\/]/);
+    if (TEST_FILE.test(filename.at(-1) ?? "")) {
       return {};
     }
     // The plugin names of `KeyedSavesPlugin` instances in this file. A name

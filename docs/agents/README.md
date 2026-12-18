@@ -61,8 +61,9 @@ local parts. [UI components](ui-components.md) has the rules.
 - [Project hooks](project-hooks.md): how a project adds its own agent hooks
   without changing a template file. Read before you add a guard or a check
   that runs before a tool call.
-- [Beads](beads.md): the issue tracker, its version, and how to join it or
-  turn it on. Read before setting up beads.
+- [Beads](beads.md): the issue tracker, its version, how to join it or turn
+  it on, and the steps of a release. Read before setting up beads, and before
+  a change that needs a step at the next deploy.
 - [Agent review](agent-review.md): the review of each pull request by models
   in CI, and the settings that a repository needs for it. Read before a change
   to its rules, its workflow, or its secrets, and before you turn it on.
