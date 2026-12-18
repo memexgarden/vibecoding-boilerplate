@@ -80,7 +80,8 @@
   },
   "description": "",
   "keywords": [],
-  "author": "WorldBrain",
+  "author": "Literary Machines, PBC",
+  "license": "MIT",
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
