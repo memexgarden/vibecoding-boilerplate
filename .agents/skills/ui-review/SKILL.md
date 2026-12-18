@@ -60,7 +60,7 @@ code, documents, or skills. This review reports what the author must fix.
    finding too. Use the code to check behavior that a picture cannot show.
 2. **Components.** Look for a fitting part in this order: a coss part, a coss
    particle, a shadcn component, block, or chart in its Base UI version, a
-   WorldBrain core part, a project part in `core/ui/components/`, then a local
+   template core part, a project part in `core/ui/components/`, then a local
    part. Check `https://coss.com/ui/r/<name>.json` and the candidate particle
    at `https://coss.com/ui/r/p-<part>-<n>.json`. Flag a part that does not
    build on Base UI, a new CSS file, CSS module, or CSS-in-JS, and own markup
