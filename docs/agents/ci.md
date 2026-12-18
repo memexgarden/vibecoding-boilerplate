@@ -8,9 +8,9 @@ why. `ci.yml` has the jobs, and its comments say what each step does.
 The jobs of `ci.yml` and `start-project.yml` run on the runners that the
 GitHub variable `CI_RUNNER` names, and on GitHub's runners when it is not
 set. The label `railway` names the self-hosted runners of
-[WorldBrain/ci-runner](https://github.com/WorldBrain/ci-runner), which run
+[memexgarden/ci-runner](https://github.com/memexgarden/ci-runner), which run
 on Railway. Its README tells how they work and how to change them. A
-WorldBrain repository turns them on with a variable, and goes back to
+memexgarden repository turns them on with a variable, and goes back to
 GitHub's runners when it deletes the variable:
 
 ```sh

@@ -10,7 +10,7 @@ const pageClasses = (problems: string[]) =>
 test("spacing utilities accept named tokens from each theme file", async (context) => {
   for (const filename of [
     "coss.css",
-    "worldbrain.css",
+    "template.css",
     "project.css",
     "theme.css",
   ]) {
@@ -122,7 +122,7 @@ test("project theme resets remove named spacing tokens", async (context) => {
     assert.deepEqual(
       pageClasses(
         await lint(context, {
-          [theme + "worldbrain.css"]: "@theme { --spacing-safe-top: 1rem; }",
+          [theme + "template.css"]: "@theme { --spacing-safe-top: 1rem; }",
           [theme + "project.css"]: `@theme { ${reset} }`,
           [page]: 'export const classes = cn("pt-safe-top");',
         }),
