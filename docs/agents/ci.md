@@ -14,8 +14,19 @@ After `pr-intent.yml` reaches the default branch, require "PR intent" in the
 [branch ruleset](agent-review.md). It reads the description as data and runs
 only the script from the default branch. It checks for text under `## Intent`
 when a pull request opens, changes, reopens or becomes ready. Drafts and
-updates from Renovate and Dependabot skip the check. The agent review checks
-the scope of the change when it reviews the code.
+updates from Renovate and Dependabot skip the check. The agent review compares
+the changes with the intent.
+
+Each project decides if a pull request can have more than one purpose. The
+template permits one, with its rule `single-purpose` in
+`.agents/review/project-rules.md`. A project owns that file and
+`CONTRIBUTING.md`. To put more than one change in a pull request, a project:
+
+- Deletes the rule, and says in `CONTRIBUTING.md` that a pull request can have
+  more than one change.
+- Gives each outcome under the one `## Intent` heading, as a list item or a
+  paragraph. A heading below it ends the section.
+- Keeps each change in its own commits, as the `make-commits` skill says.
 
 ## Runners
 

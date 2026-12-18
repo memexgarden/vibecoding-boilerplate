@@ -143,7 +143,9 @@ Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals
 Follow [Contributing](CONTRIBUTING.md) and use the `make-commits` skill.
 When you open a pull request, include `## Intent` even if the tool skips the
 template. Use the agreed outcome from the conversation. Include later
-corrections and omit instructions about the development process.
+corrections and omit instructions about the development process. When
+`CONTRIBUTING.md` permits more than one change in a pull request, give each
+outcome as a list item under that one heading.
 
 ## Checks
 

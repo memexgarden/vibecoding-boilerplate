@@ -28,17 +28,18 @@ in the same pull request still get the review.
   from the template. When a script, a test, or lint can check a part of a
   rule, it checks that part, and the rule in `prompt.md` keeps only the part
   that needs judgment.
-- A project adds its own rules in `.agents/review/project-rules.md`. The
-  project owns this file, and a sync never changes it. Without the file, the
-  review uses only the general rules.
+- A project adds its own rules in `.agents/review/project-rules.md`, which it
+  owns. A sync gives the template's file only to a project without one, and
+  only once. The template's rule `single-purpose` is optional, as
+  [CI](ci.md#pull-request-intent) says.
 
 In `.agents/review/project-rules.md`, give each rule a heading such as
 `### release-note`. Start its body with `Resolution: fix-required` or
 `Resolution: maintainer-approval`. A missing or invalid policy requires a fix.
 A project rule cannot replace a general rule with the same name.
-Below the policy, say what to report, and give one example, as the rules in `prompt.md` do. The model gets the file from its
-first `###` heading to its end. The review deletes a finding whose rule
-is in neither file. For example:
+Below the policy, say what to report, with one example. The model gets the
+file from its first `###` heading to its end. The review deletes a finding
+whose rule is in neither file. For example:
 
 ```md
 ### release-note

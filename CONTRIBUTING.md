@@ -4,6 +4,8 @@
 
 Give each pull request one purpose. Include the code, tests and documentation
 that belong to that change. Open a separate pull request for unrelated work.
+The agent review reports a second purpose with the rule `single-purpose` in
+[the project rules](.agents/review/project-rules.md).
 
 Use a title that describes the change. Under `## Intent`, explain what you
 want to achieve. Include the reason for the change, if known.
@@ -21,3 +23,10 @@ without the feature, identify its commit and any changes it needs.
 ## Commits
 
 Use the [make-commits skill](.agents/skills/make-commits/SKILL.md).
+
+## This guide in a project
+
+A project made from the template owns this file and
+`.agents/review/project-rules.md`. A sync does not change its copies. To put
+more than one change in a pull request, follow
+[Pull request intent](docs/agents/ci.md#pull-request-intent).

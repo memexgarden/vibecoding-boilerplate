@@ -92,12 +92,13 @@ comment names, or `pnpm <name>` without `run`.
 
 Resolution: fix-required
 
-When the description has an `## Intent` section, compare the stated outcome
-with the changes. Report a change that clearly contradicts that outcome or
-adds unrelated work. Quote the changed lines in the file and explain the
-conflict. Allow prerequisites, tests, documentation and fixes needed for the
-requested change. A template sync can bring several features into a project.
-Do not infer a missing motive or require the original prompt.
+When the description has an `## Intent` section, compare each outcome that
+it states with the changes. The section can state more than one outcome.
+Report a change that clearly contradicts a stated outcome. Quote the changed
+lines in the file and explain the conflict. Do not report a change only
+because it serves another purpose. The rules of the project say if a pull
+request can have more than one. Do not infer a missing motive or require the
+original prompt.
 
 ### testing-policy
 

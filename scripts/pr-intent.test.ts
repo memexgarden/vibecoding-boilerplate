@@ -52,3 +52,12 @@ test("only text in the intent section counts", () => {
     "Search saved pages offline.",
   );
 });
+
+test("a project can state several outcomes under one intent heading", () => {
+  assert.equal(
+    pullRequestIntent(
+      "## Intent\n\n- Search saved pages offline.\n- Show each result once.\n\n## Checks\nPassed",
+    ),
+    "- Search saved pages offline. - Show each result once.",
+  );
+});

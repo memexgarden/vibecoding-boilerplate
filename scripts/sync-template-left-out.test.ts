@@ -403,3 +403,68 @@ test("leaves out each change to the issues of the template, also in a project wi
   );
   assert.equal(git(project, "ls-files", ".beads/metadata.json"), "");
 });
+
+/**
+ * Two template commits: the first adds a guide that the template owns, and
+ * the second gives the guide to each project and changes its text.
+ */
+async function ownGuideThenGiveItBack(template: string) {
+  const file = "CONTRIBUTING.md";
+  const pathsFile = "scripts/template-paths.json";
+  const paths = JSON.parse(
+    await readProjectFile(template, pathsFile),
+  ) as TemplatePaths;
+  const owned = await templateCommit({
+    template,
+    message: "Add a guide that the template owns",
+    files: {
+      [file]: "# One purpose\n",
+      [pathsFile]: json({ ...paths, templateOwned: [file] }),
+    },
+  });
+  await templateCommit({
+    template,
+    message: "Give the guide to each project",
+    files: {
+      [file]: "# One purpose, with a choice\n",
+      [pathsFile]: json({
+        ...paths,
+        projectOwned: [...paths.projectOwned, file],
+      }),
+    },
+  });
+  return { file, owned };
+}
+
+test("keeps the project's guide in a sync across a commit that made the template own it", async (context) => {
+  const { template, project } = await createProject(context);
+  await write(project, { "CONTRIBUTING.md": "# Changes go together\n" });
+  commit(project, "Write the guide of the project");
+  const { file } = await ownGuideThenGiveItBack(template);
+  sync(project, "plan");
+
+  const result = sync(project, "apply");
+
+  assert.equal(result.status, 0, result.output);
+  assert.equal(await readProjectFile(project, file), "# Changes go together\n");
+  const finished = sync(project, "finish");
+  assert.equal(finished.status, 0, finished.output);
+});
+
+test("lets a project keep and change the guide that it took while the template owned it", async (context) => {
+  const { template, project } = await createProject(context);
+  const { file, owned } = await ownGuideThenGiveItBack(template);
+  sync(project, "plan", "--target", owned);
+  assert.equal(sync(project, "apply").status, 0);
+  assert.equal(sync(project, "finish").status, 0);
+  await write(project, { [file]: "# Changes go together\n" });
+  commit(project, "Permit more than one change in a pull request");
+  sync(project, "plan", "--target", git(template, "rev-parse", "HEAD"));
+
+  const result = sync(project, "apply");
+
+  assert.equal(result.status, 0, result.output);
+  assert.equal(await readProjectFile(project, file), "# Changes go together\n");
+  const finished = sync(project, "finish");
+  assert.equal(finished.status, 0, finished.output);
+});

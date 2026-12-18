@@ -84,6 +84,12 @@ ID. Run `pnpm run template:sync plan` again to check the result. The project
 must still match the pinned template in each template-owned file that
 `finish` checks. Verify a fix taken on its own with a focused test.
 
+A project without `CONTRIBUTING.md` or `.agents/review/project-rules.md` gets
+the template's file in the sync. The rule `single-purpose` then permits one
+purpose in each pull request. Ask the person whether the project keeps it.
+If it does not, delete the rule after `apply`, and follow
+[Pull request intent](../../../docs/agents/ci.md#pull-request-intent).
+
 ## Move project code out of newly owned files
 
 When `finish` reports differences in files that the template now owns, move
