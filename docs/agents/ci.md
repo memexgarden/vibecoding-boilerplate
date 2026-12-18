@@ -36,15 +36,19 @@ template permits one, with its rule `single-purpose` in
 The jobs of `ci.yml` and `start-project.yml` run on the runners that the
 GitHub variable `CI_RUNNER` names, and on GitHub's runners when it is not
 set. The label `railway` names the self-hosted runners of
-[WorldBrain/ci-runner](https://github.com/WorldBrain/ci-runner), which run
-on Railway. Its README tells how they work and how to change them. A
-WorldBrain repository turns them on with a variable, and goes back to
+[memexgarden/ci-runner](https://github.com/memexgarden/ci-runner), which run
+on Railway. Its README tells how they work and how to change them. A private
+memexgarden repository turns them on with a variable, and goes back to
 GitHub's runners when it deletes the variable:
 
 ```sh
 gh variable set CI_RUNNER --body railway
 gh variable delete CI_RUNNER
 ```
+
+A public repository does not set the variable. The organization's runner
+group does not serve it, so the jobs wait in the queue. GitHub's runners are
+free for it.
 
 The jobs on one Railway runner share its disk, so a job that gets a secret,
 or a token that can write, must stay on GitHub's runners. Do not give
@@ -57,8 +61,9 @@ tokens that read and no secrets, so they use `vars.CI_RUNNER`.
 
 ## Decisions
 
-- **CI runs on self-hosted runners on Railway, and each job that gets a
-  secret or a token that can write stays on GitHub.** The organization used its 2,000 free minutes of November 2026
+- **CI of a private repository runs on self-hosted runners on Railway, and
+  each job that gets a secret or a token that can write stays on GitHub.** The
+  organization used its 2,000 free minutes of November 2026
   in seven days, and the minutes after that cost about $50 to $80 a month.
   Railway bills the CPU and memory that the jobs use, an estimated $15 a
   month, and the team already has a Railway workspace. Managed runners from
