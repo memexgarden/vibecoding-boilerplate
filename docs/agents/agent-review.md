@@ -260,8 +260,8 @@ access to the repository can make them. The commands use `R=<owner>/<repo>`.
 
 - **A ruleset that requires the "Agent review" check on `main`.** Without it,
   a failed review does not stop a merge. On the GitHub Free plan, a private
-  repository cannot require a check. The template's ruleset also requires "CI
-  passed" and "Template-owned files". This command makes the same ruleset:
+  repository cannot require a check. The example also requires "PR intent",
+  "CI passed" and "Template-owned files":
 
   ```sh
   gh api --method POST repos/$R/rulesets --input - <<'EOF'
@@ -292,6 +292,7 @@ access to the repository can make them. The commands use `R=<owner>/<repo>`.
           "strict_required_status_checks_policy": true,
           "do_not_enforce_on_create": false,
           "required_status_checks": [
+            { "context": "PR intent", "integration_id": 15368 },
             { "context": "CI passed", "integration_id": 15368 },
             { "context": "Template-owned files", "integration_id": 15368 },
             { "context": "Agent review", "integration_id": 15368 }

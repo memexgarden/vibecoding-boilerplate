@@ -3,6 +3,20 @@
 How the GitHub Actions workflows of the template check a pull request, and
 why. `ci.yml` has the jobs, and its comments say what each step does.
 
+## Pull request intent
+
+In GitHub Settings, under General and Pull Requests, allow only merge commits.
+Disable squash and rebase merging. Set the default merge message to "Pull
+request title and description". This lets [template sync](sync.md) read the
+intent from Git and group the original commits by pull request.
+
+After `pr-intent.yml` reaches the default branch, require "PR intent" in the
+[branch ruleset](agent-review.md). It reads the description as data and runs
+only the script from the default branch. It checks for text under `## Intent`
+when a pull request opens, changes, reopens or becomes ready. Drafts and
+updates from Renovate and Dependabot skip the check. The agent review checks
+the scope of the change when it reviews the code.
+
 ## Runners
 
 The jobs of `ci.yml` and `start-project.yml` run on the runners that the
