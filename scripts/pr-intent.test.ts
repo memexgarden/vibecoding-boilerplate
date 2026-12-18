@@ -61,3 +61,21 @@ test("a project can state several outcomes under one intent heading", () => {
     "- Search saved pages offline. - Show each result once.",
   );
 });
+
+test("a project can turn the check off before a runner starts", async () => {
+  const workflow = await readFile(
+    new URL("../.github/workflows/pr-intent.yml", import.meta.url),
+    "utf8",
+  );
+  const condition = /\n {4}if: >-\n((?: {6}.+\n)+)/.exec(workflow)?.[1];
+  assert.ok(condition, "the intent job has no condition");
+  assert.match(condition, /^ {6}vars\.PR_INTENT != 'off' &&$/m);
+  assert.match(condition, /draft == false/);
+  assert.match(condition, /'renovate\[bot\]'/);
+  assert.match(condition, /'dependabot\[bot\]'/);
+  // A pull request from a fork must not run its own copy of the script.
+  assert.match(
+    workflow,
+    /^ {2}pull_request_target:\n {4}types: \[.*\bedited\b.*\]$/m,
+  );
+});

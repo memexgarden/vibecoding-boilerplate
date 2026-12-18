@@ -27,6 +27,9 @@ template permits one, with its rule `single-purpose` in
 - Gives each outcome as a list item under the one `## Intent` heading. A
   heading below it ends the section.
 - Keeps each change in its own commits, as the `make-commits` skill says.
+- Can run `gh variable set PR_INTENT --body off`. Then the job starts no
+  runner. GitHub counts the skipped job as passed, also for a ruleset that
+  requires "PR intent". The agent review still reads `## Intent`.
 
 ## Runners
 
