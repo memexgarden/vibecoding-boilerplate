@@ -18,7 +18,7 @@ Change state first, run business work asynchronously, correct on failure,
 and show the failure at the place of the change. This is a pattern, not a mandatory helper.
 
 1. Find a fitting coss part, then a coss particle, then a shadcn component,
-   block, or chart in its Base UI version, then a template core part, a
+   block, or chart in its Base UI version, then a WorldBrain core part, a
    project part, and only then a local part. Read the registry JSON and its
    package requirements before installation. Each part builds on Base UI.
 2. When no component fits, look for a prop or a variant that makes one fit.
@@ -34,7 +34,7 @@ Use the first of these that does the job:
 2. Direct composition of coss parts in the page. Do not add a pass-through wrapper around one coss part.
 3. An approved fork in the template or project registry from `ui-components.md`.
    Never add a variant to generated code by hand.
-4. A template or project token for a role that coss does not supply.
+4. A WorldBrain or project token for a role that coss does not supply.
    Define it for both themes. Keep it out of the CLI-owned variables file.
 
 Choose a color by its role. Inside a card, use space, a heading, or a line,
@@ -57,7 +57,7 @@ Check each of these against the diff:
 - After a conversion, remove props, classes, and wrappers that only served
   the old part. Do not copy page containers or add headings to replace them.
 - Check coss parts, coss particles, shadcn components, blocks, and charts,
-  template core parts, project parts, then local parts, in that order.
+  WorldBrain core parts, project parts, then local parts, in that order.
 - Each new part builds on Base UI and adds no other primitive library.
 - Own markup uses the tokens and classes of `ui-style-guide.md` for its role,
   and adds no new color, size, radius, shadow, or spacing, and no CSS file.

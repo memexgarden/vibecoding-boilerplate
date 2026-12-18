@@ -22,8 +22,8 @@ interface BuiltItem extends RegistryItem {
   files: { path: string; target?: string; content: string }[];
 }
 
-test("the registry builds every template part from its source", async () => {
-  const output = await mkdtemp(path.join(os.tmpdir(), "template-registry-"));
+test("the registry builds every WorldBrain part from its source", async () => {
+  const output = await mkdtemp(path.join(os.tmpdir(), "worldbrain-registry-"));
   try {
     const registries = await buildRegistries(root, output);
     for (const item of registries.flatMap((registry) => registry.items)) {

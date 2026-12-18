@@ -1,4 +1,4 @@
-# Vibecoding boilerplate
+# WorldBrain boilerplate
 
 A template for a web application: a Hono backend, a React frontend, and code
 that both share, in one pnpm workspace. A new project starts from this
