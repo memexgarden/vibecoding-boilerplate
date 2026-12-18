@@ -88,6 +88,18 @@ exist, and each `pnpm run <name>` must name a script of the root
 a reference link (`[setup][1]` with `[1]: setup.md`), a script that a code
 comment names, or `pnpm <name>` without `run`.
 
+### pull-request-scope
+
+Resolution: fix-required
+
+When the description has an `## Intent` section, compare each outcome that
+it states with the changes. The section can state more than one outcome.
+Report a change that clearly contradicts a stated outcome. Quote the changed
+lines in the file and explain the conflict. Do not report a change only
+because it serves another purpose. The rules of the project say if a pull
+request can have more than one. Do not infer a missing motive or require the
+original prompt.
+
 ### testing-policy
 
 Resolution: fix-required

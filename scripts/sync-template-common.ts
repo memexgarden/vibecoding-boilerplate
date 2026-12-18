@@ -33,6 +33,7 @@ export const RULE_FILES = [
   "scripts/sync-template.ts",
   "scripts/sync-template-common.ts",
   "scripts/sync-template-plan.ts",
+  "scripts/pr-intent.ts",
   "scripts/sync-template-package.ts",
   "scripts/sync-template-apply.ts",
   "scripts/sync-template-finish.ts",

@@ -16,14 +16,22 @@ Create one commit for each discrete feature, fix, or improvement.
 5. Review the staged diff before committing. Confirm it is complete, focused, and independently understandable.
 6. Repeat until every intended change has an appropriate commit.
 
-Do not split a single behavior merely by file type. Its implementation and relevant tests usually belong together. Split changes when they can be reviewed, reverted, or explained independently.
+Do not split a single behavior by file type. Keep the implementation and its tests together.
+
+Give a change its own commit if someone could review, cherry-pick, or revert it independently.
+For example, if a project can use a bug fix without the new feature, put the fix and its regression test in a separate commit.
+This lets the project take the fix during a template sync.
 
 ## Commit messages
 
 - Write the subject as a plain-English sentence summarizing the outcome.
 - Do not prefix subjects with `fix:`, `feat:`, `chore:`, or similar labels.
 - Use a short bullet-point body describing the important changes.
-- Describe the behavior and intent, not a list of filenames.
+- When you know the request, describe the outcome the person wanted. Use the
+  original request and later corrections. Omit private details and instructions
+  about running tools or opening a pull request. Give a reason only if you know it.
+- If a fix works without the feature, name the existing problem in the subject.
+  Explain any prerequisite in the body. A review fix needs only its own purpose.
 - Keep the wording natural and specific.
 
 ## Gotchas
@@ -36,8 +44,8 @@ Do not split a single behavior merely by file type. Its implementation and relev
 ```text
 Prevent duplicate results across search pages
 
-- Fixes a bug where different search pages could contain the same results.
-- Core functional change is making pagination deterministic.
+- Show each result once when a person reads consecutive pages.
+- Use the result ID to order matches with the same score.
 ```
 
 ```text

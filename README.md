@@ -5,6 +5,8 @@ that both share, in one pnpm workspace. A new project starts from this
 repository and records that commit, so that it can take later template
 changes.
 
+See [Contributing](CONTRIBUTING.md) for the pull request and commit rules.
+
 ## What is in it
 
 - **Three workspaces.** `server`, `client`, and `common`, with one
