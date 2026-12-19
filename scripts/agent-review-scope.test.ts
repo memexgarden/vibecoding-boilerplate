@@ -22,6 +22,7 @@ const identity = ["-c", "user.name=Test", "-c", "user.email=test@example.com"];
  * which changes `file`, and the pull request merges `main` and adds a step to
  * the plan. With `shared`, the pull request adds a line at the start of
  * `file` and `main` adds `text` at its end, so the merge has no conflicts.
+ * With `append`, only `main` adds `text` at the end of `file`, or creates it.
  */
 async function mergedMain(
   context: TestContext,
@@ -30,7 +31,14 @@ async function mergedMain(
     text,
     shared,
     generated,
-  }: { file: string; text: string; shared?: boolean; generated?: boolean },
+    append,
+  }: {
+    file: string;
+    text: string;
+    shared?: boolean;
+    generated?: boolean;
+    append?: boolean;
+  },
 ) {
   const repo = await repository(context);
   const { directory } = repo;
@@ -54,7 +62,9 @@ async function mergedMain(
   await mkdir(path.dirname(target), { recursive: true });
   await writeFile(
     target,
-    shared ? `${await readFile(target, "utf8")}${text}` : text,
+    shared || append
+      ? `${await readFile(target, "utf8").catch(() => "")}${text}`
+      : text,
   );
   const main = commitAll(directory, "Change main");
   git(directory, "switch", "--quiet", "-");
@@ -113,37 +123,86 @@ test("a merge of main that changes no file of the pull request keeps the review 
   assert.match(
     x.output,
     new RegExp(
-      `in the changes after ${x.reviewed}, because each model read each change up to ${x.reviewed.slice(0, 7)}, and the merged commits`,
+      `in the changes after ${x.reviewed}, because each model read each change up to ${x.reviewed.slice(0, 7)}, and ${FOCUSED}: its commits`,
     ),
   );
   assert.doesNotMatch(x.prompt, /\{\{/);
 });
 
-for (const { name, file, reason } of [
-  {
-    name: "a document of the agents",
+const FOCUSED = "this is a focused review after a merge of the base branch";
+
+test("a merge of main that changes a document of the agents checks the new changes and each change against it", async (context) => {
+  const x = await mergedMain(context, {
     file: "docs/agents/setup.md",
-    reason: "the base branch changed docs/agents/setup.md",
-  },
-  {
-    name: "a rule of the review",
-    file: ".agents/review/project-rules.md",
-    reason: "the base branch changed .agents/review/project-rules.md",
-  },
-]) {
-  test(`a merge of main that changes ${name} reads each change again`, async (context) => {
-    const x = await mergedMain(context, { file, text: "from main\n" });
-    assert.ok(
-      x.prompt.includes(`git diff --stat ${x.main} ${x.head}`),
-      x.prompt,
-    );
-    assert.doesNotMatch(x.prompt, /so this review looks for new problems/);
-    assert.match(
-      x.output,
-      new RegExp(`because the merge base changed, and ${reason}`),
-    );
+    text: "from main\n",
   });
-}
+  assert.ok(
+    x.prompt.includes(`It merges ${x.main} into ${x.reviewed}`),
+    x.prompt,
+  );
+  assert.ok(
+    x.prompt.includes(
+      `change these documents of the agents:\n\n- "docs/agents/setup.md"\n\nCheck each change from ${x.main} to ${x.head} against them`,
+    ),
+    x.prompt,
+  );
+  assert.ok(
+    x.prompt.includes(
+      `Do not check the changes up to ${x.reviewed} for other problems.`,
+    ),
+    x.prompt,
+  );
+  assert.match(
+    x.output,
+    new RegExp(
+      `in the changes after ${x.reviewed}, because each model read each change up to ${x.reviewed.slice(0, 7)}, and ${FOCUSED}: .*, and they change docs/agents/setup.md`,
+    ),
+  );
+  assert.doesNotMatch(x.prompt, /\{\{/);
+});
+
+test("a merge of main that changes a document of the agents that the pull request changes too rereads it and checks each change against it", async (context) => {
+  const x = await mergedMain(context, {
+    file: "docs/agents/plan.md",
+    text: "A decision from main.\n",
+    shared: true,
+  });
+  assert.ok(
+    x.prompt.includes(
+      `or the merge has conflicts in them:\n\n- "docs/agents/plan.md"\n\n`,
+    ),
+    x.prompt,
+  );
+  assert.ok(
+    x.prompt.includes(
+      `change these documents of the agents:\n\n- "docs/agents/plan.md"\n\nCheck each change from ${x.main} to ${x.head} against them`,
+    ),
+    x.prompt,
+  );
+});
+
+test("a merge of main that adds a rule of the review checks each change against that rule", async (context) => {
+  const x = await mergedMain(context, {
+    file: ".agents/review/project-rules.md",
+    text: "\n### rule-from-main\n\nA rule that main adds.\n",
+    append: true,
+  });
+  assert.ok(
+    x.prompt.includes(`It merges ${x.main} into ${x.reviewed}`),
+    x.prompt,
+  );
+  assert.ok(
+    x.prompt.includes(
+      `the pull request or the merged base branch changed these rules of the review: \`rule-from-main\`. Check each change from ${x.main} to ${x.head} against these rules`,
+    ),
+    x.prompt,
+  );
+  assert.match(
+    x.output,
+    new RegExp(`${FOCUSED}: .*, and the rules rule-from-main changed`),
+  );
+  assert.doesNotMatch(x.prompt, /\{\{/);
+});
 
 const SHARED = "scripts/github-repository.ts";
 
@@ -162,7 +221,7 @@ test("a merge of main that changes a generated file of the pull request keeps th
   assert.match(
     x.output,
     new RegExp(
-      `in the changes after ${x.reviewed}, because each model read each change up to ${x.reviewed.slice(0, 7)}, and the merged commits of the base branch change no file of the pull request that is not generated`,
+      `in the changes after ${x.reviewed}, because each model read each change up to ${x.reviewed.slice(0, 7)}, and ${FOCUSED}: its commits change no file of the pull request that is not generated`,
     ),
   );
 });
@@ -182,7 +241,7 @@ test("a merge of main that changes a file of the pull request reads the new chan
   );
   assert.ok(
     x.prompt.includes(
-      `also change these files of the pull request:\n\n- ${JSON.stringify(SHARED)}\n\nIn these files, look for new problems in each change from ${x.main} to ${x.head}`,
+      `also change these files of the pull request, or the merge has conflicts in them:\n\n- ${JSON.stringify(SHARED)}\n\nIn these files, look for new problems in each change from ${x.main} to ${x.head}`,
     ),
     x.prompt,
   );
@@ -193,13 +252,13 @@ test("a merge of main that changes a file of the pull request reads the new chan
   assert.match(
     x.output,
     new RegExp(
-      `in the changes after ${x.reviewed}, because each model read each change up to ${x.reviewed.slice(0, 7)}, and the merged commits of the base branch change ${SHARED}, which the pull request changes too`,
+      `in the changes after ${x.reviewed}, because each model read each change up to ${x.reviewed.slice(0, 7)}, and ${FOCUSED}: its commits change ${SHARED}, which the pull request changes too`,
     ),
   );
   assert.doesNotMatch(x.prompt, /\{\{/);
 });
 
-test("a merge of main that has conflicts reads each change again", async (context) => {
+test("a merge of main that has conflicts reads each change of the conflicting files again", async (context) => {
   const repo = await repository(context);
   const { directory } = repo;
   await mkdir(path.join(directory, "x"), { recursive: true });
@@ -251,14 +310,19 @@ test("a merge of main that has conflicts reads each change again", async (contex
       }),
     },
   });
+  const prompt = argAfter(firstCall(result).args, "-p");
   assert.match(
     result.output,
-    /because the merge base changed, and the merge of the base branch has conflicts/,
-  );
-  assert.ok(
-    argAfter(firstCall(result).args, "-p").includes(
-      `git diff --stat ${main} ${head}`,
+    new RegExp(
+      `in the changes after ${reviewed}, because .*${FOCUSED}: .*, the merge has conflicts in `,
     ),
+  );
+  assert.ok(prompt.includes(`It merges ${main} into ${reviewed}`), prompt);
+  assert.match(prompt, /The merge has conflicts in "x/);
+  assert.match(prompt, /include the resolution of the pull request/);
+  assert.ok(
+    prompt.includes(`each change from ${main} to ${head}, also in text`),
+    prompt,
   );
 });
 
@@ -424,10 +488,15 @@ test("a merge of main whose conflicts are only in a generated file keeps the rev
   assert.notEqual(from, x.reviewed);
 });
 
-test("a conflict that git reports only in its messages reads each change again, also next to a generated conflict", async (context) => {
+test("a conflict that git reports only in its messages reads each change of its files again, also next to a generated conflict", async (context) => {
   const x = await generatedConflict(context, true);
   assert.match(
     x.output,
-    /because the merge base changed, and the merge of the base branch has conflicts/,
+    new RegExp(`${FOCUSED}: .*the merge has conflicts in`),
+  );
+  assert.doesNotMatch(x.output, /conflicts in [^,]*coverage\.json/);
+  assert.ok(
+    x.prompt.includes(`It merges ${x.main} into ${x.reviewed}`),
+    x.prompt,
   );
 });

@@ -67,9 +67,9 @@ export const REVIEW_DIRECTORY = ".agents/review/";
 // A row of this list stops the review from reporting the code that it covers,
 // so a change of the list changes what an earlier review did not report.
 export const EXCEPTIONS_FILE = "docs/agents/project/review-exceptions.md";
-// A merge of the base branch that changes a file here gets a full review,
-// because the rules or the documents that they check changed.
-export const RULE_DIRECTORIES = [REVIEW_DIRECTORY, "docs/agents/"];
+// After a merge of the base branch, the models check the changes of the pull
+// request again against each document here that the base branch changed.
+export const AGENT_DOCUMENTS = "docs/agents/";
 export const RULE_HEADING = /^### +(.+?) *$/gm;
 // A dependency update changes versions and the lockfile, and no text that the
 // rules are about.
