@@ -156,8 +156,10 @@ globals.
 Use stock Base UI coss parts directly before shadcn. Avoid single-part wrappers.
 [Composites](ui-components.md) need a repeated pattern, smaller API, layout-only
 styling and a `/components` example in addition to the `registry/`
-implementation. Only the responsive dialog replaces a stock part. Use it on
-pages. It keeps coss part names and adds a mobile bottom sheet. Only the client
+implementation. Only the responsive dialog and the stacked toast provider
+replace a stock part. Use the responsive dialog on pages. It keeps coss part
+names and adds a mobile bottom sheet. No coss part stacks a toast's action under
+its text, so the stacked toast provider replaces `ToastProvider`. Only the client
 disables `exactOptionalPropertyTypes` so generated files compile unchanged.
 
 ## More decisions
