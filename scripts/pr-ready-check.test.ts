@@ -1,6 +1,5 @@
 // Run with pnpm run test:scripts. Which jobs the check step runs.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
@@ -112,7 +111,9 @@ test("check after a merge of main runs again only the jobs that the branch's own
   x.commit(x.upstream, server, "export const s = 2;\n");
   x.git(x.upstream, "push", "origin", "main");
   x.git(x.root, "fetch", "origin", "main");
-  spawnSync("git", ["merge", "--no-edit", "origin/main"], { cwd: x.root });
+  // The merge stops at the conflict. It needs the identity of the fixture,
+  // because CI has no global one.
+  assert.throws(() => x.git(x.root, "merge", "--no-edit", "origin/main"));
   writeFileSync(path.join(x.root, server), "export const s = 3;\n");
   x.git(x.root, "add", server);
   x.git(x.root, "commit", "--no-edit");
