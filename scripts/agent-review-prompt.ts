@@ -79,8 +79,9 @@ interface BaseMove {
  * again the files that the base branch and the pull request both change, the
  * files where the merge had conflicts, because their resolution is new code,
  * and the changes of the pull request against the documents of the agents
- * that the base branch changes. It needs a full review only when the new base
- * does not follow the earlier one, or when git cannot tell the conflicts. A
+ * that the base branch changes. Outside the local review, it needs a full
+ * review when the new base does not follow the earlier one, or when git
+ * reports conflicts but lists no file. Both need it when git cannot merge. A
  * generated file is not read again, because the models do not review it.
  */
 function baseMove({
@@ -135,12 +136,15 @@ function baseMove({
     };
   }
   const shared = [...new Set(baseFiles.filter((file) => pullFiles.has(file)))];
-  // The rules of the review come again through `changedRules()`, and a change
-  // of the review exceptions gets a full review in `scopeOf()`.
+  // The rules of the review come again through `changedRules()`. A change of
+  // the review exceptions gets a full review in `scopeOf()`, except in the
+  // local review, which checks the changes against it as a document.
   const documents = [
     ...new Set(
       baseFiles.filter(
-        (file) => file.startsWith(AGENT_DOCUMENTS) && file !== EXCEPTIONS_FILE,
+        (file) =>
+          file.startsWith(AGENT_DOCUMENTS) &&
+          (local || file !== EXCEPTIONS_FILE),
       ),
     ),
   ];
@@ -278,7 +282,8 @@ export function scopeOf(
     return full("the text of the review outside its rules changed");
   }
   // A removed or narrower row uncovers code that an earlier review skipped.
-  // The local review leaves that code to the full review of CI.
+  // The local review stays incremental all the same, so it does not read
+  // that code again, and CI reads it again only when it runs its models.
   const exceptionsChanged =
     status("diff", "--quiet", reviewed, range.head, "--", EXCEPTIONS_FILE)
       .status !== 0;

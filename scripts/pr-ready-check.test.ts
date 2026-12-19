@@ -120,3 +120,18 @@ test("check after a merge of main runs again only the jobs that the branch's own
   assert.equal(x.run("check").status, 0);
   assert.equal(readFileSync(x.calls, "utf8"), all);
 });
+
+test("check without a merge runs a job again when the branch reverts its own file", (t) => {
+  const x = setup(t);
+  x.git(x.root, "push", "origin", "HEAD:refs/heads/main");
+  x.git(x.root, "fetch", "origin", "main");
+  const server = "server/src/features/demo/logic.ts";
+  x.commit(x.root, server, "export const s = 1;\n");
+  x.commit(x.root, "server/src/features/demo/more.ts", "export const m = 1;\n");
+  assert.equal(x.run("check").status, 0);
+  x.git(x.root, "rm", "--quiet", server);
+  x.git(x.root, "commit", "-m", "Remove the logic");
+  writeFileSync(x.calls, "");
+  assert.equal(x.run("check").status, 0);
+  assert.match(readFileSync(x.calls, "utf8"), /run test:app/);
+});

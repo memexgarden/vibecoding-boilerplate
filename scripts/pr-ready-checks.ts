@@ -234,10 +234,11 @@ function names(root: string, ...args: string[]): string[] | undefined {
 }
 
 /**
- * The files that changed after `since` and that the branch changes against
- * the base branch: its own new commits and the files of a merge that it
- * changes too, such as a resolved conflict. A file that only the merged base
- * branch changed is left out, because it is the same as on the base branch.
+ * The files that changed after `since`, without the files that only a merge
+ * of the base branch after `since` changed: those are the same as on the base
+ * branch. A file of the merge that the branch changes too, such as a resolved
+ * conflict, stays, and so does each change of the branch's own commits, also
+ * a revert or a deletion. Without a merge after `since`, each file stays.
  */
 export function ownChangesSince(
   root: string,
@@ -267,11 +268,18 @@ export function ownChangesSince(
     "--no-renames",
     "origin/main...HEAD",
   );
-  if (!changed || !own) {
+  const earlierBase = names(root, "merge-base", since, "origin/main")?.[0];
+  const base = names(root, "merge-base", "HEAD", "origin/main")?.[0];
+  const merged =
+    earlierBase &&
+    base &&
+    names(root, "diff", "--name-only", "--no-renames", earlierBase, base);
+  if (!changed || !own || !merged) {
     return undefined;
   }
   const ownFiles = new Set(own);
-  return changed.filter((file) => ownFiles.has(file));
+  const mergedFiles = new Set(merged);
+  return changed.filter((file) => ownFiles.has(file) || !mergedFiles.has(file));
 }
 
 function baseInputHashes(root: string): CiInputHashes | undefined {
