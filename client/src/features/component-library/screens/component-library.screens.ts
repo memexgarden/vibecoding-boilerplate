@@ -140,6 +140,14 @@ test("component gallery", async ({ page }) => {
     },
     {
       ...GALLERY,
+      state: "action-toast",
+      steps: [
+        { role: "button", name: "Show toast with action", action: "click" },
+        { name: "Note moved to the archive", action: "waitFor" },
+      ],
+    },
+    {
+      ...GALLERY,
       state: "select-open",
       steps: [
         { role: "combobox", name: "Plan", action: "click" },
