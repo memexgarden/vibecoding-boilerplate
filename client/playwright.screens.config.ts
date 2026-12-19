@@ -12,5 +12,12 @@ export default defineConfig({
   outputDir: ".browser-test/screens-results",
   // Override baseConfig.projects so chromium-static's testMatch does not pull
   // browser spec files into `pnpm run ui:screens`.
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      // 0.75 makes a 1280 x 720 viewport a 960 x 540 PNG. A screen with
+      // `scale: 1` takes CSS pixels, which the browser draws again at 1.
+      use: { ...devices["Desktop Chrome"], deviceScaleFactor: 0.75 },
+    },
+  ],
 });

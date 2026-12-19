@@ -30,8 +30,15 @@ pnpm run ui:screens --ref <base> --name base --route /notes
 
 3. Open PNGs with an image tool and read matching JSON under
    `client/.browser-test/screens/{current,base}/`. Match every route and
-   state at 1280 and 390 px in both themes. For new routes explain the absent
-   base and compare siblings. Without siblings state limits and use the
+   state at 1280 and 390 px in both themes. A state with `desktopOnly` has no
+   390 px pictures: accept its reason as the N/A, or report it when the phone
+   layout does show the surface. A base JSON with `before.origin: "stored"`
+   comes from the branch's store. With `before.kind: "before"` it is the
+   before that the author took when the problem showed; with `"base"` an
+   earlier run took it at the base commit. Accept both as the base. Report `olderBase: true` as a limit, not a fault. Pictures are
+   at 0.75 (`scale` in the JSON); `element` crops one part. Take sizes,
+   spacing and colours from the JSON numbers, not from the pixels. For new
+   routes explain the absent base and compare siblings. Without siblings state limits and use the
    shared pattern. Report unavailable commands, failed captures and missing
    states as findings. Never pass incomplete evidence.
 

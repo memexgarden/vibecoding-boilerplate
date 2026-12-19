@@ -113,3 +113,80 @@ for (const hold of [true, false]) {
     }
   });
 }
+
+test.describe("at the device scale of ui:screens", () => {
+  test.use({ deviceScaleFactor: 0.75 });
+
+  test("takes an element at 0.75, or at 1 when the screen asks", async ({
+    page,
+  }) => {
+    const outputDirectory = await mkdtemp(
+      path.join(os.tmpdir(), "screen-element-"),
+    );
+    const original = await readFile(REQUEST_FILE, "utf8").catch(() => null);
+    await mkdir(path.dirname(REQUEST_FILE), { recursive: true });
+    await writeFile(
+      REQUEST_FILE,
+      JSON.stringify({ outputDirectory, routes: [] }),
+    );
+    await page.route("**/element-fixture", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<!doctype html><main><h1>Ready</h1><section aria-label="Card" style="position:absolute;top:120px;left:20px;width:400px;height:100px;padding:12px">Card</section></main>`,
+      }),
+    );
+    try {
+      const element = { role: "region", name: "Card" } as const;
+      await captureScreens(page, [
+        { route: "/element-fixture", url: "/element-fixture", element },
+        {
+          route: "/element-fixture",
+          url: "/element-fixture",
+          state: "full-scale",
+          element,
+          scale: 1,
+          desktopOnly: "The fixture has one layout.",
+        },
+      ]);
+      const read = async (file: string) =>
+        JSON.parse(
+          await readFile(path.join(outputDirectory, file), "utf8"),
+        ) as {
+          results: {
+            width: string;
+            scale: number;
+            image: { width: number; height: number };
+            element: { width: number; height: number; padding: string };
+          }[];
+        };
+      const scaled = await read("element-fixture.json");
+      expect(scaled.results).toHaveLength(4);
+      for (const result of scaled.results) {
+        expect(result.scale).toBe(0.75);
+        expect(result.element.padding).toBe("12px");
+        expect(result.image.width).toBe(
+          Math.round(result.element.width * 0.75),
+        );
+      }
+      const full = await read("element-fixture--full-scale.json");
+      expect(full.results.map((result) => result.width)).toEqual([
+        "desktop",
+        "desktop",
+      ]);
+      for (const result of full.results) {
+        expect(result.scale).toBe(1);
+        expect(result.image).toEqual({
+          width: result.element.width,
+          height: result.element.height,
+        });
+      }
+    } finally {
+      if (original === null) {
+        await rm(REQUEST_FILE, { force: true });
+      } else {
+        await writeFile(REQUEST_FILE, original);
+      }
+      await rm(outputDirectory, { recursive: true, force: true });
+    }
+  });
+});
