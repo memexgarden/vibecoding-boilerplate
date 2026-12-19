@@ -123,7 +123,13 @@ push to `main`.
   `remote-babysit` run CI. All drafts skip model review.
   Ready requests need CI to merge.
   Read browser evidence with `pnpm run pr:ready evidence`.
-- Never bypass hooks, set `PR_READY_PUSH=1` manually or post or copy
+- When `pr:ship` or `pr:push` refuses, for example because the local review
+  has open findings, stop and tell the person why. Make a pull request ready
+  or push to one any other way (`gh pr ready`, the GitHub page,
+  `git push --no-verify`) only on the person's explicit command for that
+  action. Permission to merge past a failed check is not that command.
+- Never bypass hooks (except `git push --no-verify` on the explicit command
+  above), set `PR_READY_PUSH=1` manually or post or copy
   `agent-review-local-pass` by hand. Only `pr:ship`, `pr:push` or Swamp
   `pr-ship` can post sign-off after `review:local` passes at the head.
   Maintainer sign-off skips CI model runs for that head.
