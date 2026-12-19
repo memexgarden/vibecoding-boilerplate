@@ -117,7 +117,7 @@ test("claude gives the reviewer the open findings and notes in a file, and not t
   );
 });
 
-test("claude looks for new problems only after the commit that each model read, and reads each change when the history or the rules changed", async (context) => {
+test("claude looks for new problems only after the commit that each model read, rechecks changed rules, and reads each change when the history changed", async (context) => {
   const repo = await repository(context);
   await writeFile(
     path.join(repo.directory, "docs/agents/plan.md"),
@@ -182,6 +182,12 @@ test("claude looks for new problems only after the commit that each model read, 
     earlier: { ...read, base: "0".repeat(40) },
   });
   const rebased = await review({ earlier: { ...read, reviewed: replaced } });
+  await writeFile(
+    path.join(repo.directory, ".agents/review/project-rules.md"),
+    PROJECT_RULES,
+  );
+  const withRule = commitAll(repo.directory, "Add a rule");
+  const newRules = await review({ earlier: read, head: withRule });
   await mkdir(path.join(repo.directory, "docs/agents/project"), {
     recursive: true,
   });
@@ -191,12 +197,6 @@ test("claude looks for new problems only after the commit that each model read, 
   );
   const withExceptions = commitAll(repo.directory, "Change an exception");
   const newExceptions = await review({ earlier: read, head: withExceptions });
-  await writeFile(
-    path.join(repo.directory, ".agents/review/project-rules.md"),
-    PROJECT_RULES,
-  );
-  const withRule = commitAll(repo.directory, "Add a rule");
-  const newRules = await review({ earlier: read, head: withRule });
 
   assert.ok(
     partial.prompt.includes(
@@ -229,8 +229,20 @@ test("claude looks for new problems only after the commit that each model read, 
   assert.match(merged.output, /because the merge base changed/);
   assert.ok(readsEachChange(rebased), rebased.prompt);
   assert.match(rebased.output, /is not in the history of the head/);
-  assert.ok(readsEachChange(newRules, withRule), newRules.prompt);
-  assert.match(newRules.output, /because the rules of the review changed/);
+  assert.ok(
+    newRules.prompt.includes(`git diff --stat ${repo.head} ${withRule}`),
+    newRules.prompt,
+  );
+  assert.ok(
+    newRules.prompt.includes(
+      `After ${repo.head}, the pull request changed these rules of the review: \`patient-data\`. Check each change from ${repo.base} to ${withRule} against these rules`,
+    ),
+    newRules.prompt,
+  );
+  assert.match(
+    newRules.output,
+    /in the changes after \w+, because each model read each change up to \w+, and the pull request changed the rules patient-data\./,
+  );
   assert.ok(
     readsEachChange(newExceptions, withExceptions),
     newExceptions.prompt,
