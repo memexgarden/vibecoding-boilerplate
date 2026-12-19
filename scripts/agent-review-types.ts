@@ -146,6 +146,12 @@ export interface Scope extends Range {
   // The pull request merged the base branch after `from`, and the review
   // stays on the changes after `from`.
   merged?: boolean;
+  // The models read each change of the pull request in these files again,
+  // because the merged commits of the base branch change them too.
+  files?: string[];
+  // The models check each change of the pull request against these rules
+  // again, because the pull request changed them after `from`.
+  rules?: string[];
   // The head is unchanged. Only the title or the description changed.
   textOnly?: boolean;
 }

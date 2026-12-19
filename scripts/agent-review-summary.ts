@@ -81,7 +81,7 @@ export function summaryBody({
     "",
     scope.from === scope.base
       ? `The models read each change of the pull request, because ${scope.reason}.`
-      : `The models looked for new problems only in [the changes after ${scope.from.slice(0, 7)}](${view.repositoryUrl}/compare/${scope.from}...${head}). Each model read the changes before them in an earlier review.`,
+      : `The models looked for new problems only in [the changes after ${scope.from.slice(0, 7)}](${view.repositoryUrl}/compare/${scope.from}...${head})${scope.files ? `, in each change of ${scope.files.join(", ")}` : ""}${scope.rules ? `, and in each change against the changed rules ${scope.rules.join(", ")}` : ""}. Each model read the changes before them in an earlier review.`,
     "",
     ...section("Addressed", changes.fixed, (issue) => [
       `- ${where(issue, issue.commit ?? issue.head)}: ${escapeOutsideCode(flatten(issue.reason ?? "").slice(0, 300))}`,
