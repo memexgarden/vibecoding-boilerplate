@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import {
@@ -188,6 +188,15 @@ test("claude looks for new problems only after the commit that each model read, 
   );
   const withRule = commitAll(repo.directory, "Add a rule");
   const newRules = await review({ earlier: read, head: withRule });
+  await mkdir(path.join(repo.directory, "docs/agents/project"), {
+    recursive: true,
+  });
+  await writeFile(
+    path.join(repo.directory, "docs/agents/project/review-exceptions.md"),
+    "| Code | Where | What | Why it stays |\n",
+  );
+  const withExceptions = commitAll(repo.directory, "Change an exception");
+  const newExceptions = await review({ earlier: read, head: withExceptions });
 
   assert.ok(
     partial.prompt.includes(
@@ -233,6 +242,14 @@ test("claude looks for new problems only after the commit that each model read, 
   assert.match(
     newRules.output,
     /in the changes after \w+, because each model read each change up to \w+, and the pull request changed the rules patient-data\./,
+  );
+  assert.ok(
+    readsEachChange(newExceptions, withExceptions),
+    newExceptions.prompt,
+  );
+  assert.match(
+    newExceptions.output,
+    /because the list of review exceptions changed/,
   );
 });
 

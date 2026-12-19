@@ -64,6 +64,9 @@ export const PROMPT_FILE = ".agents/review/prompt.md";
 export const PROJECT_RULES_FILE = ".agents/review/project-rules.md";
 export const SCHEMA_FILE = ".agents/review/findings.schema.json";
 export const REVIEW_DIRECTORY = ".agents/review/";
+// A row of this list stops the review from reporting the code that it covers,
+// so a change of the list changes what an earlier review did not report.
+export const EXCEPTIONS_FILE = "docs/agents/project/review-exceptions.md";
 // A merge of the base branch that changes a file here gets a full review,
 // because the rules or the documents that they check changed.
 export const RULE_DIRECTORIES = [REVIEW_DIRECTORY, "docs/agents/"];

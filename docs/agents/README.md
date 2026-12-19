@@ -62,6 +62,8 @@ Sync preserves `docs/agents/project/` except for the obsolete
   notes under matching skill headings.
 - `reversals.md` records [approved exceptions](#reverse-a-decision). Both agents
   load it and `rules.md` through `AGENTS.md`.
+- `review-exceptions.md` lists places in the code that break a review rule on
+  purpose. See [review exceptions](agent-review.md#approved-exceptions-in-the-code).
 - Read `decisions.md` and `setup.md` alongside the corresponding template
   guides.
 
