@@ -38,12 +38,36 @@ const names = (...args: string[]) =>
     .filter(Boolean);
 
 /**
+ * The files of each conflict in `git merge-tree --name-only -z` output. Git
+ * lists some conflicts, such as directory renames, only in the messages after
+ * the file list, so every message other than an auto-merge counts.
+ */
+function mergeConflicts(output: string): string[] {
+  const entries = output.split("\0");
+  const end = entries.indexOf("", 1);
+  const files = entries.slice(1, end === -1 ? entries.length : end);
+  for (let index = end + 1; end !== -1 && index < entries.length;) {
+    const count = Number(entries[index]);
+    if (!Number.isInteger(count) || count < 1) {
+      break;
+    }
+    const paths = entries.slice(index + 1, index + 1 + count);
+    if (entries[index + 1 + count] !== "Auto-merging") {
+      files.push(...paths);
+    }
+    index += count + 3;
+  }
+  return [...new Set(files)];
+}
+
+/**
  * After a merge of the base branch, the changes after `reviewed` include the
  * commits of the base branch. They need a full review when they change the
  * rules or the documents of the agents, or when the merge has conflicts in a
- * file that is not generated. Otherwise the review stays on the new changes, and reads again only the
- * files that the base branch and the pull request both change. A generated
- * file is not read again, because the models do not review it.
+ * file that is not generated. Otherwise the review stays on the new changes,
+ * and reads again only the files that the base branch and the pull request
+ * both change. A generated file is not read again, because the models do not
+ * review it.
  */
 function baseMove({
   earlierBase,
@@ -90,11 +114,7 @@ function baseMove({
     reviewed,
     range.base,
   );
-  // With -z, the tree ID and the conflicting files come first, and an empty
-  // entry ends them. Exit status 1 means conflicts; any other failure has no
-  // file list to trust.
-  const [, ...entries] = merge.stdout.split("\0");
-  const conflicts = entries.slice(0, Math.max(entries.indexOf(""), 0));
+  const conflicts = mergeConflicts(merge.stdout);
   const generatedConflicts = generatedFiles(conflicts);
   if (
     merge.status !== 0 &&
