@@ -34,8 +34,8 @@ that starts with "Release note:". Quote the changed text.
 ```
 
 `Resolution: maintainer-approval` allows exceptions. Invalid or missing policies
-require fixes. Project rules cannot override general rules. Only `new-document`,
-`decision-change` and `reviewed-exception` allow approval among general rules. Rule files determine
+require fixes. Project rules cannot override general rules. Only `new-document`
+and `decision-change` allow approval among general rules. Rule files determine
 policy. Required fixes have no checkbox. Revoking permission reopens prior
 acceptances.
 
@@ -65,11 +65,11 @@ columns Code, Where, What and Why it stays, and one row for each exception, with
 a code such as `RX-01`.
 
 A comment `Reviewed: RX-01` marks each place, or the code at the end of its
-`// Effect:` comment. A row with "Everywhere" in Where has no comments. The
-`reviewed-exception` rule skips what a row covers and reports only code that
-goes beyond its row, or a code without a row. New code follows the rules. When
-the reason no longer applies, fix the code and remove the row and its comments.
-Only a person changes the list (`personOnly`).
+`// Effect:` comment. A row with "Everywhere" in Where has no comments. The review
+skips what a row covers and reports code that goes beyond its row under the
+rule it breaks. The `reviewed-exception` rule reports a code without a row.
+New code follows the rules. When the reason no longer applies, fix the code and
+remove the row and its comments. Only a person changes the list (`personOnly`).
 
 ## Review scope
 

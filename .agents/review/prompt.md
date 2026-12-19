@@ -88,17 +88,18 @@ name the previous decision. The script handles `docs/agents/project/reversals.md
 
 ### reviewed-exception
 
-Resolution: maintainer-approval
+Resolution: fix-required
 
-A comment `Reviewed: RX-01`, or an `// Effect:` comment that ends in an RX
-code, marks an exception that a person approved. Its row in
-`docs/agents/project/review-exceptions.md` says what it covers. Do not report
-a finding of another rule for what that row covers. Report under this rule
-only code that goes beyond its row, or an RX code that has no row. Quote the
-line and name the row.
+`docs/agents/project/review-exceptions.md`, when it exists, lists exceptions
+that a person approved. A comment `Reviewed: RX-01`, or an `// Effect:` comment
+that ends in an RX code, marks the place of a row. A row with "Everywhere" in
+Where covers its What in every file, without comments. Do not report a finding
+of another rule for what a row covers. Report code that goes beyond its row
+under the rule it breaks. Report under this rule only an RX code that has no
+row, and quote the line.
 
-Example: row RX-01 lets `chart-frame.tsx` set a measured width inline, and the
-marked line also sets a fixed color.
+Example: `chart-frame.tsx` marks a line `Reviewed: RX-07`, and the list has no
+row RX-07.
 
 ### comment-restates-code
 
