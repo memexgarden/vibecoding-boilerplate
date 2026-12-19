@@ -1,9 +1,10 @@
 name: CI
+run-name: ${{ github.event.action == 'labeled' && (!github.event.pull_request.draft || github.event.label.name != 'remote-babysit') && 'Ignored label' || (github.event.pull_request.draft && contains(github.event.pull_request.labels.*.name, 'remote-babysit') && 'Draft CI') || format('CI for {0}', github.ref) }}
 
 # A branch gets CI through its pull request. With a push trigger for each
 # branch, a pull request runs every check two times.
 #
-# Draft pull requests run no jobs in this workflow. Ready pull requests and
+# Only drafts with remote-babysit run CI. Ready pull requests and
 # pushes to `main` run fast checks, plus script tests, three app-test shards,
 # browser build checks, and live-start verification whenever their input hash
 # has no passed marker. `scripts/ci-inputs.ts` defines the input file set of
@@ -14,7 +15,15 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+    types:
+      [
+        opened,
+        synchronize,
+        reopened,
+        ready_for_review,
+        converted_to_draft,
+        labeled,
+      ]
 
 permissions:
   contents: read
@@ -22,7 +31,7 @@ permissions:
 concurrency:
   # Separate draft and ready groups so a late draft synchronize webhook from
   # `pr:ship` pushing right before `gh pr ready` never cancels the ready run.
-  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event.pull_request.draft && 'draft' || 'ready' }}
+  group: ${{ github.event.action == 'labeled' && (!github.event.pull_request.draft || github.event.label.name != 'remote-babysit') && github.run_id || 'ci' }}-${{ github.workflow }}-${{ github.ref }}-${{ github.event.pull_request.draft && (contains(github.event.pull_request.labels.*.name, 'remote-babysit') && 'draft-ci' || 'draft') || 'ready' }}
   cancel-in-progress: true
 
 # Each job runs on GitHub's runners, or on the runners that the variable
@@ -38,7 +47,7 @@ concurrency:
 jobs:
   plan:
     name: Find a passed run of the same files
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ (github.event.action != 'labeled' || (github.event.pull_request.draft && github.event.label.name == 'remote-babysit')) && (!github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'remote-babysit')) }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     # A push to `main` reads the list of caches, and a PR checks recent browser runs.
@@ -172,7 +181,7 @@ jobs:
 
   checks:
     name: Checks
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ (github.event.action != 'labeled' || (github.event.pull_request.draft && github.event.label.name == 'remote-babysit')) && (!github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'remote-babysit')) }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -200,7 +209,7 @@ jobs:
   scripts:
     name: Script tests
     needs: plan
-    if: ${{ !github.event.pull_request.draft && needs.plan.outputs.scripts-passed != 'true' }}
+    if: ${{ needs.plan.outputs.scripts-passed != 'true' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -227,7 +236,7 @@ jobs:
   tests:
     name: Tests ${{ matrix.shard }} of 3
     needs: plan
-    if: ${{ !github.event.pull_request.draft && needs.plan.outputs.passed != 'true' }}
+    if: ${{ needs.plan.outputs.passed != 'true' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
@@ -253,7 +262,7 @@ jobs:
   browser:
     name: Browser tests and live start (${{ github.event.pull_request.head.sha || github.sha }})
     needs: plan
-    if: ${{ !github.event.pull_request.draft && (needs.plan.outputs.browser-passed != 'true' || needs.plan.outputs.live-start-passed != 'true') }}
+    if: ${{ (needs.plan.outputs.browser-passed != 'true' || needs.plan.outputs.live-start-passed != 'true') }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -317,9 +326,9 @@ jobs:
   # `main`, this job aggregates readiness and verifies every skip had a passed
   # input-hash marker from `plan`.
   passed:
-    name: CI passed
+    name: ${{ github.event.action == 'labeled' && (!github.event.pull_request.draft || github.event.label.name != 'remote-babysit') && 'Ignored label' || 'CI passed' }}
     needs: [plan, checks, scripts, tests, browser]
-    if: ${{ always() && !github.event.pull_request.draft }}
+    if: ${{ always() && (github.event.action != 'labeled' || (github.event.pull_request.draft && github.event.label.name == 'remote-babysit')) && (!github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'remote-babysit')) }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:

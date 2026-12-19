@@ -2,180 +2,20 @@
 // the review, the checks, and GitHub. Git runs for real, with a local bare
 // remote behind a GitHub URL.
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import type { TestContext } from "node:test";
 import { localPassBody, pullTextHash } from "./agent-review-local-pass.ts";
 
-const env: NodeJS.ProcessEnv = {
-  ...process.env,
-  GIT_CONFIG_GLOBAL: os.devNull,
-  GIT_CONFIG_NOSYSTEM: "1",
-  GIT_AUTHOR_NAME: "Person",
-  GIT_AUTHOR_EMAIL: "person@example.test",
-  GIT_COMMITTER_NAME: "Person",
-  GIT_COMMITTER_EMAIL: "person@example.test",
-};
-const git = (cwd: string, ...args: string[]) =>
-  execFileSync("git", args, {
-    cwd,
-    env,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
-const TITLE = "Add a file";
-const BODY = "The reason.";
-const pullRequest = (draft: boolean, head: string, body = BODY) =>
-  JSON.stringify([
-    {
-      number: 7,
-      draft,
-      html_url: "https://github.com/acme/app/pull/7",
-      title: TITLE,
-      body,
-      head: { sha: head },
-    },
-  ]);
-// What the fake local review writes when it ran with the pull request.
-const withPull = {
-  LOCAL_PULL: "7",
-  LOCAL_TEXT: JSON.stringify(pullTextHash({ title: TITLE, body: BODY })),
-};
-
-function setup(t: TestContext) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "pr-ship-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const origin = path.join(dir, "origin.git"),
-    upstream = path.join(dir, "upstream"),
-    root = path.join(dir, "project"),
-    bin = path.join(dir, "bin"),
-    calls = path.join(dir, "calls");
-  git(dir, "init", "--bare", "--initial-branch=main", origin);
-  git(dir, "clone", origin, upstream);
-  writeFileSync(path.join(upstream, "file.txt"), "start\n");
-  git(upstream, "add", ".");
-  git(upstream, "commit", "-m", "Start");
-  git(upstream, "push", "origin", "main");
-  git(dir, "clone", origin, root);
-  git(root, "switch", "-c", "feature/trial");
-  mkdirSync(path.join(root, "scripts"));
-  for (const file of [
-    "pr-ready.ts",
-    "pr-ready-checks.ts",
-    "ci-inputs.ts",
-    "agent-review-local-pass.ts",
-    "template-files.ts",
-    "github-repository.ts",
-    "check-black-box-coverage.ts",
-  ]) {
-    cpSync(new URL(file, import.meta.url), path.join(root, "scripts", file));
-  }
-  git(root, "add", ".");
-  git(root, "commit", "-m", "Add script");
-  git(root, "remote", "set-url", "origin", "git@github.com:acme/app.git");
-  git(root, "config", `url.${origin}.insteadOf`, "git@github.com:acme/app.git");
-  mkdirSync(bin);
-  const fake = (name: string, body: string) => {
-    writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}`);
-    chmodSync(path.join(bin, name), 0o755);
-  };
-  fake(
-    "pnpm",
-    `printf "%s\\n" "$*" >> "$CALLS"
-if [ "$*" = "run review:local" ]; then
-  if [ "\${REVIEW_STATUS:-0}" = 0 ] && [ -n "$AGENT_REVIEW_RESULT" ]; then
-    printf '{"head":"%s","base":"%s","pull":%s,"text":%s%s}' "$(git rev-parse HEAD)" "$(git rev-parse origin/main)" "\${LOCAL_PULL:-null}" "\${LOCAL_TEXT:-null}" "\${LOCAL_APPROVED:-}" > "$AGENT_REVIEW_RESULT"
-  fi
-  exit "\${REVIEW_STATUS:-0}"
-fi
-case "$*" in "run ci:checks"|"run ci:checks:fast") [ -n "$FAIL_CHECK" ] && exit 1;; esac
-exit 0
-`,
-  );
-  fake(
-    "gh",
-    `printf "gh %s\\n" "$*" >> "$CALLS"
-next_response() {
-  dir="$1"; fallback="$2"
-  if [ -n "$dir" ] && [ -d "$dir" ]; then
-    n=$(cat "$dir/count" 2>/dev/null || printf 0)
-    n=$((n + 1))
-    printf "%s" "$n" > "$dir/count"
-    if [ -f "$dir/$n" ]; then cat "$dir/$n"; return; fi
-    if [ -f "$dir/default" ]; then cat "$dir/default"; return; fi
-  fi
-  printf "%s" "$fallback"
-}
-case "$*" in
-*"/pulls?"*) next_response "$PULLS_SEQ" "$PULLS";;
-*"/ci.yml/runs?"*) next_response "$RUNS_SEQ" "$RUNS";;
-*"/jobs?"*) printf "%s" "$JOBS";;
-*"/issues?"*) printf "[]";;
-"api --method GET repos/old/app") printf '{"full_name":"acme/app"}';;
-esac
-exit 0
-`,
-  );
-  const run = (step: string, extra: Record<string, string> = {}) => {
-    const sourceHead = git(root, "rev-parse", "HEAD");
-    const result = spawnSync(process.execPath, ["scripts/pr-ready.ts", step], {
-      cwd: root,
-      encoding: "utf8",
-      env: {
-        ...env,
-        PATH: `${bin}${path.delimiter}${env.PATH}`,
-        CALLS: calls,
-        PULLS: pullRequest(true, sourceHead),
-        RUNS: JSON.stringify({
-          workflow_runs: [
-            {
-              id: 11,
-              run_number: 12,
-              html_url: "https://github.com/acme/app/actions/runs/11",
-              pull_requests: [{ number: 7 }],
-            },
-          ],
-        }),
-        JOBS: JSON.stringify({
-          jobs: ["Browser tests and live start"].map((label) => ({
-            name: `${label} (${sourceHead})`,
-            status: "completed",
-            conclusion: "success",
-          })),
-        }),
-        ...extra,
-      },
-    });
-    return { status: result.status, output: result.stdout + result.stderr };
-  };
-  const passAll = () => {
-    for (const step of ["review", "check"]) {
-      assert.equal(run(step).status, 0);
-    }
-  };
-  return {
-    root,
-    origin,
-    run,
-    passAll,
-    calls: () => (existsSync(calls) ? readFileSync(calls, "utf8") : ""),
-    record: () =>
-      JSON.parse(readFileSync(path.join(root, ".git/pr-ready.json"), "utf8")),
-  };
-}
-
+import {
+  TITLE,
+  BODY,
+  git,
+  setup,
+  pullRequest,
+  withPull,
+} from "./pr-ship-fixture.ts";
 test("review records a pass on exit 0", (t) => {
   const x = setup(t);
   assert.equal(x.run("review").status, 0);
@@ -284,10 +124,7 @@ test("ship-all stops at the first failing step", (t) => {
   const x = setup(t);
   const result = x.run("ship-all", { FAIL_CHECK: "1" });
   assert.equal(result.status, 1);
-  assert.deepEqual(x.calls().match(/^run .*$/gm), [
-    "run review:local",
-    "run ci:checks",
-  ]);
+  assert.deepEqual(x.calls().match(/^run .*$/gm), ["run ci:checks"]);
 });
 test("ship-all runs each step and ships without requiring prior remote browser evidence", (t) => {
   const x = setup(t);
@@ -377,19 +214,19 @@ test("the Swamp workflow pr-ship skips a review and a check that passed at HEAD"
     [...workflow.matchAll(/run: pnpm run pr:ready (\S+)/g)].map(
       ([, step]) => step,
     ),
-    ["merge", "review-if-needed", "check-if-needed", "ship"],
+    ["merge", "check-if-needed", "review-if-needed", "ship"],
   );
   const x = setup(t);
-  for (const step of ["review-if-needed", "check-if-needed"]) {
+  for (const step of ["check-if-needed", "review-if-needed"]) {
     assert.equal(x.run(step, withPull).status, 0);
     assert.equal(x.run(step, withPull).status, 0);
   }
   assert.deepEqual(x.calls().match(/^run .*$/gm), [
-    "run review:local",
     "run ci:checks",
     "run test:app",
     "run test:browser --forbid-only",
     "run test:live-start",
+    "run review:local",
   ]);
 });
 test("push signs off the local review and pushes to a ready pull request with no remote evidence", (t) => {
