@@ -46,17 +46,20 @@ const names = (...args: string[]) =>
 function mergeConflicts(output: string): string[] {
   const entries = output.split("\0");
   const end = entries.indexOf("", 1);
-  const files = entries.slice(1, end === -1 ? entries.length : end);
-  for (let index = end + 1; end !== -1 && index < entries.length;) {
-    const count = Number(entries[index]);
-    if (!Number.isInteger(count) || count < 1) {
+  if (end === -1) {
+    return [...new Set(entries.slice(1))];
+  }
+  const files = entries.slice(1, end);
+  let index = end + 1;
+  while (index < entries.length) {
+    const paths = Number(entries[index]);
+    if (!Number.isInteger(paths) || paths < 1) {
       break;
     }
-    const paths = entries.slice(index + 1, index + 1 + count);
-    if (entries[index + 1 + count] !== "Auto-merging") {
-      files.push(...paths);
+    if (entries[index + 1 + paths] !== "Auto-merging") {
+      files.push(...entries.slice(index + 1, index + 1 + paths));
     }
-    index += count + 3;
+    index += paths + 3;
   }
   return [...new Set(files)];
 }
