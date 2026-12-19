@@ -93,12 +93,11 @@ Resolution: fix-required
 
 `docs/agents/project/review-exceptions.md`, when it exists, lists exceptions
 that a person approved. A comment `Reviewed: RX-01`, or an `// Effect:` comment
-that ends in an RX code, marks the place of a row. A row with "Everywhere" in
-Where covers its What in every file, also in new code, without comments.
-Another row covers only marked places in the files that its Where names. Do
-not report a finding of another rule for what a row covers. Report code that
-goes beyond its row under the rule it breaks. Report under this rule only an RX
-code that has no row, and quote the line.
+that ends in an RX code, marks the place of a row. A row covers only the
+marked places in the files that its Where names. Do not report a finding of
+another rule for what a row covers. Report code that goes beyond its row, or
+unmarked code, under the rule it breaks. Report under this rule only an RX code
+that has no row, and quote the line.
 
 Example: `chart-frame.tsx` marks a line `Reviewed: RX-07`, and the list has no
 row RX-07.

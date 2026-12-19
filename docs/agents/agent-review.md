@@ -65,14 +65,14 @@ columns Code, Where, What and Why it stays, and one row for each exception, with
 a code such as `RX-01`.
 
 A comment `Reviewed: RX-01` marks each place, or the code at the end of its
-`// Effect:` comment. A row with "Everywhere" in Where has no comments. The review
-skips what a row covers and reports code that goes beyond its row under the
-rule it breaks. The `reviewed-exception` rule reports a code without a row.
-An "Everywhere" row also covers new code. Another row covers only the marked
-places in the files that its Where names, so new code at another place follows
-the rules. When the reason no longer applies, fix the code and remove the row
-and its comments. Only a person changes the list (`personOnly`). The script
-reports each added row, and a maintainer accepts it.
+`// Effect:` comment. A row covers only the marked places in the files that its
+Where names, so new code at another place follows the rules. The review skips
+what a row covers and reports code that goes beyond its row under the rule it
+breaks. The `reviewed-exception` rule reports a code without a row. An exception
+for the whole project is a [reversal](README.md#reverse-a-decision), which the
+coding agents also read. When the reason no longer applies, fix the code and
+remove the row and its comments. Only a person changes the list (`personOnly`).
+The script reports each added row, and a maintainer accepts it.
 
 ## Review scope
 
