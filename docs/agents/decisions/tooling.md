@@ -93,7 +93,8 @@ install them once. Both agents ignore absent optional files.
 
 The review rule `override` permits exceptions only in
 `docs/agents/project/reversals.md`. Give reasons and approvers for each. Agent
-review reports each entry. Replace whole documents for a different stack. Hooks
+review reports each entry. A single place in the code that breaks a rule on
+purpose goes in `docs/agents/project/review-exceptions.md` instead. Replace whole documents for a different stack. Hooks
 and CI protect `personOnly` files even without review secrets.
 
 Only a person can change `lint.project.json`. It lives at the root because the

@@ -50,6 +50,14 @@ test("a person approves each reversal of a template decision", async () => {
   assert.ok(personOnly.includes(REVERSALS));
 });
 
+test("a person approves each exception that the review skips", async () => {
+  const { personOnly } = JSON.parse(await readRepositoryFile(PATHS_FILE)) as {
+    personOnly: string[];
+  };
+
+  assert.ok(personOnly.includes("docs/agents/project/review-exceptions.md"));
+});
+
 test("a project owns its contribution guide and its review rules", async () => {
   const { projectOwned, templateOwned } = JSON.parse(
     await readRepositoryFile(PATHS_FILE),
