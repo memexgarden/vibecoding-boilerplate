@@ -63,9 +63,10 @@ review on the next push. The master comment tracks the latest commit each model
 read. Review searches subsequent commits for new issues, retaining earlier
 context. After a failure, each model resumes from the last commit it read.
 
-Rebases and force pushes require full review. So do conflicting base merges,
-base changes touching `docs/agents/` or `.agents/review/`, and pull request
-changes to `.agents/review/` outside its rules. Otherwise a synthetic merge of
+Rebases and force pushes require full review. So do base merges with conflicts
+in files not marked `linguist-generated`, base changes touching `docs/agents/`
+or `.agents/review/`, and pull request changes to `.agents/review/` outside its
+rules. Otherwise a synthetic merge of
 the base into the reviewed commit excludes upstream changes. When the base also
 changes pull request files, models reread the full pull request change of those
 files. Generated files are excluded from that check. When the pull request adds

@@ -40,8 +40,8 @@ const names = (...args: string[]) =>
 /**
  * After a merge of the base branch, the changes after `reviewed` include the
  * commits of the base branch. They need a full review when they change the
- * rules or the documents of the agents, or when the merge has conflicts.
- * Otherwise the review stays on the new changes, and reads again only the
+ * rules or the documents of the agents, or when the merge has conflicts in a
+ * file that is not generated. Otherwise the review stays on the new changes, and reads again only the
  * files that the base branch and the pull request both change. A generated
  * file is not read again, because the models do not review it.
  */
@@ -82,7 +82,26 @@ function baseMove({
       reason: `the merge base changed, and the base branch changed ${rules}`,
     };
   }
-  if (status("merge-tree", "--write-tree", reviewed, range.base).status !== 0) {
+  const merge = status(
+    "merge-tree",
+    "--write-tree",
+    "--name-only",
+    "-z",
+    reviewed,
+    range.base,
+  );
+  // With -z, the tree ID and the conflicting files come first, and an empty
+  // entry ends them. Exit status 1 means conflicts; any other failure has no
+  // file list to trust.
+  const [, ...entries] = merge.stdout.split("\0");
+  const conflicts = entries.slice(0, Math.max(entries.indexOf(""), 0));
+  const generatedConflicts = generatedFiles(conflicts);
+  if (
+    merge.status !== 0 &&
+    (merge.status !== 1 ||
+      conflicts.length === 0 ||
+      conflicts.some((file) => !generatedConflicts.has(file)))
+  ) {
     return {
       reason:
         "the merge base changed, and the merge of the base branch has conflicts",
@@ -223,7 +242,13 @@ export function scopeOf(
  * the base branch that the pull request merged. Only this checkout has it.
  */
 function mergedFrom({ from, base }: Scope): string {
-  const tree = status("merge-tree", "--write-tree", from, base).stdout.trim();
+  // With conflicts, git prints the conflicting files after the tree ID.
+  const [tree = ""] = status(
+    "merge-tree",
+    "--write-tree",
+    from,
+    base,
+  ).stdout.split("\n");
   const identity = {
     GIT_AUTHOR_NAME: "Agent review",
     GIT_AUTHOR_EMAIL: "agent-review@localhost",

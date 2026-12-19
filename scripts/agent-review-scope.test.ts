@@ -334,3 +334,63 @@ for (const { name, options } of [
     assert.match(x.output, /because the earlier review read the same head/);
   });
 }
+
+test("a merge of main whose conflicts are only in a generated file keeps the review on the new changes", async (context) => {
+  const repo = await repository(context);
+  const { directory } = repo;
+  await writeFile(
+    path.join(directory, ".gitattributes"),
+    "coverage.json linguist-generated\n",
+  );
+  await writeFile(path.join(directory, "coverage.json"), "pull request\n");
+  const reviewed = commitAll(directory, "Add coverage");
+  git(directory, "switch", "--quiet", "-c", "main", repo.base);
+  await writeFile(path.join(directory, "coverage.json"), "main\n");
+  const main = commitAll(directory, "Add coverage on main");
+  git(directory, "switch", "--quiet", "--detach", reviewed);
+  await writeFile(path.join(directory, "coverage.json"), "both\n");
+  const resolved = commitAll(directory, "Resolve");
+  const merge = git(
+    directory,
+    ...identity,
+    "commit-tree",
+    `${resolved}^{tree}`,
+    "-p",
+    reviewed,
+    "-p",
+    main,
+    "-m",
+    "Merge main",
+  );
+  git(directory, "switch", "--quiet", "--detach", merge);
+  await mkdir(path.join(directory, "src"), { recursive: true });
+  await writeFile(path.join(directory, "src/app.ts"), "export const a = 1;\n");
+  const head = commitAll(directory, "Add the app");
+  const result = await run({
+    repo: { ...repo, base: main },
+    command: "claude",
+    action: "synchronize",
+    head,
+    env: {
+      CLAUDE_CODE_OAUTH_TOKEN: "token",
+      EARLIER_REVIEW: pack({
+        head: reviewed,
+        comment: 99,
+        master: true,
+        issues: [],
+        reviewed,
+        base: repo.base,
+      }),
+      FAKE_CLAUDE_OUTPUT: JSON.stringify({
+        structured_output: { findings: [], earlier: [] },
+      }),
+    },
+  });
+  assert.doesNotMatch(result.output, /has conflicts/);
+  const prompt = argAfter(firstCall(result).args, "-p");
+  assert.ok(prompt.includes(`It merges ${main} into ${reviewed}`), prompt);
+  const from = prompt.match(/Start with `git diff --stat (\w+) /)?.[1];
+  assert.ok(from, prompt);
+  assert.notEqual(from, main);
+  assert.notEqual(from, reviewed);
+});
