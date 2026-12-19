@@ -1,5 +1,7 @@
 import type { ErrorReport } from "@app/common/features/core/errors/types";
+import { Effect } from "effect";
 import { sql } from "kysely";
+import { readQueryOptions } from "../../core/storage/read-query.js";
 import type { BackendStorageProps } from "../../core/storage/types.js";
 import type { ErrorFilters, TrackedError } from "./types.js";
 
@@ -24,30 +26,43 @@ const COLUMNS = [
 export class ErrorsStorage {
   constructor(private readonly deps: BackendStorageProps) {}
 
+  async deleteClosedBefore(before: Date) {
+    const result = await this.deps.db
+      .deleteFrom("trackedError")
+      .where(sql<boolean>`greatest(resolved_at, dismissed_at) < ${before}`)
+      .executeTakeFirst();
+    return result.numDeletedRows;
+  }
+
   list({
     userId,
     ...filters
-  }: ErrorFilters & { userId: string }): Promise<TrackedError[]> {
-    let query = this.deps.db
-      .selectFrom("trackedError")
-      .select(COLUMNS)
-      .where("userId", "=", userId);
-    if (filters.level) {
-      query = query.where("level", "=", filters.level);
-    }
-    if (filters.state === "open") {
-      query = query
-        .where("resolvedAt", "is", null)
-        .where("dismissedAt", "is", null);
-    } else if (filters.state === "resolved") {
-      query = query.where("resolvedAt", "is not", null);
-    } else if (filters.state === "dismissed") {
-      query = query.where("dismissedAt", "is not", null);
-    }
-    if (filters.since) {
-      query = query.where("lastSeenAt", ">=", new Date(filters.since));
-    }
-    return query.orderBy("lastSeenAt", "desc").orderBy("id").execute();
+  }: ErrorFilters & { userId: string }): Effect.Effect<TrackedError[]> {
+    return Effect.promise((signal) => {
+      let query = this.deps.db
+        .selectFrom("trackedError")
+        .select(COLUMNS)
+        .where("userId", "=", userId);
+      if (filters.level) {
+        query = query.where("level", "=", filters.level);
+      }
+      if (filters.state === "open") {
+        query = query
+          .where("resolvedAt", "is", null)
+          .where("dismissedAt", "is", null);
+      } else if (filters.state === "resolved") {
+        query = query.where("resolvedAt", "is not", null);
+      } else if (filters.state === "dismissed") {
+        query = query.where("dismissedAt", "is not", null);
+      }
+      if (filters.since) {
+        query = query.where("lastSeenAt", ">=", new Date(filters.since));
+      }
+      return query
+        .orderBy("lastSeenAt", "desc")
+        .orderBy("id")
+        .execute(readQueryOptions(this.deps, signal));
+    });
   }
 
   capture({

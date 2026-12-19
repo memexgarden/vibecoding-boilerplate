@@ -5,9 +5,11 @@
  * plugin's configuration, not the architecture rules.
  */
 import { contextLogicState } from "./context-logic-state.ts";
+import { effectFactory } from "./effect-factory.ts";
 import { effectReason } from "./effect-reason.ts";
 import { logicDeps } from "./logic-deps.ts";
 import { logicRenderReads } from "./logic-render-reads.ts";
+import { noEffectRunner } from "./no-effect-runner.ts";
 import { describeFile, importVisitors } from "./paths.ts";
 import type {
   AstNode,
@@ -25,6 +27,7 @@ import type {
   VariableDeclarator,
   Vendor,
 } from "./plugin-types.ts";
+import { responsiveDialog } from "./responsive-dialog.ts";
 import { renderHandlerLogic } from "./render-handler-logic.ts";
 import { pageClasses, pageImports, cossTypography } from "./ui-rules.ts";
 
@@ -308,13 +311,17 @@ const plugin: Plugin = {
   rules: {
     "vendor-imports": vendorImports,
     "no-component-state": noComponentState,
+    "no-effect-runner": noEffectRunner,
     "logic-render-reads": logicRenderReads,
     "logic-deps": logicDeps,
     "effect-reason": effectReason,
+    // `scripts/check-effect.ts` runs this rule on changed operations only.
+    "effect-factory": effectFactory,
     "render-handler-logic": renderHandlerLogic,
     "context-logic-state": contextLogicState,
     "encode-api-params": encodeApiParams,
     "page-imports": pageImports,
+    "responsive-dialog": responsiveDialog,
     "page-classes": pageClasses,
     "coss-typography": cossTypography,
   },

@@ -3,9 +3,10 @@
 #   swamp workflow run sync-template
 #
 # For an approved target, run `pnpm run template:sync plan --target <SHA>`
-# first. The workflow reuses that pin even when template main moves.
+# first. Review the groups and record any skips before starting this workflow.
+# It reuses the pin even when template main moves.
 # This workflow ends with local finalization, not remote verification. After
-# authorized draft publication, run `pnpm run template:sync verify evidence`.
+# authorized pull request publication, run `pnpm run template:sync verify evidence`.
 # That read-only step checks the final published head without another commit.
 #
 # Each step runs `scripts/sync-template.ts`, which has the logic and
@@ -28,7 +29,7 @@ jobs:
     description: Cherry-pick the new template commits, oldest first.
     steps:
       - name: plan
-        description: Fetch the template, and list each new commit.
+        description: Show new template commits by pull request.
         task:
           type: model_method
           modelType: command/shell

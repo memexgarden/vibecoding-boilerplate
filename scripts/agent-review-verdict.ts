@@ -10,7 +10,11 @@ import { judgeReview } from "./agent-review-judge.ts";
 import { lineComments, markLines } from "./agent-review-lines.ts";
 import { masterBody } from "./agent-review-master.ts";
 import { reviewComment } from "./agent-review-plan.ts";
-import { permitsApproval, reviewIssues } from "./agent-review-rules.ts";
+import {
+  permitsApproval,
+  reviewIssues,
+  rulePermitsApproval,
+} from "./agent-review-rules.ts";
 import {
   are,
   callApi,
@@ -26,9 +30,12 @@ import {
 } from "./agent-review-shared.ts";
 import { summaryBody } from "./agent-review-summary.ts";
 import type {
+  ApprovedFinding,
   EarlierReview,
   GithubComment,
   Issue,
+  LocalSignOff,
+  ModelResult,
   ReviewEvent,
   ReviewRecord,
   ReviewState,
@@ -63,7 +70,44 @@ const lineFailed = (error: unknown) =>
     `::warning title=Agent review::GitHub refused a line comment: ${flatten(errorMessage(error)).slice(0, 300)}`,
   );
 
-function reviewVerdict(event: ReviewEvent): boolean {
+/**
+ * After a maintainer's sign-off of `review:local`, the local models stand in
+ * for the models of CI. They report only the permitted findings that the
+ * maintainer approved locally, so only unapproved findings of the scripts can
+ * stay open.
+ */
+const signedOff = ({
+  login,
+  url,
+  approved = [],
+}: LocalSignOff): ModelResult => ({
+  name: "Local review",
+  model: `[signed off by ${login}](${url})`,
+  state: "ok",
+  findings: approved
+    .filter((item) => rulePermitsApproval(item.rule))
+    .map((item) => ({ ...item, models: ["Local review"] })),
+  notes: [],
+  statuses: [],
+});
+
+const jobModels = (): ModelResult[] => [
+  modelResult({
+    name: "Claude",
+    model: `${process.env.CLAUDE_MODEL}, ${process.env.CLAUDE_EFFORT}`,
+    job: process.env.CLAUDE_JOB,
+  }),
+  modelResult({
+    name: "Codex",
+    model: `${process.env.CODEX_MODEL}, ${process.env.CODEX_EFFORT}`,
+    job: process.env.CODEX_JOB,
+  }),
+];
+
+function reviewVerdict(
+  event: ReviewEvent,
+  signOff: LocalSignOff | undefined,
+): boolean {
   const repository = event.repository.full_name;
   const pull = event.pull_request;
   const head = pull.head.sha;
@@ -78,6 +122,7 @@ function reviewVerdict(event: ReviewEvent): boolean {
   // review posts the result, and a second result for the head would count each
   // change two times.
   if (
+    !signOff &&
     (JSON.parse(process.env.CLAUDE_JOB || "{}") as { result?: string })
       .result === "cancelled"
   ) {
@@ -87,18 +132,7 @@ function reviewVerdict(event: ReviewEvent): boolean {
     return false;
   }
 
-  const models = [
-    modelResult({
-      name: "Claude",
-      model: `${process.env.CLAUDE_MODEL}, ${process.env.CLAUDE_EFFORT}`,
-      job: process.env.CLAUDE_JOB,
-    }),
-    modelResult({
-      name: "Codex",
-      model: `${process.env.CODEX_MODEL}, ${process.env.CODEX_EFFORT}`,
-      job: process.env.CODEX_JOB,
-    }),
-  ];
+  const models = signOff ? [signedOff(signOff)] : jobModels();
   if (models.every((model) => model.state === "not-configured")) {
     console.log(
       "No model is set up, so nothing reviewed the pull request. docs/agents/agent-review.md has the secrets.",
@@ -120,6 +154,16 @@ function reviewVerdict(event: ReviewEvent): boolean {
     reviews: [],
   };
   const review = state.reviews.length + 1;
+  const approvedFindings: ApprovedFinding[] = signOff
+    ? (signOff.approved ?? [])
+        .filter((item) => rulePermitsApproval(item.rule))
+        .map((item) => ({
+          rule: item.rule,
+          file: item.file,
+          quote: item.quote,
+          login: signOff.login,
+        }))
+    : [];
   const { issues, changes, blockers, deleted, read, scope } = judgeReview({
     models,
     range,
@@ -131,6 +175,7 @@ function reviewVerdict(event: ReviewEvent): boolean {
       issues: state.issues,
       master,
     }),
+    approvedFindings,
     review,
     head,
     event,
@@ -375,7 +420,13 @@ function labelResult({
 
 export function verdict(): boolean {
   const event = readEvent();
-  return process.env.MODE === "label"
-    ? labelVerdict(event)
-    : reviewVerdict(event);
+  if (process.env.MODE === "label") {
+    return labelVerdict(event);
+  }
+  return reviewVerdict(
+    event,
+    process.env.MODE === "local"
+      ? unpack<LocalSignOff>(process.env.LOCAL_SIGN_OFF)
+      : undefined,
+  );
 }

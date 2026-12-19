@@ -40,6 +40,7 @@ export interface AstNode extends Node {
 /** A property or a spread element of an object expression. */
 interface ObjectMember extends Node {
   argument?: AstNode;
+  computed?: boolean;
   key?: Name;
   value?: AstNode;
 }
@@ -166,6 +167,7 @@ export interface Visitors {
   Property?(node: Property): void;
   VariableDeclarator?(node: VariableDeclarator): void;
   TSTypeReference?(node: TypeReference): void;
+  TSImportType?(node: AstNode & { source?: AstNode }): void;
   Literal?(node: Literal): void;
   TemplateElement?(node: Template): void;
   JSXAttribute?(node: JsxAttribute): void;

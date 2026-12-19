@@ -246,12 +246,14 @@
         "memoHooks": ["useMemo"]
       }
     ],
+    "stack/no-effect-runner": "error",
     "stack/logic-render-reads": "error",
     "stack/logic-deps": "error",
     "stack/effect-reason": "error",
     "stack/render-handler-logic": "warn",
     "stack/context-logic-state": "error",
     "stack/page-imports": "error",
+    "stack/responsive-dialog": "error",
     "stack/coss-typography": "error",
     "stack/page-classes": [
       "error",

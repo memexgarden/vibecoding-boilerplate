@@ -1,74 +1,91 @@
 # Optimistic UI
 
-A user action changes UI state at once. The business work runs after the state
-change. Do not make the user wait for a request or background processing.
+Use `executeTask` to track work and prevent duplicate submissions. Change state
+in the task before requests or background work. Keep the optimistic value until
+a response requires correction. Use [keyed saves](keyed-saves.md) for individual
+items. Apply server IDs, revisions and normalized values from
+[write responses](ui-server-data.md#writes-return-their-changes) without
+refetching.
 
-- Use `executeTask` to track async work and prevent duplicate submissions.
-  Change state inside its callback, before the first request.
-- Keep optimistic state until a response requires a correction. Use values
-  from the backend when it supplies an ID, revision, or normalized value. The
-  change envelope of a write gives them to the global plugins, as
-  [Server data in UI Logic](ui-server-data.md#writes-return-their-changes) says. Do not load again
-  after a write.
-- On failure, restore or correct only the affected state. Do not overwrite
-  unrelated changes made while the request ran. After partial success, preserve
-  work that the backend has completed.
-- After state correction, report network failures and 5xx responses to the
-  [error tracking capture service](error-tracking.md). Keep expected 4xx
-  refusals at the field or form, without a capture.
-- Show each failure to the user at the place of the change. Say what failed
-  and how the user can try again. Do not leave rejected async work unhandled.
-- Keep failed input when the user needs it to retry. A project can add durable
-  pending work through its Storage. Do not retry a refused change without a
-  correction.
-- Test state and database rows before, during, and after success and failure.
-  Hold a request to prove that state changes before the response.
+Correct only failed changes. Preserve concurrent edits, completed work and retry
+input. Explain failures and recovery locally. Handle rejections. Correct refused
+changes before retrying. Persist pending work through Storage if necessary.
+
+Hold requests in tests. Check state and database rows before, during and after
+success and failure.
+
+## Task state
+
+`executeTask` requires `<name>State: TaskState` and
+`<name>Error: string | null`. TypeScript checks both fields. The task sets
+`running` immediately. Disable controls during `running`. Duplicate calls do
+nothing. The Promise resolves even on failure. Read `success` or `error` from
+state. Superseded tasks returning normally succeed. The cancelling action owns
+final state.
+
+For forms add `<name>FieldErrors: TaskFieldErrors | null`. Show field messages
+by path. Show the general error only without field messages.
 
 ## Example
 
-For a row deletion, save the row and its position, then remove it from UI
-state. Send the delete request inside `executeTask`. If the request fails,
-put that row back without replacing the other rows. When the backend answers
-that the row does not exist, the row is already gone, so keep it removed.
-Show the task error beside the list, with a retry when it is safe. If the
-delete succeeds but later cleanup fails, keep the row removed and show the
-cleanup error.
+Save the row and its position, then remove it immediately. Send the delete
+request in a keyed save with the row ID. Restore only that row on failure and
+report there. If the server reports a missing record, keep it removed and show
+the error above the list. If deletion succeeds but cleanup fails, keep the row
+removed and report the cleanup error.
 
-Each action decides what it can correct. This is a pattern, not a required
-helper. The Logic base class and `useLogic` do not change.
+Each action decides what it can correct. Use this pattern without changes to
+base Logic or `useLogic`.
 
-When the Logic reports its own request failure, pass
-`{ init: { capture: false } }` in the request options. This prevents a second
-toast and history row from the API client. Use the same operation key for
-capture and resolution. Calls without this option keep automatic reporting.
-Inside the task callback, use this pattern after the optimistic state change:
+After correction [capture](error-tracking.md) network and 5xx failures. Keep
+expected 4xx errors local. For manual reporting, disable automatic capture with
+`{ init: { capture: false } }` and reuse the key for resolution. Other requests
+retain automatic reporting. Import `isReportableApiFailure` from
+`features/api/client/api-client`. It excludes 4xx and cancellations. Return the
+Effect from the task factory after the optimistic change. `Effect.tapError`
+preserves task errors.
 
 ```ts
-try {
-  const response = await this.deps.api.notes[":noteId"].$put(
-    { param: { noteId: encodeApiParam(noteId) }, json: changes },
-    { init: { signal: this.signal, capture: false } },
-  );
-  await requireApiSuccess(response);
-} catch (failure) {
-  // Restore only the state that this save changed.
-  restoreChangedState();
-  if (!this.signal.aborted && isReportableApiFailure(failure)) {
-    await this.deps.services.errorCapture.capture({
-      level: "error",
-      key: "notes:save",
-      title: "The note could not be saved",
-      message: failure instanceof Error ? failure.message : String(failure),
-      source: "frontend",
+const signal = this.signal;
+return Effect.tapError(
+  Effect.gen({ self: this }, function* () {
+    yield* Effect.tryPromise({
+      try: async (request) => {
+        const response = await this.deps.api.notes[":noteId"].$put(
+          { param: { noteId: encodeApiParam(noteId) }, json: changes },
+          {
+            init: {
+              signal: AbortSignal.any([signal, request]),
+              capture: false,
+            },
+          },
+        );
+        await requireApiSuccess(response);
+      },
+      catch: (error) => error,
     });
-  }
-  throw failure;
-}
-await this.deps.services.errorCapture.resolve("notes:save");
+    yield* Effect.tryPromise({
+      try: () => this.deps.services.errorCapture.resolve("notes:save"),
+      catch: (error) => error,
+    });
+  }),
+  (failure) => {
+    // Restore only the state that this save changed.
+    restoreChangedState();
+    return !signal.aborted && isReportableApiFailure(failure)
+      ? Effect.tryPromise({
+          try: () =>
+            this.deps.services.errorCapture.capture({
+              level: "error",
+              key: "notes:save",
+              title: "The note could not be saved",
+              message:
+                failure instanceof Error ? failure.message : String(failure),
+              source: "frontend",
+            }),
+          catch: (error) => error,
+        })
+      : Effect.void;
+  },
+);
 ```
-
-Import `isReportableApiFailure` from `features/api/client/api-client`. It excludes
-4xx responses and aborted requests. Rethrow the failure so `executeTask` keeps
-the field or form error.
-
-Keep failed input so the user can correct it or try the save again.

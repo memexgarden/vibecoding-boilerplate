@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { root } from "./agent-review-constants.ts";
+import { EXCEPTIONS_FILE, root } from "./agent-review-constants.ts";
 import { git } from "./agent-review-shared.ts";
 import type { Finding, Range } from "./agent-review-types.ts";
 
@@ -15,6 +15,8 @@ const DECISION_FILES: Record<string, string> = {
     "The pull request changes lint.project.json, which can loosen a lint rule. A maintainer confirms the change.",
   "docs/agents/project/reversals.md":
     "The pull request changes docs/agents/project/reversals.md, where the project reverses a decision of the template. A maintainer confirms the change.",
+  [EXCEPTIONS_FILE]:
+    "The pull request changes docs/agents/project/review-exceptions.md, which stops the review from reporting the code that a row covers. A maintainer confirms the change.",
 };
 
 const PLAN_EXPLANATION =
@@ -129,7 +131,7 @@ export function newDocuments({ base, head }: Range): Finding[] {
 }
 
 /**
- * No model can know if the team agreed to a change of these two files. Each
+ * No model can know if the team agreed to a change of these files. Each
  * added line gets its own finding, so that an entry that a later commit adds
  * does not match an approved finding of an earlier entry.
  */

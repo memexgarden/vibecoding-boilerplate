@@ -1,78 +1,64 @@
 # Evals
 
-An eval measures a prompt of the project. It runs the real Logic on a set of
-cases, sends the requests to a real model, and scores each answer against a
-key that a person checked. An eval is not a test. It costs money, its score is
-a measurement and not a pass or a fail, and CI does not run it.
-
-Use an eval to choose a model, and to see the effect of a change to a prompt.
+Compare models or prompt changes by running real Logic on cases with
+human-checked keys. API runs cost money. Scores measure answer quality. CI does
+not run evals.
 
 ## The parts
 
-- `server/src/features/ai/services/`: the model service.
-  `AIServiceInterface<Role>` is the interface, `AnthropicAIService` calls the
-  Anthropic Messages API, and `FakeAIService` gives a fixed answer for each
-  purpose. `Role` names the work of a request, such as `"extraction"`. Each
-  project gives its own roles, and the deployment chooses a model for each one.
-- `server/src/features/core/evals/`: `types.ts` has `EvalDefinition`, the
-  interface that a project gives the harness. `index.ts` is the composition
-  root of the evals. `RecordingAIService` keeps each call with its tokens and
-  hashes, and `ReplayAIService` gives recorded outputs.
-- `server/src/features/core/scripts/eval-command.ts`: `runEvalCommand`, the
-  command line of each eval.
+Under `server/src/features/`, `ai/services/` defines `AIServiceInterface<Role>`.
+Projects define roles and deployments select a model per role.
+`AnthropicAIService` uses Messages. `FakeAIService` answers by purpose. Pass the
+caller's signal to `ai.generate(request, { signal })` for cancellation and
+timeouts. Signals stay outside recordings and replay keys. Disconnects may still
+incur charges.
+
+`core/evals/` contains `EvalDefinition` in `types.ts`, the composition root in
+`index.ts`, `RecordingAIService` and `ReplayAIService`.
+`core/scripts/eval-command.ts` supplies `runEvalCommand`.
 
 ## Add an eval
 
-1. In `core/evals/index.ts`, add a function that constructs the Logic of the
-   eval. Give it the `ai` of the run, and a Storage with the data of one case
-   in memory in place of the database. Only a composition root constructs
-   Logic, so this function cannot go in the feature.
-2. Write the eval in `server/src/features/<feature>/scripts/<name>-eval.ts`.
-   Give an `EvalDefinition` to `runEvalCommand`:
-   - `loadCases` and `check` read the cases and their keys. `run` calls the
-     function of step 1, and returns the result that the answer file keeps.
-   - `answers` gives the answer of each purpose for the modes with no model.
-     The oracle answers from the key, and the null mode gives nothing.
-   - `score` scores one answer against its key. `results` writes one row of
-     the results table for each group of scores. `results.share` gives the
-     share of the key that one score has right, from 0 to 1. The `verify`
-     command needs it.
-   - `estimate` gives the cost before a run. `priceOf` gives the price of a
-     model.
-   - `defaultModels` and `provider` are the models and the settings of
-     production, so that the eval measures what production runs.
-3. Add the script to the `entry` list of the backend in `knip.jsonc`. Add a
-   backend script,
-   `"eval:<name>": "pnpm --filter server... run build && node dist/features/<feature>/scripts/<name>-eval.js"`,
-   and a root script that runs it.
-4. Run `pnpm run eval:<name> verify`. It runs the oracle mode and the null
-   mode again from the start, and fails when a case of the oracle scores less
-   than 100%, or a case of the null mode scores more than 0%. Run it again
-   after each change to the eval or to a key. It costs nothing.
+1. Construct Logic only in `core/evals/index.ts`. Inject the run's AI Service
+   and in-memory Storage for one case.
+2. In `<feature>/scripts/<name>-eval.ts` pass an `EvalDefinition` to
+   `runEvalCommand`. Match production `defaultModels` and `provider`. Implement
+   the following functions.
+   - `loadCases` reads cases and keys. `check` validates them.
+   - `run` calls the root factory and returns the result to save. `answers`
+     supplies each purpose's correct output in oracle mode and empty output in
+     null mode.
+   - `score` compares one answer with its key. `results.row` formats a group.
+     `verify` requires `results.share` to return the fraction correct from 0
+     to 1.
+   - `estimate` uses `priceOf` to predict cost.
+3. Add the server entry to `knip.jsonc`. Add this script to
+   `server/package.json`:
+
+   ```json
+   {
+     "eval:<name>": "pnpm --filter server... run build && node dist/features/<feature>/scripts/<name>-eval.js"
+   }
+   ```
+
+   Add a root script with the same name that runs
+   `pnpm --filter server run eval:<name>`.
+
+4. Run `pnpm run eval:<name> verify` after every eval or key change.
 
 ### An example
 
-This eval is not in the template. It measures a prompt that suggests a title
-for a note. `TitleLogic` would call `ai.generate` with the purpose
-`noteTitle` and the role `title`. Each case is the body of a note, and its key
-is the right title.
+For a project-defined `title` eval, read `TITLE_EVAL_DATA` in
+`core/live/config.ts`. Return `env.TITLE_EVAL_DATA?.trim() || null`. Each eval
+defines its own case and key format. Here a case contains a note body and
+`key.title`. `TitleLogic` requests purpose `noteTitle` with role `title`. Use
+the same Logic in all modes.
 
-In `core/live/config.ts`, read the path of the data folder:
-
-```ts
-/** The data folder of the title eval, outside Git. */
-export function readTitleEvalDataDir(
-  env: Record<string, string | undefined> = process.env,
-): string | null {
-  return env.TITLE_EVAL_DATA?.trim() || null;
-}
-```
-
-In `core/evals/index.ts`, construct the Logic:
+In `core/evals/index.ts`, construct the Logic.
 
 ```ts
 export function createTitleEval({ ai }: { ai: AIServiceInterface<"title"> }) {
-  const storage = titleEvalStorage(); // Only the Storage methods that TitleLogic calls.
+  const storage = titleEvalStorage();
   return new TitleLogic({
     storage,
     services: { ai },
@@ -81,7 +67,8 @@ export function createTitleEval({ ai }: { ai: AIServiceInterface<"title"> }) {
 }
 ```
 
-In `server/src/features/<feature>/scripts/title-eval.ts`, give the definition:
+In `server/src/features/<feature>/scripts/title-eval.ts`, supply a case loader
+and the prompt version. This example assumes exact title matches.
 
 ```ts
 import { createTitleEval } from "../../core/evals/index.js";
@@ -134,11 +121,6 @@ await runEvalCommand<
 });
 ```
 
-`readCases` reads the cases and their keys from the data folder. The format
-of a case and of its key is the choice of the eval. `answers` gives the
-output of each purpose, so the oracle and the null mode run the same
-`TitleLogic` with no model. Then run it:
-
 ```sh
 export TITLE_EVAL_DATA="<path of the data folder>"
 pnpm run eval:title check
@@ -149,84 +131,57 @@ pnpm run eval:title score
 
 ## Commands
 
-- `check` reads each case and its key, and lists each problem. A wrong key
-  makes each model look wrong, so `run` does not start while a problem stays.
-- `run` sends each case and run that has no answer file yet.
-- `score` reads all answers again and writes the results. It costs nothing.
-- `verify` runs `check`, then deletes the answers of the oracle mode and of
-  the null mode, and runs both modes again. It prints how many cases score
-  100% in the oracle mode and 0% in the null mode, and names each other case.
-  It takes `--cases` and the flags of the eval. It costs nothing.
+- `check` lists input errors that block `run`.
+- `verify` checks inputs, deletes oracle and null answers and reruns both free
+  of charge. Every case must score 100% and 0% respectively. It prints counts
+  and names exceptions. It accepts `--cases` and eval flags.
+- `score` rebuilds results from saved answers for free.
+- `run` fills missing answers. Unknown flags fail. Declare custom `flags` and
+  use `variant` to separate their answers.
 
-The options of `run`:
-
-| Option                   | Meaning                                                                                                            |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `--max-cost <dollars>`   | The limit. It is necessary in the `api` mode.                                                                      |
-| `--dry`                  | Prints the runs to do and the estimate, and sends nothing.                                                         |
-| `--mode <mode>`          | `api` (the default), `oracle`, or `null`.                                                                          |
-| `--runs <number>`        | The runs of each case. Two or more runs show how much the answers of one model change.                             |
-| `--cases <list>`         | Case IDs or set names, separated by commas. The default is `all`.                                                  |
-| `--model <model>`        | The model of the first role.                                                                                       |
-| `--<role>-model <model>` | The model of another role, such as `--match-model`.                                                                |
-| `--concurrency <number>` | The cases that run at the same time. The default is 2.                                                             |
-| `--key-stdin`            | Reads the API key from standard input. Without it, the key comes from the macOS Keychain item `anthropic-api-key`. |
-| `--replay-from <folder>` | Gives the recorded outputs of `replay.purposes` from an answers folder, such as `extraction-v6/claude-sonnet-5-5`. |
-
-An eval can add its own flags, such as `--detect`, in `flags`. When `variant`
-gives a name for the flags, the answers go to a folder of their own. The
-command refuses an option that it does not know, because a misspelled flag
-would give a run of another kind with no error.
+| Run option                  | Effect                                              |
+| --------------------------- | --------------------------------------------------- |
+| `--mode`                    | Select `api` (default), `oracle` or `null`.         |
+| `--max-cost`                | Set a dollar limit, required for API runs.          |
+| `--dry`                     | Preview runs and cost without sending requests.     |
+| `--runs`                    | Repeat each case to measure variation.              |
+| `--cases`                   | Select comma-separated IDs or sets (default `all`). |
+| `--model`, `--<role>-model` | Override the first or named role.                   |
+| `--concurrency`             | Run this many cases together (default 2).           |
+| `--key-stdin`               | Read the API key from stdin.                        |
+| `--replay-from`             | Supply an answers folder for `replay.purposes`.     |
 
 ## Folders
 
-The `dataDir` of the eval holds:
+Under `dataDir`, `answers/<prompt versions>/<models>/<case>.r<run>.json` records
+calls, tokens, hashes and outputs. Start the folder name with the first role's
+model. Append `+<role>-<model>` for each role using a different model, then
+`+<variant>` if present. Failures enter adjacent `errors.jsonl` and retry on the
+next run.
 
-- `answers/<prompt versions>/<models>/<case>.r<run>.json`: one file for each
-  run of a case, with each model call, its tokens, its hashes, and its output.
-  `errors.jsonl` beside them holds the runs that gave no answer. A run that
-  failed is not a result, so the next `run` sends it again.
-- `scores/RESULTS.md`: the results table. `scores/report-<prompt versions>.md`
-  has the report of `results.report`, and `scores/run-log.md` has each run with
-  its cost.
-
-The name of the models folder is the model of the first role, then
-`+<role>-<model>` for each role with another model, then `+<variant>`.
+`scores/` contains `RESULTS.md`, `report-<prompt versions>.md` from
+`results.report` and `run-log.md` with costs.
 
 ## Private data
 
-Set `privateData` when a case holds private data, such as patient data. The
-command then refuses a data folder that Git can track. Keep the folder out of
-the repository, and read its path in `core/live/config.ts`, as
-`readTitleEvalDataDir` does in [the example](#an-example). Send private data only with an API key of an
-organization whose agreement with the provider covers that data. Keep the key
-in the macOS Keychain, or in a file that only you can read and that Git
-ignores, with `--key-stdin < <file>`.
+Set `privateData` to reject Git-trackable folders. Keep data outside the
+repository. Read its path in `core/live/config.ts`. Use only an organization key
+covered by the provider agreement for that data. Use macOS Keychain item
+`anthropic-api-key` (default) or `--key-stdin < <file>` with an owner-only,
+Git-ignored file.
 
 ## Prompt versions
 
-Each answers folder is for one set of `promptVersions`. Change a version with
-each change to its prompt. A new version then gets a new folder, and its
-answers do not mix with the earlier ones.
-
-Each call records two hashes: one of its system prompt, schema, and token
-limit, and one of the whole request with the hash of each file. The model is
-in neither, so the answers of all models compare. The check compares the first
-hash of each call. It compares the second hash only for the purposes of
-`fixedPurposes`, because a later request can hold the answer of an earlier
-one, and so differs between runs. When a hash differs from an earlier answer
-of the same versions, `run` stops and saves nothing, and `score` fails.
+Bump `promptVersions` on each prompt change. Compare hashes of system prompt,
+schema and token limit across answers with matching versions. Compare whole
+requests including file hashes only for `fixedPurposes` because later inputs may
+depend on earlier answers. Both hashes exclude the model. Mismatches stop `run`
+before saving and fail `score`.
 
 ## Cost
 
-- `run` sends nothing when the estimate is above `--max-cost`. During the run,
-  it stops when the real cost reaches the limit.
-- The calls of a failed run count. When one of two calls at once fails, the
-  command waits for the other one, and counts its cost too.
-- An answer that the provider rejects, such as an answer that reaches the token
-  limit, comes with no token counts, so its cost is not in the real cost. Each
-  such answer can add the cost of its maximum output to the run.
-- Each model of a run needs a price in `core/evals/model-prices.ts`, because
-  the limit depends on it.
-- A provider can answer with a fallback model. Such an answer does not measure
-  the model of the run, so the run of that case fails.
+List every model in `core/evals/model-prices.ts`. Reject estimates over budget.
+Stop when measured cost reaches the limit. If one call fails, wait for
+concurrent calls and count all reported costs, including failures. Rejected
+answers without usage counts fall outside the measured cost and can each add up
+to the maximum output cost. Provider fallback to another model fails the case.

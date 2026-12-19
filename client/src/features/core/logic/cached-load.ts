@@ -1,3 +1,52 @@
+import { Effect, Exit, Fiber } from "effect";
+
+type CachedLoadRunner =
+  | {
+      run: (work: () => Promise<void>) => Promise<void>;
+      runEffect?: never;
+    }
+  | {
+      run?: never;
+      runEffect: (work: () => Effect.Effect<void, unknown>) => Promise<void>;
+    };
+
+type CachedLoadProps<Key = void, Value = unknown> = {
+  /** The plugin's signal. */
+  signal: AbortSignal | (() => AbortSignal);
+  fetch: (
+    key: Key,
+    signal: AbortSignal,
+  ) => Promise<Value> | Effect.Effect<Value, unknown>;
+  store: (key: Key, value: Value) => void;
+  /** The most keys that stay loaded. Without it, each key stays. */
+  limit?: number;
+  /** Removes the value of a key from the state. Needed with `limit`. */
+  evict?: (key: Key) => void;
+} & CachedLoadRunner;
+
+function runAttempt<A, E>(
+  effect: Effect.Effect<A, E>,
+  cancelSignal: AbortSignal,
+): Effect.Effect<Exit.Exit<A, E>> {
+  return Effect.gen(function* () {
+    const fiber = yield* Effect.forkChild(effect, { startImmediately: true });
+    if (cancelSignal.aborted) {
+      yield* Fiber.interrupt(fiber);
+      return yield* Fiber.await(fiber);
+    }
+    const onAbort = () => {
+      fiber.interruptUnsafe();
+    };
+    cancelSignal.addEventListener("abort", onAbort, { once: true });
+    return yield* Effect.ensuring(
+      Fiber.await(fiber),
+      Effect.sync(() => {
+        cancelSignal.removeEventListener("abort", onAbort);
+      }),
+    );
+  });
+}
+
 /**
  * Loads one kind of server data into a global plugin's state, and keeps the
  * state as the cache. A global data plugin keeps one `CachedLoad` for each kind
@@ -38,22 +87,9 @@ export class CachedLoad<Key = void, Value = unknown> {
   /** Counts the resets, so that a load that a reset overtook stores nothing. */
   private resets = 0;
 
-  constructor(
-    private readonly props: {
-      /** The plugin's signal. */
-      signal: AbortSignal;
-      /** Runs the work as a task of the plugin, such as `executeTask`. */
-      run: (work: () => Promise<void>) => Promise<void>;
-      fetch: (key: Key, signal: AbortSignal) => Promise<Value>;
-      store: (key: Key, value: Value) => void;
-      /** The most keys that stay loaded. Without it, each key stays. */
-      limit?: number;
-      /** Removes the value of a key from the state. Needed with `limit`. */
-      evict?: (key: Key) => void;
-    },
-  ) {}
+  constructor(private readonly props: CachedLoadProps<Key, Value>) {}
 
-  /** Resolves when the value for `key` is in state, or when its load failed. */
+  /** Calls for the same key share the pending Promise, including its rejection. */
   ensure(key: Key): Promise<void> {
     const running = this.pending.get(key);
     if (running) {
@@ -65,8 +101,9 @@ export class CachedLoad<Key = void, Value = unknown> {
       return Promise.resolve();
     }
     const resets = this.resets;
-    const start = () => this.props.run(() => this.load(key, resets));
-    const run = this.tail ? this.tail.then(start) : start();
+    const start = () =>
+      resets === this.resets ? this.runLoad(key, resets) : Promise.resolve();
+    const run = this.tail ? this.tail.then(start, start) : start();
     const promise: Promise<void> = run.finally(() => {
       if (this.pending.get(key) === promise) {
         this.pending.delete(key);
@@ -160,33 +197,81 @@ export class CachedLoad<Key = void, Value = unknown> {
     }
   }
 
-  private async load(key: Key, resets: number): Promise<void> {
-    for (;;) {
-      const writes = this.writes;
-      const controller = new AbortController();
-      this.controller = controller;
-      const signal = AbortSignal.any([this.props.signal, controller.signal]);
-      let value: Value;
-      let failure: { error: unknown } | null = null;
+  private currentSignal(): AbortSignal {
+    return typeof this.props.signal === "function"
+      ? this.props.signal()
+      : this.props.signal;
+  }
+
+  private runLoad(key: Key, resets: number): Promise<void> {
+    if (this.props.runEffect) {
+      return this.props.runEffect(() => this.load(key, resets));
+    }
+    // Existing runners can await work() or attach a rejection handler to it.
+    return this.props.run(() => Effect.runPromise(this.load(key, resets)));
+  }
+
+  private createFetchEffect(
+    key: Key,
+    signal: AbortSignal,
+  ): Effect.Effect<Value, unknown> {
+    return Effect.suspend(() => {
+      let result: Promise<Value> | Effect.Effect<Value, unknown>;
       try {
-        value = await this.props.fetch(key, signal);
+        result = this.props.fetch(key, signal);
       } catch (error) {
-        failure = { error };
+        return Effect.fail(error);
       }
-      if (resets !== this.resets || this.props.signal.aborted) {
+      if (Effect.isEffect(result)) {
+        return result;
+      }
+      return Effect.tryPromise({
+        try: () => result,
+        catch: (error) => error,
+      });
+    });
+  }
+
+  private load(key: Key, resets: number): Effect.Effect<void, unknown> {
+    return Effect.gen({ self: this }, function* () {
+      const runSignal = this.currentSignal();
+      for (;;) {
+        if (resets !== this.resets || runSignal.aborted) {
+          return;
+        }
+        const writes = this.writes;
+        const controller = new AbortController();
+        this.controller = controller;
+        const signal = AbortSignal.any([runSignal, controller.signal]);
+        const exit = yield* Effect.ensuring(
+          Effect.onInterrupt(
+            runAttempt(this.createFetchEffect(key, signal), signal),
+            () =>
+              Effect.sync(() => {
+                controller.abort();
+              }),
+          ),
+          Effect.sync(() => {
+            if (this.controller === controller) {
+              this.controller = null;
+            }
+          }),
+        );
+        if (resets !== this.resets || runSignal.aborted) {
+          return;
+        }
+        if (writes !== this.writes) {
+          continue;
+        }
+        if (Exit.isFailure(exit)) {
+          return yield* Effect.failCause(exit.cause);
+        }
+        this.loaded.delete(key);
+        this.loaded.set(key, { stale: !this.holders.has(key) });
+        this.props.store(key, exit.value);
+        this.evictOverLimit();
         return;
       }
-      if (writes !== this.writes) {
-        continue;
-      }
-      if (failure) {
-        throw failure.error;
-      }
-      this.loaded.delete(key);
-      this.loaded.set(key, { stale: !this.holders.has(key) });
-      this.props.store(key, value!);
-      this.evictOverLimit();
-      return;
-    }
+    });
   }
 }

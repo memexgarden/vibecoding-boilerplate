@@ -22,6 +22,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node --env-file-if-exists=../.env dist/features/core/server/start.js",
     "db:migrate": "pnpm --filter server... run build && node --env-file-if-exists=../.env dist/features/core/scripts/migrate.js",
+    "errors:history": "pnpm --filter server... run build && node --env-file-if-exists=../.env dist/features/errors/scripts/history.js",
     "auth:setup-owner": "pnpm --filter server... run build && node --env-file-if-exists=../.env dist/features/auth/scripts/setup-owner.js",
     "auth:reset-password": "pnpm --filter server... run build && node --env-file-if-exists=../.env dist/features/auth/scripts/reset-password.js",
     "auth:reset-two-factor": "pnpm --filter server... run build && node --env-file-if-exists=../.env dist/features/auth/scripts/reset-two-factor.js"
@@ -30,8 +31,9 @@
     "@hono/node-server": "2.1.11",
     "@hono/zod-validator": "0.9.1",
     "@app/common": "workspace:*",
-    "better-auth": "1.7.28",
-    "hono": "4.13.23",
+    "better-auth": "1.7.30",
+    "effect": "4.2.1",
+    "hono": "5.0.1",
     "kysely": "0.29.9",
     "pg": "8.23.1",
     "zod": "4.6.7"

@@ -1,57 +1,42 @@
-# WorldBrain boilerplate
+# Vibecoding boilerplate
 
-A template for a web application: a Hono backend, a React frontend, and code
-that both share, in one pnpm workspace. A new project starts from this
-repository and records that commit, so that it can take later template
-changes.
-
-## What is in it
-
-- **Three workspaces.** `server`, `client`, and `common`, with one
-  architecture and lint rules that enforce it.
-- **Authentication.** Better Auth behind our own routes, with two account
-  modes: one owner, or open sign-up.
-- **An example feature.** Notes, with its table, routes, pages, and tests. It
-  is the model for a new feature.
-- **A database with no setup.** `pnpm run dev` starts an embedded PostgreSQL.
-- **Checks.** Types, lint, tests against the full application, browser tests
-  of the built frontend, and a start of the live server. CI runs all of them.
-- **Dependency updates.** Renovate opens the pull requests, and CI decides if
-  they merge.
-- **Two workflows for the template.** One starts a project from a clone, and
-  one takes later template changes into a project. Each one is a script with
-  tests, and a [Swamp](https://github.com/swamp-club/swamp) workflow runs it.
+Lint enforces boundaries between the pnpm packages `server` (Hono), `client`
+(React) and `common` (shared code). Notes shows how to add a table, routes,
+pages and tests. Better Auth supports one owner or open sign-up through
+application routes.
 
 ## Run it
 
-You need pnpm. It downloads the Node version that the repository pins.
+pnpm downloads the pinned Node version. `pnpm run dev` starts embedded
+PostgreSQL without manual setup.
 
 ```sh
 pnpm install
 cp .env.example .env
 ```
 
-Put a secret and your email address in `.env`, as
-[setup](docs/agents/setup.md) describes. Then:
+Set the secret and owner email in `.env` per [setup](docs/agents/setup.md).
 
 ```sh
 pnpm run auth:setup-owner
 pnpm run dev
 ```
 
-Open `http://localhost:5173` and sign in.
+Sign in at <http://localhost:5173>.
 
 ## Start a project from it
 
-Clone this repository, and run the `start-project` workflow in the clone.
-[The template](docs/agents/template.md) has the steps. Do not use GitHub's
-"Use this template" button and do not fork: a project needs a record of its
-template commit.
-
-A repository with its own history follows
+Clone this repository and run
+[the start-project workflow](docs/agents/template.md). It records the commit for
+future syncs. Do not fork or use GitHub's template button. Tested scripts run
+through [Swamp](https://github.com/swamp-club/swamp) workflows for project
+creation and [sync](docs/agents/sync.md). For existing history, see
 [Adopt an existing repository](docs/agents/template.md#adopt-an-existing-repository).
 
 ## Documents
 
-The documents are in [`docs/agents/`](docs/agents/README.md). They are written
-for coding agents and for people. `AGENTS.md` has the rules for every change.
+See [the guides](docs/agents/README.md), [agent rules](AGENTS.md) and
+[contribution rules](CONTRIBUTING.md). [CI](docs/agents/ci.md) checks types,
+lint, the application, the browser build and live startup. Renovate opens one
+weekly update request for human review. Monthly lockfile updates merge
+automatically after CI passes.

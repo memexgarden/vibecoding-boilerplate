@@ -1,11 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
-  "schedule": ["* 0-11 * * 1"],
+  "schedule": ["* 12-23 * * 0"],
   "lockFileMaintenance": {
     "enabled": true,
     "automerge": true,
-    "schedule": ["* 0-11 * * 1"],
+    "schedule": ["* 0-11 1 * *"],
     "minimumReleaseAge": null
   },
   "minimumReleaseAge": "3 days",
@@ -36,12 +36,11 @@
     },
     {
       "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
-      "groupName": "minor and patch versions",
-      "automerge": true
+      "groupName": "dependencies"
     },
     {
       "matchCurrentVersion": "<1.0.0",
-      "groupName": "dependencies that need review",
+      "groupName": "dependencies",
       "automerge": false
     },
     {
@@ -56,7 +55,7 @@
     },
     {
       "matchPackageNames": ["oxlint", "better-auth", "typescript", "@beads/bd"],
-      "groupName": "dependencies that need review",
+      "groupName": "dependencies",
       "automerge": false,
       "labels": ["review-upgrade"]
     },

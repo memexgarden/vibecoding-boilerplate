@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type {
   AIServiceInterface,
   ModelAnswer,
+  ModelGenerateOptions,
   ModelRequest,
 } from "../../ai/services/types.js";
 import type { EvalCall } from "./types.js";
@@ -31,9 +32,16 @@ export class RecordingAIService<
     return this.inner.modelFor(role);
   }
 
-  async generate(request: ModelRequest<Role>): Promise<ModelAnswer> {
+  async generate(
+    request: ModelRequest<Role>,
+    options?: ModelGenerateOptions,
+  ): Promise<ModelAnswer> {
+    options?.signal?.throwIfAborted();
     const started = Date.now();
-    const call = this.inner.generate(request);
+    const call =
+      options === undefined
+        ? this.inner.generate(request)
+        : this.inner.generate(request, options);
     this.running.add(call);
     let answer: ModelAnswer;
     try {

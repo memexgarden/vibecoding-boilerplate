@@ -2,10 +2,10 @@
 // request and reports text that breaks a rule that no lint rule or test can
 // check. The general rules are in `.agents/review/prompt.md`, which comes from
 // the template. A project adds its own rules in
-// `.agents/review/project-rules.md`, which a sync never changes. The workflow
-// runs one command in each job:
+// `.agents/review/project-rules.md`. A sync never changes a project's copy of
+// that file. The workflow runs one command in each job:
 //
-//   node scripts/agent-review.ts plan              review, label, or skip
+//   node scripts/agent-review.ts plan              review, local, label, or skip
 //   node scripts/agent-review.ts claude            the review with Claude Code
 //   node scripts/agent-review.ts codex             the review with Codex
 //   node scripts/agent-review.ts save-codex-login  keep Codex's new login

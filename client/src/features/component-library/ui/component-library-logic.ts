@@ -14,8 +14,10 @@ interface ComponentLibraryState {
   plan: ExamplePlan;
   includeArchive: boolean;
   channel: ExampleChannel;
+  retainedOpen: boolean;
   historyOpen: boolean;
   dialogOpen: boolean;
+  profileOpen: boolean;
   lastMenuAction: string | null;
   /** The example form shows its error after a submit with no name. */
   contactNameError: string | null;
@@ -44,8 +46,10 @@ export class ComponentLibraryLogic extends Logic<
         plan: "free",
         includeArchive: true,
         channel: "email",
+        retainedOpen: false,
         historyOpen: false,
         dialogOpen: false,
+        profileOpen: false,
         lastMenuAction: null,
         contactNameError: null,
         submitted: false,
@@ -114,6 +118,10 @@ export class ComponentLibraryLogic extends Logic<
     this.setState({ channel });
   }
 
+  setRetainedOpen(retainedOpen: boolean): void {
+    this.setState({ retainedOpen });
+  }
+
   setHistoryOpen(historyOpen: boolean): void {
     this.setState({ historyOpen });
   }
@@ -124,6 +132,10 @@ export class ComponentLibraryLogic extends Logic<
 
   closeDialog(): void {
     this.setState({ dialogOpen: false });
+  }
+
+  setProfileOpen(profileOpen: boolean): void {
+    this.setState({ profileOpen });
   }
 
   chooseMenuAction(action: string): void {

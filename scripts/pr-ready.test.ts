@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdtempSync,
   mkdirSync,
   cpSync,
@@ -53,7 +54,12 @@ function setup(t: TestContext) {
   mkdirSync(path.join(root, "scripts"));
   for (const file of [
     "pr-ready.ts",
+    "pr-remote.ts",
+    "pr-ready-checks.ts",
+    "ci-inputs.ts",
+    "agent-review-local-pass.ts",
     "template-files.ts",
+    "github-repository.ts",
     "check-black-box-coverage.ts",
   ]) {
     cpSync(new URL(file, import.meta.url), path.join(root, "scripts", file));
@@ -63,12 +69,12 @@ function setup(t: TestContext) {
   mkdirSync(bin);
   writeFileSync(
     path.join(bin, "pnpm"),
-    '#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALLS"\n[ "$*" = "run check" ] && [ -n "$FAIL_CHECK" ] && exit 1\nexit 0\n',
+    '#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALLS"\n[ "$*" = "run review:local" ] && exit "${REVIEW_STATUS:-0}"\n[ -n "$FAIL_CMD" ] && [ "$*" = "$FAIL_CMD" ] && exit 1\ncase "$*" in "run ci:checks"|"run ci:checks:fast") [ -n "$FAIL_CHECK" ] && exit 1;; esac\nexit 0\n',
   );
   chmodSync(path.join(bin, "pnpm"), 0o755);
   writeFileSync(
     path.join(bin, "gh"),
-    '#!/bin/sh\nprintf "%s\\n" "$*" >> "$GH_CALLS"\n[ -n "$FAIL_GH" ] && exit 1\ncase "$*" in\n*"/pulls?"*) cat "$PULL";;\n*"/ci.yml/runs?"*) cat "$RUNS";;\n*"/jobs?"*) cat "$JOBS";;\n*"/issues?"*) printf "%s" "${OPEN_ISSUES:-[]}";;\n"pr ready "*) exit 0;;\n*) exit 2;;\nesac\n',
+    '#!/bin/sh\nprintf "%s\\n" "$*" >> "$GH_CALLS"\n[ -n "$FAIL_GH" ] && exit 1\ncase "$*" in\n*"/pulls?"*) cat "$PULL";;\n*"/ci.yml/runs?"*) cat "$RUNS";;\n*"/jobs?"*) id=$(printf "%s" "$*" | sed -n "s|.*runs/\\([0-9]*\\)/jobs.*|\\1|p"); if [ -f "$JOBS.$id" ]; then cat "$JOBS.$id"; else cat "$JOBS"; fi;;\n*"/issues?"*) printf "%s" "${OPEN_ISSUES:-[]}";;\n"pr ready "*) exit 0;;\n*) exit 2;;\nesac\n',
   );
   chmodSync(path.join(bin, "gh"), 0o755);
   git(
@@ -186,16 +192,39 @@ test("draft preparation reports local checks without requiring remote evidence",
   const x = setup(t);
   x.commit(x.root, "server/change", "x");
   assert.equal(x.run("draft").status, 0);
+  assert.equal(x.record().checks.review.status, "passed");
   assert.equal(x.record().checks.check.status, "passed");
   const result = x.run("report-local");
   assert.equal(result.status, 0, result.output);
   assert.match(result.output, /Checks at [a-f0-9]{12}/);
-  assert.match(result.output, /verification: pending/);
-  assert.equal(readFileSync(x.calls, "utf8"), "run check\n");
+  assert.match(result.output, /review:local`: passed/);
+  assert.match(result.output, /ci:checks`: passed/);
+  assert.match(result.output, /test:app`: passed/);
+  assert.match(result.output, /test:browser --forbid-only`: passed/);
+  assert.match(result.output, /test:live-start`: passed/);
+  assert.match(result.output, /Ready to ship with `pnpm run pr:ship`/);
+  assert.equal(
+    readFileSync(x.calls, "utf8"),
+    "run ci:checks\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\nrun review:local\n",
+  );
   assert.throws(() => readFileSync(x.ghCalls), { code: "ENOENT" });
   assert.equal(x.run("report").status, 1);
   x.commit(x.root, "server/change", "y");
   assert.equal(x.run("report").status, 1);
+});
+test("draft stops at failed checks before review", (t) => {
+  const x = setup(t);
+  const result = x.run("draft", { FAIL_CHECK: "1" });
+  assert.equal(result.status, 1);
+  assert.equal(readFileSync(x.calls, "utf8"), "run ci:checks\n");
+  assert.equal(x.record().checks.review, undefined);
+});
+test("report-local needs a local review of the head", (t) => {
+  const x = setup(t);
+  assert.equal(x.run("check").status, 0);
+  const result = x.run("report-local");
+  assert.equal(result.status, 1);
+  assert.match(result.output, /Run the review step first/);
 });
 test("consumes named source-head evidence on a draft without confusing the merge SHA", (context) => {
   const fixture = setup(context);
@@ -209,7 +238,10 @@ test("consumes named source-head evidence on a draft without confusing the merge
   );
   assert.equal(fixture.record().checks.evidence.runId, 11);
   assert.equal(fixture.run("report").status, 0);
-  assert.equal(readFileSync(fixture.calls, "utf8"), "run check\n");
+  assert.equal(
+    readFileSync(fixture.calls, "utf8"),
+    "run ci:checks\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\n",
+  );
   assert.ok(
     readFileSync(fixture.ghCalls, "utf8")
       .split("\n")
@@ -266,16 +298,18 @@ test("refuses pending, absent, and stale evidence, including an unpublished new 
   refused("pending");
 });
 
-test("authentication failure cannot use a saved pass or authorize readiness", (context) => {
+test("authentication failure cannot authorize ship", (context) => {
   const fixture = setup(context);
   fixture.publish();
   assert.equal(fixture.run("check").status, 0);
   assert.equal(fixture.run("review").status, 0);
-  assert.equal(fixture.run("evidence").status, 0);
   const result = fixture.run("ship", { FAIL_GH: "1" });
   assert.equal(result.status, 1);
   assert.match(result.output, /blocked/);
-  assert.doesNotMatch(readFileSync(fixture.ghCalls, "utf8"), /pr ready/);
+  assert.doesNotMatch(
+    existsSync(fixture.ghCalls) ? readFileSync(fixture.ghCalls, "utf8") : "",
+    /pr ready/,
+  );
 });
 
 test("a failed latest PR run cannot borrow an earlier successful run", (context) => {
@@ -304,13 +338,15 @@ test("a failed latest PR run cannot borrow an earlier successful run", (context)
   );
 });
 
-test("only explicit ship marks a draft ready after current remote evidence", (context) => {
+test("only explicit ship marks a draft ready after local review and checks", (context) => {
   const fixture = setup(context);
   fixture.publish();
   assert.equal(fixture.run("check").status, 0);
   assert.equal(fixture.run("review").status, 0);
-  assert.equal(fixture.run("evidence").status, 0);
-  assert.doesNotMatch(readFileSync(fixture.ghCalls, "utf8"), /pr ready/);
+  assert.doesNotMatch(
+    existsSync(fixture.ghCalls) ? readFileSync(fixture.ghCalls, "utf8") : "",
+    /pr ready/,
+  );
   const result = fixture.run("ship");
   assert.equal(result.status, 0, result.output);
   assert.match(readFileSync(fixture.ghCalls, "utf8"), /pr ready 1/);
@@ -328,7 +364,76 @@ test("all stops at a failed check", (t) => {
   const x = setup(t);
   x.commit(x.root, "client/src/features/core/ui/routes.tsx", "change");
   assert.equal(x.run("all", { FAIL_CHECK: "1" }).status, 1);
-  assert.equal(readFileSync(x.calls, "utf8"), "run check\n");
+  assert.equal(readFileSync(x.calls, "utf8"), "run ci:checks\n");
+});
+test("check uses input hashes for selective skips across commits and optional project checks", (t) => {
+  const x = setup(t);
+  // Push the setup commit to origin/main so base hashes reflect the branch diff.
+  x.git(x.root, "push", "origin", "HEAD:refs/heads/main");
+  x.git(x.root, "fetch", "origin", "main");
+
+  // A feature UI edit skips app tests, live-start, and script tests.
+  x.commit(
+    x.root,
+    "client/src/features/demo/page.tsx",
+    "export const x = 1;\n",
+  );
+  assert.equal(x.run("check").status, 0);
+  assert.equal(
+    readFileSync(x.calls, "utf8"),
+    "run ci:checks:fast\nrun test:browser --forbid-only\n",
+  );
+
+  // An explicit rerun on the same passed HEAD still re-verifies browser tests.
+  const failedBrowser = x.run("check", {
+    FAIL_CMD: "run test:browser --forbid-only",
+  });
+  assert.equal(failedBrowser.status, 1);
+  assert.equal(x.record().checks.check, null);
+
+  // Server edit runs app, browser, and live-start; a follow-up UI commit
+  // reuses the passed app and live-start hashes and reruns only browser.
+  x.git(x.root, "reset", "--hard", "origin/main");
+  writeFileSync(x.calls, "");
+  x.commit(
+    x.root,
+    "server/src/features/demo/logic.ts",
+    "export const s = 1;\n",
+  );
+  assert.equal(x.run("check").status, 0);
+  assert.equal(
+    readFileSync(x.calls, "utf8"),
+    "run ci:checks:fast\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\n",
+  );
+  writeFileSync(x.calls, "");
+  x.commit(
+    x.root,
+    "client/src/features/demo/page.tsx",
+    "export const x = 2;\n",
+  );
+  assert.equal(x.run("check").status, 0);
+  assert.equal(
+    readFileSync(x.calls, "utf8"),
+    "run ci:checks:fast\nrun test:browser --forbid-only\n",
+  );
+
+  x.git(x.root, "reset", "--hard", "origin/main");
+  writeFileSync(x.calls, "");
+  x.commit(x.root, "docs/agents/note.md", "# Note\n");
+  assert.equal(x.run("check").status, 0);
+  assert.equal(readFileSync(x.calls, "utf8"), "run ci:checks\n");
+
+  writeFileSync(x.calls, "");
+  x.commit(
+    x.root,
+    "package.json",
+    JSON.stringify({ scripts: { "ci:local:project": "echo ok" } }) + "\n",
+  );
+  assert.equal(x.run("check").status, 0);
+  assert.equal(
+    readFileSync(x.calls, "utf8"),
+    "run ci:checks\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\nrun ci:local:project\n",
+  );
 });
 test("surfaces open scheduled black box failure issues without blocking evidence", (t) => {
   const x = setup(t);
@@ -343,4 +448,98 @@ test("surfaces open scheduled black box failure issues without blocking evidence
     result.output,
     /Warning: The scheduled black box suite is failing on main \(#99/,
   );
+});
+
+test("a run that skipped the browser job for a passed head uses the pass of an earlier run", (t) => {
+  const x = setup(t);
+  x.publish();
+  const { workflow_runs: runs } = JSON.parse(readFileSync(x.runs, "utf8"));
+  writeFileSync(
+    x.runs,
+    JSON.stringify({
+      workflow_runs: [runs[0], { ...runs[0], id: 12, run_number: 13 }],
+    }),
+  );
+  const skipped = JSON.parse(readFileSync(x.jobs, "utf8"));
+  skipped.jobs[0].conclusion = "skipped";
+  writeFileSync(`${x.jobs}.12`, JSON.stringify(skipped));
+  const result = x.run("evidence");
+  assert.equal(result.status, 0, result.output);
+  assert.equal(x.record().checks.evidence.runId, 11);
+  // Without an earlier pass or a passed CI aggregation job, a skip is not evidence.
+  writeFileSync(x.jobs, JSON.stringify(skipped));
+  const refused = x.run("evidence");
+  assert.equal(refused.status, 1);
+  assert.match(refused.output, /failed or blocked: .* is skipped/);
+
+  const skippedWhileRunning = {
+    jobs: [
+      ...skipped.jobs,
+      { name: "CI passed", status: "in_progress", conclusion: null },
+    ],
+  };
+  writeFileSync(`${x.jobs}.12`, JSON.stringify(skippedWhileRunning));
+  writeFileSync(x.jobs, JSON.stringify(skippedWhileRunning));
+  const pendingAggregate = x.run("evidence");
+  assert.equal(pendingAggregate.status, 1);
+  assert.match(pendingAggregate.output, /pending/);
+
+  const skippedWithAggregate = {
+    jobs: [
+      ...skipped.jobs,
+      { name: "CI passed", status: "completed", conclusion: "success" },
+    ],
+  };
+  writeFileSync(`${x.jobs}.12`, JSON.stringify(skippedWithAggregate));
+  writeFileSync(x.jobs, JSON.stringify(skippedWithAggregate));
+  const cached = x.run("evidence");
+  assert.equal(cached.status, 0, cached.output);
+  assert.equal(x.record().checks.evidence.runId, 12);
+});
+test("a newer run with no browser job yet stays pending, also after an earlier pass", (t) => {
+  const x = setup(t);
+  x.publish();
+  const { workflow_runs: runs } = JSON.parse(readFileSync(x.runs, "utf8"));
+  writeFileSync(
+    x.runs,
+    JSON.stringify({
+      workflow_runs: [runs[0], { ...runs[0], id: 12, run_number: 13 }],
+    }),
+  );
+  writeFileSync(`${x.jobs}.12`, JSON.stringify({ jobs: [] }));
+  const result = x.run("evidence");
+  assert.equal(result.status, 1);
+  assert.match(result.output, /pending/);
+  assert.doesNotMatch(readFileSync(x.ghCalls, "utf8"), /runs\/11\/jobs/);
+});
+
+// GitHub does not resolve the expression in the name of a skipped job.
+const skipped = (headSha: string) =>
+  JSON.stringify({
+    jobs: [
+      {
+        name: "Browser tests and live start (${{ (github.event.pull_request.head.sha || github.sha) }})",
+        status: "completed",
+        conclusion: "skipped",
+        head_sha: headSha,
+      },
+    ],
+  });
+test("a skipped browser job with an unresolved name uses the pass of an earlier run of the head", (t) => {
+  const x = setup(t);
+  x.publish();
+  const sourceHead = x.git(x.root, "rev-parse", "HEAD");
+  const { workflow_runs: runs } = JSON.parse(readFileSync(x.runs, "utf8"));
+  writeFileSync(
+    x.runs,
+    JSON.stringify({
+      workflow_runs: [runs[0], { ...runs[0], id: 12, run_number: 13 }],
+    }),
+  );
+  writeFileSync(`${x.jobs}.12`, skipped(sourceHead));
+  const result = x.run("evidence");
+  assert.equal(result.status, 0, result.output);
+  assert.equal(x.record().checks.evidence.runId, 11);
+  writeFileSync(`${x.jobs}.12`, skipped("f".repeat(40)));
+  assert.equal(x.run("evidence").status, 1);
 });

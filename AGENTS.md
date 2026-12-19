@@ -1,252 +1,196 @@
 # Agent instructions
 
-These instructions apply to the whole repository. Use this file for rules that
-Codex and Claude Code must follow on every task. Use `docs/agents/` for longer
-project information. Read the documents that apply to the task.
+These rules apply throughout the repository. Read the relevant
+[reference guides](docs/agents/README.md) for each task.
 
 Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals.md when those files exist.
 
 ## Repository
 
-- This is a pnpm workspace with `server`, `client`, and `common` packages.
-- Put code used by both apps in `common`. Code imported by `client` must work in a browser. Keep server-only code in `server`.
-- `server` code never imports from `client`, and vice-versa. Though this has a narrow exception: frontend code may use `import type` from `server/api`.
-- Only test files may load `server/testing`. They run on Node, and a project
-  can add a second host for the same tests, as
-  [testing](docs/agents/testing.md#a-second-test-host) says.
-- Use the Node version in `.nvmrc` and the pnpm version in `package.json`.
-  pnpm runs scripts on the Node version pinned in `devEngines.runtime`, so run
-  Node through pnpm (`pnpm run …`, `pnpm exec node …`), not bare `node`. The
-  `node` on your PATH may be a different version.
-- In a project made from the template, do not change a file that
-  `templateOwned` in `scripts/template-paths.json` lists. Describe the change
-  to the person instead. It goes to the template first, and the project gets
-  it with a sync. When the person agrees, report the gap as the `sync-template`
-  skill says, so that the template learns of it. A path in `ownPaths` of
-  `template-version.json` is the project's own. Only a person changes that
-  list.
-- A project takes template changes only from the template's `main`, with a
-  sync. When a project needs a change of an open template pull request, merge
-  that pull request first. Do not sync from a template branch, or point the
-  sync at one.
+- Share code through `common`. Browser imports must work in browsers.
+  Keep server-only code in `server`. Neither app may import the other
+  except for client `import type` from `server/api`. Only tests may load
+  `server/testing` on Node or a [second host](docs/agents/testing.md#a-second-test-host).
+- Use the pnpm version in `package.json`. Use `pnpm run` or `pnpm exec node`
+  to run the Node version pinned by `devEngines.runtime` and `.nvmrc`.
+- In derived projects, never edit `templateOwned` files listed in
+  `scripts/template-paths.json`. Describe the change and, with approval,
+  report the gap per `sync-template`. Only a person can change `ownPaths`
+  in `template-version.json`. Those paths belong to the project.
+- Sync only from template `main`. Merge required template pull requests
+  there first. Never point sync at another branch.
 
 ## Start of a task
 
-- Before the first task in a checkout, run `pnpm install`. When `pnpm` is
-  missing, install it with the command in
-  [setup](docs/agents/setup.md#requirements), then run `pnpm install`.
-- Before you make a branch, run `git fetch origin`, and start the branch from
-  `origin/main`: `git switch -c <name> origin/main`. A branch from an old
-  `main` does not have the fixes that `main` got after it.
-- When a session starts, a hook tells you if the branch is behind `main` on
-  its remote. Do what it says.
+1. Before the first task in a checkout, run `pnpm install`. If necessary,
+   [install pnpm](docs/agents/setup.md#requirements) first.
+2. Follow session hook instructions about stale branches. Before creating
+   a branch run `git fetch origin` then `git switch -c <name> origin/main`.
+3. Check `git status` before and after edits. Preserve unrelated work.
+   Questions alone permit read-only diagnosis.
 
 ## Coding standards
 
-- For a user action, change UI state first. Run the business work asynchronously
-  in `executeTask`. Keep the UI optimistic where possible. Correct state on a
-  failure and show the error at the place of the change. Follow
-  [optimistic UI](docs/agents/optimistic-ui.md). This is a pattern, not a helper.
+- Get explicit approval before adding any dependency. Unless a recorded
+  decision overrides it, prefer established options. Consider maintenance,
+  proven use and resource costs. Propose an external option when it fits better.
+- A new or changed migration changes the data model, including tables,
+  columns or relationships. **Stop before writing code.** Explain the
+  change, reason and tradeoffs. Wait for approval.
+- Update UI state first. Follow [optimistic UI](docs/agents/optimistic-ui.md)
+  where possible. Run business work in `executeTask` or
+  [KeyedSavesPlugin](docs/agents/keyed-saves.md) for individual list items.
+  Correct failures and show errors at the change.
+- Use [Effect](docs/agents/code-architecture.md#effect-for-async-work) for
+  new application-owned async work. Convert existing Promise operations
+  when changing their behavior. Convert only the affected operation and
+  wrap Promise dependencies lazily at the call. Comments, formatting,
+  types, mechanical renames and unrelated synchronous changes are exempt.
+  Only existing work that needs a separate risky change can defer migration.
+  Describe the blocker and link a follow-up issue in the pull request.
+- Import defining modules. Avoid barrel exports and deep call stacks.
+  Use explicit `types.ts` exports for public feature APIs.
+- Keep files under 5,000 tokens (20,000 bytes). Split before adding or
+  growing oversized files. The hook and `pnpm run check:file-size` enforce this.
+- Use comments and JSDoc only for reasons, constraints and consequences
+  the code cannot express. Remove restatements or improve names.
 
-- Avoid barrel exports. Do not add `index` files that re-export many modules.
-  Import from defining modules. Use explicit exports from a `types.ts` when a
-  feature needs to expose a public API.
-- Avoid depth in function call stacks as much as possible. Unnecessary depth makes for
-  very hard-to-grok code.
-- Keep each file under 5,000 tokens (20,000 bytes). The pre-commit hook and
-  `pnpm run check:file-size` in CI stop a change that adds a larger file or
-  makes one grow, and the message says how to split the file. Plan the split
-  before a change makes a file too large.
-- For non-black-box tests (UI Logic integration, pure unit, and backend/HTTP
-  entry tests), follow the risk-based coverage policy in
-  [testing](docs/agents/testing.md#choose-the-test-by-risk). Use UI Logic
-  integration (`setupLogicTest`) as the default layer for any behavior reached
-  through the UI; do not drop to a backend entry test just to skip UI Logic.
-  Use pure unit tests for stateless functions and backend/HTTP entry tests
-  only for paths with no UI Logic entry point. Integration tests keep real
-  application internals. No file pairing or numeric code-coverage quota
-  requires a unit or integration test.
-- Black box tests follow a separate coverage policy so a project can be
-  rewritten or refactored safely against the suite. Every stable user-facing
-  workflow must have black box tests, tracked by named workflow in
-  `testing/e2e/black-box-coverage.json`. When you finish a change to a
-  user-facing feature that is missing from the manifest or has `unstable`
-  workflows, ask the person to confirm the feature's named workflows and
-  whether each one is stable. If stable, write black box tests with
-  `write-black-box-test` and mark each workflow `covered` in the manifest. If
-  not stable (or if the person has not signed off on its workflows yet), file
-  a beads issue (if none is open), record it as `unstable` with that issue ID
-  so it stays visible in coverage warnings, and do not ask again while that
-  issue stays open.
-- When `pnpm run check`, `pnpm run pr:ready`, or a pull request report warns
-  about missing or `unstable` black box coverage, or an open
-  `black-box-failure` issue on `main`, tell the person directly in your reply
-  without blocking their task.
-- A request to fix a functional bug includes a focused regression without a
-  second testing opt-in. Reproduce the failure, add or update the check, fix
-  the cause, and verify the affected case. Report blocked reproduction.
-  [Testing](docs/agents/testing.md#functional-bug-fixes) has the proof rules.
-- A question alone is read-only. Explain or diagnose without editing files or
-  running mutating commands unless the person also asks for a change.
-  Cosmetic-only changes use visual checks, not incidental behavior tests.
-- Do not add any new dependencies without explicit user authorization.
-- Do not change the data model without the person's approval. A change to the
-  data model is a new or changed migration, which implies a new or changed
-  table, column, or rule between tables. When a task needs one, stop before you
-  write code. Tell the person the change, the reason, the tradeoffs (if any),
-  and wait for their answer.
-- Write a comment only for what the code cannot say: the reason for a choice,
-  a constraint that other code relies on, or what breaks when the code changes.
-  Do not write a comment that the name, the types, or the next line already
-  say. This applies to JSDoc also.
-  - Keep: `// Without this listener, a failed connection stops the process.`
-  - Do not write: `/** Create the account. */` on `createAccount()`.
-  - When a comment only says what the code does, delete it, or give the code a
-    better name.
+### Test coverage
+
+Follow [risk-based selection](docs/agents/testing.md#choose-the-test-by-risk).
+Default to `setupLogicTest` with real internals for UI paths. Reserve unit
+tests for stateless functions and backend entry tests for paths without UI
+Logic. No file pairing or numeric quota applies. Use visual checks for
+cosmetic changes.
+
+A functional fix includes a [focused regression](docs/agents/testing.md#functional-bug-fixes).
+Reproduce, add or update the check, fix the cause and verify. Report any
+blocked reproduction.
+
+Every stable user workflow needs black box coverage. After changing a
+feature missing from `testing/e2e/black-box-coverage.json` or marked
+`unstable`, ask the person to confirm named workflows and stability.
+Skip repeat questions while the relevant issue remains open.
+
+- For stable workflows, use `write-black-box-test` and record `covered`.
+- For unstable or unsigned workflows, reuse or file a beads issue.
+  Record `unstable` and the issue ID.
+- Report missing or unstable coverage warnings and open `black-box-failure`
+  issues on `main` from `pnpm run check`, `pnpm run pr:ready` or pull
+  request reports directly to the person. Continue the task.
 
 ## Writing
 
-- Always talk and write in ASD-STE100 Simplified Technical English.
-- Apply the `unslop` skill to all prose you write: documentation, code comments,
-  commit messages, pull request descriptions, and replies to the user.
-- Do not give the person an uncertainty that you can clear up yourself with a
-  little more time. First look for the answer: read the code and the documents,
-  run a command, read the help of a tool, or search the web. Ask the person
-  only for a decision that is theirs, or for a fact that only they know. When
-  you cannot find the answer, say what you checked. A clear and certain reply
-  is more important than a fast one.
-  - Do not write: "I must check if Codex supports this hook." Check the
-    documentation of Codex, and give the result.
+Use ASD-STE100 Simplified Technical English and `unslop` for all prose,
+including replies and comments. Check code, documentation, commands and
+reliable sources before asking. Ask only for decisions or facts that require
+the person. State what you checked if a question remains.
+
+## Contributions
+
+Follow [Contributing](CONTRIBUTING.md) and `make-commits`. In every pull request,
+include `## Intent` with the agreed outcome and corrections. Omit process instructions.
+If multiple outcomes are permitted, list them under that heading.
 
 ## Checks
 
-- While you work, run `pnpm run typecheck` and `pnpm run lint` after
-  TypeScript changes. Run the focused tests that protect the behavior you
-  change, such as `pnpm run test:feature src/features/<feature>/<file>.test.ts`.
-  This builds `server` and `common` first, because app tests load their build.
-  `pnpm run check` uses `ci:checks` for the default local checks, not the full
-  product suite. Explicit app test commands remain available for focused work
-  and CI. Coverage is optional diagnostic output, not a gate.
-- Run `pnpm run check` before you push, and before you tell the person that
-  the work is done. Each push to a pull request that is ready for review
-  starts CI and the agent review, so a failure that CI finds costs a second
-  review.
+- After TypeScript changes run `pnpm run typecheck` and `pnpm run lint`.
+  Run focused tests such as
+  `pnpm run test:feature src/features/<feature>/<file>.test.ts`.
+  This builds common and server first.
 - Run `pnpm run build` after changes to compiled code or package exports.
-- Recurring browser and E2E execution defaults to Railway CI. Pull requests
-  run the specialized Playwright build checks and live-start check. The full
-  black box suite in `testing/e2e/scenarios/` is in
-  `.github/workflows/black-box-suite.yml`. The project's
-  `.github/workflows/black-box-schedule.yml` runs it on a schedule (each day at
-  00:00 UTC in a new project) and on manual dispatch. Local `pnpm run test:e2e`
-  runs (one scenario or the full suite) are available whenever someone wants
-  to run them, but are not required for PR preparation or template sync.
-- Check `git status` before and after edits. Preserve changes unrelated to the task.
-- Open a pull request only when the person asks for one. Open it as a draft
-  unless the person says not to. Push to `main` only when the person asks for
-  that push. Otherwise push work to separate `feature/*` branches.
-- Publish a draft only when asked. Complete the local checks and mechanical
-  finalization first, then record their commands, revision, results, and any
-  blockers in the draft. Draft publication lets CI collect secret-free remote
-  proof. It does not require proof that only the published head can produce.
-- Before readiness, `pnpm run pr:ready` consumes the remote proof for the
-  current head as well as the local-check record. Pending proof stays pending;
-  a failure or missing required selection blocks readiness. A later source
-  commit invalidates earlier proof. Do not treat finalization as verification.
-- When the person asks you to make a pull request ready, or to babysit it, use
-  `pnpm run pr:ship`. Readiness needs the applicable local checks, review, and
-  current-head remote proof. Never replace that proof with a local browser
-  run. The pull request stays a draft until the person asks.
-- When the "Agent review" check of a pull request fails, tell the person about
-  each finding. Change the text only where a finding is correct. Do not run
-  the review again to get a different result.
-- After a fix for an agent review finding is pushed, reply with the commit
-  and the checks that passed. The review verifies the fix and records its
-  status. Resolving the line conversation after that is optional, because no
-  rule requires resolved conversations before a merge.
-- Only a configured maintainer approves a finding whose rule permits
-  approval. The owner can approve findings in the task thread, by ID or by
-  kind, such as "approve F1 and F3" or "accept all new documents". Before the
-  owner decides, explain each finding: its rule, the quoted text, and what an
-  approval means. After the approval, run `pnpm run review:approve <IDs>` with
-  the owner's GitHub login. It checks the boxes and adds the
-  `agent-review-accepted` label, so the check reads the boxes with no model
-  run. Do not edit the master comment by hand. Never check a box to report a
-  fix, and never for a finding that the owner did not approve. Reply on the
-  pull request with the IDs and where the owner gave the approval.
+- For remote babysitting, CI runs the deterministic checks above. Keep
+  focused regression tests and the project benchmark local. Otherwise run
+  `pnpm run check` before pushing and before reporting completion.
+  It runs `ci:checks`. Select application tests separately. Local
+  `pnpm run test:e2e` is optional for pull requests and sync.
+  See [scheduled runs](docs/agents/ci.md#black-box-workflows).
+
+### Pull requests
+
+Open only on request. Use `gh pr create --draft` or the equivalent draft
+option. Keep it a draft only on request.
+Push to `feature/*` branches unless the person specifically requests a
+push to `main`.
+
+- Use `pnpm run pr:ship` to push and mark the draft ready. For later
+  pushes to a ready pull request use `pnpm run pr:push`. For babysitting,
+  run `pnpm run pr:ready mode` unless the person selects a mode. Use
+  `remote-babysit-pr` for remote and `local-babysit-pr` for local. Remote
+  mode adds `--remote` to both commands. Both merge `origin/main`, run
+  [checks](docs/agents/ci.md#draft-publication-and-readiness) before local
+  review and post sign-off before readiness. Only drafts labeled
+  `remote-babysit` run CI. All drafts skip model review.
+  Ready requests need CI to merge.
+  Read browser evidence with `pnpm run pr:ready evidence`.
+- Never bypass hooks, set `PR_READY_PUSH=1` manually or post or copy
+  `agent-review-local-pass` by hand. Only `pr:ship`, `pr:push` or Swamp
+  `pr-ship` can post sign-off after `review:local` passes at the head.
+  Maintainer sign-off skips CI model runs for that head.
+- Report each `REVIEW` line of the [rendering benchmark](docs/agents/ci.md#rendering-benchmark)
+  in the task thread. The flags do not block.
+- Report each failed Agent review finding. Fix only valid findings.
+  Never rerun to seek a different result. After pushing a fix, reply with
+  its commit and passed checks. Resolving line conversations is optional.
+- Only configured maintainers can approve eligible findings. Explain each
+  rule, quoted text and effect of approval first. The owner can approve
+  by ID or kind in the task thread. Run `pnpm run review:approve <IDs>`
+  with the owner's GitHub login only for approved findings. This updates
+  the CI review or saves local approval for sign-off. On GitHub reply
+  with IDs and the approval source. Never edit the master comment manually
+  or check a box to report a fix.
 
 ## Issue tracking
 
-Each project keeps its issues and its open work in beads, a command-line
-issue tracker. [Beads](docs/agents/beads.md) describes it.
+Use [beads](docs/agents/beads.md) via `pnpm exec bd`. These rules replace
+beads instructions. Never run bare `bd init` (it disables secret checks),
+`bd prime`, `bd setup`, `bd hooks` or `bd remember`. Use `pnpm run issues:init`
+for new projects or [join](docs/agents/beads.md#join-a-project-that-uses-beads)
+when the database is missing.
 
-- Run it as `pnpm exec bd`. `package.json` pins its version, so all persons
-  and agents use the same one. When `bd` says "no beads database found", do
-  the steps of
-  [Join a project that uses beads](docs/agents/beads.md#join-a-project-that-uses-beads).
-- Do not run a bare `bd init`. It sets `core.hooksPath`, and Git then does not
-  run the secret check. To turn on beads in a new project, run
-  `pnpm run issues:init`.
-- This section replaces the agent instructions of beads. Do not run
-  `bd prime`, `bd setup`, `bd hooks`, or `bd remember`.
-- Run `pnpm exec bd dolt pull` before your first `bd` command in a session.
-  Run `pnpm exec bd dolt push` after you create, change, or close an issue.
-  These two commands change only the issues, so they need no request from the
-  person. When a push fails because the remote has new changes, pull, and then
-  push again.
-- Never run `bd dolt push --force`. It replaces the issues on the remote, and
-  the other persons lose their changes.
-- When the project copies its issues to GitHub Issues, beads keeps the
-  original. Update GitHub only with `pnpm exec bd github sync --push-only`.
-  Then run `pnpm exec bd dolt push`, because the sync writes the GitHub link
-  into each new issue. Do not run `bd github sync` without `--push-only`, and
-  do not run `bd github pull`. A pull writes the GitHub data over the issues
-  in beads, and it replaces their assignees. Give the token in
-  `GITHUB_TOKEN`, for example with `export GITHUB_TOKEN=$(gh auth token)`. Do
-  not set `github.token` with `bd config set`. That command writes the token
-  into `.beads/config.yaml`, and git tracks that file.
-- Do not put secrets or private data in an issue. The secret check and the
-  agent review do not see issues.
-- When you find a problem outside your task, file an issue, and then continue
-  with your task. Do not fix the problem in the current branch unless the
-  person asks. Give the issue a title and a description that an agent in a new
-  session can act on. Tell the person the ID of the issue.
-
-  ```sh
-  pnpm exec bd create --title="..." --description="..." --type=bug|task|feature --priority=2
-  ```
-
-  The priority is 0 (critical) to 4 (backlog).
-
-- For work that needs more than one session or more than one pull request,
-  make an epic with one child issue for each step. Do not write a plan file.
-  Give each step a description that an agent in a new session can act on.
-
-  ```sh
-  pnpm exec bd create --type=epic --title="..." --description="..."
-  pnpm exec bd create --parent=<epic ID> --type=task --title="..." --description="..."
-  pnpm exec bd dep add <step> <step that must come first>
-  ```
-
-- At the start of work, `pnpm exec bd ready` lists the open issues that
-  nothing blocks, and `pnpm exec bd show <ID>` shows one issue. Claim the
-  issue that you start with `pnpm exec bd update <ID> --claim`, so that no
-  other agent takes it.
-- Put a design choice for one step in its issue, with `--design="..."`. A fact
-  or a decision that the code depends on goes in `docs/agents/`.
-- When your work completes an issue, close it:
+- Run `pnpm exec bd dolt pull` before any other beads command each session.
+  After changes run `pnpm exec bd dolt push`.
+  Neither needs permission. If behind, pull and retry. Never use `bd dolt push --force`.
+- Keep secrets and private data out of issues. Beads is authoritative.
+  For GitHub mirrors use only `pnpm exec bd github sync --push-only` then
+  push Dolt again. Never run `bd github pull` or sync without `--push-only`.
+  Supply `GITHUB_TOKEN` through the environment. Never save `github.token` in tracked configuration.
+- Single-session tasks need no issue. For tracked work use `pnpm exec bd ready`,
+  `pnpm exec bd show <ID>` and `pnpm exec bd update <ID> --claim`.
+  Record step-specific choices with `--design`. Finish with
   `pnpm exec bd close <ID> --reason="..."`.
-- A task that one session finishes needs no issue. The task list of your agent
-  tool is enough, and it writes no file.
+- File unrelated problems with actionable descriptions. Report IDs and
+  continue without fixing them unless asked. Priorities range from 0
+  (critical) to 4 (backlog).
+- For multiple sessions or pull requests create an epic and one actionable
+  child per step. Record dependencies. Do not write plan files.
+
+```sh
+pnpm exec bd create --title="..." --description="..." --type=bug --priority=2
+pnpm exec bd create --type=epic --title="..." --description="..."
+pnpm exec bd create --parent=<epic ID> --type=task --title="..." --description="..."
+pnpm exec bd dep add <step> <prerequisite>
+```
+
+File [release steps](docs/agents/beads.md#release-steps) in the same change
+for each deployment requirement. End the commit subject with the ID in
+parentheses. Give only their IDs in the handoff.
 
 ## Project documentation
 
-- Before changing, adding, moving, or deleting code in any workspace, read [docs/agents/code-architecture.md](docs/agents/code-architecture.md) and follow its rules.
-- Before changing a table, a migration, or a transaction, read [docs/agents/database.md](docs/agents/database.md) and follow its rules.
-- Before you write or change UI in `client`, read [docs/agents/ui-components.md](docs/agents/ui-components.md) and use the `ui-design` skill.
-- Before writing or changing a test, read [docs/agents/testing.md](docs/agents/testing.md) and follow its rules.
-- Use [docs/agents/README.md](docs/agents/README.md) to find project reference documents.
-- Add stable project facts and decisions under `docs/agents/`, or under `docs/agents/project/` in a project made from the template. Update the relevant document when those facts change.
-- A document in `docs/agents/` says how the system works and why. Steps to do, phases, checklists, and the status of work go in beads.
-- Use a `SKILL.md` only for a repeatable task workflow. Keep general project rules and reference documents out of skills.
-- When each step of a workflow needs no judgment, put the steps in a script in `scripts/`, with tests, and add a Swamp workflow in `workflows/` that runs it. Its skill then names the workflow, and has only the steps that need judgment. The `sync-template` skill is the model, and [setup](docs/agents/setup.md#swamp) describes Swamp.
-- Put new repository skills in `.agents/skills/<name>/`. For each skill, add a Git-tracked symlink at `.claude/skills/<name>` that points to `../../.agents/skills/<name>`, so Codex and Claude Code use the same files.
+Read and follow these guides before the corresponding change.
+
+- All workspace code, including additions, moves and deletions, requires
+  [code architecture](docs/agents/code-architecture.md).
+- Tables, migrations and transactions require [database](docs/agents/database.md).
+- Client UI requires [UI components](docs/agents/ui-components.md) and `ui-design`.
+- Tests require [testing](docs/agents/testing.md).
+
+Keep stable facts and reasons current in `docs/agents/` or project-specific
+`docs/agents/project/`. Keep plans, phases, checklists and status in beads.
+
+Use `SKILL.md` only for repeatable workflows. Put fixed steps in tested
+`scripts/` code with a [Swamp](docs/agents/setup.md#swamp) workflow in
+`workflows/`. Use `sync-template` as an example. Name the workflow and keep judgment
+steps in the skill. Add each skill under `.agents/skills/<name>/` with a
+tracked `.claude/skills/<name>` symlink to `../../.agents/skills/<name>`.

@@ -1,10 +1,17 @@
 {
-  "name": "worldbrain-boilerplate",
+  "name": "vibecoding-boilerplate",
   "version": "1.0.0",
   "private": true,
   "scripts": {
+    "feature:list": "node scripts/optional-feature.ts list",
+    "feature:add": "node scripts/optional-feature.ts add",
+    "feature:update": "node scripts/optional-feature.ts update",
+    "benchmark": "node testing/performance/check.mjs --fresh",
+    "benchmark:update": "node testing/performance/check.mjs --update",
+    "ci:local:project": "node testing/performance/check.mjs",
     "check": "pnpm run ci:checks",
     "ci:checks": "pnpm run node-version:check && pnpm --filter server... run build && pnpm run --no-bail --aggregate-output \"/^check:/\"",
+    "ci:checks:fast": "pnpm run node-version:check && pnpm --filter server... run build && pnpm run --no-bail --aggregate-output \"/^check:(?!scripts$)/\"",
     "check:format": "pnpm run format:check",
     "check:lint": "pnpm run lint",
     "check:types": "pnpm --filter client exec tsc -p tsconfig.json",
@@ -13,10 +20,12 @@
     "check:hooks": "pnpm run test:hooks",
     "check:lint-rules": "pnpm run test:lint-rules",
     "check:migrations": "node scripts/check-migrations.ts",
+    "check:effect": "node scripts/check-effect.ts",
     "check:file-size": "node scripts/check-file-size.ts",
     "check:react-compiler": "node scripts/check-react-compiler.ts",
     "check:pnpm-version": "node scripts/check-pnpm-version.ts",
     "check:scripts": "pnpm run test:scripts",
+    "check:server-imports": "node --test scripts/server-imports.test.ts",
     "check:secrets": "node scripts/check-staged-secrets.ts --branch",
     "check:unused": "pnpm run unused:check",
     "check:coss": "node scripts/check-coss.ts",
@@ -25,12 +34,13 @@
     "check:coss-css": "node scripts/check-coss-css.ts",
     "check:style-guide": "node scripts/coss-style-guide.ts --check",
     "check:template-paths": "node scripts/check-template-paths.ts",
+    "check:app-test-inputs": "node scripts/check-app-test-inputs.ts",
     "check:registry": "node scripts/check-registry.ts",
     "check:black-box-coverage": "node scripts/check-black-box-coverage.ts",
     "node-version:check": "node scripts/check-node-version.ts",
     "build": "pnpm -r --if-present run build",
     "dev": "pnpm --filter server... run build && node scripts/dev-database.ts --migrate -- pnpm --parallel --filter server --filter client run watch",
-    "db:migrate": "node scripts/dev-database.ts -- pnpm --filter server run db:migrate",
+    "db:migrate": "node scripts/dev-database.ts --migration-job -- pnpm --filter server run db:migrate",
     "db:reset": "node scripts/dev-database.ts --reset",
     "auth:setup-owner": "node scripts/dev-database.ts -- pnpm --filter server run auth:setup-owner",
     "auth:reset-password": "node scripts/dev-database.ts -- pnpm --filter server run auth:reset-password",
@@ -65,46 +75,50 @@
     "prepare": "simple-git-hooks",
     "pr:ready": "node scripts/pr-ready.ts",
     "pr:ship": "node scripts/pr-ready.ts ship-all",
-    "issues:join": "node scripts/issues-join.ts"
+    "pr:push": "node scripts/pr-ready.ts push-all",
+    "issues:join": "node scripts/issues-join.ts",
+    "release:check": "node scripts/release-check.ts"
   },
   "description": "",
   "keywords": [],
-  "author": "WorldBrain",
+  "author": "Literary Machines, PBC",
+  "license": "MIT",
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.23.0",
+      "version": "12.29.0",
       "onFail": "download"
     },
     "runtime": {
       "name": "node",
-      "version": "26.13.1",
+      "version": "26.15.0",
       "onFail": "download"
     }
   },
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.29.0",
   "type": "module",
   "engines": {
-    "node": "26.13.1"
+    "node": "26.15.0"
   },
   "devDependencies": {
     "@beads/bd": "1.3.4",
-    "@e2e-dev/mobile": "0.12.9",
-    "@e2e-dev/web": "0.17.0",
-    "@stylistic/eslint-plugin": "6.0.1",
-    "@types/node": "26.6.11",
-    "e2e": "0.25.0",
+    "@e2e-dev/mobile": "0.13.1",
+    "@e2e-dev/web": "0.17.2",
+    "@stylistic/eslint-plugin": "6.1.0",
+    "@types/node": "26.6.12",
+    "e2e": "0.26.1",
     "embedded-postgres": "18.4.0-beta.17",
-    "knip": "6.48.0",
-    "lint-staged": "17.6.2",
-    "oxlint": "1.95.0",
-    "prettier": "3.10.1",
-    "shadcn": "4.23.1",
+    "knip": "6.55.0",
+    "lint-staged": "17.7.0",
+    "oxlint": "1.97.0",
+    "prettier": "3.10.2",
+    "shadcn": "4.24.1",
     "simple-git-hooks": "2.14.0",
     "typescript": "7.0.2"
   },
   "simple-git-hooks": {
-    "pre-commit": "pnpm exec lint-staged"
+    "pre-commit": "pnpm exec lint-staged",
+    "pre-push": "[ ! -f scripts/check-ready-push.ts ] || pnpm exec node scripts/check-ready-push.ts \"$@\""
   },
   "lint-staged": {
     "**/*": [

@@ -8,6 +8,9 @@
   "ignoreDependencies": ["@beads/bd"],
   "workspaces": {
     ".": {
+      // These tests import the client test helpers after feature:add installs them.
+      // Knip checks them in the client workspace of the project that uses them.
+      "ignore": ["optional-features/*/source/client/**/*.test.ts"],
       "entry": [
         "e2e*.config.ts",
         "testing/e2e/*.config.ts",
@@ -25,6 +28,7 @@
         "src/features/core/tests/index.ts",
         "src/features/core/server/start.ts",
         "src/features/core/scripts/migrate.ts",
+        "src/features/errors/scripts/history.ts",
         "src/features/auth/scripts/setup-owner.ts",
         "src/features/auth/scripts/reset-password.ts",
         "src/features/auth/scripts/reset-two-factor.ts",
@@ -44,8 +48,12 @@
         // Projects call these public helpers and session hooks.
         "src/features/api/client/api-client.ts",
         "src/features/core/ui/signed-in-user.tsx",
+        // The notes example is the only caller in the template.
+        "src/features/core/logic/keyed-saves-plugin.ts",
         // Feature captures use these fixture helpers after notes is removed.
         "src/features/core/tests/browser/screens.ts",
+        // `pnpm run check:coss-css` runs this file with Node.
+        "build/utility-css.ts",
         "src/features/core/ui/theme.css",
         "src/features/core/ui/coss/**/*.{ts,tsx}",
         "src/features/core/ui/vendor/**/*.{ts,tsx}",

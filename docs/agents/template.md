@@ -1,75 +1,39 @@
 # The template
 
-This repository is a template. A new project starts from its latest commit and
-records that commit, so that the project can take later template changes with
-cherry-picks.
-
-The template is a runnable application: auth, the notes example feature, and
-their tests. `pnpm run check` validates the local deterministic checks.
-Dependency updates also need the applicable application, browser, and E2E
-results from CI. The local check alone does not verify application behavior.
-
-The repository is private and only for use in the company, so it has no
-license file. Add a license before the repository becomes public or goes to a
-person outside the company.
+This public MIT template includes auth, notes and tests. Projects record their
+starting commit for later cherry-picks.
 
 ## Start a project
 
-Use the `start-project` skill. It has the full steps. In short:
+Create an empty repository and clone the template. Follow the `start-project`
+skill with the project name, product name, repository URL and account mode.
+Create `.env`, push and
+[configure maintainers and the label](setup.md#files-that-come-from-the-template).
 
-1. Make a new, empty repository for the project.
-2. Clone the template.
-3. In the clone, run the `start-project` workflow with the project's name, the
-   product name, the URL of the new repository, and the account mode.
-4. Create `.env`, and push.
-5. Set the maintainers and the label for the "Template-owned files" check,
-   as [setup](setup.md#files-that-come-from-the-template) describes.
+[The script](../../scripts/start-project.ts) renames `origin` to `template`,
+adds the new `origin`, sets names and account mode, removes template-only files
+and writes `template-version.json`. The workflow checks the result and makes one
+commit. Keep notes as a model or run `remove-example` before you add the first
+feature.
 
-[`scripts/start-project.ts`](../../scripts/start-project.ts) makes each
-change. It renames the remote `origin` to `template`, adds the new repository
-as `origin`, sets the three names and the account mode, and removes the files
-that only the template needs. It records the template commit that the project
-started from, in `template-version.json`. The workflow runs the script, then
-each check, and then makes one commit.
-
-A new project keeps the notes example, because it is the model for a feature.
-Use the `remove-example` skill to remove it later.
-
-Do not use GitHub's "Use this template" button. It makes a repository with no
-record of a template commit, and a sync starts from that record. Do not use a
-GitHub fork. An organization can have only one fork of a repository, and a
-fork's pull requests go to the template by default.
-
-A repository with its own history takes the template with the steps in
-[Adopt an existing repository](#adopt-an-existing-repository).
+Do not fork or use GitHub's template button. The button loses the starting
+commit. Forks target the template by default and limit each organization to one
+fork.
 
 ## Adopt an existing repository
 
-`start-project` works only on a new clone. A repository with its own history
-takes the template with a merge, and it is then a project like any other. A
-person makes these changes, because each conflict needs judgment.
+Only a new clone can run `start-project`. For existing history, a person must
+merge the whole template. CI, lint and agent rules require all three workspaces.
+The merge gives every clone the commit for migration checks.
+`git log --first-parent` hides template history.
 
-The template takes the whole repository. `AGENTS.md`, CI, and lint expect
-`server`, `client`, and `common`, so a project cannot take only the rules.
-The old app moves to a workspace of its own, and keeps running until new code
-replaces it. These steps call that workspace `legacy`.
-
-Use a merge, not a copy of the files. A sync works after both, but only a
-merge puts the template commit in each clone, and the migration check reads
-that commit. `git log --first-parent` hides the template's commits.
-
-1. Move the old app into `legacy/`, with its `package.json` and lockfile, and
-   commit. Files that stay at the root conflict with the template's files.
-   After the merge, move the rules of an old `AGENTS.md` to
-   `docs/agents/project/rules.md`, and its decisions to
-   `docs/agents/project/decisions.md`. A sync never changes those files.
-2. Read each path rule with a root anchor in the project's hooks, ignore files,
-   and CI. After the move, such a rule matches nothing, and no check reports
-   that. Change each one.
-3. Give each direct dependency in `legacy/package.json` the exact version from
-   its lockfile, and commit. The project gets one lockfile at the root, and
-   `pnpm install` gives a version range the newest version that it allows.
-4. Merge the template on a new branch:
+1. Move the running app, manifest and lockfile into `legacy/` and commit. Update
+   root-anchored paths in hooks, ignore files and CI. They can stop matching
+   silently.
+2. Pin direct dependencies in `legacy/package.json` to their locked versions and
+   commit. Otherwise the new root lockfile can upgrade them.
+3. Merge on a new branch. A file copy would omit the commit needed for migration
+   checks.
 
    ```sh
    git remote add template <URL of the template>
@@ -78,26 +42,20 @@ that commit. `git log --first-parent` hides the template's commits.
    git merge --allow-unrelated-histories --no-commit template/main
    ```
 
-5. Resolve each conflict. Keep the project's `README.md`. Keep the rules of
-   both `.gitignore` files, and check that
-   `git ls-files -ci --exclude-standard` prints nothing.
-6. Do by hand what `start-project` does. `fileEdits` in
-   `scripts/start-project.ts` lists the edits inside files. Then remove each
-   path in `templateOnly` of `scripts/template-paths.json` with `git rm -rf`.
-   Keep `renovate.json` if the project uses Renovate.
-7. Fit the template's checks to the new workspace:
-   - Add `legacy` to `packages` in `pnpm-workspace.yaml`.
-   - Add `legacy/` and other old folders to `.prettierignore`.
-   - Add `"ignoreWorkspaces": ["legacy"]` to `knip.jsonc`.
-   - Add `--filter '!legacy'` to `build`, `typecheck`, and `test` in the root
-     `package.json`. These use `pnpm -r`, so each workspace joins them.
-   - Delete `legacy/pnpm-lock.yaml`.
-8. Put each command of `.git/hooks/pre-commit` in `simple-git-hooks` in the root
-   `package.json`, before `pnpm exec lint-staged`. Keep that command, because
-   it runs the secret check.
-9. Write `template-version.json`, with the output of
-   `git remote get-url template` and `git rev-parse template/main`. Commit it
-   in the merge, because the migration check reads it.
+4. Resolve conflicts. Keep the project README and both sets of ignore rules.
+   `git ls-files -ci --exclude-standard` must print nothing. Move old agent
+   rules and decisions into `docs/agents/project/{rules,decisions}.md`.
+5. Repeat the startup script's changes manually. Follow `fileEdits` in
+   `scripts/start-project.ts`. Use `git rm -rf` on `templateOnly` entries in
+   `scripts/template-paths.json`. Keep `renovate.json` if needed.
+6. Add `legacy` to `pnpm-workspace.yaml` packages and `knip.jsonc`'s
+   `ignoreWorkspaces`. Exclude old directories in `.prettierignore`. Add
+   `--filter '!legacy'` to recursive root `build`, `typecheck` and `test`
+   scripts that use `pnpm -r`. Delete `legacy/pnpm-lock.yaml`.
+7. Copy existing pre-commit commands into root `simple-git-hooks` before
+   `pnpm exec lint-staged`. Keep that secret check.
+8. Include `template-version.json` in the merge. Use
+   `git remote get-url template` and `git rev-parse template/main`.
 
    ```json
    {
@@ -107,132 +65,74 @@ that commit. `git log --first-parent` hides the template's commits.
    }
    ```
 
-   After the merge, a project that replaces a template path, such as the
-   database files on another engine, takes it over with
-   `pnpm run template:sync own`. See
-   [Paths that a project takes over](setup.md#paths-that-a-project-takes-over).
-
-10. Install, and commit the merge. The variable keeps the old hook in place.
-    Without it, `pnpm install` replaces `.git/hooks/pre-commit` with no check
-    for an existing hook, and each Git worktree of the repository shares that
-    file.
-
-    ```sh
-    SKIP_INSTALL_SIMPLE_GIT_HOOKS=1 pnpm install --no-frozen-lockfile
-    ```
-
-11. Write the new hook with `pnpm exec simple-git-hooks`. For each rule of the
-    hook, stage a file that the rule must refuse, and check that the commit
-    stops.
-12. Run `pnpm run check` and `pnpm run template:sync plan`. Run the old app's
-    affected fast tests. Collect browser and live-start evidence in CI after
-    authorized publication, not as a local prerequisite. The app runs on
-    the template's Node version, and an indirect dependency can have a new
-    version.
-13. Set the maintainers and the label, as
-    [setup](setup.md#files-that-come-from-the-template) describes.
-
-The `remove-example` skill removes the notes example. A project that has no
-use for the example's pages can run it before it has a feature of its own.
+9. Run `SKIP_INSTALL_SIMPLE_GIT_HOOKS=1 pnpm install --no-frozen-lockfile` to
+   prevent installation from silently replacing the hook shared by all
+   worktrees. Commit the merge.
+10. Run `pnpm exec simple-git-hooks`. Stage a violation of each rule in turn and
+    verify that each commit stops.
+11. Run `pnpm run check`, `pnpm run template:sync plan` and affected fast legacy
+    tests. Node and indirect dependencies can change. Check browser and live
+    startup in CI after authorized publication.
+12. [Configure maintainers and the label](setup.md#files-that-come-from-the-template).
+    For replaced template paths, use
+    [`pnpm run template:sync own`](setup.md#paths-that-a-project-takes-over).
 
 ## Take a later template change
 
-Use the `sync-template` skill, in the project. It runs the `sync-template`
-workflow, which cherry-picks each new template commit, runs each check, and
-records the new template version in `template-version.json`.
-[`scripts/sync-template.ts`](../../scripts/sync-template.ts) has the
-rules, and its header describes each command. Before `finish` commits, it
-compares each `templateOwned` file of the project with the template, and it
-stops at a difference.
-
-A sync reads the `main` branch of the template, and uses cherry-picks only.
-The [decisions](decisions/tooling.md) give the reason.
+Run `sync-template` in the project. [The script](../../scripts/sync-template.ts)
+cherry-picks from template `main` only, runs checks and records the new commit.
+`finish` stops before committing if any included `templateOwned` file differs.
+See [sync decisions](decisions/tooling.md).
 
 ## The two workflows
 
-An agent that followed a skill made these changes before, and no two runs
-were the same. Now each step and each rule is in a script, and a
-[Swamp](https://github.com/swamp-club/swamp) workflow in `workflows/` gives
-the order of the script's commands. A run uses no language model.
+[Swamp](https://github.com/swamp-club/swamp) runs the scripts in order, records
+runs and retries failed steps. Each clone has `.swamp.yaml`. `start-project.ts`
+replaces its repository ID. Without a Swamp account, run the Node commands in
+skill order. `pnpm run check` tests scripts. `scripts/workflows.test.ts`
+validates command references without executing Swamp. After workflow edits run
+`swamp workflow validate`. See [setup](setup.md#swamp).
 
-- The logic is in the two scripts, not in Swamp models. Each Swamp command
-  needs an account at swamp-club.com, so CI cannot run a workflow without a
-  secret, and a person without an account cannot run one. The scripts run
-  with Node alone, and their tests in `scripts/` are part of
-  `pnpm run check`.
-- Without Swamp, a person or an agent runs the commands of a script in the
-  order that its skill gives. The result is the same.
-- What Swamp adds is one command for the full flow, a record of each run, and
-  a retry that starts at the step that failed.
-- Two parts need judgment, and no script does them. One is a conflict that no
-  rule of `sync-template.ts` resolves, and the workflow stops there. The
-  other is the removal of the notes example, because what replaces the
-  example depends on the project's own code.
-
-[Setup](setup.md#swamp) has the commands that install Swamp and run a
-workflow. `.swamp.yaml` makes this repository a Swamp repository, so a new
-clone can run a workflow at once. The file has an ID of the repository, and
-`start-project.ts` gives each project a new one.
-
-`scripts/workflows.test.ts` checks that each command in a workflow file
-names a script that exists. It does not run Swamp. After a change to a
-workflow file, run `swamp workflow validate`.
+Resolve unmatched conflicts manually. Removing notes also requires judgment.
 
 ## Change the template
 
-- Put each change in its own commit, so that a project can cherry-pick it.
-- A project reports a gap as an issue of this repository, as the
-  `sync-template` skill says. A gap has one of four results:
-  - A seam goes in the template when it adds no file, no dependency, and no
-    text that each task loads to a project that does not use it, and a test
-    covers it.
-  - A rule or a feature goes in the template when it helps most projects, and
-    its value is more than its cost.
-  - A capability for some projects goes in the template as an optional part,
-    with a clear way to turn it on.
-  - A need of one project stays in that project. Close the issue, with the
-    reason.
-- A new mechanism in `scripts/` needs two stops in real projects, or one stop
-  that is a safety failure. Each script is more to read and to keep correct in
-  each project.
-- Keep the application runnable and its checks passing. The checks are what
-  make automatic dependency updates safe.
-- Declare a template file in `scripts/template-paths.json` only when a sync or
-  a check must treat it differently. A file with no declaration is editable
-  starter code, and a sync merges its changes normally.
-  `pnpm run check:template-paths` rejects a file in two groups, including
-  tracked symlinks. A consumer can add its own files without declaring them
-  as template files.
-- When you add a file that only the template needs, add it to `templateOnly`
-  in [`scripts/template-paths.json`](../../scripts/template-paths.json), in
-  the same commit. Add a new migration of the notes example to `withExample`
-  there. Without the entry, a project gets a file in its next sync that it
-  must not have. Do not
-  remove an entry, because a project that is behind still needs it.
-  [`scripts/template-files.ts`](../../scripts/template-files.ts) describes
-  the lists.
-- A new `projectOwned` file reaches each existing project one time, in the
-  version that the sync takes. Later template changes to the file reach no
-  project that has it. A project with a `sync-template.mjs` from before this
-  rule leaves the file out, so an owned file must not depend on a new
-  `projectOwned` file until those projects have synced.
-- `start-project.ts` finds each place that it changes by the text of the
-  file. When a commit changes one of those files, the "Start project" workflow
-  of CI makes a project from the commit and runs each check on the project.
-  When that workflow fails, correct the edit in the script.
-- A new rule in `sync-template.ts` or `template-files.ts` applies from the
-  commit that adds it, because `apply` starts again after such a commit. A
-  project with a script from before that restart runs each commit of that sync
-  with its old rules. `plan` prints what the project's current script decides.
-- Do not add email, background jobs, file upload, or a component library. Each
-  project needs different ones, and each adds dependencies that must stay
-  current.
+Keep the app runnable and checks green for automatic updates. Commit each
+independent change separately so projects can cherry-pick it.
+
+For gaps reported through `sync-template`, choose the smallest useful change.
+
+- Add a tested extension point only if unused projects incur no extra files,
+  dependencies or instructions on every task.
+- Include defaults when most projects benefit enough to justify the cost. Give
+  narrower features an explicit opt-in. Close project-specific requests with a
+  reason.
+- Require two actual project blockers or one safety failure for new script
+  mechanisms. Each project must maintain them.
+- Leave email, jobs, analytics, billing, uploads and component libraries out of
+  the default app. `pnpm run feature:list` lists `optional-feature` choices such
+  as private uploads and local error counts.
+
+Declare only special cases in
+[template paths](../../scripts/template-paths.json). Undeclared starter files
+merge normally. Projects need no declarations for their own files.
+`pnpm run check:template-paths` rejects overlapping groups, including tracked
+symlinks.
+
+- Register template-only files in `templateOnly` and notes migrations in
+  `withExample` in the same commit. Retain entries for older projects. See
+  [path rules](../../scripts/template-files.ts).
+- Existing projects receive missing `projectOwned` files once at the sync
+  version. Older `sync-template.mjs` skips them. Avoid dependencies on those
+  files until projects catch up.
+- "Start project" creates and checks a project from the commit. If text changes
+  break it, update matching edits in `start-project.ts`.
+- `apply` restarts on changes to `sync-template.ts` or `template-files.ts`.
+  Older scripts use old rules throughout. `plan` uses the current local script.
 
 ### Take a change from a project
 
-When a project made a change that the template needs, the template can take
-that commit. Do this in a worktree of the project's repository, so that Git has
-both histories:
+Use the project repository so Git has both histories.
 
 ```sh
 git fetch template
@@ -240,133 +140,65 @@ git worktree add ../template-change -b feature/<name> template/main
 git -C ../template-change cherry-pick -x <commit of the project>
 ```
 
-Remove what only the project needs, and push that branch to the template. The
-`-x` line names the project's commit. The next sync of that project reads the
-line, and lists the template commit as `have`, so the project does not take the
-change a second time.
+Remove project-specific changes and push the branch to the template. Keep the
+`-x` reference so the next sync reports `have`.
 
 ## Dependency updates
 
-Renovate opens pull requests for dependency updates, and CI runs
-`pnpm run check`, the browser tests, and the live start check on each one.
-Small weekly updates replace one large update each year. The rules are in
-[`renovate.json`](../../renovate.json):
+[Renovate](../../renovate.json) groups lockfile changes to limit rebases and
+repeated CI runs. Verify applicable application, browser, live-start and E2E
+checks in CI as well as local `pnpm run check`.
 
-- Minor and patch updates go into one pull request each week, named "Update
-  minor and patch versions". It merges by itself when CI passes. Renovate does
-  the merge, not GitHub.
-- They are one pull request because Renovate merges one branch at a time, and
-  rebases each other branch after a merge. With a pull request for each
-  update, ten updates need ten merges one after the other, and a new CI run
-  on each branch that is left after each merge.
-- A major update, and each update of a dependency with a 0.x version, waits
-  for a person. A minor version of a 0.x dependency can break its API. These
-  are `kysely`, `@hono/zod-validator`, and `@electric-sql/pglite` now.
-- `oxlint`, `better-auth`, `typescript`, and `@beads/bd` always wait for a
-  person. The `lint/` rules use oxlint's JS plugin support, which oxlint marks
-  as alpha. A Better Auth update can change its schema, so compare
-  `AuthTables` in `server/src/features/auth/storage/types.ts` and the column
-  maps in `server/src/features/auth/services/better-auth-service.ts` with the
-  new schema. A `bd` update can change the issue database, and an older `bd` then
-  refuses it, so each person runs `pnpm install` after the sync.
-- The updates of these two kinds go into one pull request each week, named
-  "Update dependencies that need review", for the same reason as the minor
-  and patch updates. Its description has the release notes of each package.
-  A major update of one of these packages goes into a second pull request of
-  the group, because Renovate keeps major updates apart. A major update of
-  another package gets a pull request of its own.
-- An update is at least 3 days old before Renovate proposes it.
-- pnpm applies the same 3 days to each package, direct or indirect, with
-  `minimumReleaseAge` in `pnpm-workspace.yaml`. Its value is in minutes. Keep
-  it equal to the value in `renovate.json`. pnpm does not put a version that
-  is less than 3 days old into the lockfile, and an install fails when the
-  lockfile has one.
-- The weekly lock file update merges by itself when CI passes. It has no
-  release notes for a person to read, and the pnpm rule keeps a new release
-  out of it. Renovate cannot apply its 3 day rule to the indirect dependencies
-  that pnpm changes there, so the config turns the rule off for that pull
-  request. With the rule on, the pull request has a `renovate/stability-days`
-  status that stays pending without end.
-- Renovate starts new updates on Monday, from 00:00 to 12:00 UTC. The free
-  hosted plan runs a repository every 4 hours. The usual weekly window is 4
-  hours, so one late run could miss it and delay the updates for a week.
-- Renovate's limit of 2 new pull requests each hour is off. With only a few
-  runs in the weekly window, the limit left most updates for a later week.
-
-Facts to check on the first update of each kind:
-
-- A Node update must change `.nvmrc`, `engines`, and `devEngines.runtime` in
-  one pull request. `scripts/check-node-version.ts` fails the check when they
-  differ.
-- A pnpm update must change `packageManager`, `devEngines.packageManager`, and
-  the `version` input of `pnpm/action-setup` in each CI workflow.
-  `scripts/check-pnpm-version.ts` fails the check when one of them differs
-  from `packageManager`.
-- `hono` is in two workspaces. Both must stay at the same version.
+- Sunday 12:00–24:00 UTC brings one manual "Update dependencies" request for
+  minor, patch and 0.x updates. Major updates for 0.x and `review-upgrade`
+  packages form a separate group. Each request includes release notes. Other
+  majors get individual requests.
+- On day one of each month, 00:00–12:00 UTC, lockfile maintenance merges
+  automatically after CI. Monthly runs avoid weekly lockfile conflicts. Only
+  pnpm enforces the age of indirect updates. Renovate's age check here would
+  leave `renovate/stability-days` pending.
+- The hosted service runs every four hours. Wide windows and no hourly limit
+  prevent missed updates. Merging after the window avoids a second batch.
+- Match Renovate's three-day minimum with `minimumReleaseAge` in
+  `pnpm-workspace.yaml` (minutes). pnpm rejects younger direct and indirect
+  versions even on install. For urgent fixes, list the exact version under
+  `minimumReleaseAgeExclude`, e.g. `hono@4.13.14`. Remove the exception when the
+  release is three days old.
 
 ### What a person does
 
-Renovate assigns a pull request to the person in `assignees` in
-`renovate.json` when it needs a person, and GitHub sends that person a
-notification. A pull request that merges by itself has no assignee, unless its
-CI fails.
+`assignees` receive manual requests and failed automatic updates. Read release
+notes. Check 0.x minor releases for API breaks and inspect `review-upgrade`
+packages closely. These are `oxlint`, `better-auth`, `typescript` and
+`@beads/bd`. Current 0.x dependencies include `kysely`, `@hono/zod-validator`
+and `@electric-sql/pglite`.
 
-For each assigned pull request:
+- `oxlint` uses alpha JS plugins. Check TypeScript updates too.
+- Compare Better Auth's schema with `AuthTables` and column maps under
+  `server/src/features/auth/{storage/types.ts,services/better-auth-service.ts}`.
+- After `@beads/bd` updates everyone must run `pnpm install` after sync. Older
+  versions can reject upgraded databases.
+- Keep Node aligned across `.nvmrc`, `engines` and `devEngines.runtime`. Match
+  pnpm across `packageManager`, `devEngines.packageManager` and every
+  `pnpm/action-setup` version. `scripts/check-node-version.ts` and
+  `scripts/check-pnpm-version.ts` enforce both. Match `hono` versions across
+  workspaces.
 
-1. Read the release notes in its description.
-2. If CI is green, merge it.
-3. If CI is red, fix the code on the branch of the pull request, or close the
-   pull request. Renovate then ignores that version. The dashboard has a
-   checkbox that opens it again.
-
-When a weekly pull request has a red CI, one update in it holds back the
-others. Find the package in the CI log, and add a rule for it at the end of
-`packageRules`: `{ "matchPackageNames": ["<name>"], "groupName": null }`.
-That update then gets a pull request of its own, and the others merge. Remove
-the rule when the update merges or when you close its pull request.
-
-To take a version before it is 3 days old, for example an urgent security
-fix, add it to `minimumReleaseAgeExclude` in `pnpm-workspace.yaml` with its
-version, such as `- hono@4.13.14`. Remove the entry when the version is 3 days
-old.
-
-The "Dependency Dashboard" issue lists each update and its state.
+Merge after CI passes. On failure, fix the branch or close to skip that version.
+Reopen from "Dependency Dashboard". To isolate a failing package, append
+`{ "matchPackageNames": ["<name>"], "groupName": null }` to `packageRules`.
+Remove the rule after merge or closure.
 
 ### One-time setup of Renovate
 
-A person with admin rights on the template repository installs the Mend
-Renovate GitHub App. Select "Only select repositories" and then the template
-repository. The hosted Community Cloud is free for private repositories. Do
-not install it on all repositories. The app then starts in silent mode and
-opens no pull requests.
+An admin installs the Mend Renovate GitHub App for "Only select repositories"
+and selects the template. Selecting all starts silent mode. Hosted Community
+Cloud is free for private repositories. Existing config skips onboarding. Check
+"Dependency Dashboard" and [logs](https://developer.mend.io).
 
-The app opens no onboarding pull request, because the repository already has
-`renovate.json`. Its first run opens an issue named "Dependency Dashboard",
-which lists every update that Renovate found. The log of each run is at
-<https://developer.mend.io>.
+Keep `platformAutomerge` off. Some private plans lack required checks, so GitHub
+could merge early. Renovate waits for current branches and green checks,
+rebasing after each merge. This can take several runs.
 
-No repository setting is necessary. Renovate merges its own pull requests at
-one of its runs, after it sees that each check is green. `renovate.json` turns
-off GitHub's auto-merge with `platformAutomerge`, for these reasons:
-
-- For a private repository on the free plan, GitHub has no "Allow
-  auto-merge" and no required status checks. A project from the template can
-  be on that plan.
-- GitHub's auto-merge is safe only with a required status check. Without one,
-  GitHub can merge a pull request before CI finishes.
-- The template's organization is on the Team plan, and the ruleset of `main`
-  requires the checks and a branch that is up to date. There, GitHub's
-  auto-merge saves little time. After each merge, the next pull request is
-  behind `main`, and GitHub waits until Renovate rebases it at a later run.
-
-The cost is time. Renovate merges only a branch that is up to date with
-`main`. After each merge it rebases the next pull request, CI runs again, and
-the merge comes at a later run. A week with many updates can take a day or
-more. The groups keep the number of pull requests small for this reason.
-
-Keep Dependabot alerts on. They are free and do not conflict with Renovate.
-Renovate, not Dependabot, updates the versions: Dependabot does not update
-`.nvmrc` or `devEngines`, and it has no lockfile maintenance.
-
-A project decides for itself if it runs Renovate. A project that does not
-takes the template's dependency updates with the `sync-template` workflow.
+Keep Dependabot alerts. Renovate also maintains Node pins and lockfiles.
+Projects can use Renovate or receive updates through sync.

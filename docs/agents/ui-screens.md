@@ -1,74 +1,51 @@
 # Screens for the UI review
 
-The `ui-review` skill compares pages from their screenshots and measurements.
-`pnpm run ui:screens` takes them on the browser test fixture, so each picture
-shows only fake rows, never a real database. Its options are in
-`scripts/ui-screens.ts`:
-
-- `--route <pattern>` takes only that route, such as `/notes/:noteId`.
-- `--ref <commit>` takes the screens of another commit, such as a baseline,
-  in a temporary worktree. That commit must have the script.
-- `--name <name>` names the output folder.
-
-The files go to `client/.browser-test/screens/<name>/`, which Git ignores.
-`swamp workflow run ui-screens` runs the same command.
-
-Capture login with sign-up closed and open. Capture a visible skeleton and
-an open toast on /components. Check animation names in the browser before
-the screenshot stops motion.
-
-From `client/`, run the animation check before captures:
+`pnpm run ui:screens` or `swamp workflow run ui-screens` captures fake browser
+fixture data in ignored `client/.browser-test/screens/<name>/`. Never use real
+data. Before captures, check animation names before motion stops. Options in
+`scripts/ui-screens.ts` include `--route <pattern>` to select one route,
+`--ref <commit>` for a temporary worktree at another commit and `--name <name>`
+for the output folder. From `client/` run
 `pnpm exec playwright test src/features/core/tests/browser/coss-css.spec.ts`.
 
 ## Review workflow
 
-The [UI design skill](../../.agents/skills/ui-design/SKILL.md) ends with a
-fresh subagent that runs the [UI review skill](../../.agents/skills/ui-review/SKILL.md).
-It receives only the person's verbatim request, a Git base ref, and changed
-route patterns. It reads the diff itself and takes the changed routes and
-their sibling pages with `--name current` and `--ref <base> --name base`.
-Repeat `--route` for each route. The base commit must have `ui:screens`.
+[UI design](../../.agents/skills/ui-design/SKILL.md) ends with a fresh
+[reviewer](../../.agents/skills/ui-review/SKILL.md). Supply only the exact
+request, base ref and changed route patterns. The reviewer reads the diff,
+includes sibling routes and repeats `--route <pattern>` for each. Use
+`--name current` and `--ref <base> --name base`. The temporary base worktree
+needs `scripts/ui-screens.ts`. Report missing baseline states. Never edit base
+commits.
 
-The reviewer reads each PNG and its JSON in both themes at both widths. It
-checks scope, component use, sibling pages, and visual craft, then reports
-findings without changing code. The author fixes them or reports why not.
-The person must agree before the author applies a proposed document or skill
-fix. These captures never use a real database or real user data.
+Inspect each PNG and JSON for scope, component use, consistency and visual
+quality. The reviewer reports without edits. The author fixes or explains
+findings and gets approval before document or skill changes.
 
 ## A screens file for each feature
 
-Each feature with a page has a `<feature>.screens.ts` file in its
-`screens/` directory, and that directory holds nothing else. It seeds fake rows with `seedThroughApi()`,
-then calls `captureScreens()` from `core/tests/browser/screens.ts` with each
-route pattern of the route table and the address to open. A screen with a
-`state`, such as `empty`, is one more picture of the same route.
+Add every route with its capture in `screens/<feature>.screens.ts`. Reserve this
+directory for captures. Only `client/playwright.screens.config.ts` runs them.
+They make no assertions, and `pnpm run test:browser` skips them. The
+`testing/black-box-tests` rule allows accessible locators. Import only `test`
+from `core/tests/browser/browser-test.ts` and helpers from
+`core/tests/browser/screens.ts`.
 
-When a change keeps a page or its data between visits, add a state that
-opens the page, goes to another page, and comes back with `steps`. Add a
-state that comes back while the reload fails with a 5xx response. Give that
-state `responsesBeforeSteps: true`, so that the page loads with no fake
-response and only the load after the steps fails.
+Use `seedThroughApi()` for realistic lists, long titles and empty fields. Pass
+route patterns and addresses to `captureScreens()`. Give each extra picture a
+`state`.
 
-Use `steps` to open, focus, or drag a control before capture. Each step has an
-action: `click`, `focus`, `waitFor`, `fill`, or `drag`. A `fill` step supplies its text in `value`. It finds its control with one of
-the locators below. Without a role, `name` is the exact visible text to find. The `focus`
-action moves keyboard focus to the control. Use `waitFor` for the open part,
-so its image does not depend on its opening delay.
-Use `within: { role, name }` to find a control inside a named region when several controls have the same name.
-The capture waits for that part to have a stable position before it takes
-the picture. Visibility alone can still include an entrance transition.
-A step can set `width` to `phone` or `desktop` when its control exists at
-only that width. The sidebar capture waits for its dialog only on a phone.
-
-Use `action: "drag"` with `from` and `to` locators for a pointer drag. Each
-locator accepts `{ role, name }`, `{ label }`, or `{ name }`
-for exact visible text. The other actions accept these locators too.
-The pointer moves between the element centers in ten steps with its button
-down, so pointer sensors receive movement events. By default, the step drops
-before capture. Set `hold: true` to capture a drop indicator before release.
-The capture releases the pointer after the picture and measurements, even
-when a step or capture fails. Put a held drag last, apart from `waitFor`
-steps that wait for the indicator.
+- In `steps` use `click`, `focus`, `fill` with `value`, `drag` or `waitFor` for
+  the opening part to reach a stable position. Visibility can occur during an
+  entrance transition. Locate by `{ role, name }`, `{ label }` or exact text
+  `{ name }`. Scope with `within: { role, name }`. Restrict `width` to `phone`
+  or `desktop` for layout-specific steps.
+- Drag between `from` and `to` centers in ten pointer steps. Capture a completed
+  drop separately from a held indicator. Set `hold: true` for the indicator and
+  omit it or use `false` for a drop. Only `waitFor` may follow a held drag. Held
+  captures use the viewport because full-page resizing can cancel dragging. The
+  pointer releases after measurements even on failure. Other captures use full
+  pages.
 
 ```ts
 steps: [
@@ -82,59 +59,30 @@ steps: [
 ];
 ```
 
-Define separate screen states for a held drag and a completed drop. Omit
-`hold`, or set it to `false`, for the completed drop.
-Held drags capture the current viewport. A full-page capture can resize the
-viewport and cancel a drag sensor before the picture. Other states capture
-the full page.
-
-Use `offlineBeforeSteps` for connection failures. The capture loads the page
-online, disconnects before the steps, and reconnects after each picture.
-The shell captures a sign-out failure on the not-found route, which makes no
-page-data request that could produce a second error.
-Use responses for fake API failures or invalid data. Auth captures a session
-check failure, and the shell captures the app fallback with an invalid user name.
-On a phone, open the sidebar to render that name.
-
-Gallery captures include the open Actions menu, the open Discard changes
-dialog, the open History panel, the open Invoice details popover, and help
-shown by keyboard focus. Capture each state at both
-widths and in both themes. A fixed base that predates these states has no
-paired images for them. Report this limit. Do not change the base's commits.
-
-Measure the page content root independently of portal elements. Routes without
-a `main` element must set `contentRoot` to an explicit CSS selector, such as
-`#root`. Opening a menu, dialog, or tooltip must not change which element
-supplies `column`, `blocks`, or `gaps`. A route that a keep-alive outlet hides is not
-rendered, so the measure skips it.
-Signed-in pages set `contentRoot` to `.ui-app-content`. The sidebar inset
-also has a trigger row, which is not part of the page content column.
-
-When you add a route, add its screen in the same change. Seed rows that fill
-the page as a person's data would: a long title, an empty field, and enough
-rows to show the list.
-
-A screens file checks nothing, so `pnpm run test:browser` does not run it.
-`client/playwright.screens.config.ts` runs only `screens/*.screens.ts`. A
-screens file can seed data through the screens helper. The
-`testing/black-box-tests` rule requires screens files to take `test` from
-`core/tests/browser/browser-test.ts`, and to import nothing else but the
-screens helper. Accessible locators are permitted.
+- For retained pages or data, capture leaving and returning, then retry with a
+  5xx on return using `responsesBeforeSteps: true`. The first visit loads
+  without the fake response.
+- Use `offlineBeforeSteps` to disconnect after load and reconnect after capture.
+  Isolate sign-out failure on the missing route. Use `responses` for session
+  errors or invalid names triggering fallback. Open the phone sidebar to render
+  the name.
+- Capture login with both registration settings. On `/components` include
+  skeleton, toast, Actions, Discard changes, single and stacked responsive
+  dialogs, History, Invoice details and keyboard-focused help.
+- Capture each new visible transient state, including pending saves, failures
+  and rollback. Each optimistic save needs a 5xx with inline error, one toast
+  and restored value, plus expected 4xx with field or form message and no toast.
 
 ## What each screen gives
 
-Each screen gives a PNG at a width of 1280 and 390, in the light and the dark
-theme, and one JSON file with the measurements of each picture:
+Each state produces a PNG and JSON for 1280 and 390 px in both themes. Measure
+content independently of portals. Opening menus, dialogs or tooltips must
+preserve the root that supplies `column`, `blocks` and `gaps`. Without `main`,
+set `contentRoot` explicitly, e.g. `#root`. Signed-in pages use
+`.ui-app-content` to exclude the sidebar trigger. Measurements skip hidden
+routes.
 
-| Field                | What it is                                                            |
-| -------------------- | --------------------------------------------------------------------- |
-| `headings`           | Each visible heading: level, text, font size, weight, and position.   |
-| `main`, `column`     | The box of `main`, and of the first element in it with many children. |
-| `blocks`, `gaps`     | The children of the column, and the vertical space between them.      |
-| `leftEdges`          | How many text and control elements start at each x.                   |
-| `horizontalOverflow` | Whether the page is wider than the window.                            |
-
-Capture each new transient state that the user can see (save in progress, failed
-save and its rollback), not only the settled state.
-
-For each optimistic save that a change adds, capture one state with a 5xx response (an error at the place of the change, one toast, value restored) and one with an expected 4xx (an error at the field or form, no toast).
+JSON includes visible `headings` with level, text, size, weight and position,
+`main` and first multi-child `column` boxes, child `blocks` and vertical `gaps`,
+counts by x-position of text and controls in `leftEdges` and whether the page
+exceeds the viewport in `horizontalOverflow`.

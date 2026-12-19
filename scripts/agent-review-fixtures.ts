@@ -67,7 +67,8 @@ if (call.startsWith("GET ")) {
     console.error("No answer for " + call);
     process.exit(1);
   }
-  process.stdout.write(JSON.stringify([answer]));
+  // \`--paginate --slurp\` gives a list of pages.
+  process.stdout.write(JSON.stringify(args.includes("--paginate") ? [answer] : answer));
 } else if (answer !== undefined) {
   process.stdout.write(JSON.stringify(answer));
 }
@@ -147,6 +148,7 @@ export async function repository(context: TestContext): Promise<Repo> {
   for (const file of [
     ...(await scriptFiles()),
     "scripts/template-files.ts",
+    "scripts/github-repository.ts",
     ".agents/review/prompt.md",
     ".agents/review/findings.schema.json",
   ]) {
@@ -163,7 +165,9 @@ export async function repository(context: TestContext): Promise<Repo> {
     path.join(directory, ".gitignore"),
     "bin/\nagent-review-codex/\nanswers.json\nevent.json\ncalls.txt\noutputs.txt\n",
   );
-  git(directory, "init", "--quiet");
+  // The tests make a branch named main, and Git 2.54 gives that name to the
+  // first branch of a new repository.
+  git(directory, "init", "--quiet", "--initial-branch=feature");
   git(directory, "add", ".");
   git(
     directory,
@@ -239,7 +243,6 @@ export interface RunResult {
   calls: Call[];
 }
 
-/** Run one command of the script for one event. */
 export async function run({
   repo,
   command,

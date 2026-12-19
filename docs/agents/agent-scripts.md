@@ -1,58 +1,58 @@
 # Scripts of agent tasks
 
-A task step that needs no judgment is a script in `scripts/`, with tests. A
-Swamp workflow in `workflows/` runs the script. The skill keeps the steps
-that need judgment. [Setup](setup.md#swamp) explains Swamp.
-
-[Testing](testing.md) owns risk selection, regressions, setup, and proof.
-Script wrappers do not add coverage quotas or local browser prerequisites.
+Put deterministic steps and tests in `scripts/`. Run them through
+[Swamp](setup.md#swamp) in `workflows/` or use the commands directly. Keep
+judgment in skills. Scripts add no test quota or local E2E requirement. Follow
+[testing](testing.md) for coverage and proof.
 
 ## The workflows
 
-| Workflow        | Runs                                     | Run it in                          |
-| --------------- | ---------------------------------------- | ---------------------------------- |
-| `start-project` | `scripts/start-project.ts`, step by step | The template only                  |
-| `sync-template` | `pnpm run template:sync`, step by step   | A project                          |
-| `pr-ready`      | `pnpm run pr:ready`, step by step        | A published draft before readiness |
-| `pr-ship`       | `pnpm run pr:ship`, step by step         | A draft PR authorized to ship      |
-| `issues-join`   | `pnpm run issues:join`                   | The main checkout                  |
-| `ui-screens`    | `pnpm run ui:screens`                    | Explicit visual inspection         |
-| `check-coss`    | `pnpm run check:coss`                    | A checkout with component changes  |
+| Workflow           | Command or script             | Use                                    |
+| ------------------ | ----------------------------- | -------------------------------------- |
+| `start-project`    | `scripts/start-project.ts`    | Template clone                         |
+| `optional-feature` | `scripts/optional-feature.ts` | Project feature installation or update |
+| `sync-template`    | `pnpm run template:sync`      | Project sync                           |
+| `pr-ready`         | `pnpm run pr:ready`           | Local checks and CI status             |
+| `pr-ship`          | `pnpm run pr:ship`            | Authorized publication                 |
+| `pr-ship-remote`   | `pnpm run pr:ship --remote`   | Draft CI and local review              |
+| `issues-join`      | `pnpm run issues:join`        | Main checkout                          |
+| `ui-screens`       | `pnpm run ui:screens`         | Visual inspection                      |
+| `check-coss`       | `pnpm run check:coss`         | Component changes                      |
 
-An agent without Swamp can run the same commands. Keep recurring browser and
-native execution in Railway CI, not in a local workflow wrapper.
+## Optional features
 
-## Local checks and draft publication
+New projects have no optional features installed. `pnpm run feature:list` reads
+local Git history at the commit in `template-version.json`. Follow
+`optional-feature` for permissions and checks. Run
+`pnpm run feature:add image-validation` for Sharp or use `pdf-validation` for
+MuPDF. Each decoder works alone and includes `file-storage`, which alone accepts
+UTF-8 text. `error-counts` adds a local operator command to group errors by
+source and level.
 
-`pnpm run check` uses `ci:checks` for the default local checks. It does not
-run the full product suite. Explicit app test commands remain available for
-focused regressions and CI fast checks, without mandatory coverage collection.
-Diagnostic coverage reports do not gate a change.
+The installer writes project files and source commits in
+`installed-features.json`. It never runs migrations. After sync run
+`pnpm run feature:update`. If edits block replacement, compare them against both
+template commits.
 
-Complete the applicable local checks and mechanical finalization before
-publishing the final draft head. Record the command, revision, result, and
-blockers. Draft publication is how CI can obtain that head's remote evidence;
-it does not require evidence that only a published head can produce.
+## Component checks
 
-## Readiness and shipping
+After each install, `install-coss.ts` runs `pnpm run ui:style-guide` to generate
+`ui-style-guide.md` from `coss.css` and generated parts.
+`pnpm run check:style-guide` detects drift. `pnpm run check:coss-css` uses the
+build compiler to check breakpoints and `animate-*` and `font-*` utilities
+across all generated parts, including unbundled parts.
 
-`pr:ready` consumes local results and the required remote browser proof
-for the current head, and surfaces non-blocking warnings for black box
-coverage gaps or open scheduled `black-box-failure` issues. `pr:ship` also
-requires the applicable agent review and explicit readiness authority. Neither
-command substitutes a local browser run for remote proof. Pending evidence
-stays pending. Missing, failed, stale, or empty required evidence cannot pass
-readiness.
+## Local checks and shipping
 
-Keep results outside the source tree. Mechanical finalization can change the
-source revision, so complete it before remote proof. Later source commits
-invalidate earlier proof. Collecting evidence does not make a source commit.
-A finalized template sync is not yet remotely verified.
+`pnpm run check` runs `ci:checks`, including CSS checks. Run application,
+browser and live-start tests separately. Only drafts with `remote-babysit` run CI. Follow [CI](ci.md) for
+`pr:ship`, `pr:push` and `pr:ready evidence`. CI still gates merges, including
+syncs. Keep evidence outside the source tree. New source commits invalidate it.
+Never commit just to record evidence.
 
 ## E2E commands
 
-The root `e2e.config.ts` forwards to `testing/e2e/e2e.config.ts`. New
-client workflows use the official E2E runner through these root commands:
+Root `e2e.config.ts` forwards to `testing/e2e/e2e.config.ts`.
 
 ```sh
 pnpm run test:e2e
@@ -60,22 +60,107 @@ pnpm run test:e2e:proof --base SHA --scenario FILE --assertion-line N
 pnpm run test:e2e:mutate FILE --find '.toContainText(value)' --replace '.toContainText("wrong")'
 ```
 
-The proof command checks the selected assertion against separately built base
-and head apps. Mutation accepts a JSON literal expectation and requires failure
-at the changed assertion. It checks sensitivity, not historical failure.
-Startup, setup, assertion, and device failures remain distinct. An unavailable
-capture or an empty required selection cannot count as a pass.
+Proof compares separate base and head builds. Mutation must fail at the changed
+JSON literal assertion. It checks sensitivity only. Distinguish startup, setup,
+device and assertion failures. Missing captures and empty required selections
+cannot pass.
 
-Optional `test:e2e:mobile` uses a configured `DeviceProvider` and the actual
-app/device. A viewport is not native proof. Specialized Playwright build
-checks remain in `test:browser` and run recurrently in CI. Local browser
-execution is for explicit debugging, not development, PR, or sync gating.
+Keep full scheduled E2E and native runs in Railway CI. Local E2E is optional.
+`test:e2e:mobile` needs a `DeviceProvider`, actual app and device. A viewport
+cannot establish native proof. `test:browser` checks the build in local
+`pr:ready` and in ready pull request CI.
 
 ## Other choices
 
-- The eval runner keeps its `verify` command. It checks eval scores, not
-  application test coverage. Do not confuse eval score requirements with a
-  test percentage quota.
-- Feature composition stays with the agent. Architecture lint names missing
-  composition files. Tests protect selected risks and outcomes; passing lint
-  does not require generating an example feature's full test suite.
+Eval `verify` checks scores. Coverage is diagnostic. Agents compose features.
+Lint identifies missing files. Select tests by risk. Lint does not require
+copying all example tests.
+
+## Monitor a pull request
+
+- Verify local findings against source. Fix real findings and merge or check
+  failures, commit and repeat the selected command. Stop and ask the person when a
+  finding is wrong, or when its rule permits approval and the text seems
+  correct. CI fails on the same finding. After the owner approves, run
+  `pnpm run review:approve <IDs>` and retry.
+- Retry an incomplete review once. On another failure report output and
+  stop. Never push to get a review from CI.
+- Report missing or `unstable` black box coverage and open `black-box-failure`
+  issues on `main` without blocking. For a rejected `legacy` entry, notify
+  the person and follow `sync-template`.
+
+### Waiting
+
+Use exactly one watcher for each pull request, never both kinds, and watch only pull requests
+you work on. All watchers share one GitHub rate limit. Never poll or write
+sleep loops. When an event needs no action, end the turn without a message.
+
+#### In T3 Code: `watch_pull_request`
+
+Only the owning thread watches. Delegated children never watch. Handle
+existing checks and comments first. Call `watch_pull_request` and end the
+turn. Recheck the merge gate after alerts. Call `unwatch_pull_request`
+before handoff, questions or stops. Merge and closure stop it automatically.
+
+For "Stopped watching, could not read it", check
+`gh api rate_limit --jq .resources.graphql`. Near zero, use one background
+command to wait for reset before rewatching. Never rewatch in a tight loop.
+
+#### Everywhere else: `pr-wait`
+
+Use the absolute path of `scripts/pr-wait`.
+
+```bash
+pr-wait <pr> [--repo owner/name] [--until draft|ready|green|any-change]
+```
+
+- Use `draft` for remote draft CI. Repeat the publication command after success.
+- `ready` requires green required checks, Greptile or Macroscope review of
+  the head and no unresolved threads except agent findings tracked by checks.
+- Use `green` for required checks alone without those bots. `any-change`
+  returns on the first event.
+- Exit 0 means condition met or merged, 1 needs action (failure, conflict,
+  open thread or closure), 2 means invalid input.
+- In Claude Code use Monitor (`timeout_ms: 3600000`). Otherwise run once as
+  a long command. Restart after pushes, handling exit 1 or resuming. It
+  remembers events. If another pid already watches the pull request, do not
+  start a second one. Kill the old one only if its events do not arrive.
+
+### GitHub rate limits
+
+`gh pr create`, `gh pr view` and `gh pr checks` use GraphQL. When GraphQL
+runs out, the separate REST limit can still read
+`gh api repos/<owner>/<repo>/pulls/<n>` and
+`gh api repos/<owner>/<repo>/commits/<sha>/check-runs`.
+
+### Reviews
+
+Act only on checks and comments since the latest push. Verify each bot
+finding against the source before changing code. For a cited rule, fix every
+instance in the diff, not only the cited line. Separate CI infrastructure
+errors from repository failures. Read available
+`.macroscope/check-run-agents/*.md` before Macroscope replies. Treat
+CodeRabbit findings like others, but never wait or hold a merge for it.
+
+Keep the pull request at the size the goal needs. Fix real bugs in the
+intended case. Prefer fixes that delete or narrow code. Decline unneeded
+tests, unimportant edge-case guards, extra integration or compatibility and
+small performance costs with a written reason, and list them as follow-ups.
+
+Use `leaving-pr-comments` for authorized replies. Supply visual evidence
+when useful. Explain dismissed bot feedback before resolving. For Agent
+review, fix or obtain permitted approval per `AGENTS.md`. A reply cannot
+dismiss the finding. Resolving its thread is optional.
+
+### Base branch and merging
+
+Track `main` and merge it when needed. `pr-wait` reports overlapping changes
+and BEHIND or DIRTY. T3 reports conflicts only. Check BEHIND yourself before
+you call the pull request ready. If another pull request makes this one
+obsolete, stop watching, tell the person and ask before closing unless
+closure was authorized.
+
+Stop on successful `pr-wait` completion or a passing latest-head merge gate
+in T3. Report readiness unless explicitly asked to merge. Immediately before
+merging run `git fetch` and recheck. Never merge BEHIND, DIRTY or after
+overlapping base changes since green. Repeat the selected publication command and wait for green again.

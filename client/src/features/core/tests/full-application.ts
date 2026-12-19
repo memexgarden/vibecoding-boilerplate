@@ -61,6 +61,7 @@ export async function createFullApplication({
     httpApp: backend.httpApp,
     /** A second backend on the same database, as after a restart of the server. */
     restartBackend: backend.restart,
+    createBrowserTransport: backend.createBrowserTransport,
     transport,
     /** The owner account as the database holds it at the start of the test. */
     owner: backend.owner,

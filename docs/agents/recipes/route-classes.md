@@ -1,56 +1,39 @@
 # Route classes
 
-Each route under `/api` has one of three classes. This recipe adds no code to
-the template. A project follows it when it needs its first route without a
-session.
+Routes under `/api` use session, public or capability access. Use this recipe
+when a project needs its first route without a session.
 
-| Class      | Who reaches it                 | Refusal           | Examples                       |
-| ---------- | ------------------------------ | ----------------- | ------------------------------ |
-| Session    | A signed-in user               | `UNAUTHENTICATED` | Each route of a normal feature |
-| Public     | Any caller                     | The route decides | A webhook, a public page       |
-| Capability | A caller with a token or a key | `NOT_FOUND`       | A share link, an API key       |
-
-A route is in the session class by default. Hono runs middleware of a sub-app
-that is mounted at `/` for each route that comes after it, so the order of the
-`.route()` lines in `createApiHttpApp` is the access rule. The test in
-`backend-http.test.ts` sends a request with no session to each route. It fails
-when a route answers and has no line in `PUBLIC_ROUTES`, and when a line has no
-such route.
+`/api` defaults to a session. Missing sessions get `UNAUTHENTICATED`. Hono
+middleware mounted at `/` applies to later routes. In `createApiHttpApp`, mount
+exceptions before `createBusinessHttpApp`. List each method and path in
+`PUBLIC_ROUTES`. `backend-http.test.ts` checks every route without a session and
+rejects missing or stale entries.
 
 ## Add a public route
 
-1. Mount the route before `createBusinessHttpApp` in `createApiHttpApp`.
-2. Add the method and the path to `PUBLIC_ROUTES`.
-3. Check the sender in the handler or its Logic. A webhook checks its
-   signature before it reads the body as JSON.
-4. Add a rate limit if a caller can make the route do slow or paid work.
+Any caller can reach it. The route decides when to refuse access. Verify senders
+in the handler or Logic. Check webhook signatures before parsing JSON.
+Rate-limit slow or paid work.
 
 ## Add a capability route
 
-Keep these rules, also when the token is a short-lived link:
+Use a separate sub-app gate with `.use("*", …)` or the shared gate below. Even
+short-lived links must meet these rules.
 
-- The token travels in the `Authorization` header, never in a query string,
-  because request logs and proxies store a query string. A share link carries
-  it after the `#`, and the page moves it to the header.
-- The token has at least 128 random bits. The database holds only its hash.
-- A bad, ended, or revoked token gives `NOT_FOUND`. It must not give 401. The
-  API client ends the session on `UNAUTHENTICATED`, so a bad share link would
-  sign out a user who has a session of their own.
-- With this header present, the route does not read the cookies. A token never
-  falls through to a session.
-- Each request reads the token's record, so a revoke works on the next request.
-- A failed read of that record gives `UNAVAILABLE`. See
-  [Access decisions](../code-architecture.md#access-decisions).
-- Each response has `Cache-Control: no-store`.
-
-A capability route is outside the session gate, so it needs a line in
-`PUBLIC_ROUTES`. Give it a gate of its own, as a sub-app with its own
-`.use("*", …)`, or use the next section.
+- Generate at least 128 random bits. Store only the hash.
+- Send tokens in `Authorization`. Transfer share-link fragments (`#`) to that
+  header. Keep tokens out of query strings because logs and proxies can store
+  them.
+- Ignore cookies when the header exists. Never fall back to a session.
+- Read the record every request for immediate revocation. Return `NOT_FOUND` for
+  invalid, expired or revoked tokens. Never return 401 for these refusals. The
+  API client ends the session on `UNAUTHENTICATED`. Return `UNAVAILABLE` on
+  [read failure](../code-architecture.md#access-decisions).
+- Set `Cache-Control: no-store` on every response.
 
 ## One route for a session and a token
 
-When a user and a token holder use the same path, one gate reads both and
-stores an actor. Logic takes the actor, so one access rule covers both:
+One gate sets an actor for Logic to authorize. Omit it on session-only routes.
 
 ```ts
 type Actor =
@@ -58,17 +41,13 @@ type Actor =
   | { kind: "capability"; scope: string; role: "viewer" | "editor" };
 ```
 
-Do not add `Actor` to a route that only a session reaches.
-
-A project with many such routes can give each route a class as its first
-middleware, for example `sessionRoute({ maxBodyBytes })`. The middleware checks
-access, then applies the body limit, so a caller with no access costs no body
-read. The test then lists each route with its class.
+A project with many such routes can put class middleware first, such as
+`sessionRoute({ maxBodyBytes })`. Check access before applying body limits to
+avoid reading unauthorized bodies. List each route with its class in the route
+test.
 
 ## A public page in the frontend
 
-`main.tsx` puts `GlobalLogicProvider` and `ErrorTrackingProvider` above the
-router. `AuthGlobalPlugin` sends a session request when it starts, including on
-public pages.
-A public page that needs no session request needs a separate composition
-without these providers. Keep the providers around session routes.
+`AuthGlobalPlugin` checks sessions even on public pages. To skip that request,
+compose public pages outside `GlobalLogicProvider` and `ErrorTrackingProvider`.
+Keep both above session routes in `main.tsx`.

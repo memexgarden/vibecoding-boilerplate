@@ -10,9 +10,14 @@ import {
   type DatabaseTemplate,
 } from "server/testing";
 import { TEST_OWNER_CREDENTIALS } from "../test-owner.js";
-import { BACKEND_ORIGIN, BACKEND_PORT, FRONTEND_ORIGIN } from "./origins.js";
+import {
+  acquireBackendPortLock,
+  BACKEND_ORIGIN,
+  BACKEND_PORT,
+  FRONTEND_ORIGIN,
+} from "./origins.js";
 
-interface BrowserTestOptions {
+export interface BrowserTestOptions {
   /** Sign the owner in before the test starts. Defaults to true. */
   authenticated: boolean;
   /**
@@ -21,6 +26,12 @@ interface BrowserTestOptions {
    * among others.
    */
   accountMode: "singleOwner" | "openSignUp";
+  /**
+   * When false, no backend starts, `authenticated` has no effect, and requests
+   * to BACKEND_ORIGIN are aborted so the page cannot reach another worker's
+   * backend.
+   */
+  needsBackend: boolean;
 }
 
 interface BrowserTestFixtures {
@@ -28,66 +39,94 @@ interface BrowserTestFixtures {
   owner: typeof TEST_OWNER_CREDENTIALS;
 }
 
-interface BrowserTestWorkerFixtures {
-  databaseTemplate: DatabaseTemplate;
-}
-
 /**
  * The `test` function of the Playwright build checks and screen captures.
- * Each test gets its own backend, with a database that holds only the owner
- * account, and a page that has not opened the app yet. Set the options with
- * `test.use()`.
+ * Each backend test gets its own backend, with a database that holds only the
+ * owner account, and a page that has not opened the app yet. Set the options
+ * with `test.use()`.
  */
-export const test = base.extend<
-  BrowserTestOptions & BrowserTestFixtures,
-  BrowserTestWorkerFixtures
->({
+export const test = base.extend<BrowserTestOptions & BrowserTestFixtures>({
   authenticated: [true, { option: true }],
   accountMode: ["singleOwner", { option: true }],
-  // Migrating a database and hashing the owner's password takes more than a
-  // second, so each worker does it once, and each test database is a copy.
-  databaseTemplate: [
-    async ({}, provide) => {
-      await provide(await createDatabaseTemplate(TEST_OWNER_CREDENTIALS));
-    },
-    { scope: "worker" },
-  ],
+  needsBackend: [true, { option: true }],
   owner: async ({}, provide) => {
     await provide(TEST_OWNER_CREDENTIALS);
   },
-  page: async (
-    { page, databaseTemplate, authenticated, accountMode },
-    provide,
-  ) => {
-    const server = await startTestBackendServer({
-      template: databaseTemplate,
-      port: BACKEND_PORT,
-      trustedOrigins: [FRONTEND_ORIGIN],
-      accountMode,
-    });
+  page: async ({ page, authenticated, accountMode, needsBackend }, provide) => {
     const uncaughtErrors: Error[] = [];
     page.on("pageerror", (error) => uncaughtErrors.push(error));
-    if (authenticated) {
-      // The request shares the page's cookies. Signing in through the API
-      // keeps every other test independent of the sign-in page.
-      const signIn = await page.request.post(`${BACKEND_ORIGIN}/api/session`, {
-        data: TEST_OWNER_CREDENTIALS,
-      });
-      if (!signIn.ok()) {
-        await server.close();
-        throw new Error(`Test owner sign-in failed: ${signIn.status()}`);
-      }
+
+    if (!needsBackend) {
+      // Static specs run alongside backend workers on BACKEND_PORT, so block
+      // background API probes (such as AuthGlobalPlugin) from hitting another
+      // worker's server.
+      await page.route(`${BACKEND_ORIGIN}/**`, (route) =>
+        route.abort("connectionrefused"),
+      );
+      await provide(page);
+      expect(
+        uncaughtErrors,
+        "Normal use must not cause an error that no code caught",
+      ).toEqual([]);
+      return;
     }
 
-    await provide(page);
+    const template = await workerDatabaseTemplate();
+    const releaseLock = await acquireBackendPortLock();
+    let server: Awaited<ReturnType<typeof startTestBackendServer>> | null =
+      null;
+    try {
+      server = await startTestBackendServer({
+        template,
+        port: BACKEND_PORT,
+        trustedOrigins: [FRONTEND_ORIGIN],
+        accountMode,
+      });
+      if (authenticated) {
+        // The request shares the page's cookies. Signing in through the API
+        // keeps every other test independent of the sign-in page.
+        const signIn = await page.request.post(
+          `${BACKEND_ORIGIN}/api/session`,
+          {
+            data: TEST_OWNER_CREDENTIALS,
+          },
+        );
+        if (!signIn.ok()) {
+          throw new Error(`Test owner sign-in failed: ${signIn.status()}`);
+        }
+      }
 
-    // Closing the backend ends the page's open requests, and an error from
-    // that is not part of the test.
-    const errorsDuringTest = [...uncaughtErrors];
-    await server.close();
-    expect(
-      errorsDuringTest,
-      "Normal use must not cause an error that no code caught",
-    ).toEqual([]);
+      await provide(page);
+
+      // Closing the backend ends the page's open requests, and an error from
+      // that is not part of the test.
+      const errorsDuringTest = [...uncaughtErrors];
+      await server.close();
+      server = null;
+      expect(
+        errorsDuringTest,
+        "Normal use must not cause an error that no code caught",
+      ).toEqual([]);
+    } finally {
+      try {
+        if (server) {
+          await server.close();
+        }
+      } finally {
+        await releaseLock();
+      }
+    }
   },
 });
+
+let cachedTemplate: Promise<DatabaseTemplate> | null = null;
+
+// Migrating a database and hashing the owner's password takes more than a
+// second, so each worker process caches one template on demand and skips it
+// for static specs.
+function workerDatabaseTemplate(): Promise<DatabaseTemplate> {
+  if (!cachedTemplate) {
+    cachedTemplate = createDatabaseTemplate(TEST_OWNER_CREDENTIALS);
+  }
+  return cachedTemplate;
+}

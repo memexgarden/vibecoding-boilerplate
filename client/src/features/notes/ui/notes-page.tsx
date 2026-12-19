@@ -12,6 +12,7 @@ import {
 } from "../../core/ui/global-logic-provider.js";
 import { useSignedInUser } from "../../core/ui/signed-in-user.js";
 import { useLogic } from "../../core/logic/use-logic.js";
+import { useLogicState } from "../../core/logic/use-logic-state.js";
 import { Button } from "../../core/ui/coss/button.js";
 import {
   Card,
@@ -43,10 +44,11 @@ export function NotesPage() {
       notes: notesReader,
     },
   });
+  const saves = useLogicState(logic.plugins.saves);
+  const missingNoteErrors = useLogicState(logic.missingNoteErrors);
   const notes = notesState.notes;
   const loading = notes === null && notesState.loadNotesState !== "error";
   const creating = state.createState === "running";
-  const removing = state.removeState === "running";
 
   return (
     <>
@@ -114,12 +116,12 @@ export function NotesPage() {
           </AlertAction>
         </Alert>
       )}
-      {state.removeError && (
-        <Alert variant="error">
+      {missingNoteErrors.map(({ noteId, error }) => (
+        <Alert key={noteId} variant="error">
           <CircleXIcon aria-hidden="true" />
-          <AlertDescription>{state.removeError}</AlertDescription>
+          <AlertDescription>{error}</AlertDescription>
         </Alert>
-      )}
+      ))}
       {notes !== null && (
         <Card>
           <CardPanel>
@@ -156,11 +158,19 @@ export function NotesPage() {
                       size="sm"
                       variant="destructive"
                       aria-label="Delete"
-                      loading={removing}
+                      loading={Boolean(saves.pendingByKey[note.id])}
                       onClick={() => void logic.remove(note.id)}
                     >
                       Delete
                     </Button>
+                    {saves.errorsByKey[note.id] && (
+                      <p
+                        role="alert"
+                        className="basis-full text-xs text-destructive-foreground"
+                      >
+                        {saves.errorsByKey[note.id]}
+                      </p>
+                    )}
                   </li>
                 ))}
               </ul>

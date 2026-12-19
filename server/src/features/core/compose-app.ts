@@ -1,3 +1,4 @@
+import type { BackendStorageProps } from "./storage/types.js";
 import type { Database } from "./database/database.js";
 import { ActivityStorage } from "../activity/storage/activity-storage.js";
 import { AuthAccessLogic } from "../auth/logic/auth-access-logic.js";
@@ -27,6 +28,7 @@ import { MigrationStorage } from "./storage/migration-storage.js";
 
 interface ComposeAppProps {
   db: Database;
+  readQueryAbortStrategy?: BackendStorageProps["readQueryAbortStrategy"];
   services: BackendServices;
   accountPolicy: AccountPolicy;
   /** Whether users can, or must, turn on an authenticator app. */
@@ -34,14 +36,18 @@ interface ComposeAppProps {
 }
 
 /** Every Storage class around one database, or around one transaction on it. */
-function createStorage(db: Database): BackendStorage {
+function createStorage({
+  db,
+  readQueryAbortStrategy,
+}: BackendStorageProps): BackendStorage {
+  const storageProps: BackendStorageProps = { db, readQueryAbortStrategy };
   return {
-    errors: new ErrorsStorage({ db }),
-    activity: new ActivityStorage({ db }),
-    auth: new AuthStorage({ db }),
-    health: new HealthStorage({ db }),
-    migration: new MigrationStorage({ db }),
-    notes: new NotesStorage({ db }),
+    errors: new ErrorsStorage(storageProps),
+    activity: new ActivityStorage(storageProps),
+    auth: new AuthStorage(storageProps),
+    health: new HealthStorage(storageProps),
+    migration: new MigrationStorage(storageProps),
+    notes: new NotesStorage(storageProps),
   };
 }
 
@@ -54,12 +60,15 @@ export function composeApp({
   services,
   accountPolicy,
   twoFactor,
+  readQueryAbortStrategy,
 }: ComposeAppProps): App {
-  const storage = createStorage(db);
+  const storage = createStorage({ db, readQueryAbortStrategy });
   const transaction: RunTransaction = (run) =>
     db
       .transaction()
-      .execute((transactionDb) => run(createStorage(transactionDb)));
+      .execute((transactionDb) =>
+        run(createStorage({ db: transactionDb, readQueryAbortStrategy })),
+      );
 
   const logic: BackendLogic = {
     errors: new ErrorsLogic({ storage, services }),

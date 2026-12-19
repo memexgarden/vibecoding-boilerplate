@@ -1,3 +1,5 @@
+import type { LocalApproval } from "./agent-review-local-pass.ts";
+
 export interface PullRequest {
   number: number;
   title?: string | null | undefined;
@@ -22,6 +24,7 @@ export interface GithubComment {
   id: number;
   node_id?: string;
   created_at?: string;
+  updated_at?: string;
   html_url?: string;
   in_reply_to_id?: number;
   user?: { login: string } | null;
@@ -113,6 +116,23 @@ export interface EarlierReview {
   issues: Issue[];
   reviewed?: string | undefined;
   base?: string | undefined;
+  // Only `review:local` sets it, when an earlier local review read the same
+  // head and merge base with another title or description.
+  textChanged?: boolean | undefined;
+}
+
+/** The maintainer who signed off the local review of the head. */
+export interface LocalSignOff {
+  login: string;
+  url: string;
+  approved?: LocalApproval[] | undefined;
+}
+
+export interface ApprovedFinding {
+  rule: string;
+  file: string;
+  quote: string;
+  login: string | undefined;
 }
 
 export interface Range {
@@ -123,6 +143,11 @@ export interface Range {
 export interface Scope extends Range {
   from: string;
   reason: string;
+  // The pull request merged the base branch after `from`, and the review
+  // stays on the changes after `from`.
+  merged?: boolean;
+  // The head is unchanged. Only the title or the description changed.
+  textOnly?: boolean;
 }
 
 export interface Changes {
@@ -135,6 +160,7 @@ export interface Changes {
 
 export interface Deleted {
   generated: number;
+  synced?: number | undefined;
   quote: number;
   rule: number;
 }

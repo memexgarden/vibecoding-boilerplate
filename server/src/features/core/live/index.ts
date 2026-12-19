@@ -17,6 +17,7 @@ export function createApp({
   const db = createDatabase({ connectionString: databaseUrl, logger });
   return composeApp({
     db,
+    readQueryAbortStrategy: "cancel query",
     accountPolicy: config.accountPolicy,
     twoFactor: config.twoFactor,
     services: {

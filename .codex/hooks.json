@@ -7,11 +7,26 @@
             "type": "command",
             "command": "REPO_ROOT=\"$(git rev-parse --show-toplevel)\" && pnpm --dir \"$REPO_ROOT\" exec node \"$REPO_ROOT/.agents/hooks/check-branch-is-current.ts\"",
             "timeout": 30
+          },
+          {
+            "type": "command",
+            "command": "REPO_ROOT=\"$(git rev-parse --show-toplevel)\" && pnpm --dir \"$REPO_ROOT\" exec node \"$REPO_ROOT/.agents/hooks/install-git-hooks.ts\"",
+            "timeout": 30
           }
         ]
       }
     ],
     "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "REPO_ROOT=\"$(git rev-parse --show-toplevel)\" && pnpm --dir \"$REPO_ROOT\" exec node \"$REPO_ROOT/.agents/hooks/guard-pr-commands.ts\" codex",
+            "timeout": 10
+          }
+        ]
+      },
       {
         "matcher": "^(Bash|apply_patch)$",
         "hooks": [

@@ -1,0 +1,19 @@
+{
+  "edits": [
+    {
+      "file": "server/src/features/errors/storage/errors-storage.ts",
+      "before": "  async deleteClosedBefore(",
+      "insert": "  counts() {\n    return this.deps.db\n      .selectFrom(\"trackedError\")\n      .select([\"source\", \"level\", sql<string>`sum(count)::text`.as(\"total\")])\n      .where(\"source\", \"in\", [\"frontend\", \"backend\"])\n      .where(\"level\", \"in\", [\"error\", \"warning\", \"info\"])\n      .groupBy([\"source\", \"level\"])\n      .execute();\n  }\n\n"
+    },
+    {
+      "file": "server/src/features/errors/logic/errors-logic.ts",
+      "before": "  prune(days: number)",
+      "insert": "  counts() {\n    return this.deps.storage.errors.counts();\n  }\n\n"
+    },
+    {
+      "file": "server/src/features/errors/scripts/history.ts",
+      "before": "  if (action === \"prune\"",
+      "insert": "  if (action === \"counts\" && !days && !extra.length) {\n    console.log(JSON.stringify(await app.logic.errors.counts()));\n  } else "
+    }
+  ]
+}

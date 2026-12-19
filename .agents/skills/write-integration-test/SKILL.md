@@ -5,66 +5,48 @@ description: Protect cross-layer outcomes through real UI Logic, API, or backend
 
 # Write an integration test
 
-Read `docs/agents/testing.md` before editing a test. It owns the risk rubric,
-bug-fix trigger, outcome assertions, setup rules, replay boundary, and proof
-requirements. Read the applicable existing fixture usage, not all product tests.
+Read `docs/agents/testing.md` and relevant fixtures. Identify the failure and
+observable outcome. Keep a useful existing test instead of adding a layer.
+No test file is required per class or method. Consult the model feature in
+`docs/agents/README.md` only for comparable paths.
 
 ## Choose the entry and outcome
 
-Name the plausible failure and the outcome that would expose it. Use a pure
-unit test if the invariant is stateless and needs no application. Otherwise
-reuse the real application:
-
-- UI Logic integration (`setupLogicTest` in
-  `client/src/features/core/tests/full-application.ts`) is the default for any
-  behavior reached through the UI. Do not bypass UI Logic with a backend entry
-  test when a UI Logic path exists.
-- Cross-layer HTTP or backend-only cases (`createFullApplication` or
-  `createTestBackend` from `server/testing`) are only for paths with no UI
-  Logic entry point: HTTP middleware contracts, schema checks, operator
-  commands, background workers, server-only pipelines, or crafted HTTP
-  authorization requests the UI cannot construct.
-
-Inspect the model feature named in `docs/agents/README.md` only when its path
-matches the case. Keep an existing useful test rather than adding another
-layer for the same defect. There is no required test file per class or method.
+- For UI paths use `setupLogicTest` in `client/src/features/core/tests/full-application.ts`.
+- Only without UI Logic use `createFullApplication` or `createTestBackend`
+  from `server/testing` for middleware, schema, operators, workers,
+  server-only pipelines or authorization requests the UI cannot make.
+- Stateless checks belong in `*.unit.test.ts` under `unit` without app fixtures.
 
 ## Build the focused regression
 
-Seed unrelated prerequisites through APIs or trusted fixtures. Do not create
-the expected result in setup. Keep handlers, Logic, Services, adapters,
-parsing, Storage, and events real. Substitute only raw external transport or
-deterministic runtime controls as the testing policy permits.
+Seed unrelated prerequisites through APIs or trusted fixtures. Never seed
+the result. Keep handlers, Logic, parsing, Storage and events real. Test
+provider adapters with `createExternalHttpReplay` and redacted real captures.
+Application tests may use composition-root external fakes and deterministic
+runtime controls.
 
-Invoke the operation through the selected entry. Assert the relevant persisted
-records, relationships, events, projection, refusal, or recovery. Read the
-database directly, independently of production Storage. Assert intermediate
-state only when timing or optimism is part of the defect. Add only the failure
-cases needed by the identified risk.
-
-Use `transport.holdNextRequest()` or `holdNextResponse()` for an in-flight
-condition, and await `reached` before checking it. Release the hold before
-awaiting the operation. Pass global plugin readers in deps. Let app fixtures
-own cleanup; direct backend callers register `onTestFinished` to close theirs.
+Pass global readers in deps. Assert relevant records directly in the database,
+independent of production Storage. Check relationships, events, projections,
+refusal or recovery as needed. Add only failure cases the risk needs.
+Assert intermediate state only when timing or optimism is part of the
+defect. For in-flight states use
+`transport.holdNextRequest()` or `holdNextResponse()`. Await `reached` before
+inspection. Release before awaiting completion. Fixtures own cleanup.
+Direct backend callers close via `onTestFinished`.
 
 ## Establish proof
 
-For a functional fix, show the relevant assertion failing before the change
-and passing after it. Check its sensitivity with a bounded wrong expectation.
-Keep those facts distinct. Missing captures or failed startup/setup do not
-prove the bug. Report blocked reproduction rather than substituting success.
-
-Run the affected file, not the whole suite. The root command rebuilds backend
-and common before app tests:
+For fixes show the relevant assertion failing before and passing after.
+Separately verify sensitivity with a bounded wrong expectation. Missing
+captures and failed startup or setup do not prove the bug. Report blocked
+reproduction instead of success. Run the affected file, not the whole suite.
+The root command builds backend and common first.
 
 ```sh
 pnpm run test:feature src/features/<feature>/<file>.test.ts
 ```
 
-New database-free tests use `*.unit.test.ts` in the `unit` project. Never load
-app fixtures there. Recurring browser proof belongs to CI through
-`test:e2e:proof`, not a local browser prerequisite. Follow task-specific
-validation timing if another agent owns final execution.
-
-Report the protected risk, entry, commands, before/after results, and unverified
-conditions. Explain a test exclusion by risk and existing protection, not LOC.
+Follow agreed timing for shared verification. CI handles recurring
+`test:e2e:proof`. Report risk, entry, commands, results and gaps. Justify
+exclusions by risk and existing coverage.

@@ -70,7 +70,10 @@ async function projectRules() {
 export async function lint(
   context: TestContext,
   files: Record<string, string>,
-  { plugins }: { plugins?: string } = {},
+  {
+    plugins,
+    rules,
+  }: { plugins?: string; rules?: Record<string, unknown> } = {},
 ): Promise<string[]> {
   const pluginDirectory = plugins ?? (await defaultPlugins());
   const directory = await mkdtemp(path.join(os.tmpdir(), "lint-rules-"));
@@ -82,6 +85,7 @@ export async function lint(
     await writeFile(target, content);
   }
   const configPath = path.join(directory, "oxlintrc.json");
+  const project = await projectRules();
   await writeFile(
     configPath,
     JSON.stringify({
@@ -92,7 +96,9 @@ export async function lint(
         path.join(pluginDirectory, "stack-plugin.ts"),
         path.join(pluginDirectory, "testing-plugin.ts"),
       ],
-      ...(await projectRules()),
+      ...project,
+      // A rule that `.oxlintrc.json` leaves off, such as one that a check runs.
+      rules: { ...project.rules, ...rules },
     }),
   );
 

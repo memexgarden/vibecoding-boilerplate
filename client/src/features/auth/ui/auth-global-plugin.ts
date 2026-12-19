@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import {
   type TaskFieldErrors,
   type TaskState,
@@ -87,7 +88,7 @@ export class AuthGlobalPlugin extends LogicPlugin<
     confirmTwoFactorSetup: (code: string) => this.confirmTwoFactorSetup(code),
     replaceBackupCodes: (password: string) => this.replaceBackupCodes(password),
   });
-  private readonly sessionChecks = new LatestRequest(this.signal);
+  private readonly sessionChecks = new LatestRequest(() => this.signal);
   private confirmingTwoFactorSetup = false;
 
   constructor(deps: AuthProps) {
@@ -184,7 +185,7 @@ export class AuthGlobalPlugin extends LogicPlugin<
     if (this.isChangingSession()) {
       return;
     }
-    await this.executeTask("loadSession", () => this.checkSession());
+    await this.executeTask("loadSession", () => this.checkSessionEffect());
   }
 
   async signIn(): Promise<void> {
@@ -289,7 +290,7 @@ export class AuthGlobalPlugin extends LogicPlugin<
     }
     // The backend now admits the account to each page that it may open.
     this.setState({ twoFactorEnabled: true, twoFactorSetupRequired: false });
-    await this.executeTask("loadSession", () => this.checkSession());
+    await this.executeTask("loadSession", () => this.checkSessionEffect());
   }
 
   /** Replace the backup codes. The old codes stop working. */
@@ -307,17 +308,24 @@ export class AuthGlobalPlugin extends LogicPlugin<
   }
 
   async loadSignUpStatus(): Promise<void> {
-    await this.executeTask("loadSignUpStatus", async () => {
-      const response = await this.deps.api["sign-up"].$get(undefined, {
-        init: { signal: this.signal },
-      });
-      await requireApiSuccess(response);
-      if (response.status !== 200) {
-        throw new Error("Unexpected sign-up status response");
-      }
-      const { isOpen } = await response.json();
-      this.setState({ isSignUpOpen: isOpen });
-    });
+    await this.executeTask("loadSignUpStatus", () =>
+      Effect.gen({ self: this }, function* () {
+        const isOpen = yield* Effect.tryPromise({
+          try: async (signal) => {
+            const response = await this.deps.api["sign-up"].$get(undefined, {
+              init: { signal },
+            });
+            await requireApiSuccess(response);
+            if (response.status !== 200) {
+              throw new Error("Unexpected sign-up status response");
+            }
+            return (await response.json()).isOpen;
+          },
+          catch: (error) => error,
+        });
+        this.setState({ isSignUpOpen: isOpen });
+      }),
+    );
   }
 
   /** Make an account from the form's fields. The backend also starts its session. */
@@ -384,50 +392,78 @@ export class AuthGlobalPlugin extends LogicPlugin<
     );
   }
 
+  private checkSession(): Promise<void> {
+    return Effect.runPromise(this.checkSessionEffect(), {
+      signal: this.signal,
+    });
+  }
+
   /**
    * Ask the backend who is signed in and store the answer. A cancelled check
    * stores nothing, because the action that cancelled it owns the result.
    */
-  private async checkSession(): Promise<void> {
-    const signal = this.sessionChecks.start();
-    try {
-      const response = await this.deps.api.me.$get(undefined, {
-        init: { signal, capture: this.state.isSignedIn },
+  private checkSessionEffect(): Effect.Effect<void, unknown> {
+    return Effect.suspend(() => {
+      const runSignal = this.signal;
+      const requestSignal = this.sessionChecks.start();
+      const capture = this.state.isSignedIn;
+      return Effect.gen({ self: this }, function* () {
+        const profile = yield* Effect.catch(
+          Effect.tryPromise({
+            try: async (effectSignal) => {
+              const signal = AbortSignal.any([requestSignal, effectSignal]);
+              const response = await this.deps.api.me.$get(undefined, {
+                init: { signal, capture },
+              });
+              await requireApiSuccess(response);
+              if (response.status !== 200) {
+                throw new Error("Unexpected session response");
+              }
+              return response.json();
+            },
+            catch: (error) => error,
+          }),
+          (error): Effect.Effect<null, unknown> => {
+            if (runSignal.aborted) {
+              return Effect.interrupt;
+            }
+            if (requestSignal.aborted) {
+              return Effect.succeed(null);
+            }
+            // Having no session is an answer, not a failure.
+            if (
+              error instanceof ApiRequestError &&
+              error.code === "UNAUTHENTICATED"
+            ) {
+              return Effect.sync(() => {
+                this.setState(SIGNED_OUT);
+                return null;
+              });
+            }
+            // A failed check says nothing about the session, so a signed-in user
+            // stays signed in, and the open page keeps its state.
+            return Effect.fail(error);
+          },
+        );
+        if (runSignal.aborted) {
+          return yield* Effect.interrupt;
+        }
+        if (!profile || requestSignal.aborted) {
+          return;
+        }
+        const { user, twoFactor } = profile;
+        this.setState({
+          isSignedIn: true,
+          // A later session expiry must keep returnTo after an earlier sign-out.
+          signOutState: "pristine",
+          userId: user.id,
+          userEmail: user.email,
+          userName: user.name,
+          twoFactorMode: twoFactor.mode,
+          twoFactorEnabled: twoFactor.enabled,
+          twoFactorSetupRequired: twoFactor.setupRequired,
+        });
       });
-      await requireApiSuccess(response);
-      if (response.status !== 200) {
-        throw new Error("Unexpected session response");
-      }
-      const { user, twoFactor } = await response.json();
-      if (signal.aborted) {
-        return;
-      }
-      this.setState({
-        isSignedIn: true,
-        // A later session expiry must keep returnTo after an earlier sign-out.
-        signOutState: "pristine",
-        userId: user.id,
-        userEmail: user.email,
-        userName: user.name,
-        twoFactorMode: twoFactor.mode,
-        twoFactorEnabled: twoFactor.enabled,
-        twoFactorSetupRequired: twoFactor.setupRequired,
-      });
-    } catch (error) {
-      if (signal.aborted) {
-        return;
-      }
-      // Having no session is an answer, not a failure.
-      if (
-        error instanceof ApiRequestError &&
-        error.code === "UNAUTHENTICATED"
-      ) {
-        this.setState(SIGNED_OUT);
-        return;
-      }
-      // A failed check says nothing about the session, so a signed-in user
-      // stays signed in, and the open page keeps its state.
-      throw error;
-    }
+    });
   }
 }

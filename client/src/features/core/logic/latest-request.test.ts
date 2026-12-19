@@ -28,4 +28,22 @@ describe("LatestRequest", () => {
     expect(signal.aborted).toBe(true);
     expect(requests.start().aborted).toBe(true);
   });
+
+  it("reads a fresh owner signal after restart when given a getter", () => {
+    let owner = new AbortController();
+    const requests = new LatestRequest(() => owner.signal);
+    const first = requests.start();
+    owner.abort();
+
+    expect(first.aborted).toBe(true);
+    expect(requests.start().aborted).toBe(true);
+
+    owner = new AbortController();
+    const restarted = requests.start();
+    expect(first.aborted).toBe(true);
+    expect(restarted.aborted).toBe(false);
+
+    requests.cancel();
+    expect(restarted.aborted).toBe(true);
+  });
 });

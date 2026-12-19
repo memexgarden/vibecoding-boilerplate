@@ -12,15 +12,24 @@ import {
 import os from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
+import { pullTextHash } from "./agent-review-local-pass.ts";
 import {
+  COMMENTS,
   OVERRIDE,
+  POSTED,
   REPOSITORY,
   argAfter,
+  bot,
+  boxes,
   commitAll,
+  editsAnswer,
   finding,
   git,
+  issue,
+  masterComment,
   repoRoot,
   repository,
+  versions,
   type Call,
   type Repo,
 } from "./agent-review-fixtures.ts";
@@ -93,6 +102,7 @@ async function localReview({
   codex = { findings: [] },
   env = {},
   args = [],
+  answers = {},
 }: {
   repo: Setup;
   args?: string[];
@@ -100,11 +110,12 @@ async function localReview({
   claude?: Record<string, unknown>;
   codex?: Record<string, unknown>;
   env?: Record<string, string>;
+  answers?: Record<string, unknown>;
 }): Promise<Review> {
   const { directory } = repo;
   await writeFile(
     path.join(directory, "answers.json"),
-    JSON.stringify({ [PULLS]: pullAnswer(body) }),
+    JSON.stringify({ [PULLS]: pullAnswer(body), ...answers }),
   );
   await writeFile(path.join(directory, "calls.txt"), "");
   const result = spawnSync(
@@ -285,4 +296,220 @@ test("an unknown argument exits with 2 and calls no model", async (context) => {
   assert.equal(review.status, 2, review.output);
   assert.match(review.output, /Usage: pnpm run review:local \[--full\]/);
   assert.equal(modelCalls(review).length, 0);
+});
+
+test("the local review writes its result for pr:ready only when it passes", async (context) => {
+  const repo = await localRepository(context);
+  const file = path.join(repo.directory, ".git/result.json");
+  const env = { AGENT_REVIEW_RESULT: file };
+
+  const open = await localReview({
+    repo,
+    env,
+    claude: { findings: [overrideFinding] },
+  });
+  assert.equal(open.status, 1, open.output);
+  await assert.rejects(readFile(file), { code: "ENOENT" });
+
+  const addressed = {
+    findings: [],
+    earlier: [{ id: "F1", status: "addressed" }],
+  };
+  const passed = await localReview({
+    repo,
+    env,
+    body: "A reason.",
+    claude: addressed,
+    codex: addressed,
+  });
+  assert.equal(passed.status, 0, passed.output);
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")), {
+    head: repo.head,
+    base: repo.base,
+    pull: 7,
+    text: pullTextHash({ title: "Add the plan", body: "A reason." }),
+  });
+});
+
+test("after local approval, review:local passes without calling models again and writes approved findings", async (context) => {
+  const repo = await localRepository(context);
+  const decisionFinding = finding({
+    rule: "decision-change",
+    quote: OVERRIDE,
+    explanation: "Changes a recorded decision.",
+  });
+  const first = await localReview({
+    repo,
+    claude: { findings: [decisionFinding] },
+  });
+  assert.equal(first.status, 1, first.output);
+
+  const statePath = path.join(
+    repo.directory,
+    ".git/agent-review-local/feature-test.json",
+  );
+  const saved = JSON.parse(await readFile(statePath, "utf8")) as {
+    issues: Record<string, unknown>[];
+  };
+  saved.issues[0] = {
+    ...saved.issues[0],
+    status: "accepted",
+    acceptedBy: "Owner",
+    acceptedIn: 1,
+  };
+  await writeFile(statePath, JSON.stringify(saved));
+
+  const resultFile = path.join(repo.directory, ".git/result.json");
+  const second = await localReview({
+    repo,
+    env: { AGENT_REVIEW_RESULT: resultFile },
+  });
+  assert.equal(second.status, 0, second.output);
+  assert.equal(modelCalls(second).length, 0);
+  assert.match(second.output, /already checked .*1 accepted finding/);
+  const written = JSON.parse(await readFile(resultFile, "utf8")) as {
+    approved: { rule: string; file: string; quote: string }[];
+  };
+  assert.equal(written.approved.length, 1);
+  assert.equal(written.approved[0]?.rule, "decision-change");
+  assert.equal(written.approved[0]?.file, "docs/agents/plan.md");
+});
+
+test("the local review counts findings accepted in the CI master comment", async (context) => {
+  const repo = await localRepository(context);
+  const decisionFinding = finding({
+    rule: "decision-change",
+    quote: OVERRIDE,
+    explanation: "Changes a recorded decision.",
+  });
+  const master = masterComment({
+    issues: [
+      issue("F9", {
+        rule: "decision-change",
+        file: "docs/agents/plan.md",
+        quote: OVERRIDE,
+        status: "accepted",
+        acceptedBy: "Owner",
+      }),
+    ],
+  });
+  const review = await localReview({
+    repo,
+    claude: { findings: [decisionFinding] },
+    answers: {
+      [`GET ${COMMENTS}`]: [bot(master.body, 99)],
+      "POST graphql": { data: {} },
+    },
+  });
+  assert.equal(review.status, 0, review.output);
+  assert.match(review.output, /F1 is accepted by Owner\./);
+});
+
+test("clearing a CI acceptance checkbox drops the saved local acceptance and reopens the finding", async (context) => {
+  const repo = await localRepository(context);
+  const decisionFinding = finding({
+    rule: "decision-change",
+    quote: OVERRIDE,
+    explanation: "Changes a recorded decision.",
+  });
+  const first = await localReview({
+    repo,
+    claude: { findings: [decisionFinding] },
+  });
+  assert.equal(first.status, 1, first.output);
+
+  const statePath = path.join(
+    repo.directory,
+    ".git/agent-review-local/feature-test.json",
+  );
+  const saved = JSON.parse(await readFile(statePath, "utf8")) as {
+    issues: Record<string, unknown>[];
+  };
+  saved.issues[0] = {
+    ...saved.issues[0],
+    status: "accepted",
+    acceptedBy: "Owner",
+    acceptedIn: 1,
+  };
+  await writeFile(statePath, JSON.stringify(saved));
+
+  const master = masterComment({
+    issues: [
+      issue("F9", {
+        rule: "decision-change",
+        file: "docs/agents/plan.md",
+        quote: OVERRIDE,
+        status: "accepted",
+        acceptedBy: "Owner",
+      }),
+    ],
+    text: boxes({ F9: " " }),
+  });
+  const reopened = await localReview({
+    repo,
+    claude: { findings: [decisionFinding] },
+    env: { TEMPLATE_MAINTAINERS: "Owner" },
+    answers: {
+      [`GET ${COMMENTS}`]: [bot(master.body, 99)],
+      "POST graphql": editsAnswer({
+        comment: versions(
+          [POSTED, "github-actions", boxes({ F9: "x" })],
+          ["2026-10-25T10:01:00Z", "Owner", boxes({ F9: " " })],
+        ),
+        threads: [],
+      }),
+    },
+  });
+  assert.equal(reopened.status, 1, reopened.output);
+  assert.equal(modelCalls(reopened).length, 2);
+  assert.match(reopened.output, /F1 decision-change/);
+});
+
+test("a finding already reopened in CI after a cleared box drops saved local acceptance", async (context) => {
+  const repo = await localRepository(context);
+  const decisionFinding = finding({
+    rule: "decision-change",
+    quote: OVERRIDE,
+    explanation: "Changes a recorded decision.",
+  });
+  await localReview({ repo, claude: { findings: [decisionFinding] } });
+
+  const statePath = path.join(
+    repo.directory,
+    ".git/agent-review-local/feature-test.json",
+  );
+  const saved = JSON.parse(await readFile(statePath, "utf8")) as {
+    issues: Record<string, unknown>[];
+  };
+  saved.issues[0] = {
+    ...saved.issues[0],
+    status: "accepted",
+    acceptedBy: "Owner",
+    acceptedIn: 1,
+  };
+  await writeFile(statePath, JSON.stringify(saved));
+
+  const master = masterComment({
+    issues: [
+      issue("F9", {
+        rule: "decision-change",
+        file: "docs/agents/plan.md",
+        quote: OVERRIDE,
+        status: "open",
+        reason: "A maintainer cleared its box.",
+      }),
+    ],
+    text: boxes({ F9: " " }),
+  });
+  const reopened = await localReview({
+    repo,
+    claude: { findings: [decisionFinding] },
+    answers: {
+      [`GET ${COMMENTS}`]: [bot(master.body, 99)],
+      "POST graphql": { data: {} },
+    },
+  });
+  assert.equal(reopened.status, 1, reopened.output);
+  assert.equal(modelCalls(reopened).length, 2);
+  assert.match(reopened.output, /F1 decision-change/);
 });

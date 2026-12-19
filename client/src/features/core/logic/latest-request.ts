@@ -6,13 +6,19 @@
 export class LatestRequest {
   private controller: AbortController | undefined;
 
-  constructor(private readonly ownerSignal: AbortSignal) {}
+  constructor(
+    private readonly ownerSignal: AbortSignal | (() => AbortSignal),
+  ) {}
 
   start(): AbortSignal {
     this.cancel();
     const controller = new AbortController();
     this.controller = controller;
-    return AbortSignal.any([this.ownerSignal, controller.signal]);
+    const ownerSignal =
+      typeof this.ownerSignal === "function"
+        ? this.ownerSignal()
+        : this.ownerSignal;
+    return AbortSignal.any([ownerSignal, controller.signal]);
   }
 
   cancel(): void {

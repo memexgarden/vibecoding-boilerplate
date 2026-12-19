@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
+import { routePath } from "hono/route";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { readEnvelopeChanges } from "@app/common/features/core/utils/change-envelope";
 import type { ApiChanges } from "../server/api-changes.js";
@@ -22,7 +23,7 @@ export const returnsChanges = createMiddleware(async (context, next) => {
   const body: unknown = isJson ? await response.clone().json() : null;
   if (!readEnvelopeChanges(body)) {
     throw new Error(
-      `${context.req.method} ${context.req.routePath} returned no changes`,
+      `${context.req.method} ${routePath(context)} returned no changes`,
     );
   }
 });

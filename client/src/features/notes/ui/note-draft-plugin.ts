@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { LogicPlugin } from "@app/common/features/core/logic/logic-plugin";
 import type { AuthEvents } from "../../auth/types.js";
 import type { FrontendLogicProps } from "../../core/logic/types.js";
@@ -43,9 +44,22 @@ export class NoteDraftPlugin extends LogicPlugin<
       this.deps.storage.notesDrafts.removeAllOf({ userId });
       this.setState(EMPTY);
     });
+    // Only the create form clears on external removal; an edit form keeps the
+    // saved note values when an older save removes its stored draft.
+    if (this.deps.owner.noteId === null) {
+      this.registerCleanup(
+        this.deps.storage.notesDrafts.onChange(this.deps.owner, (change) => {
+          if (change === "remove") {
+            this.setState(EMPTY);
+          }
+        }),
+      );
+    }
     const stored = this.deps.storage.notesDrafts.read(this.deps.owner);
     if (stored) {
       this.setState({ ...stored, isRestored: true });
+    } else {
+      this.setState(EMPTY);
     }
   }
 
@@ -64,6 +78,41 @@ export class NoteDraftPlugin extends LogicPlugin<
     if (!this.state.isRestored) {
       this.setState({ title, body });
     }
+  }
+
+  submit<E>({
+    write,
+    signal,
+  }: {
+    write: (draft: NoteDraft) => Effect.Effect<unknown, E>;
+    signal: AbortSignal;
+  }): Effect.Effect<boolean, E> {
+    return Effect.suspend(() => {
+      const { owner, storage } = this.deps;
+      const { title, body } = this.state;
+      // Another form can edit the draft and then restore the same text.
+      let changed = false;
+      const stop = storage.notesDrafts.onChange(owner, () => {
+        changed = true;
+      });
+      return Effect.suspend(() => write({ title, body })).pipe(
+        Effect.ensuring(Effect.sync(stop)),
+        Effect.map(() => {
+          if (changed) {
+            return false;
+          }
+          // Another tab can change the stored text without editing this form.
+          const stored = storage.notesDrafts.read(owner);
+          if (stored?.title === title && stored.body === body) {
+            storage.notesDrafts.remove(owner);
+          }
+          if (!signal.aborted) {
+            this.setState(EMPTY);
+          }
+          return true;
+        }),
+      );
+    });
   }
 
   discard(): void {

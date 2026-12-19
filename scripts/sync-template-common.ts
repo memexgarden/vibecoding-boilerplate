@@ -33,6 +33,7 @@ export const RULE_FILES = [
   "scripts/sync-template.ts",
   "scripts/sync-template-common.ts",
   "scripts/sync-template-plan.ts",
+  "scripts/pr-intent.ts",
   "scripts/sync-template-package.ts",
   "scripts/sync-template-apply.ts",
   "scripts/sync-template-finish.ts",
@@ -61,7 +62,7 @@ export const USAGE = `Usage: pnpm run template:sync <command>
   verify <${Object.keys(CHECKS).join("|")}>
   finish                    Check the owned files, then commit the lockfile
                             and the template version. Remote proof follows
-                            publication of the final draft head.`;
+                            publication of the final head.`;
 
 export interface SyncTarget {
   template: string;

@@ -1,4 +1,5 @@
-import { statSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { APP_NAME } from "@app/common/features/core/utils/app-name";
 import babel from "@rolldown/plugin-babel";
@@ -7,35 +8,55 @@ import react, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
+import { chunkUtilities } from "./build/chunk-utilities.ts";
+
+const TEST_CASE_PATTERN = /\b(?:it|test)\s*\(/g;
+
+function testWeight(file: TestSpecification): number {
+  const source = readFileSync(file.moduleId, "utf8");
+  const tests = Math.max(1, source.match(TEST_CASE_PATTERN)?.length ?? 0);
+  // Non-unit projects boot the in-memory database and app per test, so they
+  // cost roughly an order of magnitude more than pure unit tests.
+  return file.project.name !== "unit" ? tests * 10 + 15 : tests + 1;
+}
 
 /**
- * Vitest splits the test files into shards by a hash of each path, so the
- * largest files can land in one shard, which then takes much longer than the
- * others. Each test takes about the same time, so this split gives each shard
- * about the same amount of test code: each file, the largest first, goes into
- * the shard that has the least code so far.
+ * Splits test files across shards by estimated runtime weight (test count and
+ * application setup) rather than path hash or raw file size, and orders the
+ * heaviest files first inside each shard so parallel workers stay busy.
  */
-class SizeBalancedSequencer extends BaseSequencer {
+class WeightedBalancedSequencer extends BaseSequencer {
+  private rank(files: TestSpecification[]) {
+    return (
+      files
+        .map((file) => ({ file, weight: testWeight(file) }))
+        // The path breaks a tie, so that each shard job makes the same split.
+        .toSorted(
+          (a, b) =>
+            b.weight - a.weight || (a.file.moduleId < b.file.moduleId ? -1 : 1),
+        )
+    );
+  }
+
+  override async sort(
+    files: TestSpecification[],
+  ): Promise<TestSpecification[]> {
+    return this.rank(files).map(({ file }) => file);
+  }
+
   override async shard(
     files: TestSpecification[],
   ): Promise<TestSpecification[]> {
     const { index, count } = this.ctx.config.shard!;
     const shards = Array.from({ length: count }, () => ({
-      size: 0,
+      weight: 0,
       files: [] as TestSpecification[],
     }));
-    const bySize = files
-      .map((file) => ({ file, size: statSync(file.moduleId).size }))
-      // The path breaks a tie, so that each shard job makes the same split.
-      .toSorted(
-        (a, b) =>
-          b.size - a.size || (a.file.moduleId < b.file.moduleId ? -1 : 1),
-      );
-    for (const { file, size } of bySize) {
+    for (const { file, weight } of this.rank(files)) {
       const smallest = shards.reduce((least, shard) =>
-        shard.size < least.size ? shard : least,
+        shard.weight < least.weight ? shard : least,
       );
-      smallest.size += size;
+      smallest.weight += weight;
       smallest.files.push(file);
     }
     return shards[index - 1]!.files;
@@ -82,7 +103,27 @@ function writeAppName(): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => {
+function rejectGalleryChunks(): Plugin {
+  return {
+    name: "reject-gallery-chunks",
+    apply: "build",
+    generateBundle(_options, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== "chunk") {
+          continue;
+        }
+        const example = chunk.moduleIds.find((id) =>
+          id.includes("/src/features/component-library/"),
+        );
+        if (example) {
+          this.error(`Production chunk ${chunk.fileName} includes ${example}`);
+        }
+      }
+    },
+  };
+}
+
+export default defineConfig(({ command, mode }) => {
   // The backend takes HOST and PORT from the process environment, then from
   // the root `.env`. Read them the same way, so the proxy follows the backend.
   const env = loadEnv(mode, fileURLToPath(new URL("..", import.meta.url)), [
@@ -90,13 +131,20 @@ export default defineConfig(({ mode }) => {
     "PORT",
   ]);
   const backendOrigin = `http://${env.HOST || "127.0.0.1"}:${env.PORT || "3000"}`;
+  const gallery =
+    command === "serve" || process.env.BUILD_COMPONENT_GALLERY === "1";
 
   return {
+    define: { "import.meta.env.COMPONENT_GALLERY": gallery },
     resolve: {
       alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
     },
     plugins: [
+      !gallery && rejectGalleryChunks(),
       tailwindcss(),
+      // After Tailwind: the dev server adds its utilities sheet to the
+      // compiled foundation. See build/chunk-utilities.ts.
+      ...chunkUtilities(),
       react(),
       babel({
         // By default the compiler skips a component that it cannot compile and
@@ -114,6 +162,12 @@ export default defineConfig(({ mode }) => {
     test: {
       // Logic tests need no browser. The rendered tests of `useLogic` opt into jsdom.
       environment: "node",
+      // Reuse Vitest workers across files to skip per-file process start, module
+      // re-import, and WASM re-compilation. Each test owns its app and database.
+      isolate: false,
+      restoreMocks: true,
+      unstubGlobals: true,
+      unstubEnvs: true,
       projects: [
         {
           extends: true,
@@ -132,11 +186,11 @@ export default defineConfig(({ mode }) => {
           },
         },
       ],
-      // The first test of each file also starts the in-memory database engine,
+      // The first test in a worker starts the in-memory database engine,
       // which takes several seconds on a slow CI machine.
       testTimeout: 20_000,
       // CI runs the tests in shards. See `.github/workflows/ci.yml`.
-      sequence: { sequencer: SizeBalancedSequencer },
+      sequence: { sequencer: WeightedBalancedSequencer },
       // Optional diagnostic reports. See docs/agents/testing.md (Coverage).
       coverage: {
         provider: "v8",

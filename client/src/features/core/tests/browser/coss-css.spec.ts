@@ -4,7 +4,10 @@ import { serveCossCssPage } from "./coss-css-page.js";
 
 test.use({ authenticated: false });
 
-test("built CSS supplies coss animations, fonts, and breakpoints without a gallery", async ({
+// The build ships the utilities of the bundled code only, so this page uses
+// classes that the bundled coss parts have. `check:coss-css` checks the
+// breakpoint values with the compiler of the build.
+test("built CSS supplies coss animations and fonts without a gallery", async ({
   page,
 }) => {
   await serveCossCssPage(page);
@@ -74,21 +77,6 @@ test("built CSS supplies coss animations, fonts, and breakpoints without a galle
         expect(font.family).toBe(font.expected);
         expect(font.loaded).toBe(true);
       }
-    }
-    for (const [name, breakpoint] of [
-      ["sm", 640],
-      ["md", 800],
-      ["lg", 1024],
-      ["xl", 1280],
-      ["2xl", 1536],
-      ["3xl", 1600],
-      ["4xl", 2000],
-    ] as const) {
-      const probe = page.getByText(`Breakpoint ${name}`, { exact: true });
-      await page.setViewportSize({ width: breakpoint - 1, height: 900 });
-      await expect(probe).toHaveCSS("display", "none");
-      await page.setViewportSize({ width: breakpoint, height: 900 });
-      await expect(probe).toHaveCSS("display", "block");
     }
   }
 });

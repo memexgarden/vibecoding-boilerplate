@@ -1,3 +1,4 @@
+import { Effect } from "effect";
 import { Logic, type TaskState } from "@app/common/features/core/logic/logic";
 import {
   ApiRequestError,
@@ -117,48 +118,61 @@ export class ErrorsLogic extends Logic<ErrorsProps, ErrorsState> {
   }
 
   async load(): Promise<void> {
-    await this.executeTask("load", async () => {
-      await this.sync();
-      const before = this.state.errors;
-      const response = await this.deps.api.errors.$get(
-        { query: {} },
-        {
-          init: { signal: this.signal },
-        },
-      );
-      await requireApiSuccess(response);
-      if (response.status !== 200) {
-        throw new Error("Unexpected error history response");
-      }
-      const { errors } = await response.json();
-      const local = this.state.errors.filter(
-        (error) => error.id.startsWith("local:") || !before.includes(error),
-      );
-      const changedIds = new Set(local.map((error) => error.id));
-      const renderIds = new Map(
-        this.state.errors.map((error) => [
-          error.id,
-          error.renderId ?? error.id,
-        ]),
-      );
-      this.setState({
-        errors: [
-          ...local,
-          ...errors
-            .filter((error) => !changedIds.has(error.id))
-            .map((error) => ({
-              ...error,
-              renderId: renderIds.get(error.id) ?? error.id,
-            })),
-        ],
-      });
-      this.historyLoaded = true;
-      const keys = [...this.earlyResolutions];
-      this.earlyResolutions.clear();
-      for (const key of keys) {
-        await this.receive({ type: "resolve", key });
-      }
-    });
+    await this.executeTask("load", () =>
+      Effect.gen({ self: this }, function* () {
+        yield* Effect.tryPromise({
+          try: () => this.sync(),
+          catch: (error) => error,
+        });
+        const before = this.state.errors;
+        const errors = yield* Effect.tryPromise({
+          try: async (signal) => {
+            const response = await this.deps.api.errors.$get(
+              { query: {} },
+              {
+                init: { signal },
+              },
+            );
+            await requireApiSuccess(response);
+            if (response.status !== 200) {
+              throw new Error("Unexpected error history response");
+            }
+            return (await response.json()).errors;
+          },
+          catch: (error) => error,
+        });
+        const local = this.state.errors.filter(
+          (error) => error.id.startsWith("local:") || !before.includes(error),
+        );
+        const changedIds = new Set(local.map((error) => error.id));
+        const renderIds = new Map(
+          this.state.errors.map((error) => [
+            error.id,
+            error.renderId ?? error.id,
+          ]),
+        );
+        this.setState({
+          errors: [
+            ...local,
+            ...errors
+              .filter((error) => !changedIds.has(error.id))
+              .map((error) => ({
+                ...error,
+                renderId: renderIds.get(error.id) ?? error.id,
+              })),
+          ],
+        });
+        this.historyLoaded = true;
+        const keys = [...this.earlyResolutions];
+        this.earlyResolutions.clear();
+        for (const key of keys) {
+          yield* Effect.tryPromise({
+            try: () => this.receive({ type: "resolve", key }),
+            catch: (error) => error,
+          });
+        }
+      }),
+    );
   }
 
   setListOpen(listOpen: boolean): void {

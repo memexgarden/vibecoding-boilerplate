@@ -155,11 +155,8 @@ export class BetterAuthService implements AuthServiceInterface {
       },
       advanced: { ipAddress: { ipAddressHeaders: [CLIENT_ADDRESS_HEADER] } },
       logger: {
-        log: (level: LogLevel, message: string, ...details: unknown[]) => {
-          this.deps.logger[level](
-            message,
-            details.length > 0 ? { details } : undefined,
-          );
+        log: (level: LogLevel) => {
+          this.deps.logger[level]("Authentication event");
         },
       },
     };
@@ -178,7 +175,10 @@ export class BetterAuthService implements AuthServiceInterface {
     if (!headers.get("cookie")) {
       return null;
     }
-    const found = await this.instance().api.getSession({ headers });
+    const found = await this.instance().api.getSession({
+      headers,
+      query: { disableCookieCache: true },
+    });
     if (!found) {
       return null;
     }
