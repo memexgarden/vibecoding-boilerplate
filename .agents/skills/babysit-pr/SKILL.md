@@ -14,10 +14,11 @@ every local check, and push as few times as possible.
 Run `pnpm run pr:ready draft` in the checkout. It merges `origin/main`,
 runs `review:local` and local CI checks, including app, browser and live
 start tests when their inputs changed. It stops on the first failure without
-pushing. Check the [performance benchmark](../../../docs/agents/ci.md#local-performance-benchmark)
+pushing. Check the [rendering benchmark](../../../docs/agents/ci.md#rendering-benchmark)
 at every head. Reuse its result or run the configured `pnpm run ci:local:project`.
-Report regressions. Stop on invalid runs or layout errors. Skip only on
-operator request and report it.
+Report each `REVIEW` line, also from the hosted job. Stop on invalid runs,
+layout errors and missing or incompatible baselines. Skip only on operator
+request and report it.
 
 - Verify local findings against source. Fix real findings and merge or check
   failures, commit and repeat locally. Stop and ask the person when a

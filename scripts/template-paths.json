@@ -22,7 +22,9 @@
     "scripts/start-project.test.ts",
     "scripts/test-fixture-seam.test.mjs",
     "scripts/test-fixture-seam.test.ts",
-    "workflows/workflow-start-project.yaml"
+    "workflows/workflow-start-project.yaml",
+    "testing/performance.template.mjs",
+    "testing/performance.template.baseline.json"
   ],
   "example": [
     "server/src/features/notes/",
@@ -42,6 +44,7 @@
   ],
   "projectOwned": [
     "testing/performance.project.mjs",
+    "testing/performance.project.baseline.json",
     ".github/workflows/black-box-schedule.yml",
     "testing/e2e/black-box-coverage.json",
     "testing/e2e/fixtures.ts",
