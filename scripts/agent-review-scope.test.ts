@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
 import {
@@ -20,20 +20,42 @@ const identity = ["-c", "user.name=Test", "-c", "user.email=test@example.com"];
  * The pull request of the fixture adds `docs/agents/plan.md` and
  * `src/app.ts`, and an earlier review read it. Then `main` gets one commit,
  * which changes `file`, and the pull request merges `main` and adds a step to
- * the plan.
+ * the plan. With `shared`, the pull request adds a line at the start of
+ * `file` and `main` adds `text` at its end, so the merge has no conflicts.
  */
 async function mergedMain(
   context: TestContext,
-  { file, text }: { file: string; text: string },
+  {
+    file,
+    text,
+    shared,
+    generated,
+  }: { file: string; text: string; shared?: boolean; generated?: boolean },
 ) {
   const repo = await repository(context);
   const { directory } = repo;
+  const target = path.join(directory, file);
   await mkdir(path.join(directory, "src"), { recursive: true });
   await writeFile(path.join(directory, "src/app.ts"), "export const a = 1;\n");
+  if (shared) {
+    await writeFile(
+      target,
+      `// From the pull request.\n${await readFile(target, "utf8")}`,
+    );
+  }
+  if (generated) {
+    await writeFile(
+      path.join(directory, ".gitattributes"),
+      `${file} linguist-generated\n`,
+    );
+  }
   const reviewed = commitAll(directory, "Add the app");
   git(directory, "switch", "--quiet", "-c", "main", repo.base);
-  await mkdir(path.dirname(path.join(directory, file)), { recursive: true });
-  await writeFile(path.join(directory, file), text);
+  await mkdir(path.dirname(target), { recursive: true });
+  await writeFile(
+    target,
+    shared ? `${await readFile(target, "utf8")}${text}` : text,
+  );
   const main = commitAll(directory, "Change main");
   git(directory, "switch", "--quiet", "-");
   git(directory, ...identity, "merge", "--quiet", "--no-edit", main);
@@ -108,12 +130,6 @@ for (const { name, file, reason } of [
     file: ".agents/review/project-rules.md",
     reason: "the base branch changed .agents/review/project-rules.md",
   },
-  {
-    name: "a file of the pull request",
-    file: "src/app.ts",
-    reason:
-      "the base branch changed src/app.ts, which the pull request changes too",
-  },
 ]) {
   test(`a merge of main that changes ${name} reads each change again`, async (context) => {
     const x = await mergedMain(context, { file, text: "from main\n" });
@@ -128,6 +144,60 @@ for (const { name, file, reason } of [
     );
   });
 }
+
+const SHARED = "scripts/github-repository.ts";
+
+test("a merge of main that changes a generated file of the pull request keeps the review on the new changes", async (context) => {
+  const x = await mergedMain(context, {
+    file: SHARED,
+    text: "// From main.\n",
+    shared: true,
+    generated: true,
+  });
+  assert.ok(
+    x.prompt.includes(`It merges ${x.main} into ${x.reviewed}`),
+    x.prompt,
+  );
+  assert.doesNotMatch(x.prompt, /also change these files of the pull request/);
+  assert.match(
+    x.output,
+    new RegExp(
+      `in the changes after ${x.reviewed}, because each model read each change up to ${x.reviewed.slice(0, 7)}, and the merged commits of the base branch change no file of the pull request that is not generated`,
+    ),
+  );
+});
+
+test("a merge of main that changes a file of the pull request reads the new changes and each change of that file", async (context) => {
+  const x = await mergedMain(context, {
+    file: SHARED,
+    text: "// From main.\n",
+    shared: true,
+  });
+  const from = x.prompt.match(/Start with `git diff --stat (\w+) /)?.[1];
+  assert.ok(from, x.prompt);
+  assert.notEqual(from, x.main);
+  assert.ok(
+    x.prompt.includes(`It merges ${x.main} into ${x.reviewed}`),
+    x.prompt,
+  );
+  assert.ok(
+    x.prompt.includes(
+      `also change these files of the pull request:\n\n- ${JSON.stringify(SHARED)}\n\nIn these files, look for new problems in each change from ${x.main} to ${x.head}`,
+    ),
+    x.prompt,
+  );
+  assert.ok(
+    x.prompt.includes(`git diff ${x.main} ${x.head} -- <file>`),
+    x.prompt,
+  );
+  assert.match(
+    x.output,
+    new RegExp(
+      `in the changes after ${x.reviewed}, because each model read each change up to ${x.reviewed.slice(0, 7)}, and the merged commits of the base branch change ${SHARED}, which the pull request changes too`,
+    ),
+  );
+  assert.doesNotMatch(x.prompt, /\{\{/);
+});
 
 test("a merge of main that has conflicts reads each change again", async (context) => {
   const repo = await repository(context);

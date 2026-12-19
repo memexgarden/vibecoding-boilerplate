@@ -220,8 +220,20 @@ test("claude looks for new problems only after the commit that each model read, 
   assert.match(merged.output, /because the merge base changed/);
   assert.ok(readsEachChange(rebased), rebased.prompt);
   assert.match(rebased.output, /is not in the history of the head/);
-  assert.ok(readsEachChange(newRules, withRule), newRules.prompt);
-  assert.match(newRules.output, /because the rules of the review changed/);
+  assert.ok(
+    newRules.prompt.includes(`git diff --stat ${repo.head} ${withRule}`),
+    newRules.prompt,
+  );
+  assert.ok(
+    newRules.prompt.includes(
+      `After ${repo.head}, the pull request changed these rules of the review: \`patient-data\`. Check each change from ${repo.base} to ${withRule} against these rules`,
+    ),
+    newRules.prompt,
+  );
+  assert.match(
+    newRules.output,
+    /in the changes after \w+, because each model read each change up to \w+, and the pull request changed the rules patient-data\./,
+  );
 });
 
 test("claude reports no setup without a token, and runs nothing", async (context) => {
