@@ -225,6 +225,8 @@
     "scripts/pr-ready-checks.ts",
     "scripts/github-repository.ts",
     "scripts/pr-ready.test.ts",
+    "scripts/pr-ready-check.test.ts",
+    "scripts/pr-ready-fixture.ts",
     "scripts/ci-inputs.ts",
     "scripts/ci-inputs.test.ts",
     "scripts/check-app-test-inputs.ts",
