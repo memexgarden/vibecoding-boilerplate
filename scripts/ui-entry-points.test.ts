@@ -92,7 +92,7 @@ test("template UI entries keep their CSS and packages without the project's app 
   for (const filename of [
     "theme.css",
     "coss.css",
-    "worldbrain.css",
+    "template.css",
     "project.css",
     "sortable-list.tsx",
   ]) {

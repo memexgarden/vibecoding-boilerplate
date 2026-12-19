@@ -1,211 +1,177 @@
 # CI
 
-How the GitHub Actions workflows of the template check a pull request, and
-why. `ci.yml` has the jobs, and its comments say what each step does.
+## Pull request intent
+
+In GitHub Settings, General, Pull Requests, allow only merge commits. Disable
+squash and rebase. Choose "Pull request title and description" so
+[sync](sync.md) retains intent and groups individual commits by pull request.
+
+Once `pr-intent.yml` reaches the default branch, require "PR intent" in the
+[branch ruleset](agent-review.md). The default branch script treats descriptions
+as data. It requires text under `## Intent` on open, edit, reopen and readiness.
+Drafts, Renovate and Dependabot skip it. Agent review compares intent with
+changes.
+
+To allow several purposes, remove `single-purpose` from project-owned
+`.agents/review/project-rules.md` and update `CONTRIBUTING.md`. List outcomes
+under one `## Intent` before the next heading. Keep independent commits per
+`make-commits`. Optional `gh variable set PR_INTENT --body off` skips the job
+and satisfies required status. Agents still read intent.
 
 ## Runners
 
-The jobs of `ci.yml` and `start-project.yml` run on the runners that the
-GitHub variable `CI_RUNNER` names, and on GitHub's runners when it is not
-set. The label `railway` names the self-hosted runners of
-[WorldBrain/ci-runner](https://github.com/WorldBrain/ci-runner), which run
-on Railway. Its README tells how they work and how to change them. A
-WorldBrain repository turns them on with a variable, and goes back to
-GitHub's runners when it deletes the variable:
+`ci.yml` and `start-project.yml` default to GitHub. Private memexgarden
+repositories can use [Railway](https://github.com/memexgarden/ci-runner) to
+reduce cost and administration. Set `gh variable set CI_RUNNER --body railway`
+or restore GitHub with `gh variable delete CI_RUNNER`. Public repositories
+cannot use that group and would wait indefinitely. They can use GitHub runners
+for free.
 
-```sh
-gh variable set CI_RUNNER --body railway
-gh variable delete CI_RUNNER
-```
-
-The jobs on one Railway runner share its disk, so a job that gets a secret,
-or a token that can write, must stay on GitHub's runners. Do not give
-`vars.CI_RUNNER` to a job that gets one. The model jobs and the verdict job
-of the agent review, the "Template-owned files" check, the
-`black-box-coverage.yml` PR comment job, and the `notify` job of
-`black-box-suite.yml` stay on GitHub's runners for that reason. The `plan` job
-of the agent review and the `black-box` test job of `black-box-suite.yml` get only
-tokens that read and no secrets, so they use `vars.CI_RUNNER`.
+Railway jobs share disk. Keep **all jobs with secrets or write tokens** on
+GitHub. This includes review models and verdicts, file protection, coverage
+comments and failure notifications. Read-only review planning and black box
+tests can use `vars.CI_RUNNER`.
 
 ## Decisions
 
-- **CI runs on self-hosted runners on Railway, and each job that gets a
-  secret or a token that can write stays on GitHub.** The organization used its 2,000 free minutes of November 2026
-  in seven days, and the minutes after that cost about $50 to $80 a month.
-  Railway bills the CPU and memory that the jobs use, an estimated $15 a
-  month, and the team already has a Railway workspace. Managed runners from
-  Ubicloud or Blacksmith cost less or about the same, but those companies get
-  admin access to the repositories and see each secret. A VPS costs about the
-  same as Railway and needs upkeep. The jobs of one Railway runner share its
-  disk, so only jobs that get no secret run there. The variable `CI_RUNNER`
-  chooses the runners, so a change of one variable gives a project GitHub's
-  runners again.
-- **CI installs the test browser without its system packages, and without a
-  cache.** On the GitHub runner, `--with-deps` took 21 of the step's 26
-  seconds and added only fonts, which no test needs. The download takes 4
-  seconds, and a cache of that size takes as long to restore.
-- **The jobs that install the project's packages have no step that sets up
-  Node, and no dependency cache.** pnpm downloads the pinned Node by itself, so
-  a setup step downloaded Node a second time and took about 10 seconds. That
-  step also kept the dependency cache. The cache gave nothing: a run with a
-  cache hit and a run that downloaded each package took the same time. The
-  agent review installs only the tools of its models, with pnpm, and the
-  template-owned files check installs nothing. Both set up the pinned Node with
-  `actions/setup-node`. Their scripts are TypeScript, and the Node of the
-  runner image can be too old to run them.
-- CI runs local fast checks (`ci:checks:fast`), a separate `Script tests` job,
-  and three fast app-test shards on ready pull requests. The shards balance
-  files by test count and application setup weight (heaviest first) and do not
-  collect coverage. There is no coverage artifact merge or coverage quota in
-  CI. `check:coss-css` compiles CSS directly through `@tailwindcss/node` and
-  `@tailwindcss/oxide` (`client/build/utility-css.ts`) without bundling
-  JavaScript or running React Compiler.
-- Draft pull requests run no jobs in `ci.yml`. Ready pull requests and pushes
-  to `main` run `Checks`, plus `Script tests`, three fast app-test shards, and
-  `Browser tests and live start` whenever their input hash has no passed marker.
-  The "Template-owned files" check keeps its independent draft policy.
-- Pull requests also run `black-box-coverage.yml`: its read-only `analyze` job
-  runs on `vars.CI_RUNNER` (falling back to `ubuntu-latest`) with trusted base
-  scripts, and its `comment` job runs on GitHub's `ubuntu-latest` runner with
-  `pull-requests: write` to post or update one sticky alert comment whenever
-  `testing/e2e/black-box-coverage.json` has missing features (red `[!CAUTION]`)
-  or `unstable` workflows (orange `[!WARNING]`). These warnings never fail CI;
-  only an invalid manifest fails it.
-- The full E2E black box suite is the reusable workflow `black-box-suite.yml`,
-  which the template owns. The project owns `black-box-schedule.yml`, which
-  calls the suite on a schedule and on manual `workflow_dispatch`, with an
-  optional `scenario`. A new project runs it each day at 00:00 UTC (07:00
-  UTC+7 and 01:00-02:00 Central Europe, outside both workdays). The template
-  runs it at the same time on Mondays and Thursdays only, to use fewer CI
-  minutes. A project changes the `cron` line, or deletes the file to stop the
-  scheduled runs. The caller gives `contents: read` and `issues: write`,
-  because a called workflow gets no more permissions than its caller. The
-  concurrency group is in the suite only. The same group in the caller makes
-  the run wait for itself. The suite uses `vars.BLACK_BOX_RUNNER` when set,
-  or falls back to `vars.CI_RUNNER` (Railway) and then `ubuntu-latest`.
-  When a scheduled run on `main` fails, the `notify` job (on `ubuntu-latest`
-  with `issues: write`) opens or updates one tracking GitHub issue labeled
-  `black-box-failure` with run artifacts and a pasteable agent fix prompt.
-  When the suite passes again, the job closes that issue.
-- **One shared input-hash script drives selective skipping in both CI and local
-  `pr:ready`.** `scripts/ci-inputs.ts` uses only Node built-in modules, so `plan`
-  runs it with the pinned Node and no dependency install. It computes SHA-256
-  input hashes from Git's file entries for four jobs:
-  - `appTests` (`ci-passed-<hash>`): excludes Markdown outside `client`,
-    `server`, and `common`, non-app tool directories, Playwright specs and screen
-    captures, and `.tsx` and `.css` files under `client/src` except `*.test.tsx`
-    and the six core UI files that Vitest loads at runtime. `check:app-test-inputs`
-    in `ci:checks:fast` walks the transitive runtime import graph from every
-    Vitest entry point and fails if any Vitest test loads an excluded file.
-  - `scriptTests` (`scripts-passed-<hash>`): excludes feature `src/` and E2E
-    scenario/page-object files while keeping `server/src/features/core/`,
-    `server/src/features/ai/`, `client/src/features/core/tests/`, and coss CSS
-    sources.
-  - `browser` (`browser-passed-<hash>`): includes `client` except Vitest
-    `*.test.ts` and `*.test.tsx` files, `server`, `common`, and shared root
-    workflow and toolchain files.
-  - `liveStart` (`live-start-passed-<hash>`): includes `server`, `common`,
-    `.env.example`, `scripts/check-live-start.ts`, `scripts/dev-database.ts`,
-    and shared root workflow and toolchain files.
+In November 2026 the organization used its 2,000 free minutes in seven days. The
+team estimated $15 per month on Railway and $50 to $80 on GitHub. Ubicloud and
+Blacksmith required repository admin access and could see secrets. A similarly
+priced VPS needed maintenance.
 
-  A project can extend these lists through an optional project-owned
-  `scripts/ci-inputs.project.json` with `exclude` and `include` path lists per
-  job. Always-included workflow and lockfile paths stay in every job's hash.
-  The `Checks` job (`ci:checks:fast`, which includes `check:server-imports` and
-  `check:app-test-inputs`) always runs on ready pull requests. A second run
-  attempt ignores all four markers. "CI passed" runs on ready pull requests and
-  pushes to `main`, and fails on unintended skips, cancellation, or failure.
+pnpm installs pinned Node with project dependencies, saving about 10 seconds.
+Jobs without project installation (review and file protection) use
+`actions/setup-node` because the default runner version can be too old for
+TypeScript. Dependency and browser caches saved no time. Install only the
+required browser, without `--with-deps`. That option spent 21 seconds installing
+unused fonts. Downloading the browser took four seconds, about as long as cache
+restore. `check:coss-css` uses `@tailwindcss/node` and `@tailwindcss/oxide` in
+`client/build/utility-css.ts` without bundling JavaScript or running React
+Compiler.
 
-- **Browser tests and live start run conditionally inside one job, guarded
-  against failed manual re-runs.** The `browser` job runs on the pull request's
-  merge checkout so its tree matches the `browser` and `liveStart` hashes from
-  `plan`. It runs `test:browser --forbid-only` only when `browser-passed` is not
-  `true`, and `test:live-start` only when `live-start-passed` is not `true`, so
-  a client-only edit skips `test:live-start` without paying a separate runner
-  setup. Because a cache marker stays after a failed manual re-run of the same
-  head, `plan` checks the newest non-skipped `Browser tests and live start` job
-  of `head.sha` through the read-only Actions API whenever either marker hits,
-  and blocks the skip if that job failed or if the API read fails. On a push to
-  `main`, `passed` saves all four markers so later pull requests inherit them.
+### Job selection
+
+Only drafts labeled `remote-babysit` run `ci.yml`. File protection has its own policy. Ready requests and
+`main` pushes run `Checks` (`ci:checks:fast`), plus uncached `Script tests`,
+three application shards and `Browser tests and live start`. Pull requests also
+run the [`Rendering benchmark`](#rendering-benchmark). "CI passed" rejects
+unintended skips, failures and cancellations. Require only "CI passed" from
+`ci.yml`. Other jobs can skip. Second attempts ignore all markers. Successful
+`main` pushes save all four.
+
+The dependency-free `scripts/ci-inputs.ts` hashes Git entries with SHA-256 for
+CI and local checks. `plan` needs only pinned Node. Extend per-job `include` and
+`exclude` lists in `scripts/ci-inputs.project.json`. Required workflows and
+lockfiles always count.
+
+- `appTests` (`ci-passed-<hash>`) excludes non-workspace Markdown, tool
+  directories, Playwright specs, screens and client source TSX/CSS except test
+  TSX and six runtime UI files. `check:app-test-inputs` rejects excluded
+  transitive Vitest imports. Three shards balance test count and setup cost,
+  heaviest first. No coverage quota applies.
+- `scriptTests` (`scripts-passed-<hash>`) excludes feature source, E2E scenarios
+  and page objects. It retains server core and AI, client core tests and coss
+  CSS.
+- `browser` (`browser-passed-<hash>`) includes all workspaces except client
+  Vitest files, plus shared workflows and toolchain.
+- `liveStart` (`live-start-passed-<hash>`) includes server, common, shared
+  workflows and toolchain, `.env.example`, `scripts/check-live-start.ts` and
+  `scripts/dev-database.ts`.
+
+Browser and startup checks share one merge checkout. Skip
+`test:browser --forbid-only` only on `browser-passed` and `test:live-start` only
+on `live-start-passed`. Manual reruns can leave stale markers. On a marker hit,
+`plan` checks the latest non-skipped combined job for `head.sha` via the
+read-only Actions API. A failed rerun or API error prevents reuse.
+
+The rendering benchmark uses no marker and no `scripts/ci-inputs.ts` list. The
+project's registration owns its rendering inputs, and the job runs when one of
+them changed since the merge base, as `pr:ship` does on the author's computer.
+
+### Black box workflows
+
+The read-only `analyze` job in `black-box-coverage.yml` runs trusted base
+scripts on the configured runner (`vars.CI_RUNNER` or `ubuntu-latest`). A GitHub
+job with `pull-requests: write` updates one comment. Missing features trigger
+caution and unstable workflows trigger warnings. Only invalid manifests fail the
+check.
+
+Project-owned `black-box-schedule.yml` calls `black-box-suite.yml` at 00:00 UTC
+daily (Monday and Thursday in the template) or via `workflow_dispatch` with
+optional `scenario`. Edit cron or delete the caller. Grant `contents: read` and
+`issues: write` in the caller because the suite cannot grant itself more access.
+Only the suite declares concurrency to prevent deadlock. Runner priority is
+`BLACK_BOX_RUNNER`, `CI_RUNNER`, then `ubuntu-latest`.
+
+`pnpm run test:e2e` uses one worker, a temporary directory per run and
+process-group cleanup on cancellation. Even on failure, upload
+`testing/e2e/.artifacts/` with report, metadata and `ci-revision.json` before
+cleanup. Names include source SHA, run and attempt. Retain seven days. Remove
+temporary files and local evidence after upload. On scheduled failures on
+`main`, `notify` uses `issues: write` to open or update one `black-box-failure`
+issue with artifacts and a fix prompt. A pass closes it.
 
 ## Draft publication and readiness
 
-Use `pnpm run pr:ready draft` for local preparation, or `report-local` after
-the merge, review, and check steps. `draft` runs the local agent review
-(`pnpm run review:local`) before the local CI checks, so that review findings
-come before the first push. Each push to a ready pull request starts CI on paid
-runners, so a branch loops on the local CI checks until it passes and is then
-shipped one time.
+`pnpm run check` runs `ci:checks` during development and sync. Use
+`pnpm run pr:ready draft` for local preparation or `report-local` after merge,
+review and checks. `draft` runs checks before `review:local`. Fix failures
+locally to avoid repeated paid runs on ready pushes.
 
-The `check` step of `scripts/pr-ready.ts` uses `scripts/ci-inputs.ts` to compare
-each job's input hash against `origin/main` and against earlier passed hashes
-stored in `.git/pr-ready.json`:
+`pr:ready check` compares hashes with `origin/main` and passes in
+`.git/pr-ready.json`. Reuse unchanged jobs after commits or partial failures. An
+explicit rerun on a passing head rechecks against `origin/main`.
 
-- `pnpm run ci:checks` when `scriptTests` inputs changed, or
-  `pnpm run ci:checks:fast` when `scriptTests` inputs match `origin/main` or an
-  earlier passed hash.
-- `pnpm run test:app` when `appTests` inputs changed.
-- `pnpm run test:browser --forbid-only` when `browser` inputs changed.
-- `pnpm run test:live-start` when `liveStart` inputs changed.
-- The [local performance benchmark](#local-performance-benchmark) in
-  `ci:local:project` runs last.
+- Run `pnpm run ci:checks` for changed script inputs, otherwise
+  `pnpm run ci:checks:fast` (includes `check:server-imports` and
+  `check:app-test-inputs`).
+- Run `pnpm run test:app`, `pnpm run test:browser --forbid-only` and
+  `pnpm run test:live-start` for their respective changed inputs. Install
+  browsers with `test:browser:install` for Playwright or `test:e2e:install` for
+  E2E.
+- Run the [rendering benchmark](#rendering-benchmark) last.
 
-On a new commit or after a partial failure, `pr:ready check` reuses earlier
-passed hashes for unchanged jobs so a late UI edit skips `test:app` and
-`test:live-start` locally. An explicit `pr:ready check` rerun on a `HEAD` that
-already passed re-verifies against `origin/main`.
+When authorized, open a draft. `pnpm run pr:ship` or Swamp `pr-ship` merges
+`origin/main`, runs checks before `pnpm run review:local` and reuses same-head
+passes. Review also requires matching request number, title and description.
+Report coverage and failure warnings without blocking. Shipping posts
+[sign-off](agent-review.md#sign-off-of-a-local-review), pushes `HEAD`, waits for
+GitHub to reflect it and marks ready. Waiting for the draft `ci.yml` synchronize
+run times out after 30 seconds with a warning. Publication continues. CI still
+decides whether the branch can merge. Use `pnpm run pr:push` for later ready
+updates.
 
-`pnpm run check` stays fast (`pnpm run ci:checks`) for quick checks during
-development and template sync.
+`pnpm run pr:ready evidence` (alias `browser`) uses read-only `gh` requests.
+Local `HEAD` must match the open request. Among the latest ten `ci.yml` runs,
+require successful `Browser tests and live start (<full source HEAD SHA>)` or a
+skip backed by successful "CI passed" or earlier same-head success. Later
+failures override passes. Missing, pending, failed, cancelled, unreadable, stale
+or unverified evidence exits nonzero. `pr-ready.json` stores `head`,
+`checks.evidence.sourceHead`, `runId` and `runUrl`. `report` queries GitHub
+again.
 
-Draft pull requests run no CI. To ship a pull request ready for review with
-local sign-off, open a draft pull request (zero CI) and run `pnpm run pr:ship`.
-`pr:ship` and the Swamp workflow `pr-ship` merge `origin/main`, run
-`review:local` and the local CI checks (skipping either when `pr-ready.json`
-already holds a pass for `HEAD`, and for review the same pull request number,
-title, and description), print any non-blocking black box coverage or open
-`black-box-failure` warnings, post the sign-off of the local review (which
-[the agent review](agent-review.md#sign-off-of-a-local-review) reads), push
-`HEAD`, wait for GitHub to reflect a newly pushed draft commit and (up to 30
-seconds, warning and continuing on timeout) finish its draft `ci.yml`
-synchronize run, and mark a draft ready so CI runs `Checks` plus any uncached
-jobs together in one wave.
+### Remote babysitting
 
-`pnpm run pr:ready evidence` (and its compatibility alias `browser`) remains
-available to verify remote browser status on a published ready pull request
-using read-only `gh` `GET` requests. It compares local `HEAD` with the open
-pull request's `head.sha`, reads the newest ten `ci.yml` runs of the pull
-request, and requires `Browser tests and live start (<full source HEAD SHA>)`
-to be complete and successful, or skipped on a run where `CI passed` succeeded
-(or on a head whose earlier run succeeded). A later run that failed cannot
-borrow an earlier pass. Missing, pending, failed, cancelled, unverified skipped,
-stale, and unreadable evidence exit nonzero. The consumer records `head`,
-`checks.evidence.sourceHead`, `runId`, and `runUrl` in the Git directory's
-`pr-ready.json`, and `report` re-reads remote evidence rather than trusting a
-saved pass.
+`pnpm run pr:ready mode` selects remote for public repositories and local
+otherwise. An explicit choice takes precedence. The publication commands
+default to local for callers outside these skills.
 
-`pnpm run test:e2e` runs the full black box scenario suite with the official
-runner in `black-box-suite.yml`. That job uses one worker, a run-specific temporary
-directory, and a process-group cleanup trap for cancellation. It uploads
-`testing/e2e/.artifacts/`, including the report, execution metadata, and
-`ci-revision.json`, even after failure. Artifact names contain the source SHA,
-run ID, and attempt. Retention is seven days. Cleanup removes run-specific
-temporary files and the local evidence after upload.
+Run `pnpm run pr:ship --remote` on an open draft. For a new commit on a
+ready request, `pnpm run pr:push --remote` first converts it to a draft.
+The command creates and applies the `remote-babysit` label if necessary
+and pushes new commits. Exit 2 means wait for CI and repeat the command.
+Exit 1 means check the failure. Fix the cause and commit before retrying.
 
-The browser job retains `pnpm run test:browser --forbid-only` for specialized
-Playwright build checks and `test:live-start`. `test:browser:install` installs
-the Playwright browser; `test:e2e:install` installs the official runner's
-browser.
-Each job installs only its own engine. Suitable regression work can also use
-`test:e2e:proof` and assertion mutation. A missing assertion or a base that
-cannot start is blocked proof, never a successful regression proof. A generic
-baseline run does not claim a historical regression was reproduced.
+The latest CI run for the draft commit must have a successful "CI passed"
+job. The command runs the project benchmark and local review, checks CI
+again and posts the review sign-off before marking ready. Ready CI remains
+the merge gate. Follow [monitoring and review](agent-scripts.md#monitor-a-pull-request).
 
 ### Focused regression proof
 
-After this workflow is merged to the default branch, dispatch `e2e-proof.yml`
-on the published fix branch. It runs only the selected historical proof and
-assertion mutation, not the full product suite:
+Once `e2e-proof.yml` reaches the default branch, dispatch on the published fix.
+Only the selected case runs at that revision. Local equivalents are
+`test:e2e:proof` and `test:e2e:mutate`.
 
 ```sh
 gh workflow run e2e-proof.yml --ref FIX_BRANCH \
@@ -214,89 +180,110 @@ gh workflow run e2e-proof.yml --ref FIX_BRANCH \
   -f replace='.toContainText("wrong")'
 ```
 
-The source is the selected branch revision. Both proofs must pass; an empty
-selection or a startup/setup error fails the job. Artifacts retain the base,
-head, selected assertion, and mutation result for seven days. Inputs pass as
-quoted environment values, not shell code. The job has no private credentials.
-It cannot replace the required PR-head browser and live-start evidence from
-`ci.yml`, which pull request events collect without manual dispatch.
+Both historical proof and mutation must pass. Missing assertions, empty
+selections and startup or setup failures block proof. Generic baselines cannot
+establish reproduction. The job uses quoted environment inputs and no private
+credentials. Artifacts retain base, head, assertion and mutation results for
+seven days. Pull request events still need independent browser and live-start
+evidence from `ci.yml`.
 
-## Local performance benchmark
+## Rendering benchmark
 
-New projects include a rendering benchmark. Install Chromium once with
-`pnpm run test:browser:install`. The local check for `pr:ready draft`,
-`pr:ship` and `pr:push` runs `pnpm run ci:local:project` after the other
-jobs. Run `pnpm run benchmark:render` alone for fresh measurements.
+A project opts in with `testing/performance.project.mjs`. Without that file the
+project has no performance checks and needs no setting or skip reason. The
+template benchmarks its component gallery from `testing/performance.template.mjs`.
+That file and its baseline are template-only, so no project receives them.
 
-The runner uses the build commands and isolated database from the web
-test harness. For `/components`, the runner sets `BUILD_COMPONENT_GALLERY=1`
-for the build. Keep this setting out of deployments. By default, Vite
-rejects any output chunk that contains a module from the gallery.
-The runner starts the app on loopback and blocks external HTTP
-requests. Chromium opens the component library, expands and collapses
-the retained panel, scrolls away and returns. Each of five runs at 1280
-and 390 px uses a new browser context.
+`testing/performance/` is the runner. Do not change it in a project. It starts
+the app, opens five fresh browser contexts per width (1280 and 390 px), blocks
+other origins, counts React and browser work in each phase (open, expand,
+collapse, scroll, return), checks the samples and compares medians with the
+baseline. The default export of the registration gives:
 
-Edit `testing/performance.project.mjs` to benchmark a project screen.
-Choose a vertical list with unique accessible labels, a collapsed panel
-below the fold, a button with `aria-expanded` and a row after the panel.
-Use fixed local data. Change the dataset key when the data changes.
-Keep the runner in `testing/performance/` unchanged.
+- `dataset` and `journeyVersion`. Change them when the data or the journey
+  changes.
+- `automatic.local` and `automatic.hosted`. Each turns on one automatic check.
+- `paths.include` and `paths.exclude`: the rendering inputs as Git pathspecs.
+  Include UI, styles, frontend logic, shared components, rendering dependencies,
+  build configuration and benchmark data. Leave out backend-only code,
+  migrations, documents and unrelated tests and tools. The registration, its
+  baseline and the runner are always inputs.
+- `metrics`: the work counts to compare, and `threshold` (0.2 for 20%).
+- `probe.rows` and `probe.rowKey`: the list rows and the attribute that
+  identifies a row.
+- `chromium()`: the Playwright Chromium of the project.
+- `start()`: builds and starts the app, and returns `{ origin, stop }`.
+- `journey({ page, origin, width, phase, afterPaint })`: runs each phase in
+  `phase(name, interact)`, checks the layout and returns `{ target }`, the
+  element that each run acts on. `interact` can return `{ timings }`.
 
-The first valid run sets a baseline on this machine for the browser and
-scenario. The report in `.cache/render-benchmark/passed.json` gives the
-median and range for each phase. It includes navigation and response-end
-to paint times, drawn frames, long frames, React commits, mounts, updates,
-row measurements and layout work. A median increase over 20% or new work
-from zero calls for review. Invalid samples, overlap and stale gaps fail
-the check. The runner reuses a pass only for matching source inputs and
-commit. To skip on operator request, set `RENDER_BENCHMARK=skip` and
-`RENDER_SKIP_REASON` for that command. A skip creates no benchmark pass.
+Import heavy modules inside the functions. The hosted plan step loads the
+registration without installed dependencies.
+
+### Commands
+
+- `pnpm run ci:local:project` is the automatic local check. `pr:ready`,
+  `pr:ship` and `pr:push` run it last. It runs only when `automatic.local` is
+  on and a rendering input changed since the merge base with the default
+  branch. It reuses `.cache/render-benchmark/passed.json` while the inputs are
+  the same, also across commits that change no input.
+- The `Rendering benchmark` job of `ci.yml` is the automatic hosted check. It
+  uses the same selection against the base branch of the pull request.
+- `pnpm run benchmark` runs and compares now.
+- `pnpm run benchmark:update` runs and writes the baseline.
+
+Install Chromium with `pnpm run test:browser:install` first.
+
+### Baseline
+
+The registration's baseline (`testing/performance.project.baseline.json`) is a
+committed file. It records the medians of the compared counts and the
+compatibility values: dataset, journey version, browser version, widths,
+repeats, phases and metrics. No normal run and no merge writes it. Update it
+only for a reviewed performance change, a new dataset or journey, or a browser
+update that makes it incompatible. Commit the update with the reason.
+
+A missing or incompatible baseline, an invalid or incomplete run and a layout
+error fail the check. Compare only counts that repeat on one machine, such as
+React commits, mounts, updates and unmounts, row measurements and remounts,
+layouts and style recalculations. Timings, paints and frames are diagnostics
+in the evidence. Before a project turns on hosted runs, check that the hosted
+runner gives the same counts as the machine that wrote the baseline.
+
+A median above the threshold, or new work where the baseline has zero, prints
+a `REVIEW` line. The flag does not fail the check and needs no approval. An
+agent reports each `REVIEW` line to the person in the conversation. Only on
+operator request, set `RENDER_BENCHMARK=skip` and `RENDER_SKIP_REASON` for one
+automatic command. A skip records no pass.
+
+The gallery build enables `/components` with `BUILD_COMPONENT_GALLERY=1`.
+Never deploy this setting.
 
 ## Project adapters
 
-A project can use an isolated Supabase environment on separate Railway
-services, as [Railway's Supabase guide](https://railway.com/guides/supabase)
-describes. Its community templates differ; a project must verify its required
-services, including Edge Functions, before activation. Docker-in-Docker
-inside a shared runner is unavailable. That does
-not rule out a separately hosted environment. Provisioning and cleanup that
-need private credentials belong outside the shared runner on a trusted path.
-Do not deploy or provision one as part of adopting this template. Native
-targets likewise need a real trusted device or host before activation. These
-are project adapter choices, not blockers for the template's secret-free jobs.
+Before enabling
+[isolated Railway Supabase](https://railway.com/guides/supabase), verify
+required services including Edge Functions. Shared runners lack
+Docker-in-Docker. Separate Railway services remain possible. These optional
+adapters do not block template jobs without secrets. Keep credentialed
+provisioning and cleanup on trusted hosts. Do not deploy or provision during
+adoption. Native jobs require real trusted devices or hosts.
 
 ## Checks with a baseline
 
-Some checks compare the code with a list of known exceptions in a committed
-baseline file. A new exception fails the check. When an exception goes away,
-the check passes and asks you to tighten the baseline. `pnpm run check` and
-the checks job of CI run each of them, because each is a `check:` script.
+Local and CI checks reject new exceptions in `scripts/baselines/`. Tighten
+baselines when exceptions disappear.
 
-- **`check:react-compiler`** runs React Compiler over each source file of
-  `client/src` and `common/src`, as the build does, and lists each
-  component or hook that the compiler skips, with the reason.
-  `scripts/baselines/react-compiler.json` has the skips that are known. A
-  skipped component renders its whole subtree again on each render, and a
-  read of a value that does not change under the compiler stays hidden. The
-  build stops on a compile error already, but only in a file that a page
-  imports. The check also finds a skip in a file that no page imports yet,
-  such as the six skips in the chat and composer parts of coss, and a
-  function that a `"use no memo"` directive turns off. In Memex, the
-  production app made from this template, the check found 196 skips, and
-  most of them could be fixed. Change the code so that the compiler compiles
-  it. Only a person decides that a skip may stay. Then run
-  `pnpm run check:react-compiler --update` and commit the baseline.
-
-- **`check:file-size`** runs the rule of the pre-commit hook in CI: no file
-  may go over 5,000 tokens (20,000 bytes), and a file that is over the limit
-  may not grow. `git commit --no-verify`, a commit on the GitHub site, or a
-  clone without the hooks goes around the hook. It reads the same files as
-  the hook. `scripts/baselines/file-size.json` has each file that is over the
-  limit, with its size. A large file costs a coding agent context, and it
-  hides how much the parts of the file depend on each other. In Memex, one
-  file of the dashboard grew to 29,000 lines. The check stops growth and does
-  not force a split of each large file at once. When a file shrinks, run
-  `pnpm run check:file-size --update`, which only makes the baseline smaller.
-  `--update --accept-growth` writes larger sizes and new files. Only a person
-  decides that.
+- `react-compiler.json` tracks skipped components and hooks across client and
+  common source, including unimported files and `"use no memo"`. The build
+  checks imported code only. `check:react-compiler` reports reasons for skips
+  across all source. Fix them to prevent subtree renders and hidden stale reads.
+  This check found 196 skips in Memex. Only after a person approves a skip, run
+  `pnpm run check:react-compiler --update` and commit.
+- `file-size.json` records exceptions to the
+  [20,000-byte limit](setup.md#the-pre-commit-hook). `check:file-size` catches
+  commits made on GitHub, in clones without hooks or with `--no-verify`.
+  Existing exceptions cannot grow. Large files consume agent context and hide
+  dependencies. `pnpm run check:file-size --update` only reduces allowances.
+  Only a person can authorize `--update --accept-growth` for new or larger
+  entries.

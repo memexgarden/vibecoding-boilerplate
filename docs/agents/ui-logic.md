@@ -1,47 +1,11 @@
 # UI Logic in React
 
-UI Logic belongs to the component or provider that owns the UI state. Create it
-through a React hook when that owner renders, initialize it after commit, and
-clean it up when the owner unmounts. Do not create all UI Logic at app startup.
-Keep constructors and plugin factories free of external effects because React
-may discard a render. Use a state subscription to connect Logic to rendering;
-React must not replace the Logic instance's state methods.
-
-The owning hook is `useLogic({ LogicClass, deps })` in
-`features/core/logic/use-logic.ts`. It returns `{ logic, state }`, and `state`
-is the tracked state of `useLogicState`, below. Pass `deps`
-as a plain object literal. The hook compares `deps` with the `deps` of the
-instance by value:
-
-- Plain objects are the same when they have the same keys and each value is
-  the same. The order of the keys has no effect.
-- Arrays are the same when they have the same length and each element is the
-  same.
-- Each other value, such as a Service, a function, or a `Date`, must be the
-  same value.
-
-A changed value or a new `LogicClass` creates a new Logic instance. The hook
-then cleans up the old one. Product code does not use `useMemo`, and
-`stack/no-component-state` stops it. React Compiler memoizes the components,
-and a component that breaks the rules of React fails the build. The error
-names the rule.
-
-A new plain object or array with the same entries keeps the instance. Do not
-put a function or a class instance that is new on each render in `deps`,
-because the hook compares it by identity, and it creates a new instance on
-each render. Give it in `inputs`, or in `initialInputs` when the Logic needs
-only the first value. The lint rule `stack/logic-deps` stops a function, a
-`new` value, a call, or a JSX element in the `deps` of `useLogic`. A call
-that gives a string, a number, or a boolean, such as `String(id)`, is
-permitted.
-The API client gives a new object each time you read a route, such as
-`app.api.me`, so pass `app.api`.
-In development, the hook logs a warning when one hook call creates its Logic
-10 times in a row, less than a second apart. The `changedDeps` field of the
-warning names the value that changed. Move that value out of `deps`.
-
-Give values of the render that change, such as props and callbacks, in
-`inputs`. A change of `inputs` never creates a new instance:
+The owning component or provider calls `useLogic` from
+`features/core/logic/use-logic.ts` under the App provider. It constructs Logic
+during render, initializes after commit and cleans up on unmount. Keep
+constructors and plugin factories pure because React may discard renders. Other
+components only subscribe. Never replace state methods. Initialization and
+cleanup failures reach `onError` or the logger.
 
 ```tsx
 const { logic } = useLogic({
@@ -51,35 +15,60 @@ const { logic } = useLogic({
 });
 ```
 
-- The constructor receives the first `inputs` as `deps.initialInputs`.
-- After each commit, before the browser paints, the hook gives the current
-  `inputs` to the Logic's `receiveInputs()`. The Logic reads them as
-  `this.currentInputs`.
-- When the inputs changed, `receiveInputs()` calls the Logic's
-  `onInputsChange(previous)`. Override it to react to a change. Inputs with
-  the same keys and the same values, by `Object.is`, are no change. From
-  the start of a cleanup until the Logic starts again, it takes no inputs.
-- A component never gives inputs to a Logic itself, with a setter or with an
-  effect. Only the hook calls `receiveInputs()`. The lint rule
-  `architecture/logic-inputs` stops such a call.
+## Dependencies and inputs
 
-Use `initialInputs` in place of `inputs` when the Logic needs only the first
-value, such as the first value of a form field. The constructor receives it
-as `deps.initialInputs`, and the Logic never sees a later value. A component
-cannot give both.
+`useLogic` returns `{ logic, state }`. Changing `LogicClass` or `deps` replaces
+the instance and cleans up its predecessor. Pass a plain object literal. The
+hook compares plain objects recursively by key regardless of order, arrays by
+length and ordered entries, and other values by identity.
 
-Other components observe an owned Logic and never initialize or clean it up.
-`useLogicState(logic)` returns the state in a proxy that records each field
-the component reads during render, to any depth, and the component renders
-again only when one of those fields changes. No code names a field a second
-time: a component that shows `state.user.name` does not render again for
-`state.user.email`, and one that reads no field never renders again for a
-state change. `useLogic` gives its `state` the same way, and `useGlobalPlugin`
-uses it.
+- Keep dependencies stable. Pass `app.api` because reading `app.api.me` creates
+  an object each time. `stack/logic-deps` rejects functions, constructors, JSX
+  and calls except those returning strings, numbers or booleans. In development,
+  ten consecutive creations less than a second apart produce a warning. Check
+  `changedDeps`.
+- Put changing props and callbacks in `inputs`. For first values only, use
+  `initialInputs` instead. Both supply `deps.initialInputs` to the constructor.
+  Choose only one. Neither causes replacement.
+- Only the hook supplies changing inputs. Components must avoid setters and
+  effects that push inputs. It calls `receiveInputs()` after commit before paint
+  (`architecture/logic-inputs`). Read `this.currentInputs` in Logic. Override
+  `onInputsChange(previous)` for changed keys or values (`Object.is`). Cleanup
+  suspends inputs until restart.
+- Behind the session gate, read `useSignedInUser()`, inject required fields and
+  get session events from `useGlobalReader("auth").events`.
 
-In `.tsx`, render props and subscribed values and connect events to Logic
-methods. Keep handlers and calculations in UI Logic in `.ts`. Define each
-selector once. Read only its state and key.
+## Render subscriptions
+
+Render props and subscriptions in `.tsx`. Keep calculations and handlers in
+Logic in `.ts`. React Compiler memoizes components and rejects rule violations
+at build time. `stack/no-component-state` prohibits `useMemo`.
+
+`useLogicState(logic)`, `useLogic` and `useGlobalPlugin` return tracked state.
+The proxy records nested reads for the component lifetime, including reads
+skipped on later renders. Only changes to read fields cause renders. Reading
+`user.name` ignores email changes. No reads means no subscription updates.
+
+After commit, handlers and effects can add reads only at the root or in objects
+already inspected during render. An object passed through untouched, such as a
+map in `inputs`, still triggers updates as a whole. Handlers see the last
+render. Read other fields through Logic methods to avoid stale values in
+uncompiled components. Preserve unchanged object identities in Logic. Across
+components compare IDs because proxies differ.
+
+Give context consumers the Logic instance alone, as in `ErrorTrackingProvider`
+and `GlobalLogicProvider`. Each consumer subscribes separately. Passing hook
+results, state or derived data through context updates every consumer and
+violates `stack/context-logic-state`.
+
+Subscribe in render. Reading or destructuring `logic.state` or calling Logic
+methods directly can return stale values. `stack/logic-render-reads` recognizes
+`logic`, names ending in `Logic` and hook results. A keyed selector call inside
+`useLogicState` only binds a key. Handlers and effects can call Logic methods.
+
+## Selectors
+
+Define each selector once. Read only its state and key.
 
 ```ts
 readonly hasResults = this.select(state => state.results.length > 0)
@@ -96,118 +85,53 @@ const sortedResults = useLogicState(logic.sortedResults);
 const selected = useLogicState(logic.isSelected(id));
 ```
 
-Readers on one Logic share the result per selector and key until the last
-reader leaves. Results compare by `Object.is` unless you give `{ equals }`.
-Each write checks each active key.
+Readers share results per Logic, selector and key until the last reader leaves.
+Writes check every active key. Results use `Object.is` unless you supply
+`{ equals }`.
 
-Use direct selectors for cheap reads. For expensive work, pass one input
-reader or an array of readers. The calculation runs only when an input
-changes by `Object.is`. For conditional reads, `{ track: true }` follows
-the fields the selector reads, at a cost on each write. Return plain data
-from a tracked selector. For a class instance, map, set or callback that
-holds state objects, use explicit inputs so it receives the original objects.
+Use direct selectors for cheap work. For costly calculations provide one input
+reader or an array. Only input changes by `Object.is` trigger work. For
+conditional reads, `{ track: true }` tracks accessed fields at extra cost per
+write. Return plain data from tracked selectors. Use explicit inputs when
+classes, maps, sets or callbacks need original state objects. Use
+[derived values](ui-derived-values.md) for multiple sources.
 
-The record lasts as long as the component, so a read that React Compiler skips
-on a later render stays in it. After the commit, a read from a handler, an
-effect or a Logic that got part of the state can only add a field of the state
-itself, or of an object that render read into. It cannot start the record of an object that render
-only passed on, such as a map in the `inputs` of a Logic, so the component
-still renders again for a new entry of that map. A handler sees the values of
-the last render. In a component that the compiler does not compile, a field
-that render does not read can be old there, so a handler that needs such a
-field calls a method of the Logic, which reads the field itself. The same object from the hooks of two
-components is not `===`, so compare ids, not objects, across components. The
-Logic must keep the objects of the state that did not change, as `setState`
-does for each field that it does not get.
+## Effects and handlers
 
-A provider that shares a Logic with a subtree gives the Logic in the context
-value, never its state. A value with the state is a new object on each state
-change, so each component that reads the context renders again, whatever
-field it reads. In a production app made from this template, one write to a
-global cache rendered about 735 components again. With a context value that
-stays the same and a subscription for each field, about 100 rendered again.
-`ErrorTrackingProvider` and `GlobalLogicProvider` give their Logic, and each
-consumer subscribes with `useLogicState`. The lint rule
-`stack/context-logic-state` stops a context value that holds the result of
-`useLogic`, the `state` from it, a value from `useLogicState`, or a value made
-from one of these.
+Before using a React effect, try these in order.
 
-React Compiler can keep a value while the Logic object stays the same.
-Read `useLogicState(logic.visibleItems)` in render. A direct read of
-`logic.state.x`, `const { state } = logic` or `logic.visibleItems()` can
-give a stale value. A keyed selector call inside `useLogicState` only
-binds a key. Handlers and effects can call Logic methods.
-`stack/logic-render-reads` identifies a Logic by the name `logic`, a name
-that ends in `Logic`, or a value from the hooks.
+1. Read props or derived state.
+2. Handle the action or state change in Logic.
+3. Reset in `onInputsChange` or change the component `key`.
+4. Load in `onInitialize`, `executeTask` or `onInputsChange`.
+5. Manage resources through `onInitialize`, `registerCleanup` or `onCleanup`.
+6. Move callbacks kept current by refs into Logic.
 
-An effect is the last choice in a component. Before you keep one, try these,
-in this order:
+Reserve effects for external resources such as DOM nodes, timers, listeners,
+observers or the router. Directly above each effect, name the resource and
+reason in at least three words after `// Effect:` (`stack/effect-reason`).
 
-1. Read a prop or a value that the Logic derives from its state.
-2. Reply to a user action or to a state change in the Logic method that
-   handles it.
-3. Reset on an input change in `onInputsChange`, or give the component a
-   `key`.
-4. Load data in the Logic: `onInitialize`, `executeTask`, or
-   `onInputsChange`.
-5. Start or stop a Logic with `onInitialize`, `registerCleanup`, or
-   `onCleanup`.
-6. Move a callback that a ref keeps up to date into the Logic.
+Keep component and hook handlers short, e.g. `() => logic.save(id)`. Use
+arguments or `this.currentInputs` in Logic. `stack/render-handler-logic` flags
+waits, try blocks, loops, multiple conditionals or switches, and handlers over
+three statements. Lint denies warnings. For necessary exceptions such as
+presentation-only parts, explain the disable comment.
 
-An effect that stays keeps something outside React in step, such as a DOM
-node, a listener, a timer, an observer, the router, or a resource that
-unmount releases. Put a line comment directly above it that names that thing
-and the reason, with at least three words after `Effect:`:
+## Cleanup and restart
 
-```tsx
-// Effect: a resize observer paints the bars again when the SVG gets a new width.
-useEffect(() => { … }, []);
-```
+Only `useLogic` or a test calls `initialize()`. Calling `this.initialize()` can
+restart work after cleanup (`architecture/logic-self-initialize`). To wait for
+startup, set a flag or promise in `onInitialize` and clear it during cleanup.
 
-The lint rule `stack/effect-reason` stops an effect without this comment. Its
-message gives the list above.
+Hiding an ordinary `<Activity>` disconnects effects. Cleanup aborts the signal,
+disables `setState`, runs registered callbacks, `onCleanup` and plugin cleanup,
+and restores interrupted tasks' previous fields. Late completions record
+nothing. Showing it restarts the same instance with retained state, fresh signal
+and current inputs. Restart all stopped work in `onInitialize`. Unmount ends
+ownership. [Kept routes](#keep-alive-routes) defer cleanup.
 
-A handler in a component or a hook stays short, such as
-`() => logic.save(id)`. Handler logic goes in a method of the Logic, where the
-Logic tests reach it: an `await`, a `try`, a loop, more than one `if` or
-`switch`, or more than three statements. The JSX calls `logic.method(args)`,
-and the method gets the values that it needs as arguments or from
-`this.currentInputs`. The lint rule `stack/render-handler-logic` reports such
-a handler. It is a warning, because the count is only a rough measure of
-logic. `pnpm run lint` runs with `--deny-warnings`, so CI still stops a
-handler that it reports. When a handler must stay, such as in a
-presentational part that has no Logic, give it a disable comment with the
-reason.
-
-A hidden `<Activity>` keeps the state of its subtree and runs the cleanup of
-its effects, so `useLogic` cleans up the Logic: the `signal` aborts, and the
-callbacks of `registerCleanup`, `onCleanup`, and the plugins run. When the
-Activity shows again, the hook initializes the same instance again, with the
-state that it kept, a new `signal`, and the inputs of that commit. So
-`onInitialize` can run more than once, and it must start again what cleanup
-stopped. A task that the cleanup interrupted gets back the task fields from
-before it started, and its end records nothing. Unmount cleans up for good.
-Inside a route that `KeepAliveOutlet` keeps, `useLogic` does not clean up:
-it holds the cleanup back until the outlet drops the route, as
-[Keep-alive routes](#keep-alive-routes) says.
-
-Only the owner of a Logic calls `initialize()`: `useLogic`, or a test. A
-Logic does not call `this.initialize()` on itself, for example to wait in a
-method until it is ready. After a cleanup, that call starts a new run, so
-`onInitialize` and the start work of the plugins run again. In a project made
-from this template, a recorder Logic waited this way in a public method. When
-the template added the restart, the recorder started two times and sent each
-audio part two times. To wait for the start, use a flag or a promise that
-`onInitialize` sets and the cleanup clears. The lint rule
-`architecture/logic-self-initialize` reports `this.initialize()` in a class
-that extends `Logic`.
-
-Cleanup aborts `this.signal`, and `setState` does nothing until the Logic
-starts again. After `await` or `yield*`, check the signal before the code
-writes outside the Logic. Keep the signal in a constant before the first
-wait. After a restart, `this.signal` is a new signal that is not aborted, and `setState`
-takes calls again, so a check of `this.signal` lets the work of the earlier
-run through.
+Capture the signal before waiting. After restart, `this.signal` belongs to the
+new run and state accepts writes again.
 
 ```ts
 const signal = this.signal;
@@ -220,155 +144,84 @@ this.currentInputs.onLoaded(
 );
 ```
 
-A write outside the Logic is a call on `this.deps`, a call of an input
-callback from `this.currentInputs`, `this.events.emit()` or
-`emitDetached()`, or a navigation through `location`, `history`, or
-`window.open()`. In a production app made from this template, the Logic of a
-result card that had unmounted kept loading a quoted post. Its check for the
-missing post read its own state, which no longer changed, so each load wrote
-to the global cache and started the next load, about 21 times a second. The
-code had moved out of an effect with an `isCancelled` flag, and the move lost
-the cancellation.
-
-The lint rule `architecture/logic-signal` reports such a call in a class that
-extends `Logic` when `await`, `yield*` or `.then()` comes before it and no
-`.aborted` check or `throwIfAborted()` call comes between. A call that takes
-`this.signal` is permitted, and so is `setState`. A branch of an `if` that
-does not run after the `await` does not count. The rule is a warning, because
-some writes must happen also after cleanup: for example, when the server
-deleted a note, its local draft must go. Give such a call a disable comment
-with the reason. `pnpm run lint` denies warnings, so each report needs a
-check or a comment.
-
-A page behind the session gate reads the signed-in user with
-`useSignedInUser()`, and passes what a Logic needs, such as the user's ID, in
-`deps`. It reads the events of the session with
-`useGlobalReader("auth").events`.
-
-The owning hook needs the App provider above it. A failed initialization or
-cleanup goes to the hook's `onError`, or to the logger when the owner passes
-none.
+After `await`, `yield*` or `.then()`, check `.aborted` or call
+`throwIfAborted()` before invoking dependencies, input callbacks, events or
+navigation. `architecture/logic-signal` allows calls receiving `this.signal`,
+`setState` and branches unaffected by the wait. Explain exceptions that must
+finish after cleanup, such as discarding a draft after confirmed deletion, in a
+disable comment. `pnpm run lint` denies warnings, so each report needs a guard
+or an explained disable.
 
 ## Global UI state
 
-Some UI state must live as long as the app: the session, and the server data
-that a user comes back to. `GlobalLogic` holds it. It is in
-`features/core/ui/global-logic.ts`, and `GlobalLogicProvider` in `main.tsx`
-owns it, above the router. It has no state of its own. It combines global
-plugins, which are LogicPlugin classes in files named `*-global-plugin.ts`.
-Each plugin has its own state and its own subscription. The provider gives
-`GlobalLogic` the whole `App` as `deps`, so a plugin can use each field that a
-project adds to `App`.
+`GlobalLogicProvider` in `main.tsx` owns `GlobalLogic` from
+`features/core/ui/global-logic.ts` above the router. It injects App as `deps`.
+Only its plugins hold state, each with a separate subscription. Keep session
+state and server data that users return to in these plugins.
 
 ### The plugin list
 
-`features/core/ui/global-plugins.ts` lists the global plugins. It is a
-composition root, so it may import the plugin of each feature. A new global
-plugin needs one line there. `defineGlobalPlugins` does not compile when a
-plugin has no `reader`, or when a plugin other than `auth` has no `reset()`.
+Register each `*-global-plugin.ts` in the composition root
+`features/core/ui/global-plugins.ts`. `defineGlobalPlugins` requires a `reader`
+and, except for `auth`, `reset()`.
 
 ### Hooks
 
-- `useGlobalPlugin(name)` returns `{ logic, state }` of one plugin. The
-  `state` is the tracked state of `useLogicState`, so the component renders
-  again only when a field of that plugin that it read changes. Use it
-  to read global state in a component and to call the methods that change it.
-- `useGlobalReader(name)` returns the reader of a plugin. Use it to build the
-  `deps` of a local Logic. It does not make the component render again.
-- `useResetGlobalData()` returns a function that forgets the global data. Only
-  an error boundary uses it.
+- Components use `useGlobalPlugin(name)` for tracked state and methods.
+- Inject `useGlobalReader(name)` into local Logic without subscribing the
+  component. Tests pass `global.plugins.<name>.reader`.
+- Only error boundaries use the function from `useResetGlobalData()`.
 
 ### Readers
 
-A reader is a separate frozen object, made with `createReader` in
-`features/core/logic/global-reader.ts`. It has the plugin's `state`,
-`subscribe`, `events.listen`, and the load and write methods that the plugin
-names. A local Logic gets only a reader in `deps`. It can read the state,
-listen to events, ask for a load, and call a write method. It cannot reach any
-other method of the plugin. A component changes global state through
-`useGlobalPlugin`.
+`createReader` in `features/core/logic/global-reader.ts` freezes an object
+exposing `state`, `subscribe`, `events.listen` and selected load and write
+methods. Export its type through the feature's `types.ts`. Local Logic and
+nonglobal plugins cannot import global plugin files.
 
-A local Logic changes global state only through the write methods of a reader.
-A write method changes the state at once, sends the request, corrects the
-state when the request fails, and throws the error. The response's change
-envelope then gives the state the values of the server, as
-[Writes return their changes](ui-server-data.md#writes-return-their-changes) says. A create
-waits for the response when the backend gives the ID. A write that a reset
-overtook changes no state. The caller runs it in its
-own task, so the task state and the error show at the place of the change. The
-rules of [optimistic UI](optimistic-ui.md) apply. A Logic test passes
-`global.plugins.<name>.reader`.
-
-Lint stops a local Logic and a plugin that is not global from importing a
-`*-global-plugin.ts` file. The feature's `types.ts` exports the type of the
-reader, such as `NotesReader`.
+Local Logic writes only through readers in its own task. Show errors locally.
+The plugin [updates immediately](optimistic-ui.md) and applies
+[server changes](ui-server-data.md#writes-return-their-changes) on success. On
+failure it rolls back and rethrows. Wait for server-generated IDs. Ignore writes
+overtaken by reset.
 
 ### Reset
 
-A global plugin that is not `auth` has `reset()`, which returns it to the state
-of a new app. `GlobalLogic` calls `reset()` on each such plugin when the
-signed-in user changes, so that no data of one user stays for the next.
-
-`resetData()` does the same on demand. Both error boundaries call it in
-`beforeReset`, and the boundary of the route outlet calls it also when the user
-leaves a failed page. A retry or a later visit then does not render the same bad
-cached data again.
+When the user changes, `GlobalLogic` resets every plugin except `auth` to fresh
+state. `resetData()` does the same on demand. Both boundaries call it in
+`beforeReset`. The outlet also calls it on leaving a failed page to discard bad
+cached data.
 
 ### Server data
 
-[Server data in global plugins](ui-server-data.md) has the rules for the
-server data that a global plugin holds, and for the data that a local Logic
-loads itself.
+See [server data ownership](ui-server-data.md) for local and global loads.
 
 ## Keep-alive routes
 
-`KeepAliveOutlet` in `features/core/ui/keep-alive-outlet.tsx` takes the place
-of `Outlet` in the layout of the signed-in pages. It keeps the last 5 routes
-that it rendered, each in `<Activity mode="hidden">`, so a page that the user
-comes back to shows at once, with its state and its window scroll position.
+`KeepAliveOutlet` from `features/core/ui/keep-alive-outlet.tsx` replaces
+`Outlet` for signed-in pages. It retains five routes with state and window
+scroll position using hidden Activities.
 
-- The key of a route is its path and its query. A project whose pages keep a
-  tab, a search, or an open panel in the query gives `routeKey` the path
-  only, so that a change of the query keeps the page and gives it the new
-  location. Each kept route renders with its own saved location, so
-  `useParams` and `useLocation` give the values of that route.
-- The outlet drops the least recently shown route after the limit. A replace
-  navigation drops the route that it leaves, because no history entry leads
-  back to it. A page that ends its flow, such as a form after a save,
-  navigates with `replace`.
-- Inside a kept route, `useLogic` cleans up a Logic only when the outlet drops
-  the route. The `KeepAliveScopeLogic` of the route holds the cleanup back while the
-  route is hidden.
-- `useLogic` tells the Logic when the route hides and shows. The Logic reads
-  `isActive`, overrides `onActiveChange(active)`, and gives the value to its
-  plugins. A poll, such as the wait for a job, calls `await this.whenActive()`
-  before each round, and checks the signal after it.
-- A hidden route still gets the changes of the global caches through its
-  readers, and React renders it again at a low priority. It keeps its holds,
-  so the outlet keeps the cache keys of the 5 routes.
-- React disconnects the effects of a hidden route. Its listeners, its keyboard
-  shortcuts, its document title and its focus do not act. An effect sets the
-  document title or the focus again when the route shows.
-- `display: none` resets the scroll position of a scroll container inside
-  the page, such as a side rail with its own scroll bar. Only the window
-  scroll position comes back.
-- The DOM of a hidden route stays in the page, hidden with `display: none`. In
-  a black box test, find elements by role, because `getByRole` skips hidden
-  elements, and `getByLabel` and `getByText` do not.
-- Because the DOM of a hidden route stays, two routes can render the same
-  record. Do not make an element `id` from record data alone. Make it with
-  `useId()`, so that the `form`, `aria-controls` and `htmlFor` of a page never
-  find an element of a hidden page.
-- A Close or Back action that returns to the page before it goes back in the
-  history with `navigate(-1)`. It does not add or replace an entry with the
-  same path, because the next Back would then show the same kept page.
+- Keys include path and query. For query-driven controls, set `routeKey` to path
+  only to update the existing page. Each route retains its own location for
+  `useParams` and `useLocation`.
+- Eviction drops the least recently shown route. Use `replace` to finish a flow
+  and discard the departing route. Close or Back returns through `navigate(-1)`
+  to avoid duplicate entries.
+- `KeepAliveScopeLogic` delays cleanup until eviction. `useLogic` reports
+  visibility through `isActive` and `onActiveChange(active)`. Logic informs
+  plugins. Before each poll, `await this.whenActive()` and check the signal.
+- Hidden routes retain cache holds and receive reader updates. React renders
+  them at low priority but disconnects effects, including listeners and
+  shortcuts. Restore titles and focus in effects when the route shows. Inner
+  scroll positions reset under `display: none`.
+- Hidden DOM remains. Prefer `getByRole` in tests because text and label queries
+  can match hidden elements. Use `useId()` for form and accessibility references
+  because multiple pages can show the same record.
 
 ## Error boundaries
 
-A rendering error is a defect in a component. Two error boundaries keep it from
-blanking the page. One is around the route outlet: it leaves the header usable
-and clears on navigation. The other is around the whole app. Add a boundary
-around another part of a page only when that part can fail by itself. The
-root logs rendering errors. Boundaries report through UI Logic and
-resolve them after recovery. Before a retry, each boundary forgets the global
-data with `resetData()`, as [Reset](#reset) says.
+The outlet boundary keeps the header usable and clears on navigation. The app
+boundary covers the entire tree. Add boundaries only for independent failures.
+The root logs render defects. Boundaries report through UI Logic,
+[reset data](#reset) before retries and resolve reports after recovery.

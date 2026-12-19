@@ -1,182 +1,88 @@
 # Testing decisions
 
-The policy is in [testing](../testing.md). These decisions explain the boundaries.
+[Testing](../testing.md) defines coverage and proof. Select unit and integration
+checks by failure risk. File quotas reward execution without assertions. Keep
+useful tests and use coverage reports for diagnosis.
 
-- For non-black-box tests, select tests by meaningful failure risk and match
-  the layer to our architecture. Pure stateless invariants use unit tests with
-  no app startup. Any behavior reached through the UI defaults to UI Logic
-  integration (`setupLogicTest`), which runs in-process at the same speed as
-  `createTestBackend` while exercising the API client, global plugins,
-  handlers, Logic, and database together. Backend/HTTP entry tests stay
-  limited to paths with no UI Logic entry point (HTTP middleware contracts,
-  schema checks, operator scripts, background workers, and crafted HTTP
-  authorization requests).
-- Black box tests are decoupled from risk-only selection and aim for 100%
-  coverage of stable user-facing features. The main goal is to support a
-  complete rewrite or refactor of a project against its black box suite
-  without rewriting the tests. Because black box scenarios are not coupled to
-  internal architecture, covering every user-visible rule (main path, reload
-  persistence, input boundaries, and user-facing failures) makes a rewrite
-  verifiable.
-- Stability and workflow scope are human product decisions, so black box
-  coverage is tracked by named workflow in the project-owned manifest
-  `testing/e2e/black-box-coverage.json` rather than enforced as a hard CI
-  failure on unstable work. `check:black-box-coverage` fails only on an
-  invalid manifest or broken scenario path, while missing features and
-  `unstable` workflows emit prominent CI warnings and sticky PR alerts so
-  coverage gaps stay visible without slowing rapid iteration.
-- The template removed its old Playwright black box specs, their mutation
-  script, and the `legacy` status of the manifest. Each workflow that they
-  covered now has a scenario in `testing/e2e/scenarios/`. Two suites of the
-  same workflows doubled the upkeep, and a `legacy` entry counted a spec that
-  a rewrite could break as coverage. A project can keep its own old specs
-  outside the manifest. They then count for nothing in the coverage.
-- The template owns the suite (`black-box-suite.yml`, a reusable workflow),
-  and each project owns its schedule (`black-box-schedule.yml`). A project can
-  change when the suite runs, or stop the scheduled runs, without a change to
-  a file from the template. The template runs the suite two days a week to
-  limit its CI minutes, and `start-project` gives a new project a daily run.
-- File pairing and numeric code-coverage quotas for unit and integration tests
-  reward execution without useful assertions. Keep Vitest coverage reports as
-  diagnostic information. Preserve existing useful tests, but require no unit
-  or integration test for trivial forwarding already protected by its caller.
-  Risk, not line count, decides whether an exclusion is sound.
-- Functional bug fixes include focused regression work without another opt-in.
-  Question-only requests stay read-only. Cosmetic-only changes use visual
-  checks. Unavailable reproduction remains an explicit blocker.
-- Integration tests retain real application internals. Substitution inside
-  Logic, internal parsing, persistence, or events could hide the failure of the
-  path the test claims to protect. Provider adapter tests use external raw HTTP
-  replay with real redacted captures to verify the wire contract, while app
-  business-logic tests may use a fake external provider from the test
-  composition root (such as `FakeAIService`) alongside deterministic runtime
-  controls so prompt edits do not break unrelated feature tests.
-- External replay matches ordered requests and keeps capture provenance and
-  redactions. Missing or unused captures fail, and there is no live fallback.
-  Eval-level `ReplayAIService` output substitution does not meet the provider
-  adapter replay contract. A capture checks recorded behavior, not the current
-  provider.
-- Assert relevant records, relationships, durable events, projections, and
-  recovery. Full-state snapshots and intermediate task states need a contract
-  reason. Direct database reads check production Storage independently.
-- Programmatic prerequisites avoid repeating unrelated UI paths. Setup cannot
-  perform the tested action or manufacture its outcome. E2E still performs
-  that action through the actual client.
-- Real-app integration runs in one process through the real API client and
-  HTTP handlers. It needs no listening server, while validation, auth,
-  delegation, error mapping, and database behavior still run.
-- App tests own their application and isolated database state. A migrated
-  PGlite snapshot avoids repeating schema setup and password hashing, and a
-  second snapshot includes the owner session. `global-setup.ts` writes both
-  snapshots to temporary files and passes their paths to workers. Each worker
-  reuses a private PGlite instance per snapshot, resets `public` tables to a
-  golden copy before each reuse, and gives each test a scoped handle that
-  refuses queries after `destroy()`. Simultaneous handles in one worker use
-  separate instances. Projects supply their own engine and composition without
-  changing the shared fixture lifecycle.
-- The Vitest `unit` project has no database global setup. The `application`
-  project retains snapshots and existing tests. Both run on Node unless the
-  behavior requires a DOM or another runtime. Another backend host uses the
-  same outcome rules and equivalent isolation.
-- `client/vite.config.ts` sets `isolate: false`, `restoreMocks: true`,
-  `unstubGlobals: true`, and `unstubEnvs: true` so Vitest workers reuse loaded
-  modules and PGlite WASM across files instead of re-importing everything per
-  file. Each app test owns its application and database handle.
-  `WeightedBalancedSequencer` identifies non-unit files by
-  `file.project.name !== "unit"` so split test files and extra host projects
-  keep their true shard weight.
-- App fixture cleanup uses `onTestFinished` in reverse registration order, so
-  Logic stops before its database closes. App tests run serially within a
-  file; separate files can run in parallel without sharing data.
-- `client/playwright.config.ts` splits static UI build checks under
-  `core/tests/browser/` into a `chromium-static` project with
-  `fullyParallel: true` and `needsBackend: false` across up to 4 Chromium
-  workers. Static specs abort requests to `BACKEND_ORIGIN` so background API
-  probes never reach another worker's server. The `chromium` project keeps
-  `workers: 1` so backend specs and legacy project specs never contend on
-  `BACKEND_PORT`, while `acquireBackendPortLock()` in `origins.ts` guards the
-  port across processes and each worker caches one database template.
-  `client/playwright.screens.config.ts` overrides `workers: 1` and `projects`
-  so `pnpm run ui:screens` stays serial and runs only screen files.
-- React-only infrastructure, such as `useLogic` lifecycle and
-  `KeepAliveOutlet`, retains rendered checks. Product behavior belongs in
-  Logic or client E2E rather than another rendered component test.
-- Official `e2e` engines own new web and optional native scenarios. Keep
-  scenarios decoupled from implementation: isolate all prerequisite setup
-  behind the single project-owned adapter `testing/e2e/fixtures.ts`, require
-  one shared page object per screen under `testing/e2e/page-objects/`, reset
-  the database before each test via `POST /__e2e/reset` in
-  `testing/e2e/start-app.ts`, and enforce these boundaries with lint. Keep
-  specialized browser build checks for distinct risks, including built assets,
-  cross-origin cookies, route loading, and error boundaries.
-- The full E2E black box suite runs on Railway CI on a schedule and stays
-  optional locally, while the PR local loop mirrors `ci.yml` through shared
-  input hashes in `scripts/ci-inputs.ts` before pushing. `pr:ready draft`,
-  `pr:ship`, and `pr:push` run `ci:checks` or `ci:checks:fast`, plus
-  `test:app`, `test:browser --forbid-only`, and `test:live-start` only when
-  their job input hash differs from `origin/main` and from earlier passed
-  hashes in `.git/pr-ready.json`, then the `ci:local:project` benchmark.
-  `check:app-test-inputs` verifies that no Vitest test loads an excluded `.tsx`,
-  `.css`, screen-capture, or browser-test file at runtime. The project's
-  `.github/workflows/black-box-schedule.yml` runs the full black box suite of
-  `.github/workflows/black-box-suite.yml` on its schedule and on manual
-  dispatch on Railway (read-only), with a GitHub runner follow-up job that
-  opens or updates one tracking issue (with an agent fix prompt) on failure and
-  closes it on recovery. Ready pull requests run `Checks` plus any uncached
-  `Script tests`, `Tests` shards, browser checks, and live-start checks in CI
-  as the merge gate; draft pull requests run no CI. Pending evidence cannot
-  pass.
-- Assertion mutation checks whether the assertion can reject a wrong result.
-  It is separate from historical base/head proof. Startup, setup, device, and
-  assertion failures have different meanings and must not all count as
-  reproduction. Native proof requires an actual app and device.
-- Test data and cleanup stay run-scoped. No production resources, global
-  database wipe, or private credentials on shared runners. The live start
-  check retains its narrow nonproduction startup and connection contract.
-- Shared policy and runner mechanics belong to the template. Application
-  composition, provider captures, database provisioning, and native targets
-  remain project-owned. Missing infrastructure blocks its required proof.
+- Stateless invariants need no application. UI paths use `setupLogicTest`. It
+  costs about as much as `createTestBackend` and exercises plugins, client, HTTP
+  handlers, authentication and storage without a listening server. Reserve
+  backend entry tests for paths without UI Logic.
+- Keep internals real. Direct database reads can detect Storage defects. Use
+  root provider fakes for business tests so prompt edits do not break them.
+  Adapter tests require ordered, redacted HTTP captures with provenance. Fail on
+  missing or unused exchanges. Eval output replay cannot verify the wire
+  contract. Never fall back to a live call. Captures establish only recorded
+  behavior.
+- Render React infrastructure such as `useLogic` and `KeepAliveOutlet`. Keep
+  browser build checks for assets, cookies, routing and error boundaries.
+- Cover every stable user workflow through official `e2e` engines so a rewrite
+  can reuse scenarios. Lint isolates setup in `testing/e2e/fixtures.ts` and
+  screen interactions in shared page objects. `start-app.ts` resets via
+  `POST /__e2e/reset` before each scenario. Setup must leave the tested action
+  to the client.
+- People decide scope and stability in `testing/e2e/black-box-coverage.json`.
+  `check:black-box-coverage` rejects invalid manifests and broken paths. Missing
+  or unstable workflows trigger CI and pull request warnings. Old Playwright
+  specs may remain outside the manifest. Duplicate suites doubled maintenance,
+  so the template removed those specs, their mutation script and `legacy`
+  credit.
+- Assertion mutation proves that a test detects a wrong result. Historical proof
+  needs the actual failure on the base. Setup and device failures block that
+  proof. Native proof needs the app and device. Projects own composition,
+  captures, database setup and native targets. Keep resources run-specific and
+  private credentials off shared runners.
 
 ## Test and CI performance patterns
 
-These patterns keep local test runs and CI fast as a suite grows. Reuse them
-across projects when test or CI latency climbs.
+### Database and worker isolation
 
-- **Pool worker-private database instances from file-backed snapshots.** Write
-  migrated snapshots once in `global-setup.ts` to temporary files instead of
-  copying large snapshot buffers over worker IPC per file. Reuse 1 to 2
-  worker-private PGlite instances per snapshot, reset `public` tables in about
-  2 ms with `DISCARD ALL` plus golden-table and sequence restore, guard against
-  DDL changes with a full schema fingerprint, and close each test handle on
-  `destroy()`. On a 1,500-test suite, this cut local `pnpm run test:app` by
-  more than half and cut the slowest file by 86%.
-- **Reuse test workers across files when tests own their state.** Keep Vitest
-  worker isolation off (`isolate: false` with mock, global, and env cleanup
-  enabled) so workers do not re-import modules or recompile WASM for each file.
-- **Balance shards by setup weight and keep shard count modest.** Weight files
-  by test count and project type, and sort heaviest files first so shards finish
-  together. Once per-file runtime is fast, fewer shards reduce repeated setup
-  and runner queueing; moving from 5 shards to 3 cut billed runner compute by
-  57% without hurting wall-clock time.
-- **Run static browser specs in parallel and keep backend specs serial.** Keep
-  static UI routes in a `fullyParallel` project without starting a backend,
-  abort API probes to the backend origin, cap Chromium workers at 4, and keep
-  backend specs serial with a local TCP port lock. On a full browser build-check
-  suite, this cut local `pnpm run test:browser` by more than half.
-- **Skip unchanged jobs with shared input hashes.** Hash the exact input files
-  of `appTests`, `scriptTests`, `browser`, and `liveStart` in
-  `scripts/ci-inputs.ts`, enforce the `appTests` exclusion boundary with
-  `check:app-test-inputs`, and reuse the same hashes in CI and local `pr:ready`
-  loops so docs, deploy, script, and UI-only pull requests skip unaffected jobs.
-- **Keep CI checks and pull request flow lean.** Run zero CI on draft pull
-  requests, sign off local agent reviews so CI skips model runs, install
-  Playwright without `--with-deps`, compile CSS directly through
-  `@tailwindcss/node` and `@tailwindcss/oxide` in `check:coss-css`, run script
-  suites in a separate
-  `Script tests` job gated by its own input hash, keep project-only deploy or
-  operator script tests in path-filtered workflows, and run full black box E2E
-  suites on a schedule.
-- **Write fast integration tests.** Use fake timers instead of real sleeps,
-  seed multi-record prerequisites through direct fixtures instead of serial
-  request loops, avoid fresh database boots for non-mutating checks, and split
-  oversized test files so workers stay balanced.
+Vitest runs `unit` without database setup and `application` with snapshots. Use
+Node unless behavior requires another runtime. Other hosts must preserve
+isolation and outcomes.
+
+`global-setup.ts` writes migrated PGlite snapshots with and without an owner
+session to temporary files. Workers avoid repeated migrations, password hashing
+and buffer transfers. Each worker pools one or two instances per snapshot.
+Concurrent handles need separate instances. Before reuse, check the schema
+fingerprint, run `DISCARD ALL` and restore golden `public` tables and sequences
+(about 2 ms). Reject queries after `destroy()`. Across 1,500 tests, pooling more
+than halved `pnpm run test:app` time and cut the slowest file by 86%.
+
+In `client/vite.config.ts`, `isolate: false` reuses modules and WASM. Enable
+`restoreMocks`, `unstubGlobals` and `unstubEnvs`. Each test owns its app and
+database handle. Reverse `onTestFinished` order stops Logic before database
+cleanup. Run app tests serially within files and parallel across files. Use fake
+timers, bulk fixtures and small files. Avoid new databases for read-only checks.
+
+`WeightedBalancedSequencer` weights files by test count and
+`file.project.name !== "unit"`, including extra hosts. Schedule heavy files
+first. Cutting five shards to three saved 57% of billed compute at similar
+elapsed time.
+
+### Browser and CI
+
+In `client/playwright.config.ts`, `chromium-static` uses `fullyParallel: true`,
+`needsBackend: false` and up to four workers. Abort `BACKEND_ORIGIN` requests to
+isolate other servers. This more than halved browser time. Keep `chromium`
+serial for backend and older specs. `acquireBackendPortLock()` in `origins.ts`
+protects `BACKEND_PORT` across processes. Cache one database template per
+worker. Override projects and workers in `client/playwright.screens.config.ts`
+for serial screen captures.
+
+[CI](../ci.md#job-selection) shares `scripts/ci-inputs.ts` hashes for
+`appTests`, `scriptTests`, `browser` and `liveStart` with local checks. Only
+drafts labeled `remote-babysit` run normal CI. Ready pull requests need Checks
+and all uncached jobs before merge. Pending evidence cannot pass.
+[Local checks](../ci.md#draft-publication-and-readiness) compare each job with
+`origin/main` and previous passes. `check:app-test-inputs` prevents Vitest
+loading excluded TSX, CSS, screens or browser tests. Cache passed hashes in
+`.git/pr-ready.json`. Separate script tests and filter project deploy checks by
+path. Install Playwright without `--with-deps`. Compile CSS directly with
+`@tailwindcss/node` and `@tailwindcss/oxide` for `check:coss-css`.
+
+The template owns `black-box-suite.yml`. Projects can change or disable the
+schedule and request manual runs in `black-box-schedule.yml`. The template runs
+twice weekly to save minutes, new projects daily. Railway runs read-only. A
+GitHub runner maintains one failure issue with a repair prompt and closes it on
+recovery.

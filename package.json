@@ -1,12 +1,13 @@
 {
-  "name": "worldbrain-boilerplate",
+  "name": "vibecoding-boilerplate",
   "version": "1.0.0",
   "private": true,
   "scripts": {
     "feature:list": "node scripts/optional-feature.ts list",
     "feature:add": "node scripts/optional-feature.ts add",
     "feature:update": "node scripts/optional-feature.ts update",
-    "benchmark:render": "node testing/performance/check.mjs --fresh",
+    "benchmark": "node testing/performance/check.mjs --fresh",
+    "benchmark:update": "node testing/performance/check.mjs --update",
     "ci:local:project": "node testing/performance/check.mjs",
     "check": "pnpm run ci:checks",
     "ci:checks": "pnpm run node-version:check && pnpm --filter server... run build && pnpm run --no-bail --aggregate-output \"/^check:/\"",
@@ -19,6 +20,7 @@
     "check:hooks": "pnpm run test:hooks",
     "check:lint-rules": "pnpm run test:lint-rules",
     "check:migrations": "node scripts/check-migrations.ts",
+    "check:effect": "node scripts/check-effect.ts",
     "check:file-size": "node scripts/check-file-size.ts",
     "check:react-compiler": "node scripts/check-react-compiler.ts",
     "check:pnpm-version": "node scripts/check-pnpm-version.ts",
@@ -74,11 +76,13 @@
     "pr:ready": "node scripts/pr-ready.ts",
     "pr:ship": "node scripts/pr-ready.ts ship-all",
     "pr:push": "node scripts/pr-ready.ts push-all",
-    "issues:join": "node scripts/issues-join.ts"
+    "issues:join": "node scripts/issues-join.ts",
+    "release:check": "node scripts/release-check.ts"
   },
   "description": "",
   "keywords": [],
-  "author": "WorldBrain",
+  "author": "Literary Machines, PBC",
+  "license": "MIT",
   "devEngines": {
     "packageManager": {
       "name": "pnpm",

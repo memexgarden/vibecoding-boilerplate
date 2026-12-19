@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { LogicSelection } from "@app/common/features/core/logic/logic";
+import type { Derived } from "@app/common/features/core/logic/derived";
 import { createProxy, getUntracked, isChanged, trackMemo } from "proxy-compare";
 import type { Unsubscribe } from "@app/common/features/core/events/event-emitter";
 
@@ -281,11 +282,19 @@ export function useLogicState<State extends object>(
   logic: LogicStateStore<State>,
 ): Readonly<State>;
 export function useLogicState<Value>(selection: LogicSelection<Value>): Value;
+export function useLogicState<Value>(value: Derived<Value>): Value;
 export function useLogicState<State extends object, Value>(
-  input: LogicStateStore<State> | LogicSelection<Value>,
+  input: LogicStateStore<State> | LogicSelection<Value> | Derived<Value>,
 ): object | Value {
-  const logic = "state" in input ? input : input.source;
-  const selected = "state" in input ? null : selectionStore(input);
+  const logic =
+    "state" in input ? input : "source" in input ? input.source : null;
+  // A derived value keeps its own cache and its own subscriptions.
+  const selected =
+    "state" in input
+      ? null
+      : "source" in input
+        ? selectionStore(input)
+        : { snapshot: input.read, subscribe: input.subscribe };
   const [record] = useState(() => ({
     reads: new WeakMap<object, unknown>(),
     proxies: new WeakMap<object, unknown>(),
@@ -295,18 +304,20 @@ export function useLogicState<State extends object, Value>(
 
   const subscribe = useCallback(
     (listener: () => void) =>
-      logic.subscribe(() => {
-        if (readChanged(renderedRef.current, logic.state, record.reads)) {
-          listener();
-        }
-      }),
+      logic
+        ? logic.subscribe(() => {
+            if (readChanged(renderedRef.current, logic.state, record.reads)) {
+              listener();
+            }
+          })
+        : () => undefined,
     [logic, record],
   );
   // Render reads the current state, so a field that it reads for the first
   // time shows its current value. Nothing in this hook keeps a value across
   // renders, so React Compiler cannot keep an old state here.
   // oxlint-disable-next-line stack/logic-render-reads -- This hook is the reader that the rule points to.
-  const state = selected ? null : logic.state;
+  const state = selected ? null : logic?.state;
   // The snapshot only decides when the component renders. While no field
   // that render read has changed, it stays the snapshot of the last commit,
   // so React's check after a commit, which finds writes made during the
@@ -316,13 +327,14 @@ export function useLogicState<State extends object, Value>(
   // during the commit to a field that the render read for the first time
   // then renders again.
   const stateSnapshot = useCallback(() => {
-    const rendered = renderedRef.current ?? state ?? logic.state;
-    return !readChanged(rendered, logic.state, record.reads)
+    const current = logic?.state ?? null;
+    const rendered = renderedRef.current ?? state ?? current;
+    return rendered && current && !readChanged(rendered, current, record.reads)
       ? (snapshotRef.current ?? rendered)
-      : logic.state;
+      : current;
   }, [logic, record, state]);
   const getSnapshot = selected?.snapshot ?? stateSnapshot;
-  const snapshot = useSyncExternalStore<object | Value>(
+  const snapshot = useSyncExternalStore<object | Value | null>(
     selected?.subscribe ?? subscribe,
     getSnapshot,
     getSnapshot,
@@ -346,7 +358,8 @@ export function useLogicState<State extends object, Value>(
   });
 
   if (!state || !renderReads) {
-    return snapshot;
+    // Only the state snapshot can be null, and it needs a Logic.
+    return snapshot as object | Value;
   }
   return createProxy(
     state,

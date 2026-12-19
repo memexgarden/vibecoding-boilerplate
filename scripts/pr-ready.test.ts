@@ -54,10 +54,12 @@ function setup(t: TestContext) {
   mkdirSync(path.join(root, "scripts"));
   for (const file of [
     "pr-ready.ts",
+    "pr-remote.ts",
     "pr-ready-checks.ts",
     "ci-inputs.ts",
     "agent-review-local-pass.ts",
     "template-files.ts",
+    "github-repository.ts",
     "check-black-box-coverage.ts",
   ]) {
     cpSync(new URL(file, import.meta.url), path.join(root, "scripts", file));
@@ -203,20 +205,19 @@ test("draft preparation reports local checks without requiring remote evidence",
   assert.match(result.output, /Ready to ship with `pnpm run pr:ship`/);
   assert.equal(
     readFileSync(x.calls, "utf8"),
-    "run review:local\nrun ci:checks\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\n",
+    "run ci:checks\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\nrun review:local\n",
   );
   assert.throws(() => readFileSync(x.ghCalls), { code: "ENOENT" });
   assert.equal(x.run("report").status, 1);
   x.commit(x.root, "server/change", "y");
   assert.equal(x.run("report").status, 1);
 });
-test("draft stops at local review findings before the checks", (t) => {
+test("draft stops at failed checks before review", (t) => {
   const x = setup(t);
-  const result = x.run("draft", { REVIEW_STATUS: "1" });
+  const result = x.run("draft", { FAIL_CHECK: "1" });
   assert.equal(result.status, 1);
-  assert.match(result.output, /open findings/);
-  assert.equal(readFileSync(x.calls, "utf8"), "run review:local\n");
-  assert.equal(x.record().checks.review, null);
+  assert.equal(readFileSync(x.calls, "utf8"), "run ci:checks\n");
+  assert.equal(x.record().checks.review, undefined);
 });
 test("report-local needs a local review of the head", (t) => {
   const x = setup(t);

@@ -20,7 +20,7 @@
 id: e9a7bf2c-138e-445a-b8c5-97b021aaa503
 name: pr-ship
 description: >-
-  Merge origin/main, run the local agent review and the checks, then push the
+  Merge origin/main, run checks and local agent review, then push the
   branch and mark its draft pull request ready.
 version: 1
 jobs:
@@ -34,21 +34,9 @@ jobs:
           methodName: execute
           inputs:
             run: pnpm run pr:ready merge
-      - name: review
-        dependsOn:
-          - step: merge
-            condition:
-              type: succeeded
-        task:
-          type: model_method
-          modelType: command/shell
-          modelName: pr-ship-review
-          methodName: execute
-          inputs:
-            run: pnpm run pr:ready review-if-needed
       - name: check
         dependsOn:
-          - step: review
+          - step: merge
             condition:
               type: succeeded
         task:
@@ -58,9 +46,21 @@ jobs:
           methodName: execute
           inputs:
             run: pnpm run pr:ready check-if-needed
-      - name: ship
+      - name: review
         dependsOn:
           - step: check
+            condition:
+              type: succeeded
+        task:
+          type: model_method
+          modelType: command/shell
+          modelName: pr-ship-review
+          methodName: execute
+          inputs:
+            run: pnpm run pr:ready review-if-needed
+      - name: ship
+        dependsOn:
+          - step: review
             condition:
               type: succeeded
         task:

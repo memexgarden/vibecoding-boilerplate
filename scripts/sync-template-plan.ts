@@ -28,6 +28,7 @@ import type {
   TemplatePaths,
 } from "./sync-template-common.ts";
 import { currentPath, isRootMove } from "./sync-template-roots.ts";
+import { pullRequestIntent } from "./pr-intent.ts";
 
 const entryFor = ({ entries, file }: { entries: string[]; file: string }) =>
   entries.find((entry) => matchesPath({ entry, file }));
@@ -361,6 +362,64 @@ export function requireApplied({
   }
 }
 
+function showCommit({ commit, subject, action, detail }: PlanCommit) {
+  console.log(
+    `  ${action.padEnd(9)}  ${short(commit)}  ${subject}${detail ? `\n${" ".repeat(22)}(${detail})` : ""}`,
+  );
+}
+
+// Review groups follow main. The order of plan.commits also accounts for
+// dependencies between branches, so apply must keep that order.
+function showGroups(plan: Plan) {
+  const byId = new Map(plan.commits.map((entry) => [entry.commit, entry]));
+  const history = list(
+    "log",
+    "--first-parent",
+    "--reverse",
+    "--format=%H%n%s%n%b",
+    `${plan.version.commit}..${plan.tip}`,
+  );
+  for (const record of history) {
+    const [id = "", subject = "", ...lines] = record.split("\n");
+    const direct = byId.get(id);
+    if (direct) {
+      showCommit(direct);
+      continue;
+    }
+
+    // The first parent already includes changes merged from main into the
+    // feature branch. A previous sync can also end inside that branch.
+    const members = read(
+      "rev-list",
+      "--reverse",
+      "--topo-order",
+      "--no-merges",
+      `${id}^1..${id}`,
+      `^${plan.version.commit}`,
+    )
+      .split("\n")
+      .flatMap((sha) => byId.get(sha) ?? []);
+    if (!members.length) {
+      continue;
+    }
+
+    const body = lines.join("\n").trim();
+    const oldTitle = /^Merge pull request (#\d+) from /.exec(subject);
+    const title = oldTitle && body ? `${oldTitle[1]} ${lines[0]}` : subject;
+    const intent = pullRequestIntent(body);
+    const counts = Object.entries(
+      Object.groupBy(members, (entry) => entry.action),
+    ).map(([action, entries]) => `${action} ${entries.length}`);
+    console.log(`\nMerge ${short(id)}  ${title} (${counts.join(", ")})`);
+    if (intent) {
+      console.log(`  Intent: ${intent}`);
+    }
+    for (const member of members) {
+      showCommit(member);
+    }
+  }
+}
+
 export function showPlan(target?: string) {
   const plan = loadPlan({ fetch: true, ...(target ? { target } : {}) });
   console.log(
@@ -385,11 +444,7 @@ export function showPlan(target?: string) {
     return;
   }
   console.log(`\nNew template commits: ${plan.commits.length}\n`);
-  for (const { commit, subject, action, detail } of plan.commits) {
-    console.log(
-      `  ${action.padEnd(9)}  ${short(commit)}  ${subject}${detail ? `\n${" ".repeat(22)}(${detail})` : ""}`,
-    );
-  }
+  showGroups(plan);
   const stopped = readStopped();
   if (stopped) {
     console.log(

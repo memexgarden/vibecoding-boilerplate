@@ -1,7 +1,7 @@
 {
   "$schema": "https://ui.shadcn.com/schema/registry.json",
-  "name": "worldbrain",
-  "homepage": "https://github.com/WorldBrain/worldbrain-boilerplate",
+  "name": "vibecoding-boilerplate",
+  "homepage": "https://github.com/memexgarden/vibecoding-boilerplate",
   "items": [
     {
       "name": "retained-fold-panel",

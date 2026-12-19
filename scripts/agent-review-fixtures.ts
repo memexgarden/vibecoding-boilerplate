@@ -148,6 +148,7 @@ export async function repository(context: TestContext): Promise<Repo> {
   for (const file of [
     ...(await scriptFiles()),
     "scripts/template-files.ts",
+    "scripts/github-repository.ts",
     ".agents/review/prompt.md",
     ".agents/review/findings.schema.json",
   ]) {

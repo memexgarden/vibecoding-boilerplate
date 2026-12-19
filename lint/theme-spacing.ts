@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-const THEME_FILES = ["coss.css", "worldbrain.css", "project.css", "theme.css"];
+const THEME_FILES = ["coss.css", "template.css", "project.css", "theme.css"];
 const CSS_TOKENS =
   /\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|@theme(?=[\s{])[^{};]*\{|[{}]|(?<![\w-])--spacing-([\w*-]+)\s*:\s*([^;{}]+)(?:;|(?=\}))/g;
 

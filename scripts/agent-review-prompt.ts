@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
   EARLIER_FILE,
+  EXCEPTIONS_FILE,
   PROMPT_FILE,
   REVIEW_DIRECTORY,
   RULE_DIRECTORIES,
@@ -140,6 +141,13 @@ export function scopeOf(
       .status !== 0;
   if (rulesChanged) {
     return full("the rules of the review changed");
+  }
+  // A removed or narrower row uncovers code that an earlier review skipped.
+  const exceptionsChanged =
+    status("diff", "--quiet", reviewed, range.head, "--", EXCEPTIONS_FILE)
+      .status !== 0;
+  if (exceptionsChanged) {
+    return full("the list of review exceptions changed");
   }
   return {
     ...range,
