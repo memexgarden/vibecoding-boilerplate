@@ -2,31 +2,21 @@
 
 ## Pull requests
 
-Give each pull request one purpose. Include the code, tests and documentation
-that belong to that change. Open a separate pull request for unrelated work.
-The agent review reports a second purpose with the rule `single-purpose` in
-[the project rules](.agents/review/project-rules.md).
+Give each pull request one purpose, including its tests and documentation. Open
+separate pull requests for unrelated changes. The
+[review rules](.agents/review/project-rules.md) enforce `single-purpose`.
 
-Use a title that describes the change. Under `## Intent`, explain what you
-want to achieve. Include the reason for the change, if known.
-For example, "Let people search downloaded pages without an internet connection."
-
-If an agent did the work, use the original request and later corrections to
-describe the agreed outcome. Leave out instructions about running tests or
-opening a pull request.
-
-Keep private details and secrets out of the description and commit messages.
-
-Explain how you checked the change. If a fix in the pull request also applies
-without the feature, identify its commit and any changes it needs.
+Describe the change in the title. Under `## Intent`, give the agreed outcome and
+reason, if known. Include corrections to the request. Omit process instructions
+and private details. Explain verification. For each fix that works without the
+feature, give its commit and any changes needed to apply it.
 
 ## Commits
 
-Use the [make-commits skill](.agents/skills/make-commits/SKILL.md).
+Follow [make-commits](.agents/skills/make-commits/SKILL.md). Keep secrets and
+private details out of commits and pull requests.
 
 ## This guide in a project
 
-A project made from the template owns this file and
-`.agents/review/project-rules.md`. A sync does not change its copies. To put
-more than one change in a pull request, follow
-[Pull request intent](docs/agents/ci.md#pull-request-intent).
+Sync preserves this guide and the project review rules. To allow multiple
+outcomes, see [Pull request intent](docs/agents/ci.md#pull-request-intent).

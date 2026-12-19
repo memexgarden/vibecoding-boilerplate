@@ -1,5 +1,5 @@
 # Project parts
 
-Put project-specific UI parts here. The template's `../core/` layer is empty
-by design. Pages import stock coss parts directly. A fork in `../registry/`
-needs the person's approval.
+Put project UI parts here. The template keeps `../core/` empty and supplies no
+wrapper parts. Pages import stock coss parts directly. Get approval before a
+fork in `../registry/`.
