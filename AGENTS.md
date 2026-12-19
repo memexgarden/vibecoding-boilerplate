@@ -128,7 +128,8 @@ push to `main`.
   or push to one any other way (`gh pr ready`, the GitHub page,
   `git push --no-verify`) only on the person's explicit command for that
   action. Permission to merge past a failed check is not that command.
-- Never bypass hooks, set `PR_READY_PUSH=1` manually or post or copy
+- Never bypass hooks (except `git push --no-verify` on the explicit command
+  above), set `PR_READY_PUSH=1` manually or post or copy
   `agent-review-local-pass` by hand. Only `pr:ship`, `pr:push` or Swamp
   `pr-ship` can post sign-off after `review:local` passes at the head.
   Maintainer sign-off skips CI model runs for that head.
