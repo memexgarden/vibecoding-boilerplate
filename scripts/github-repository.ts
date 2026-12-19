@@ -27,15 +27,20 @@ export function githubRepository(root: string): GithubRepository | undefined {
     ["api", "--method", "GET", `repos/${match[1]}/${match[2]}`],
     { cwd: root, encoding: "utf8" },
   );
+  const [owner, name] = fullName(result) ?? [];
+  return owner && name
+    ? { owner, name }
+    : { owner: match[1]!, name: match[2]! };
+}
+
+function fullName(result: { status: number | null; stdout: string }) {
   try {
-    const [owner, name] = (
-      JSON.parse(result.stdout) as { full_name: string }
-    ).full_name.split("/");
-    if (result.status === 0 && owner && name) {
-      return { owner, name };
-    }
+    return result.status === 0
+      ? (JSON.parse(result.stdout) as { full_name?: string }).full_name?.split(
+          "/",
+        )
+      : undefined;
   } catch {
-    // The name in the URL applies.
+    return undefined;
   }
-  return { owner: match[1]!, name: match[2]! };
 }
