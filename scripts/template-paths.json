@@ -69,6 +69,7 @@
   ],
   "personOnly": [
     "docs/agents/project/reversals.md",
+    "docs/agents/project/review-exceptions.md",
     "lint.project.json",
     ".agents/project-hooks/"
   ],

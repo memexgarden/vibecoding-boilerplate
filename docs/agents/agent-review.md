@@ -6,7 +6,7 @@ skip review. Claude Code and Codex check
 [general rules](../../.agents/review/prompt.md) that need judgment. Automate
 everything else with scripts, lint or tests. Scripts report new documents and
 plan lines under `docs/agents/` and changes to `lint.project.json` or project
-`reversals.md`.
+`reversals.md` and `review-exceptions.md`.
 
 Models receive the generated paths. The verdict filters findings and notes. Mark
 generated paths `linguist-generated` in `.gitattributes`. Report generation
@@ -56,6 +56,24 @@ acceptances.
   entries show each model's reasoning. Replies and code comments can explain
   errors but cannot approve exceptions.
 
+### Approved exceptions in the code
+
+Without a list, each review reports again a place that a person already
+accepted. `docs/agents/project/review-exceptions.md` lists the places that break
+a rule on purpose. Create it with the first exception. It has one table with the
+columns Code, Where, What and Why it stays, and one row for each exception, with
+a code such as `RX-01`.
+
+A comment `Reviewed: RX-01` marks each place, or the code at the end of its
+`// Effect:` comment. A row covers only the marked places in the files that its
+Where names, so new code at another place follows the rules. The review skips
+what a row covers and reports code that goes beyond its row under the rule it
+breaks. The `reviewed-exception` rule reports a code without a row. An exception
+for the whole project is a [reversal](README.md#reverse-a-decision), which the
+coding agents also read. When the reason no longer applies, fix the code and
+remove the row and its comments. Only a person changes the list (`personOnly`).
+The script reports each added row, and a maintainer accepts it.
+
 ## Review scope
 
 Models read the title, description and commit messages. Text edits reach CI
@@ -63,7 +81,8 @@ review on the next push. The master comment tracks the latest commit each model
 read. Review searches subsequent commits for new issues, retaining earlier
 context. After a failure, each model resumes from the last commit it read.
 
-Rebases, force pushes and `.agents/review/` changes require full review. So do
+Rebases, force pushes and changes to `.agents/review/` or
+`docs/agents/project/review-exceptions.md` require full review. So do
 conflicting base merges and base changes touching `docs/agents/`,
 `.agents/review/` or pull request files. Otherwise a synthetic merge of the base
 into the reviewed commit excludes unrelated upstream changes.
