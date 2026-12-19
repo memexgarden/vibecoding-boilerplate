@@ -207,8 +207,11 @@ and respects `data-theme`. The template sets native `color-scheme`.
 - Copy `p-checkbox-3`, `p-radio-group-2` and described settings `p-switch-3`.
   Use CardTitle for sibling sections and CardHeader with CardTitle for auth
   results. Place AlertAction after AlertDescription per `p-alert-3`.
-- Mount one ToastProvider and TooltipProvider around AppRoutes in `main.tsx`.
-  Preserve toast timeout and `wrap-anywhere` in `portalProps` for long titles.
+- Mount one StackedToastProvider (registry part `stacked-toast-provider`) and one
+  TooltipProvider around AppRoutes in `main.tsx`. It is the coss toast viewport
+  with title, description and action in one column; raise toasts with the stock
+  `toastManager`. Preserve toast timeout and `wrap-anywhere` in `portalProps`
+  for long titles.
 - Use Button `loading` even through render props. Keep text and set `aria-label`
   with action and visible counts or state to avoid spinner text. Omit extra
   spinners and `aria-busy`. Sidebar buttons use ghost and `justify-start`.
