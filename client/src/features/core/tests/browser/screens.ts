@@ -205,7 +205,6 @@ export async function captureScreens(
             file,
             theme,
             width: size.name,
-            // The scale that the browser drew the PNG at, and its size.
             scale:
               screen.scale === 1
                 ? 1

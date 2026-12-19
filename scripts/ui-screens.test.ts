@@ -63,3 +63,11 @@ test("refuses a before capture of another commit", () => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /cannot have --ref/);
 });
+
+test("prints the prune plan and removes nothing on a dry run", () => {
+  const result = spawnSync(process.execPath, [SCRIPT, "--prune", "--dry-run"], {
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 0);
+  assert.deepEqual(JSON.parse(result.stdout), { prune: true });
+});

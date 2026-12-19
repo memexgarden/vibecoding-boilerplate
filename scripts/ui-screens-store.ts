@@ -13,6 +13,11 @@ import path from "node:path";
 
 /** Where a stored screen came from. `ui:screens` writes it into each JSON. */
 export interface Capture {
+  /**
+   * `before`: `--before` took it on the branch when the problem showed.
+   * `base`: an earlier `--ref` took it at the base commit.
+   */
+  kind: "before" | "base";
   /** The commit the screens were taken on. */
   commit: string;
   /** The checkout had changes that were not committed. */
@@ -38,7 +43,8 @@ const storeRoot = (root: string) => path.join(root, ".cache/ui-screens");
 export function branchStore(root: string, branch: string): BeforeStore {
   return {
     branch,
-    directory: path.join(storeRoot(root), branch.replaceAll("/", "--")),
+    // Each branch name gives another folder name.
+    directory: path.join(storeRoot(root), encodeURIComponent(branch)),
   };
 }
 

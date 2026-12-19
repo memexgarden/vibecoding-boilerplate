@@ -27,6 +27,7 @@ async function addScreen(directory: string, stem: string, route: string) {
 }
 
 const capture = {
+  kind: "before" as const,
   commit: "abc123",
   changes: true,
   capturedAt: "2026-01-01T00:00:00.000Z",
@@ -35,7 +36,7 @@ const capture = {
 test("keeps the store of a branch in one folder for each branch", () => {
   assert.equal(
     branchStore("/repo", "fix/notes-gap").directory,
-    "/repo/.cache/ui-screens/fix--notes-gap",
+    "/repo/.cache/ui-screens/fix%2Fnotes-gap",
   );
 });
 

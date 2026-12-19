@@ -24,12 +24,13 @@ For a fix, take the "before" when the problem shows, before you change the
 code. Add a screen state that reaches the problem, then run
 `pnpm run ui:screens --before --route <pattern>`. The command adds the screens
 to the before store of the branch, `.cache/ui-screens/<branch>/`, outside Git.
-Each JSON in the store has `capture` with the commit and `changes` (the
-checkout had uncommitted changes).
+Each JSON in the store has `capture` with `kind: "before"`, the commit and
+`changes` (the checkout had uncommitted changes).
 
 `--ref <base>` uses a stored route in place of the same route at the base. It
 runs the base worktree only for the routes that the store does not have, and
-then stores them too, so a second run does not build the base again. Each base
+then stores them too with `kind: "base"`, so a second run does not build the
+base again. On a detached HEAD there is no store, and the base gives each route. Each base
 JSON has `before` with `origin` (`stored` or `captured now`) and the commit.
 `olderBase: true` marks a stored screen that was taken on a branch that did
 not have that base. A new base alone is no reason to take it again. Without

@@ -52,7 +52,11 @@ const { values } = parseArgs({
 });
 
 if (values.prune) {
-  await pruneStores(root, (line) => console.log(line));
+  if (values["dry-run"]) {
+    console.log(JSON.stringify({ prune: true }, null, 2));
+  } else {
+    await pruneStores(root, (line) => console.log(line));
+  }
   process.exit(0);
 }
 
@@ -112,12 +116,10 @@ function git(...args: string[]): string {
   return result.stdout.trim();
 }
 
-function currentStore(): BeforeStore {
+/** The before store of the checked-out branch; none on a detached HEAD. */
+function currentStore(): BeforeStore | undefined {
   const branch = git("rev-parse", "--abbrev-ref", "HEAD");
-  if (branch === "HEAD") {
-    throw new Error("The before store needs a branch, not a detached HEAD.");
-  }
-  return branchStore(root, branch);
+  return branch === "HEAD" ? undefined : branchStore(root, branch);
 }
 
 // Throws, not exits, so that `finally` removes the temporary worktree.
@@ -143,9 +145,13 @@ try {
   await checkScreenCoverage(outputDirectory, values.route);
   if (values.before) {
     const store = currentStore();
+    if (!store) {
+      throw new Error("The before store needs a branch, not a detached HEAD.");
+    }
     const stems = await addToStore(store, outputDirectory, {
+      kind: "before",
       commit: git("rev-parse", "HEAD"),
-      changes: git("status", "--porcelain", "--", "client", "server") !== "",
+      changes: git("status", "--porcelain") !== "",
       capturedAt: new Date().toISOString(),
     });
     console.log(
@@ -162,11 +168,19 @@ console.log(`The screens are in ${path.relative(root, outputDirectory)}/`);
 /**
  * The screens of the base: each stored route from the branch's before store,
  * and the other routes from the base commit, which are then stored too. Each
- * JSON says where it came from in `before`.
+ * JSON says where it came from in `before`. A detached HEAD has no store, so
+ * the base gives each route, as before the store existed.
  */
 async function captureBefore(ref: string): Promise<void> {
   const commit = git("rev-parse", "--verify", `${ref}^{commit}`);
   const store = currentStore();
+  if (!store) {
+    console.log(
+      "No before store: HEAD is detached, so the base gives each route.",
+    );
+    await capture(values.route, commit);
+    return;
+  }
   const wanted = (route: string) =>
     values.route.length === 0 || values.route.includes(route);
   const stored = [...(await storedScreens(store))].filter(([, screen]) =>
@@ -180,7 +194,12 @@ async function captureBefore(ref: string): Promise<void> {
     await addToStore(
       store,
       outputDirectory,
-      { commit, changes: false, capturedAt: new Date().toISOString() },
+      {
+        kind: "base",
+        commit,
+        changes: false,
+        capturedAt: new Date().toISOString(),
+      },
       (stem) => !stored.some(([storedStem]) => storedStem === stem),
     );
     await copyScreens(outputDirectory, outputDirectory, () => ({
@@ -205,7 +224,7 @@ async function captureBefore(ref: string): Promise<void> {
   );
   for (const [stem, screen] of stored) {
     console.log(
-      `${stem}: stored, taken on ${screen.capture?.commit.slice(0, 10) ?? "an unknown commit"}`,
+      `${stem}: stored ${screen.capture?.kind ?? ""} screens, taken on ${screen.capture?.commit.slice(0, 10) ?? "an unknown commit"}`,
     );
   }
   if (missing.length > 0 || values.route.length === 0) {
