@@ -160,7 +160,7 @@ export function ComponentLibraryPage({
               <Skeleton className="h-3 w-full" />
               <Skeleton className="h-3 w-full" />
             </output>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 variant="outline"
                 onClick={() => {
