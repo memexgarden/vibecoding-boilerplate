@@ -119,8 +119,12 @@ review and checks. `draft` runs checks before `review:local`. Fix failures
 locally to avoid repeated paid runs on ready pushes.
 
 `pr:ready check` compares hashes with `origin/main` and passes in
-`.git/pr-ready.json`. Reuse unchanged jobs after commits or partial failures. An
-explicit rerun on a passing head rechecks against `origin/main`.
+`.git/pr-ready.json`. Reuse unchanged jobs after commits or partial failures.
+After a merge of `origin/main`, a job that passed runs again only when the
+branch's own changes since that pass reach its inputs: its new commits and the
+files of the merge that it changes too, such as a resolved conflict. A file
+that only `main` changed does not count. An explicit rerun on a passing head
+rechecks against `origin/main`.
 
 - Run `pnpm run ci:checks` for changed script inputs, otherwise
   `pnpm run ci:checks:fast` (includes `check:server-imports` and

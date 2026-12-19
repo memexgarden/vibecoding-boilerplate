@@ -81,15 +81,18 @@ review on the next push. The master comment tracks the latest commit each model
 read. Review searches subsequent commits for new issues, retaining earlier
 context. After a failure, each model resumes from the last commit it read.
 
-Rebases and force pushes require full review. So do base merges with conflicts
-in files not marked `linguist-generated`, base changes touching `docs/agents/`
-or `.agents/review/`, pull request changes to
-`docs/agents/project/review-exceptions.md`, and pull request changes to
-`.agents/review/` outside its rules. Otherwise a synthetic merge of the base
-into the reviewed commit excludes upstream changes. When the base also changes
-pull request files, models reread the full pull request change of those files.
-Generated files are excluded from that check. When the pull request adds or
-changes rules, models recheck all changes against those rules only.
+Rebases and force pushes require full review. So does a base merge when the
+new base does not follow the earlier one or git cannot list the conflicts,
+and a change to `docs/agents/project/review-exceptions.md` or to
+`.agents/review/` outside its rules. Any other base merge gets a focused
+review: a synthetic merge of the base into the reviewed commit excludes
+upstream changes, and the scope reason says that the review is focused. The
+models reread the full pull request change of each file that the base also
+changes and of each file with a merge conflict, because the resolution is new
+code. They check the pull request changes against each `docs/agents/` document
+that the base changes. Generated files are excluded from these checks. When
+the pull request or the base adds or changes rules, models recheck all changes
+against those rules only.
 
 ## Approval
 
@@ -123,7 +126,14 @@ merging.
 
 The Git directory stores `agent-review-local/<branch>.json` (replace `/` with
 `__`), including progress, open issues and acceptances. Later runs follow CI
-scope. Local review also reads CI maintainer approvals. Identical head, merge
+scope, except that each round after an earlier review is incremental like a
+normal update: it reads the commits after the reviewed one, the files of the
+merge as above, and changed rules. Only a head without the reviewed commit,
+after a rebase or a force push, reads each change again. A new base that does
+not follow the earlier one, conflicts that git cannot list, a change to the
+review exceptions and a change to `.agents/review/` outside its rules do not
+force a full local review. CI keeps its scope. Local review also reads CI
+maintainer approvals. Identical head, merge
 base and text reuse a pass without open findings. Text-only edits rerun affected
 rules. Use `pnpm run review:local --full` for all changes.
 

@@ -2,12 +2,12 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import {
+  AGENT_DOCUMENTS,
   EARLIER_FILE,
   EXCEPTIONS_FILE,
   PROJECT_RULES_FILE,
   PROMPT_FILE,
   REVIEW_DIRECTORY,
-  RULE_DIRECTORIES,
   root,
 } from "./agent-review-constants.ts";
 import { policies, projectRules } from "./agent-review-rules.ts";
@@ -64,27 +64,42 @@ function mergeConflicts(output: string): string[] {
   return [...new Set(files)];
 }
 
+interface BaseMove {
+  /** Files of the pull request that the base branch changes too. */
+  files: string[];
+  /** Files where the merge of the base branch has conflicts. */
+  conflicts: string[];
+  /** Documents of the agents that the base branch changes. */
+  documents: string[];
+}
+
 /**
  * After a merge of the base branch, the changes after `reviewed` include the
- * commits of the base branch. They need a full review when they change the
- * rules or the documents of the agents, or when the merge has conflicts in a
- * file that is not generated. Otherwise the review stays on the new changes,
- * and reads again only the files that the base branch and the pull request
- * both change. A generated file is not read again, because the models do not
- * review it.
+ * commits of the base branch. The review stays on the new changes, and reads
+ * again the files that the base branch and the pull request both change, the
+ * files where the merge had conflicts, because their resolution is new code,
+ * and the changes of the pull request against the documents of the agents
+ * that the base branch changes. Outside the local review, it needs a full
+ * review when the new base does not follow the earlier one, or when git
+ * reports conflicts but lists no file. Both need it when git cannot merge. A
+ * generated file is not read again, because the models do not review it.
  */
 function baseMove({
   earlierBase,
   reviewed,
   range,
+  local,
 }: {
   earlierBase: string | undefined;
   reviewed: string;
   range: Range;
-}): { reason: string } | { files: string[] } {
+  local: boolean;
+}): { reason: string } | BaseMove {
   if (
     !earlierBase ||
-    status("merge-base", "--is-ancestor", earlierBase, range.base).status !== 0
+    (!local &&
+      status("merge-base", "--is-ancestor", earlierBase, range.base).status !==
+        0)
   ) {
     return {
       reason:
@@ -102,14 +117,6 @@ function baseMove({
     "--format=",
     `${earlierBase}..${range.base}`,
   );
-  const rules = baseFiles.find((file) =>
-    RULE_DIRECTORIES.some((directory) => file.startsWith(directory)),
-  );
-  if (rules) {
-    return {
-      reason: `the merge base changed, and the base branch changed ${rules}`,
-    };
-  }
   const merge = status(
     "merge-tree",
     "--write-tree",
@@ -119,21 +126,35 @@ function baseMove({
     range.base,
   );
   const conflicts = mergeConflicts(merge.stdout);
-  const generatedConflicts = generatedFiles(conflicts);
   if (
     merge.status !== 0 &&
-    (merge.status !== 1 ||
-      conflicts.length === 0 ||
-      conflicts.some((file) => !generatedConflicts.has(file)))
+    (merge.status !== 1 || (!local && conflicts.length === 0))
   ) {
     return {
       reason:
-        "the merge base changed, and the merge of the base branch has conflicts",
+        "the merge base changed, and git could not tell the conflicts of the merge of the base branch",
     };
   }
   const shared = [...new Set(baseFiles.filter((file) => pullFiles.has(file)))];
-  const generated = generatedFiles(shared);
-  return { files: shared.filter((file) => !generated.has(file)) };
+  // The rules of the review come again through `changedRules()`. A change of
+  // the review exceptions gets a full review in `scopeOf()`, except in the
+  // local review, which checks the changes against it as a document.
+  const documents = [
+    ...new Set(
+      baseFiles.filter(
+        (file) =>
+          file.startsWith(AGENT_DOCUMENTS) &&
+          (local || file !== EXCEPTIONS_FILE),
+      ),
+    ),
+  ];
+  const generated = generatedFiles([...shared, ...conflicts, ...documents]);
+  const reviewable = (file: string) => !generated.has(file);
+  return {
+    files: shared.filter(reviewable),
+    conflicts: conflicts.filter(reviewable),
+    documents: documents.filter(reviewable),
+  };
 }
 
 // The models get the project file from its first rule, as `projectRules()`
@@ -160,8 +181,13 @@ function ruleTexts(commit: string) {
 /**
  * Returns the rules that are new or changed from `reviewed` to `head`, or
  * nothing when other text of the review changed, because each rule uses it.
+ * With `anyText`, it returns the changed rules also then.
  */
-function changedRules(reviewed: string, head: string): string[] | undefined {
+function changedRules(
+  reviewed: string,
+  head: string,
+  anyText = false,
+): string[] | undefined {
   const files = names(
     "diff",
     "--name-only",
@@ -175,13 +201,14 @@ function changedRules(reviewed: string, head: string): string[] | undefined {
     return [];
   }
   if (
+    !anyText &&
     files.some((file) => file !== PROMPT_FILE && file !== PROJECT_RULES_FILE)
   ) {
     return undefined;
   }
   const before = ruleTexts(reviewed);
   const after = ruleTexts(head);
-  if (before.other !== after.other) {
+  if (!anyText && before.other !== after.other) {
     return undefined;
   }
   return [...after.rules]
@@ -194,15 +221,22 @@ function changedRules(reviewed: string, head: string): string[] | undefined {
  * the models look for new problems. `from` is the newest commit that each
  * model read in an earlier review, when the pull request only added commits
  * after it, or merged commits of the base branch that `baseMove()` permits.
- * Then `files` are the files that the base branch changed too, and `rules` are
- * the rules that the pull request changed: the models read them again for each
- * change. Otherwise `from` is the merge base. Then the models read each
- * change, or with `textOnly` they check only the rules that read the text of
- * the pull request.
+ * Then `files` are the files that the base branch changed too or that had
+ * conflicts in the merge, `documents` the documents of the agents that the base
+ * branch changed, and `rules` the rules that the pull request or the merged
+ * base branch changed: the models read them again for each change. Otherwise
+ * `from` is the merge base. Then the models read each change, or with
+ * `textOnly` they check only the rules that read the text of the pull request.
+ *
+ * With `local`, for `pnpm run review:local`, each round after an earlier
+ * review is incremental like a normal update, and only a head without the
+ * reviewed commit, such as after a rebase or a force push, reads each change
+ * again. CI keeps its full reviews.
  */
 export function scopeOf(
   event: ReviewEvent,
   earlier: EarlierReview | undefined,
+  { local = false }: { local?: boolean } = {},
 ): Scope {
   const range = rangeOf(event);
   const full = (reason: string): Scope => ({
@@ -234,36 +268,47 @@ export function scopeOf(
     );
   }
   const moved = earlier.base !== range.base;
-  const move = moved
-    ? baseMove({ earlierBase: earlier.base, reviewed, range })
-    : { files: [] };
+  const move: { reason: string } | BaseMove = moved
+    ? baseMove({ earlierBase: earlier.base, reviewed, range, local })
+    : { files: [], conflicts: [], documents: [] };
   if ("reason" in move) {
     return full(move.reason);
   }
-  const { files } = move;
+  const { conflicts, documents } = move;
+  const files = [...new Set([...move.files, ...conflicts])];
   // The earlier review read the earlier changes with the old rules.
-  const rules = changedRules(reviewed, range.head);
+  const rules = changedRules(reviewed, range.head, local);
   if (!rules) {
     return full("the text of the review outside its rules changed");
   }
   // A removed or narrower row uncovers code that an earlier review skipped.
+  // The local review stays incremental all the same, so it does not read
+  // that code again, and CI reads it again only when it runs its models.
   const exceptionsChanged =
     status("diff", "--quiet", reviewed, range.head, "--", EXCEPTIONS_FILE)
       .status !== 0;
-  if (exceptionsChanged) {
+  if (exceptionsChanged && !local) {
     return full("the list of review exceptions changed");
   }
-  const mergeReason =
-    files.length > 0
-      ? `, and the merged commits of the base branch change ${files.join(", ")}, which the pull request changes too`
-      : ", and the merged commits of the base branch change no file of the pull request that is not generated";
+  const mergeReason = [
+    ", and this is a focused review after a merge of the base branch",
+    move.files.length > 0
+      ? `: its commits change ${move.files.join(", ")}, which the pull request changes too`
+      : ": its commits change no file of the pull request that is not generated",
+    conflicts.length > 0
+      ? `, the merge has conflicts in ${conflicts.join(", ")}`
+      : "",
+    documents.length > 0 ? `, and they change ${documents.join(", ")}` : "",
+  ].join("");
   return {
     ...range,
     from: reviewed,
     ...(moved && { merged: true }),
     ...(files.length > 0 && { files }),
+    ...(conflicts.length > 0 && { conflicts }),
+    ...(documents.length > 0 && { documents }),
     ...(rules.length > 0 && { rules }),
-    reason: `each model read each change up to ${reviewed.slice(0, 7)}${moved ? mergeReason : ""}${rules.length > 0 ? `, and the pull request changed the rules ${rules.join(", ")}` : ""}`,
+    reason: `each model read each change up to ${reviewed.slice(0, 7)}${moved ? mergeReason : ""}${rules.length > 0 ? `, and the rules ${rules.join(", ")} changed` : ""}${exceptionsChanged ? ", and the list of review exceptions changed" : ""}`,
   };
 }
 
@@ -318,12 +363,21 @@ commit that only this checkout has. It merges {{BASE}} into {{REVIEWED}}, so
 the changes from {{FROM}} to {{HEAD}} are only the changes of the pull
 request.`;
 
-function rereadScope({ files, rules }: Scope): string {
+const list = (files: string[]) =>
+  files.map((file) => `- ${JSON.stringify(file)}`).join("\n");
+
+function rereadScope({ files, conflicts, documents, rules }: Scope): string {
   return [
     files &&
-      `The merged commits of the base branch also change these files of the pull request:\n\n${files.map((file) => `- ${JSON.stringify(file)}`).join("\n")}\n\nIn these files, look for new problems in each change from {{BASE}} to {{HEAD}}, also in text that the changes after {{FROM}} do not change. Use \`git diff {{BASE}} {{HEAD}} -- <file>\`.`,
+      `The merged commits of the base branch also change these files of the pull request, or the merge has conflicts in them:\n\n${list(files)}\n\nIn these files, look for new problems in each change from {{BASE}} to {{HEAD}}, also in text that the changes after {{FROM}} do not change. Use \`git diff {{BASE}} {{HEAD}} -- <file>\`.`,
+    conflicts &&
+      `The merge has conflicts in ${conflicts.map((file) => JSON.stringify(file)).join(", ")}. {{FROM}} has the conflict markers of git there, so the changes from {{FROM}} to {{HEAD}} include the resolution of the pull request, which no model read. Report the markers only when {{HEAD}} still has them.`,
+    documents &&
+      `The merged commits of the base branch change these documents of the agents:\n\n${list(documents)}\n\nCheck each change from {{BASE}} to {{HEAD}} against them as {{HEAD}} has them, for example a fact in them that the pull request now makes wrong. Use \`git diff {{REVIEWED}} {{BASE}} -- <file>\` to see what the base branch changed in them.`,
     rules &&
-      `After {{REVIEWED}}, the pull request changed these rules of the review: ${rules.map((rule) => `\`${rule}\``).join(", ")}. Check each change from {{BASE}} to {{HEAD}} against these rules, also text that the changes after {{FROM}} do not change. Do not check the changes up to {{REVIEWED}} against other rules${files ? ", except in the files above" : ""}.`,
+      `After {{REVIEWED}}, the pull request or the merged base branch changed these rules of the review: ${rules.map((rule) => `\`${rule}\``).join(", ")}. Check each change from {{BASE}} to {{HEAD}} against these rules, also text that the changes after {{FROM}} do not change.`,
+    (documents || rules) &&
+      `Do not check the changes up to {{REVIEWED}} for other problems${files ? ", except in the files above" : ""}.`,
   ]
     .filter(Boolean)
     .map((text) => `${text}\n\n`)
@@ -333,8 +387,9 @@ function rereadScope({ files, rules }: Scope): string {
 export function promptFor(
   event: ReviewEvent,
   earlier: EarlierReview | undefined,
+  options: { local?: boolean } = {},
 ): string {
-  const scope = scopeOf(event, earlier);
+  const scope = scopeOf(event, earlier, options);
   const { base, head, reason } = scope;
   const from = scope.merged ? mergedFrom(scope) : scope.from;
   console.log(

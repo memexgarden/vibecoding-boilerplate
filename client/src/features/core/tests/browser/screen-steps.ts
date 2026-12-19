@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-type ScreenLocator = (
+export type ScreenLocator = (
   | { role: Parameters<Page["getByRole"]>[0]; name: string }
   | { label: string }
   | { name: string }
@@ -18,7 +18,7 @@ export type ScreenStep = (
     }
 ) & { width?: "desktop" | "phone" };
 
-function screenLocator(page: Page, locator: ScreenLocator): Locator {
+export function screenLocator(page: Page, locator: ScreenLocator): Locator {
   const root = locator.within
     ? page.getByRole(locator.within.role, {
         name: locator.within.name,

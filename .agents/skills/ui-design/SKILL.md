@@ -58,6 +58,9 @@ run `pnpm run test:browser --forbid-only` in local PR checks and CI.
 
 ## Last step: independent UI review
 
+For a fix, run `pnpm run ui:screens --before --route <pattern>` when the
+problem shows, before the code change. The reviewer's base then comes from
+that store; see "Before and after a fix" in `docs/agents/ui-screens.md`.
 Commit first. Start a fresh `ui-review` subagent with only the verbatim
 request, base ref for `git diff <base>...HEAD` and captures, and changed
 route patterns from `client/src/features/core/ui/routes.tsx`.

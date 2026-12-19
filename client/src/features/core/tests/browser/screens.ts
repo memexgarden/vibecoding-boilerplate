@@ -3,7 +3,12 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 import { BACKEND_ORIGIN } from "./origins.js";
 import { CROSS_ORIGIN_HEADERS } from "./built-app-visit.js";
-import { runScreenSteps, type ScreenStep } from "./screen-steps.js";
+import {
+  runScreenSteps,
+  screenLocator,
+  type ScreenLocator,
+  type ScreenStep,
+} from "./screen-steps.js";
 
 /**
  * A page for the UI review: `route` is the pattern in the route table, such
@@ -30,6 +35,22 @@ export interface Screen {
     hold?: boolean;
   }[];
   steps?: readonly ScreenStep[];
+  /**
+   * Takes only the box of this element, and measures it. Use it
+   * when the change is in one part of the page.
+   */
+  element?: ScreenLocator;
+  /**
+   * The pictures are at 0.75 of the CSS size, which is 960 x 540 for the
+   * desktop viewport. Set 1 only when a detail needs every pixel, such as
+   * 1 px lines, near colours or small text that is the subject.
+   */
+  scale?: 1;
+  /**
+   * The reason the screen has no phone width, such as a toolbar that the
+   * phone layout does not show. The coverage check then needs only desktop.
+   */
+  desktopOnly?: string;
 }
 
 interface ScreensRequest {
@@ -44,7 +65,7 @@ interface ScreensRequest {
 const REQUEST_FILE = path.resolve(".browser-test/screens/request.json");
 
 const WIDTHS = [
-  { name: "desktop", width: 1280, height: 900 },
+  { name: "desktop", width: 1280, height: 720 },
   { name: "phone", width: 390, height: 844 },
 ] as const;
 
@@ -106,6 +127,9 @@ export async function captureScreens(
     for (const theme of THEMES) {
       await page.emulateMedia({ colorScheme: theme });
       for (const size of WIDTHS) {
+        if (screen.desktopOnly && size.name !== "desktop") {
+          continue;
+        }
         await page.setViewportSize({ width: size.width, height: size.height });
         const releases: (() => void)[] = [];
         const reached: Promise<void>[] = [];
@@ -165,17 +189,34 @@ export async function captureScreens(
               step.hold &&
               (!step.width || step.width === size.name),
           );
-          await page.screenshot({
+          const options = {
             path: path.join(request.outputDirectory, file),
-            fullPage: !heldDrag,
             animations: "disabled",
             caret: "hide",
-          });
+            scale: screen.scale === 1 ? "css" : "device",
+          } as const;
+          const element = screen.element
+            ? screenLocator(page, screen.element)
+            : undefined;
+          const picture = element
+            ? await element.screenshot(options)
+            : await page.screenshot({ ...options, fullPage: !heldDrag });
           results.push({
             file,
             theme,
             width: size.name,
+            scale:
+              screen.scale === 1
+                ? 1
+                : await page.evaluate(() => window.devicePixelRatio),
+            image: {
+              width: picture.readUInt32BE(16),
+              height: picture.readUInt32BE(20),
+            },
             measurements: await page.evaluate(measurePage, screen.contentRoot),
+            ...(element && {
+              element: await element.evaluate(measureElement),
+            }),
           });
         } finally {
           for (const release of releases) {
@@ -200,6 +241,33 @@ export async function captureScreens(
       await page.unroute(response.url);
     }
   }
+}
+
+/**
+ * Runs in the browser. The numbers of the `element` of a screen, so that the
+ * review reads a padding or a colour instead of guessing it from the PNG.
+ */
+function measureElement(element: Element) {
+  const rect = element.getBoundingClientRect();
+  const style = getComputedStyle(element);
+  return {
+    tag: element.tagName.toLowerCase(),
+    slot: element.getAttribute("data-slot"),
+    x: Math.round(rect.left),
+    y: Math.round(rect.top + window.scrollY),
+    width: Math.round(rect.width),
+    height: Math.round(rect.height),
+    padding: style.padding,
+    gap: style.gap,
+    border: style.border,
+    outline: style.outline,
+    borderRadius: style.borderRadius,
+    background: style.backgroundColor,
+    color: style.color,
+    fontSize: style.fontSize,
+    fontWeight: style.fontWeight,
+    lineHeight: style.lineHeight,
+  };
 }
 
 /**

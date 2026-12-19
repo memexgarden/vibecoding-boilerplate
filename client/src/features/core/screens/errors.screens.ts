@@ -271,7 +271,7 @@ test("retry actions", async ({ page }) => {
 });
 
 test("render error without a retry after navigation", async ({ page }) => {
-  const { note } = await seedThroughApi<{ note: { id: string } }>(
+  const { result } = await seedThroughApi<{ result: { noteId: string } }>(
     page,
     "/api/notes",
     { title: "Recovery page", body: "" },
@@ -279,7 +279,7 @@ test("render error without a retry after navigation", async ({ page }) => {
   await captureScreens(page, [
     {
       route: "/notes/:noteId",
-      url: `/notes/${note.id}`,
+      url: `/notes/${result.noteId}`,
       state: "errors-render-no-retry",
       responses: [{ url: "**/api/notes", status: 200, json: { notes: null } }],
       steps: [

@@ -235,13 +235,13 @@ test("claude looks for new problems only after the commit that each model read, 
   );
   assert.ok(
     newRules.prompt.includes(
-      `After ${repo.head}, the pull request changed these rules of the review: \`patient-data\`. Check each change from ${repo.base} to ${withRule} against these rules`,
+      `After ${repo.head}, the pull request or the merged base branch changed these rules of the review: \`patient-data\`. Check each change from ${repo.base} to ${withRule} against these rules`,
     ),
     newRules.prompt,
   );
   assert.match(
     newRules.output,
-    /in the changes after \w+, because each model read each change up to \w+, and the pull request changed the rules patient-data\./,
+    /in the changes after \w+, because each model read each change up to \w+, and the rules patient-data changed\./,
   );
   assert.ok(
     readsEachChange(newExceptions, withExceptions),

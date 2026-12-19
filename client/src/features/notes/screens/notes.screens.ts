@@ -27,12 +27,12 @@ test("notes pages", async ({ page }) => {
   ]);
   const ids: string[] = [];
   for (const note of FAKE_NOTES) {
-    const { note: created } = await seedThroughApi<{ note: { id: string } }>(
+    const { result } = await seedThroughApi<{ result: { noteId: string } }>(
       page,
       "/api/notes",
       note,
     );
-    ids.push(created.id);
+    ids.push(result.noteId);
   }
   await captureScreens(page, [
     { route: "/notes", url: "/notes", contentRoot: ".ui-app-content" },

@@ -86,7 +86,11 @@ export function claude(): void {
     "claude",
     [
       "-p",
-      promptFor(readEvent(), unpack<EarlierReview>(process.env.EARLIER_REVIEW)),
+      promptFor(
+        readEvent(),
+        unpack<EarlierReview>(process.env.EARLIER_REVIEW),
+        { local: isLocal() },
+      ),
       "--model",
       requireEnv("CLAUDE_MODEL"),
       "--effort",
@@ -217,7 +221,11 @@ export function codex(): void {
       "--output-last-message",
       lastMessage,
       "--json",
-      promptFor(readEvent(), unpack<EarlierReview>(process.env.EARLIER_REVIEW)),
+      promptFor(
+        readEvent(),
+        unpack<EarlierReview>(process.env.EARLIER_REVIEW),
+        { local: isLocal() },
+      ),
     ],
     {
       encoding: "utf8",

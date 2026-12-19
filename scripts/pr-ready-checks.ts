@@ -18,6 +18,8 @@ import {
 import { fail, git } from "./template-files.ts";
 
 export type PassedInputs = Partial<CiInputHashes>;
+/** The commit at which each job last passed. */
+export type PassedHeads = Partial<Record<CiJobName, string>>;
 
 export interface EvidenceResult {
   status: "passed";
@@ -49,6 +51,7 @@ export interface CheckRecord {
     review?: ReviewResult | null;
   };
   passedInputs?: PassedInputs;
+  passedHeads?: PassedHeads;
 }
 
 export function readSavedRecord(file: string): CheckRecord | undefined {
@@ -64,12 +67,14 @@ export function writeSavedRecord<Name extends keyof CheckRecord["checks"]>({
   name,
   result,
   passedInputs,
+  passedHeads,
 }: {
   file: string;
   head: string;
   name: Name;
   result: CheckRecord["checks"][Name];
   passedInputs?: PassedInputs;
+  passedHeads?: PassedHeads;
 }) {
   const saved = readSavedRecord(file);
   const base: CheckRecord =
@@ -79,10 +84,14 @@ export function writeSavedRecord<Name extends keyof CheckRecord["checks"]>({
           head,
           checks: {},
           ...(saved?.passedInputs ? { passedInputs: saved.passedInputs } : {}),
+          ...(saved?.passedHeads ? { passedHeads: saved.passedHeads } : {}),
         };
   base.checks[name] = result;
   if (passedInputs !== undefined) {
     base.passedInputs = passedInputs;
+  }
+  if (passedHeads !== undefined) {
+    base.passedHeads = passedHeads;
   }
   writeFileSync(file, JSON.stringify(base, null, 2) + "\n");
 }
@@ -95,6 +104,8 @@ export interface PlannedCommand {
 export interface SkippedJob {
   job: CiJobName;
   command: string;
+  /** Only the merged base branch changed the inputs since the last pass. */
+  merged?: boolean;
 }
 
 export interface LocalCiPlan {
@@ -162,38 +173,113 @@ export function hasProjectLocalCiScript(root: string): boolean {
 
 export function runLocalCiCheck({
   root,
+  head,
   reusable,
+  reusableHeads = {},
   runPnpm,
   onProgress,
 }: {
   root: string;
+  head: string;
   reusable: PassedInputs;
+  reusableHeads?: PassedHeads;
   runPnpm: (args: string[]) => void;
-  onProgress: (passedInputs: PassedInputs) => void;
-}): { commands: string[]; skipped: string[]; passedInputs: PassedInputs } {
-  const plan = planLocalCi({ root, passedInputs: reusable });
+  onProgress: (passedInputs: PassedInputs, passedHeads: PassedHeads) => void;
+}): {
+  commands: string[];
+  skipped: string[];
+  passedInputs: PassedInputs;
+  passedHeads: PassedHeads;
+} {
+  const plan = planLocalCi({
+    root,
+    passedInputs: reusable,
+    passedHeads: reusableHeads,
+  });
   for (const skipped of plan.skipped) {
     console.log(
-      `Skipping ${skipped.command} (unchanged ${skipped.job} inputs).`,
+      skipped.merged
+        ? `Skipping ${skipped.command} (since its last pass, only the merged base branch changed ${skipped.job} inputs).`
+        : `Skipping ${skipped.command} (unchanged ${skipped.job} inputs).`,
     );
   }
   const passedInputs: PassedInputs = { ...reusable };
+  const passedHeads: PassedHeads = { ...reusableHeads };
   for (const step of plan.commands) {
     if (step.job) {
       delete passedInputs[step.job];
-      onProgress(passedInputs);
+      delete passedHeads[step.job];
+      onProgress(passedInputs, passedHeads);
     }
     runPnpm(step.args);
     if (step.job) {
       passedInputs[step.job] = plan.hashes[step.job];
-      onProgress(passedInputs);
+      passedHeads[step.job] = head;
+      onProgress(passedInputs, passedHeads);
     }
   }
   return {
     commands: plan.commands.map((step) => `pnpm ${step.args.join(" ")}`),
     skipped: plan.skipped.map((entry) => entry.command),
     passedInputs,
+    passedHeads,
   };
+}
+
+function names(root: string, ...args: string[]): string[] | undefined {
+  const result = git({ root, args, allowFailure: true });
+  return result.status === 0
+    ? result.stdout.split("\n").filter(Boolean)
+    : undefined;
+}
+
+/**
+ * The files that changed after `since`, without the files that only a merge
+ * of the base branch after `since` changed: those are the same as on the base
+ * branch. A file of the merge that the branch changes too, such as a resolved
+ * conflict, stays, and so does each change of the branch's own commits, also
+ * a revert or a deletion. Without a merge after `since`, each file stays.
+ */
+export function ownChangesSince(
+  root: string,
+  since: string,
+): string[] | undefined {
+  if (
+    git({
+      root,
+      args: ["merge-base", "--is-ancestor", since, "HEAD"],
+      allowFailure: true,
+    }).status !== 0
+  ) {
+    return undefined;
+  }
+  const changed = names(
+    root,
+    "diff",
+    "--name-only",
+    "--no-renames",
+    since,
+    "HEAD",
+  );
+  const own = names(
+    root,
+    "diff",
+    "--name-only",
+    "--no-renames",
+    "origin/main...HEAD",
+  );
+  const earlierBase = names(root, "merge-base", since, "origin/main")?.[0];
+  const base = names(root, "merge-base", "HEAD", "origin/main")?.[0];
+  const merged =
+    earlierBase &&
+    base &&
+    names(root, "diff", "--name-only", "--no-renames", earlierBase, base);
+  if (!changed || !own || !merged) {
+    return undefined;
+  }
+  const ownFiles = new Set(own);
+  const mergedFiles = new Set(merged);
+  return changed.filter((file) => ownFiles.has(file) || !mergedFiles.has(file));
 }
 
 function baseInputHashes(root: string): CiInputHashes | undefined {
@@ -211,14 +297,42 @@ function baseInputHashes(root: string): CiInputHashes | undefined {
 export function planLocalCi({
   root,
   passedInputs,
+  passedHeads,
 }: {
   root: string;
   passedInputs?: PassedInputs;
+  passedHeads?: PassedHeads;
 }): LocalCiPlan {
   const hashes = computeRepoInputHashes(root);
   const baseHashes = baseInputHashes(root);
-  const skippedJob = (job: CiJobName) =>
-    hashes[job] === baseHashes?.[job] || hashes[job] === passedInputs?.[job];
+  const project = loadProjectCiInputs(root);
+  // After a merge of the base branch, a job that passed runs again only when
+  // the branch's own changes since that pass reach its inputs.
+  const onlyMergedSince = (job: CiJobName) => {
+    const since = passedHeads?.[job];
+    if (!since || passedInputs?.[job] === undefined) {
+      return false;
+    }
+    const own = ownChangesSince(root, since);
+    return (
+      own !== undefined &&
+      !own.some((file) => matchesJobInput(job, file, project))
+    );
+  };
+  const merged = new Set<CiJobName>();
+  const skippedJob = (job: CiJobName) => {
+    if (
+      hashes[job] === baseHashes?.[job] ||
+      hashes[job] === passedInputs?.[job]
+    ) {
+      return true;
+    }
+    if (onlyMergedSince(job)) {
+      merged.add(job);
+      return true;
+    }
+    return false;
+  };
 
   const commands: PlannedCommand[] = [];
   const skipped: SkippedJob[] = [];
@@ -258,7 +372,13 @@ export function planLocalCi({
     commands.push({ args: ["run", "ci:local:project"] });
   }
 
-  return { hashes, commands, skipped };
+  return {
+    hashes,
+    commands,
+    skipped: skipped.map((entry) =>
+      merged.has(entry.job) ? { ...entry, merged: true } : entry,
+    ),
+  };
 }
 
 export function localCiCommands({

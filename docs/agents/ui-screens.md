@@ -18,6 +18,26 @@ includes sibling routes and repeats `--route <pattern>` for each. Use
 needs `scripts/ui-screens.ts`. Report missing baseline states. Never edit base
 commits.
 
+## Before and after a fix
+
+For a fix, take the "before" when the problem shows, before you change the
+code. Add a screen state that reaches the problem, then run
+`pnpm run ui:screens --before --route <pattern>`. The command adds the screens
+to the before store of the branch, `.cache/ui-screens/<branch>/`, outside Git.
+Each JSON in the store has `capture` with `kind: "before"`, the commit and
+`changes` (the checkout had uncommitted changes).
+
+`--ref <base>` uses a stored route in place of the same route at the base. It
+runs the base worktree only for the routes that the store does not have, and
+then stores them too with `kind: "base"`, so a second run does not build the
+base again. On a detached HEAD there is no store, and the base gives each route. Each base
+JSON has `before` with `origin` (`stored` or `captured now`) and the commit.
+`olderBase: true` marks a stored screen that was taken on a branch that did
+not have that base. A new base alone is no reason to take it again. Without
+`--route`, the base runs for each route and the stored screens replace their
+routes. `pnpm run ui:screens --prune` removes the stores of branches that are
+gone or whose pull requests are merged or closed.
+
 Inspect each PNG and JSON for scope, component use, consistency and visual
 quality. The reviewer reports without edits. The author fixes or explains
 findings and gets approval before document or skill changes.
@@ -75,7 +95,17 @@ steps: [
 
 ## What each screen gives
 
-Each state produces a PNG and JSON for 1280 and 390 px in both themes. Measure
+Each state produces a PNG and JSON for 1280 and 390 px in both themes. The
+desktop viewport is 1280 x 720. The browser draws at 0.75, so a desktop
+picture is 960 px wide and a phone picture 293 px. Set `scale: 1` on a state
+only when its subject needs every pixel: 1 px lines, near colours or small
+text. Never take less than 0.75. Set `element` to a locator to take only that
+element; its JSON then has `element` with its box, padding, gap, border,
+radius, colours and font. Read these numbers; do not guess them from the PNG.
+A surface that the phone layout does not show sets `desktopOnly` to the
+reason. The coverage check then needs only the desktop pictures, and the
+reason is the stated N/A for 390 px. Each result has `scale` and the PNG size
+in `image`. Measure
 content independently of portals. Opening menus, dialogs or tooltips must
 preserve the root that supplies `column`, `blocks` and `gaps`. Without `main`,
 set `contentRoot` explicitly, e.g. `#root`. Signed-in pages use

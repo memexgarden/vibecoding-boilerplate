@@ -535,6 +535,7 @@ async function review(): Promise<number> {
     review: number,
     head,
     event,
+    local: true,
   });
   const record: ReviewRecord = {
     number,
