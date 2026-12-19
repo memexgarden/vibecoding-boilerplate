@@ -71,9 +71,9 @@ worker. Override projects and workers in `client/playwright.screens.config.ts`
 for serial screen captures.
 
 [CI](../ci.md#job-selection) shares `scripts/ci-inputs.ts` hashes for
-`appTests`, `scriptTests`, `browser` and `liveStart` with local checks. Drafts
-skip normal CI. Ready pull requests need Checks and all uncached jobs before
-merge. Pending evidence cannot pass.
+`appTests`, `scriptTests`, `browser` and `liveStart` with local checks. Only
+drafts labeled `remote-babysit` run normal CI. Ready pull requests need Checks
+and all uncached jobs before merge. Pending evidence cannot pass.
 [Local checks](../ci.md#draft-publication-and-readiness) compare each job with
 `origin/main` and previous passes. `check:app-test-inputs` prevents Vitest
 loading excluded TSX, CSS, screens or browser tests. Cache passed hashes in

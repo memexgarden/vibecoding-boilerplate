@@ -1,9 +1,3 @@
-// `draft` runs merge, review, local CI checks, and report-local without
-// requiring publication. The local loop runs before the first push, because
-// each push to a ready pull request starts CI, and CI costs money.
-// `ship` and `ship-all` require local review and local CI checks for HEAD, post
-// the local review sign-off, push the branch, and mark a draft pull request
-// ready so CI verifies the pushed head in one pass.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -24,9 +18,15 @@ import {
   type ReviewResult,
 } from "./pr-ready-checks.ts";
 import {
-  githubRepository,
-  type GithubRepository,
-} from "./github-repository.ts";
+  github,
+  repository,
+  pullsRoute,
+  openPull,
+  publishedPull,
+  remoteShip,
+  mode,
+  type Pull,
+} from "./pr-remote.ts";
 import { fail, git } from "./template-files.ts";
 
 const root = process.cwd();
@@ -37,15 +37,6 @@ interface Job {
   status: string;
   conclusion: string | null;
   head_sha?: string;
-}
-
-interface Pull {
-  number: number;
-  draft: boolean;
-  html_url: string;
-  title: string;
-  body: string | null;
-  head: { sha: string };
 }
 
 const clean = () => {
@@ -162,6 +153,7 @@ function evidence() {
     workflow_runs: {
       id: number;
       run_number: number;
+      display_title: string;
       html_url: string;
       pull_requests: { number: number }[];
     }[];
@@ -172,8 +164,10 @@ function evidence() {
   // via input-hash cache markers verified by `CI passed`. Walk newest runs
   // first so a newer failed run can never borrow an earlier pass.
   const pullRuns = runs
-    .filter((entry) =>
-      entry.pull_requests.some((pr) => pr.number === pull.number),
+    .filter(
+      (entry) =>
+        entry.display_title !== "Ignored label" &&
+        entry.pull_requests.some((pr) => pr.number === pull.number),
     )
     .toSorted((left, right) => right.run_number - left.run_number)
     .slice(0, 10);
@@ -376,56 +370,13 @@ function checkIfNeeded() {
   }
   check();
 }
-let cachedRepository: GithubRepository | undefined;
-function repository() {
-  cachedRepository ??= githubRepository(root);
-  if (!cachedRepository) {
-    fail("The origin remote is not a GitHub repository.");
-  }
-  return cachedRepository;
-}
-function github<Result>(endpoint: string): Result {
-  const result = spawnSync("gh", ["api", "--method", "GET", endpoint], {
-    encoding: "utf8",
-  });
-  if (result.error || result.status !== 0) {
-    fail(
-      `Remote browser evidence blocked: authenticated gh read failed. ${result.error?.message ?? result.stderr}`,
-    );
-  }
-  try {
-    return JSON.parse(result.stdout) as Result;
-  } catch {
-    fail("Remote browser evidence blocked: gh returned invalid JSON.");
-  }
-}
-const pullsRoute = () => {
+function warnings() {
   const { owner, name } = repository();
-  const branch = command("branch", "--show-current").stdout;
-  if (!branch || branch === "main") {
-    fail("Use a feature branch. HEAD must not be detached or on main.");
+  const coverageWarning = blackBoxCoverageLine(root);
+  if (coverageWarning.startsWith("\n- Warning:")) {
+    console.warn(coverageWarning.slice(3));
   }
-  return `repos/${owner}/${name}/pulls?head=${owner}:${encodeURIComponent(branch)}&state=open`;
-};
-// A failed read gives nothing, so that the caller runs its step again.
-function openPull(): Pull | undefined {
-  const result = spawnSync("gh", ["api", "--method", "GET", pullsRoute()], {
-    encoding: "utf8",
-  });
-  try {
-    return result.status === 0
-      ? (JSON.parse(result.stdout) as Pull[])[0]
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-function publishedPull() {
-  const [pull] = github<Pull[]>(pullsRoute());
-  if (!pull) {
-    fail("No open pull request exists for this branch. Open one first.");
-  }
-  return pull;
+  warnOpenBlackBoxFailure(`repos/${owner}/${name}`);
 }
 function ship() {
   clean();
@@ -451,11 +402,7 @@ function ship() {
   }
   const { owner, name } = repository();
   const pull = publishedPull();
-  const coverageWarning = blackBoxCoverageLine(root);
-  if (coverageWarning.startsWith("\n- Warning:")) {
-    console.warn(coverageWarning.slice(3));
-  }
-  warnOpenBlackBoxFailure(`repos/${owner}/${name}`);
+  warnings();
   // Before the push and readiness change, because a ready push starts the
   // agent review at once.
   signOff({ pull, passed: value.checks.review! });
@@ -571,28 +518,44 @@ const others: Record<string, () => void> = {
   browser: evidence,
   "report-local": reportLocal,
   draft: () =>
-    [merge, review, check, reportLocal].forEach((runStep) => runStep()),
+    [merge, check, review, reportLocal].forEach((runStep) => runStep()),
   review,
   "review-if-needed": reviewIfNeeded,
   "check-if-needed": checkIfNeeded,
   ship,
   push,
   "push-all": () =>
-    [merge, reviewIfNeeded, checkIfNeeded, push].forEach((runStep) =>
+    [merge, checkIfNeeded, reviewIfNeeded, push].forEach((runStep) =>
       runStep(),
     ),
   "ship-all": () =>
-    [merge, reviewIfNeeded, checkIfNeeded, ship].forEach((runStep) =>
+    [merge, checkIfNeeded, reviewIfNeeded, ship].forEach((runStep) =>
       runStep(),
     ),
 };
 const step = process.argv[2] ?? "all";
-if (step === "all") {
+if (step === "mode") {
+  console.log(mode());
+} else if (
+  process.argv[3] === "--remote" &&
+  (step === "ship-all" || step === "push-all")
+) {
+  merge();
+  remoteShip({
+    update: step === "push-all",
+    reviewIfNeeded,
+    review: () => recordOfHead()?.checks.review,
+    signOff,
+    warnings,
+  });
+} else if (process.argv[3]) {
+  fail("Use --remote only with pr:ship or pr:push.");
+} else if (step === "all") {
   Object.values(steps).forEach((runStep) => runStep());
 } else if (steps[step] ?? others[step]) {
   (steps[step] ?? others[step])?.();
 } else {
   fail(
-    "Use draft, report-local, merge, check, check-if-needed, evidence, browser, report, all, review, review-if-needed, push, push-all, ship, or ship-all.",
+    "Use mode, draft, report-local, merge, check, check-if-needed, evidence, browser, report, all, review, review-if-needed, push, push-all, ship, or ship-all.",
   );
 }
