@@ -267,7 +267,7 @@ function rereadScope({ files, rules }: Scope): string {
     files &&
       `The merged commits of the base branch also change these files of the pull request:\n\n${files.map((file) => `- ${JSON.stringify(file)}`).join("\n")}\n\nIn these files, look for new problems in each change from {{BASE}} to {{HEAD}}, also in text that the changes after {{FROM}} do not change. Use \`git diff {{BASE}} {{HEAD}} -- <file>\`.`,
     rules &&
-      `After {{REVIEWED}}, the pull request changed these rules of the review: ${rules.map((rule) => `\`${rule}\``).join(", ")}. Check each change from {{BASE}} to {{HEAD}} against these rules, also text that the changes after {{FROM}} do not change. Do not check the changes up to {{REVIEWED}} against other rules.`,
+      `After {{REVIEWED}}, the pull request changed these rules of the review: ${rules.map((rule) => `\`${rule}\``).join(", ")}. Check each change from {{BASE}} to {{HEAD}} against these rules, also text that the changes after {{FROM}} do not change. Do not check the changes up to {{REVIEWED}} against other rules${files ? ", except in the files above" : ""}.`,
   ]
     .filter(Boolean)
     .map((text) => `${text}\n\n`)

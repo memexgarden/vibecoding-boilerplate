@@ -117,7 +117,7 @@ test("claude gives the reviewer the open findings and notes in a file, and not t
   );
 });
 
-test("claude looks for new problems only after the commit that each model read, and reads each change when the history or the rules changed", async (context) => {
+test("claude looks for new problems only after the commit that each model read, rechecks changed rules, and reads each change when the history changed", async (context) => {
   const repo = await repository(context);
   await writeFile(
     path.join(repo.directory, "docs/agents/plan.md"),
