@@ -500,3 +500,56 @@ test("a conflict that git reports only in its messages reads each change of its 
     x.prompt,
   );
 });
+
+test("the local review stays incremental where CI reads each change again", async (context) => {
+  const repo = await repository(context);
+  const { directory } = repo;
+  await mkdir(path.join(directory, "src"), { recursive: true });
+  await writeFile(path.join(directory, "src/app.ts"), "export const a = 1;\n");
+  const reviewed = commitAll(directory, "Add the app");
+  await mkdir(path.join(directory, "docs/agents/project"), { recursive: true });
+  await writeFile(
+    path.join(directory, "docs/agents/project/review-exceptions.md"),
+    "# Review exceptions\n",
+  );
+  const head = commitAll(directory, "Add the list of review exceptions");
+  const review = (env: Record<string, string>) =>
+    run({
+      repo,
+      command: "claude",
+      action: "synchronize",
+      head,
+      env: {
+        CLAUDE_CODE_OAUTH_TOKEN: "token",
+        EARLIER_REVIEW: pack({
+          head: reviewed,
+          comment: 99,
+          master: true,
+          issues: [],
+          reviewed,
+          base: repo.base,
+        }),
+        FAKE_CLAUDE_OUTPUT: JSON.stringify({
+          structured_output: { findings: [], earlier: [] },
+        }),
+        ...env,
+      },
+    });
+  const ci = await review({});
+  assert.match(
+    ci.output,
+    /look for new problems in each change, because the list of review exceptions changed/,
+  );
+  const local = await review({ AGENT_REVIEW_LOCAL: "1" });
+  assert.match(
+    local.output,
+    new RegExp(
+      `in the changes after ${reviewed}, because each model read each change up to ${reviewed.slice(0, 7)}, and the list of review exceptions changed`,
+    ),
+  );
+  assert.ok(
+    argAfter(firstCall(local).args, "-p").includes(
+      "so this review looks for new problems only after",
+    ),
+  );
+});

@@ -1,6 +1,8 @@
 // Run with pnpm run test:scripts. Which jobs the check step runs.
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import test from "node:test";
 import { setup } from "./pr-ready-fixture.ts";
 
@@ -72,4 +74,49 @@ test("check uses input hashes for selective skips across commits and optional pr
     readFileSync(x.calls, "utf8"),
     "run ci:checks\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\nrun ci:local:project\n",
   );
+});
+
+test("check after a merge of main runs again only the jobs that the branch's own changes reach", (t) => {
+  const x = setup(t);
+  x.git(x.root, "push", "origin", "HEAD:refs/heads/main");
+  x.git(x.root, "fetch", "origin", "main");
+  x.git(x.upstream, "pull", "--quiet", "origin", "main");
+  const server = "server/src/features/demo/logic.ts";
+  x.commit(x.root, server, "export const s = 1;\n");
+  assert.equal(x.run("check").status, 0);
+  const all =
+    "run ci:checks:fast\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\n";
+  assert.equal(readFileSync(x.calls, "utf8"), all);
+
+  // Main changes another server file. After the merge only the fast checks
+  // run, because the branch's own changes did not change since the pass.
+  x.commit(
+    x.upstream,
+    "server/src/features/other/logic.ts",
+    "export const o = 1;\n",
+  );
+  x.git(x.upstream, "push", "origin", "main");
+  x.git(x.root, "fetch", "origin", "main");
+  x.git(x.root, "merge", "--no-edit", "origin/main");
+  writeFileSync(x.calls, "");
+  const merged = x.run("check");
+  assert.equal(merged.status, 0, merged.output);
+  assert.equal(readFileSync(x.calls, "utf8"), "run ci:checks:fast\n");
+  assert.match(
+    merged.output,
+    /Skipping pnpm run test:app \(since its last pass, only the merged base branch changed appTests inputs\)/,
+  );
+
+  // Main changes the branch's own file, and the branch resolves the
+  // conflict. The resolution is a change of the branch, so its jobs run again.
+  x.commit(x.upstream, server, "export const s = 2;\n");
+  x.git(x.upstream, "push", "origin", "main");
+  x.git(x.root, "fetch", "origin", "main");
+  spawnSync("git", ["merge", "--no-edit", "origin/main"], { cwd: x.root });
+  writeFileSync(path.join(x.root, server), "export const s = 3;\n");
+  x.git(x.root, "add", server);
+  x.git(x.root, "commit", "--no-edit");
+  writeFileSync(x.calls, "");
+  assert.equal(x.run("check").status, 0);
+  assert.equal(readFileSync(x.calls, "utf8"), all);
 });

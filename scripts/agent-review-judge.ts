@@ -41,6 +41,7 @@ export function judgeReview({
   review,
   head,
   event,
+  local = false,
 }: {
   models: ModelResult[];
   range: Range;
@@ -51,6 +52,8 @@ export function judgeReview({
   review: number;
   head: string;
   event: ReviewEvent;
+  /** The scope of `pnpm run review:local`, as `scopeOf()` takes it. */
+  local?: boolean;
 }): {
   issues: Issue[];
   changes: Changes;
@@ -115,7 +118,7 @@ export function judgeReview({
   const notes = checkedNotes.filter(quoteIsInFile);
   deleted.quote += checkedNotes.length - notes.length;
 
-  const scope = scopeOf(event, earlier);
+  const scope = scopeOf(event, earlier, { local });
   // A model that failed did not read the changes, so the next review reads
   // them again, from the commit that each model read.
   const read: Read = models.every((model) => model.state !== "failed")
