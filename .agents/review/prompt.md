@@ -74,7 +74,7 @@ scenarios for behavior that other tests also check, because black box
 coverage targets every stable workflow.
 Require no file pairing, percentage quota, universal intermediate assertions
 or local full browser suite. Ready pull requests run `Browser tests and live
-start` in CI. Drafts skip CI.
+start` in CI. Only drafts labeled `remote-babysit` run CI.
 
 ### decision-change
 

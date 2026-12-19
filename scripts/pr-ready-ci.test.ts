@@ -44,10 +44,10 @@ const job = (source: string, name: string): string => {
   return match[1]!;
 };
 
-test("draft pull requests run no CI jobs, and ready runs skip unchanged jobs via shared input hashes", () => {
+test("only labeled drafts run CI, and ready runs skip unchanged jobs via shared input hashes", () => {
   assert.match(
-    workflow,
-    /types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft\]/,
+    workflow.replace(/\s+/g, " "),
+    /types: \[ ?opened, synchronize, reopened, ready_for_review, converted_to_draft, labeled,? ?\]/,
   );
   assert.doesNotMatch(
     workflow,
@@ -57,7 +57,7 @@ test("draft pull requests run no CI jobs, and ready runs skip unchanged jobs via
   assert.doesNotMatch(workflow, /\w+: write/);
   assert.match(
     workflow,
-    /group: ci-\$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}-\$\{\{ github\.event\.pull_request\.draft && 'draft' \|\| 'ready' \}\}/,
+    /group: .*github\.run_id.*\$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}-\$\{\{ github\.event\.pull_request\.draft && .*'draft-ci'.*'draft'\) \|\| 'ready' \}\}/,
   );
   assert.match(
     coverageWorkflow,
@@ -66,7 +66,7 @@ test("draft pull requests run no CI jobs, and ready runs skip unchanged jobs via
   const plan = job(workflow, "plan");
   assert.match(
     plan.slice(0, plan.indexOf("    steps:")),
-    /if: \$\{\{ !github\.event\.pull_request\.draft \}\}/,
+    /if: \$\{\{ .*github\.event\.label\.name == 'remote-babysit'.*contains\(github\.event\.pull_request\.labels\.\*\.name, 'remote-babysit'\)\) \}\}/,
   );
   assert.match(plan, /run: node scripts\/ci-inputs\.ts --github-output/);
   assert.match(
@@ -82,7 +82,7 @@ test("draft pull requests run no CI jobs, and ready runs skip unchanged jobs via
   assert.match(settings, /needs: plan\n/);
   assert.match(
     settings,
-    /if: \$\{\{ !github\.event\.pull_request\.draft && \(needs\.plan\.outputs\.browser-passed != 'true' \|\| needs\.plan\.outputs\.live-start-passed != 'true'\) \}\}/,
+    /if: \$\{\{ \(needs\.plan\.outputs\.browser-passed != 'true' \|\| needs\.plan\.outputs\.live-start-passed != 'true'\) \}\}/,
   );
   assert.match(settings, /vars\.CI_RUNNER \|\| 'ubuntu-latest'/);
   assert.match(block, /persist-credentials: false/);
@@ -224,7 +224,7 @@ test("required aggregation never accepts missing evidence or an unintended skip 
   );
   assert.match(
     block,
-    /if: \$\{\{ always\(\) && !github\.event\.pull_request\.draft \}\}/,
+    /if: \$\{\{ always\(\) && .*github\.event\.label\.name == 'remote-babysit'.*contains\(github\.event\.pull_request\.labels\.\*\.name, 'remote-babysit'\)\) \}\}/,
   );
   for (const name of ["plan", "checks"]) {
     assert.ok(block.includes(`needs.${name}.result != 'success'`));

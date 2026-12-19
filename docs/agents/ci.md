@@ -51,7 +51,7 @@ Compiler.
 
 ### Job selection
 
-Drafts skip `ci.yml`. File protection has its own policy. Ready requests and
+Only drafts labeled `remote-babysit` run `ci.yml`. File protection has its own policy. Ready requests and
 `main` pushes run `Checks` (`ci:checks:fast`), plus uncached `Script tests`,
 three application shards and `Browser tests and live start`. "CI passed" rejects
 unintended skips, failures and cancellations. Require only "CI passed" from
@@ -110,7 +110,7 @@ issue with artifacts and a fix prompt. A pass closes it.
 
 `pnpm run check` runs `ci:checks` during development and sync. Use
 `pnpm run pr:ready draft` for local preparation or `report-local` after merge,
-review and checks. `draft` runs `review:local` before checks. Fix failures
+review and checks. `draft` runs checks before `review:local`. Fix failures
 locally to avoid repeated paid runs on ready pushes.
 
 `pr:ready check` compares hashes with `origin/main` and passes in
@@ -127,7 +127,7 @@ explicit rerun on a passing head rechecks against `origin/main`.
 - Run the [rendering benchmark](#rendering-benchmark) last.
 
 When authorized, open a draft. `pnpm run pr:ship` or Swamp `pr-ship` merges
-`origin/main`, runs `pnpm run review:local` before checks and reuses same-head
+`origin/main`, runs checks before `pnpm run review:local` and reuses same-head
 passes. Review also requires matching request number, title and description.
 Report coverage and failure warnings without blocking. Shipping posts
 [sign-off](agent-review.md#sign-off-of-a-local-review), pushes `HEAD`, waits for
@@ -144,6 +144,23 @@ failures override passes. Missing, pending, failed, cancelled, unreadable, stale
 or unverified evidence exits nonzero. `pr-ready.json` stores `head`,
 `checks.evidence.sourceHead`, `runId` and `runUrl`. `report` queries GitHub
 again.
+
+### Remote babysitting
+
+`pnpm run pr:ready mode` selects remote for public repositories and local
+otherwise. An explicit choice takes precedence. The publication commands
+default to local for callers outside these skills.
+
+Run `pnpm run pr:ship --remote` on an open draft. For a new commit on a
+ready request, `pnpm run pr:push --remote` first converts it to a draft.
+The command creates and applies the `remote-babysit` label if necessary
+and pushes new commits. Exit 2 means wait for CI and repeat the command.
+Exit 1 means check the failure. Fix the cause and commit before retrying.
+
+The latest CI run for the draft commit must have a successful "CI passed"
+job. The command runs the project benchmark and local review, checks CI
+again and posts the review sign-off before marking ready. Ready CI remains
+the merge gate. Follow [monitoring and review](agent-scripts.md#monitor-a-pull-request).
 
 ### Focused regression proof
 

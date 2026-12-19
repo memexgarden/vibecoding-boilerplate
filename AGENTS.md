@@ -99,7 +99,9 @@ If multiple outcomes are permitted, list them under that heading.
   `pnpm run test:feature src/features/<feature>/<file>.test.ts`.
   This builds common and server first.
 - Run `pnpm run build` after changes to compiled code or package exports.
-- Run `pnpm run check` before pushing and before reporting completion.
+- For remote babysitting, CI runs the deterministic checks above. Keep
+  focused regression tests and the project benchmark local. Otherwise run
+  `pnpm run check` before pushing and before reporting completion.
   It runs `ci:checks`. Select application tests separately. Local
   `pnpm run test:e2e` is optional for pull requests and sync.
   See [scheduled runs](docs/agents/ci.md#black-box-workflows).
@@ -112,9 +114,13 @@ Push to `feature/*` branches unless the person specifically requests a
 push to `main`.
 
 - Use `pnpm run pr:ship` to push and mark the draft ready. For later
-  pushes to a ready pull request use `pnpm run pr:push`. Both merge `origin/main`, run local review and
-  [CI checks](docs/agents/ci.md#draft-publication-and-readiness), post
-  sign-off and push. Drafts skip `ci.yml` and model review.
+  pushes to a ready pull request use `pnpm run pr:push`. For babysitting,
+  run `pnpm run pr:ready mode` unless the person selects a mode. Use
+  `remote-babysit-pr` for remote and `local-babysit-pr` for local. Remote
+  mode adds `--remote` to both commands. Both merge `origin/main`, run
+  [checks](docs/agents/ci.md#draft-publication-and-readiness) before local
+  review and post sign-off before readiness. Only drafts labeled
+  `remote-babysit` run CI. All drafts skip model review.
   Ready requests need CI to merge.
   Read browser evidence with `pnpm run pr:ready evidence`.
 - Never bypass hooks, set `PR_READY_PUSH=1` manually or post or copy

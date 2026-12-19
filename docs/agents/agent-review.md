@@ -110,7 +110,7 @@ failure, invalid arguments or missing settings.
 ## Sign-off of a local review
 
 Only `pnpm run pr:ship`, `pnpm run pr:push` and Swamp `pr-ship` may post
-`agent-review-local-pass` before pushing. Never post it manually. The commands
+`agent-review-local-pass` before a ready push or before marking a draft ready. Never post it manually. The commands
 use your `gh` login. Review must pass with the request open and text unchanged.
 The marker records `head`, `base`, the `text` hash and optional packed
 `approved` IDs.
