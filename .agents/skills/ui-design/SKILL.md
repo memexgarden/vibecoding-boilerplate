@@ -5,111 +5,65 @@ description: Follow the design system for each UI change in frontend. Use, with 
 
 # UI design
 
-Read `docs/agents/ui-components.md` before you start. It owns the component
-layers, theme files, page rules, and coss references. Read
-`docs/agents/ui-style-guide.md` before you write markup that coss does not
-supply. It lists the tokens and classes that coss uses for each role. This
-skill gives the work steps.
+Read `docs/agents/ui-components.md` and, for custom markup,
+`docs/agents/ui-style-guide.md`. Follow `optimistic-ui.md` for data changes.
+Update state first, run work asynchronously, correct failures and show
+errors in place. This is a pattern, not a required helper.
 
 ## Before you write markup
 
-For an action that changes data, follow `docs/agents/optimistic-ui.md`.
-Change state first, run business work asynchronously, correct on failure,
-and show the failure at the place of the change. This is a pattern, not a mandatory helper.
-
-1. Find a fitting coss part, then a coss particle, then a shadcn component,
-   block, or chart in its Base UI version, then a template core part, a
-   project part, and only then a local part. Read the registry JSON and its
-   package requirements before installation. Each part builds on Base UI.
-2. When no component fits, look for a prop or a variant that makes one fit.
-3. When none fits, use the next layer in the lookup order in `ui-components.md`.
-   Never change CLI output by hand or copy its size classes. Show a new
-   composed part on `/components` and document it in the same change.
+Check props and variants at each layer in order. New pages use fitting coss
+parts, not handmade controls. Try coss parts, particles,
+Base UI shadcn components, blocks and charts, template core, project parts,
+then local parts. Read registry JSON and package requirements before installing.
+Build on Base UI only. Establish existing controls' open and focused states
+on the review base before replacement. Report missing pairs as coverage
+findings. Never rewrite the base.
 
 ## While you style
 
-Use the first of these that does the job:
-
-1. The props and variants of a shared component.
-2. Direct composition of coss parts in the page. Do not add a pass-through wrapper around one coss part.
-3. An approved fork in the template or project registry from `ui-components.md`.
-   Never add a variant to generated code by hand.
-4. A template or project token for a role that coss does not supply.
-   Define it for both themes. Keep it out of the CLI-owned variables file.
-
-Choose a color by its role. Inside a card, use space, a heading, or a line,
-not another card. For own markup, take each token and class from
-`ui-style-guide.md` for the same role. Use only Tailwind classes: no CSS
-file, CSS module, or CSS-in-JS.
+Prefer shared props, then direct coss composition, then approved registry
+forks. Avoid pass-through wrappers. Never edit CLI output or copy size
+classes. Use role tokens and Tailwind classes from the guide. For missing
+roles define template or project tokens in both themes outside CLI variables.
+Add no new color, size, radius, shadow or spacing values. Avoid new CSS,
+modules, CSS-in-JS, arbitrary values and nested cards.
+Separate sections with space, headings or lines.
 
 ## Before you say that the work is done
 
-Read `horizontalOverflow` in each 390 px JSON of each state that the change touches. When a value is `true`, fix the overflow before you say that the work is done.
+Check the diff and all affected states.
 
-For a dialog, a sheet, a menu, or another overlay, also compare its 390 px
-picture with an existing overlay of the same kind: corners, handle, close
-button, and spacing. An overlay with no overflow can still be the wrong part.
+- Use responsive dialogs, standard form, row, loading and focus patterns,
+  configured icons and small-scale or named spacing. Avoid bracket values. No Base UI imports
+  on product pages. Verify keyboard use, visible focus and accessible names.
+- Inspect token consumers, aliases, mappings and states before changing
+  shared tokens. Preserve unrelated appearance. Inspect changed surfaces,
+  borders and fills in both themes.
+- Preserve router matching for child paths, similar prefixes and case.
+  Keep link destination, target, rel, downloads and explanatory icons.
+  Compare each Button variant as anchor and button. Remove conflicting styles.
+- Remove obsolete props, wrappers and classes. Search all stylesheets for
+  stale selectors including groups and media queries. Avoid duplicate
+  page containers or replacement headings.
+- Show new parts and variants on `/components` and document them in the same
+  change. Remove or rename gallery examples of removed variants, so labels
+  match what remains. Register new controls in `registry.json` or
+  `registry.project.json`. Correct document facts the change made wrong.
+- Fix every `horizontalOverflow` in affected 390 px JSON. Compare mobile
+  overlays with existing equivalents for corners, handles, close and spacing.
 
-Check each of these against the diff:
-
-- A new page uses the fitting coss parts, not handmade controls.
-- A dialog is the responsive dialog, as `ui-components.md` says.
-- After a conversion, remove props, classes, and wrappers that only served
-  the old part. Do not copy page containers or add headings to replace them.
-- Check coss parts, coss particles, shadcn components, blocks, and charts,
-  template core parts, project parts, then local parts, in that order.
-- Each new part builds on Base UI and adds no other primitive library.
-- Own markup uses the tokens and classes of `ui-style-guide.md` for its role,
-  and adds no new color, size, radius, shadow, or spacing, and no CSS file.
-- Use the form, row, loading, and focus rules in `ui-components.md`.
-- A product page imports no Base UI package. Icons come from the configured
-  library, currently Lucide. There are no bracket values. Gap, space, and
-  padding use the small scale or a named theme token, as `ui-components.md` says.
-- Each new color works in the light theme and in the dark theme. Look at the
-  change in both when a surface, a border, or a fill changed.
-- Before changing or deleting a shared theme token, inspect its consumers,
-  aliases, Tailwind mappings, and states. Preserve appearance outside the
-  requested change.
-- Each new interactive part works with the keyboard, shows the focus ring, and
-  has a name that a screen reader can read.
-- When replacing navigation, preserve router matching. Check a child path,
-  a similar prefix, and letter case.
-- When replacing a link control, preserve its destination, target, rel,
-  download behavior, and icons that explain its action. A style migration
-  does not remove the new-tab indicator.
-- Compare each Button variant rendered as an anchor with the same variant
-  rendered as a button. Remove conflicting global anchor styles.
-- After deleting a control, search every stylesheet for its old class names.
-  Remove unused selectors, including selectors in shared lists and media queries.
-- When a variant is removed, remove or rename its gallery example. Gallery
-  labels must describe the variants that remain.
-- A new product component or variant is on `/components` and in the document.
-  A new registry control is in `registry.json` for the template, or
-  `registry.project.json` for a project. Both registries use the gallery rule.
-- A fact in the document that the change made wrong is correct again.
-
-Then run the local checks that `AGENTS.md` names. A shared-component change
-also runs `pnpm run test:browser --forbid-only` (including the component
-library) in the local `pr:ready` loop and in CI.
+Run `AGENTS.md` checks including typecheck. Shared-component changes also
+run `pnpm run test:browser --forbid-only` in local PR checks and CI.
 
 ## Last step: independent UI review
 
-Before replacing an existing interactive control, establish its open and
-focused screen states on the review base. If the fixed base lacks those
-states, report the missing pairs as a coverage finding. Do not rewrite the base.
-
-Run typecheck before handoff. Commit the UI change before review, so the diff
-and captures match. Start a fresh subagent with the `ui-review` skill.
-Never review your own UI change.
-Give it exactly these three inputs, with no author summary or reasons:
-
-1. The person's request, in their own words, verbatim.
-2. The base ref for `git diff <base>...HEAD` and for the base captures.
-3. The changed route patterns from `client/src/features/core/ui/routes.tsx`.
-
-The reviewer takes current and base screens of these routes and their sibling
-pages with `pnpm run ui:screens`, then reports findings without changing code.
-Fix each finding or report why you did not. Apply proposed document or skill
-fixes when the person agrees. After a UI fix, commit it and start a fresh
-reviewer with the same three inputs. If no fresh subagent is available, report
-that limit. Do not claim an independent pass from a self-review.
+Commit first. Start a fresh `ui-review` subagent with only the verbatim
+request, base ref for `git diff <base>...HEAD` and captures, and changed
+route patterns from `client/src/features/core/ui/routes.tsx`.
+The reviewer captures base and current routes and siblings with
+`pnpm run ui:screens` and reports findings without code changes. Give no
+author summary or reasons.
+Fix each finding or explain why it remains. Get consent for proposed
+document or skill changes. Commit UI fixes and repeat with a fresh reviewer
+and identical inputs. Report unavailable reviewers. Never certify your own UI.

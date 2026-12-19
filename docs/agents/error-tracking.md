@@ -1,8 +1,7 @@
 # Error tracking
 
-The frontend has one capture channel at `app.services.errorCapture`. It sends
-each report to a stock coss toast and to the signed-in user's history. It does
-not change `Logic` or `useLogic`.
+`app.services.errorCapture` sends reports to coss toasts and private user
+history. Capture failures and resolve the same key after success.
 
 ```ts
 await services.errorCapture.capture({
@@ -17,131 +16,86 @@ await services.errorCapture.capture({
 });
 ```
 
-`level` is `info`, `warning`, or `error`. The history shows these levels with
-the stock Badge variants `success`, `warning`, and `destructive`. `source` is
-`frontend` or `backend`. `path`, `details`, and `retry` are optional. Use JSON
-values in `details`. Never put passwords, session tokens, or credentials there.
-
-A key must name an operation on a route pattern. It must not contain a record id or a feature-specific path.
-
-In a Logic that renders on more than one route, take the frontend route pattern for the `key` from the router match, as `routes.tsx` does with `matchRoutes` for `render:` keys. Do not write the pattern as a fixed string.
-
-Use one stable `key` for one operation on one route pattern. A later capture with the
-same key updates the open row's message, level, details, last-seen time, and
-count. It updates the same toast ID and restarts its stock timeout. A capture
-after resolution or dismissal starts a new row. The history keeps both rows.
-
-After the operation succeeds, call:
-
-```ts
-await services.errorCapture.resolve("export:report");
-```
-
-`listen(listener)` subscribes to capture and resolution events. It returns an
-unsubscribe function. The service carries events; `ErrorsLogic` owns the list,
-pending writes, retries, and toast behavior. Capture and resolution return
-promises so callers and tests can wait for a send attempt. A failed history
-send does not throw into the caller or produce another report.
-
-Keys from all sources are limited to 500 characters at capture and resolution.
-A history report rejected with a 4xx response leaves the send queue so later
-changes can continue. A failed dismissal restores the row at its place and shows a live toast that
-names the error. It needs a new dismissal attempt. Failures of history writes, other than network failures,
-show a live toast only. They do not add a history row or change the open count.
+- Levels `info`, `warning` and `error` use Badge variants `success`, `warning`
+  and `destructive` respectively. Sources are `frontend` and `backend`. Path,
+  JSON details and retry are optional. Exclude credentials.
+- Use a stable operation and route pattern key (500 characters maximum for
+  capture and resolution). Exclude record IDs and concrete feature paths. On
+  multiple routes derive patterns with `matchRoutes` as in `routes.tsx`.
+- Repeats update the open row's count, time, level, message and details. They
+  restart the same toast. After dismissal or
+  `await services.errorCapture.resolve("export:report")`, recurrence creates a
+  new row.
+- `listen(listener)` returns an unsubscribe function. `ErrorsLogic` manages
+  rows, writes, retries and toasts. The listener receives capture and resolution
+  events. Both methods return Promises for the send attempt. History failures
+  neither propagate nor generate reports.
 
 ## Automatic capture
 
-Automatic request captures cover network failures and 5xx responses. They use a title in plain words and put the method and path in `details`. A 4xx response does not make an automatic capture; the Logic that expects no 4xx calls capture itself.
+Requests report network failures and 5xx responses with plain titles. Details
+include the method and path without the query string. Response failures also
+include status, error code and request ID. Success resolves a known open error
+for the method and route pattern without waiting for history. Skip aborts,
+history routes and 4xx responses. Handle expected refusals inline. Logic reports
+unexpected 4xx errors explicitly.
 
-- A successful request resolves a known open error for its method and route pattern.
-  The request does not wait for the history update.
-  Aborted requests do not create reports. The history routes never capture
-  their own failures, which prevents a send loop.
-- `ErrorBoundary` captures rendering failures, with source positions when available. Its Try again action starts the failed tree again. Navigation
-  removes that retry callback and leaves the history row open.
-- `BrowserErrorCaptureService` listens for window errors and unhandled promise
-  rejections. The live composition starts it once for the browser session.
-- The code that runs a Logic task reports a failure through
-  `capture()` and reports success through `resolve()`. Do this at the caller,
-  not in the base Logic or the hook. Do not report the same failed request a
-  second time. If the Logic reports a request failure, pass
-  `{ init: { capture: false } }` as the request options. This turns off
-  automatic capture and resolution for that request. Use
-  `isReportableApiFailure` from `features/api/client/api-client` before capture.
-  It reports network failures and 5xx responses, and excludes aborted requests.
-  Expected 4xx refusals, such as validation, not found, and conflict, keep
-  their field or form error without a toast or history row. Report with
-  `Effect.tapError`, so that the Effect still fails: `executeTask` then sets
-  that error, and `KeyedSavesPlugin` keeps it under the key of the item. The Logic must call
-  `resolve(operationKey)` after success. Other calls keep automatic capture.
-  The client removes `capture` before it calls the transport.
-- `AuthGlobalPlugin.checkSession()` turns off automatic capture while signed out.
-  The session gate shows a failed initial check on the page. When a signed-in
-  user refreshes the session, the request keeps automatic capture and
-  resolution, because the session gate keeps the current page open.
+For caller-managed tasks, disable both automatic actions with
+`{ init: { capture: false } }`. The client strips this option before transport.
+Use `isReportableApiFailure` from `features/api/client/api-client` before
+capture and use `Effect.tapError` so `executeTask` or `KeyedSavesPlugin` retains
+the failure. Correct [optimistic state](optimistic-ui.md#example) and resolve on
+success. Keep reporting outside base Logic and hooks.
 
-A failed [optimistic save](optimistic-ui.md) must correct its UI state. Call
-`capture()` only when `isReportableApiFailure(failure)` returns `true`.
-Call `resolve(key)` after the same save succeeds. The short code example in
-[optimistic UI](optimistic-ui.md#example) shows the request option and the
-operation key.
-
-The API client includes the status, error code, and request ID in a response
-failure's details. It stores the path without the query string. It never
-captures the request body, headers, credentials, or a full URL.
+- `AuthGlobalPlugin.checkSession()` leaves initial failures to the session gate
+  with automatic capture off while signed out. Signed-in refreshes retain
+  automatic capture and resolution because the gate keeps the page open.
+- `ErrorBoundary` records available source positions. Try again remounts the
+  tree. Navigation removes retry and keeps the open row.
+- Start `BrowserErrorCaptureService` once per browser session for window errors
+  and unhandled Promise rejections in the live composition.
 
 ## Sidebar and list
 
-Keep `ErrorTrackingProvider` above the app error boundary and below the toast
-provider. It takes the current session's `userId`, or `null` for a visitor.
-The provider replaces its Logic when the user changes. Cleanup removes its
-listener and closes its toasts. Visitor reports appear as toasts but do not
-enter another user's stored history.
+Place `ErrorTrackingProvider` below toasts and above the app error boundary.
+Pass `userId` or `null` for toast-only visitors. User changes replace Logic,
+remove listeners and close toasts.
 
-A project adds this one line inside its stock coss sidebar:
+Import `<ErrorsSidebarEntry />` from
+`features/core/ui/registry/errors/errors-sidebar-entry`. Add it inside the stock
+coss sidebar. It shows a warning icon and open count and opens a stock Sheet on
+phones and desktop. The Sheet has level, state and last-seen filters, expandable
+details, Dismiss and Retry. Retry callbacks exist only in the current browser
+session. Both parts appear in `registry.json`. The component library
+demonstrates `ErrorHistory` with fake rows for every level.
 
-```tsx
-<ErrorsSidebarEntry />
-```
-
-Import it from
-`features/core/ui/registry/errors/errors-sidebar-entry`. It shows a warning
-icon and the number of open records. It opens a stock coss Sheet on phones and
-desktop. The Sheet has level, state, and last-seen time filters, expandable
-debug details, and Dismiss and Retry actions when available. A retry callback
-exists only in the current browser session; the server never stores functions.
-The component library shows `ErrorHistory` with fake records for all levels.
-Both parts are in `registry.json`.
-
-`ErrorHistory` has no heading. A caller can put it in a `Frame` with a
-`FrameHeader` and `FrameTitle`. Set `emptyState="compact"` to show one muted line, with no card, when no rows show. With no errors, it also hides the filters. When filters hide all rows, the filters stay and the line says 'No errors match these filters'.
-
-ErrorsLogic keeps a local display ID when the server assigns the stored ID.
-ErrorHistory uses it as the row key so a send does not replace a focused control.
+`ErrorHistory` has no heading. Add one with `FrameHeader` and `FrameTitle`
+inside a `Frame` if needed. `emptyState="compact"` uses one muted line without a
+card. With empty history it hides the filters. With no matching rows it keeps
+the filters and says "No errors match these filters". Retain local display IDs
+as React keys to preserve focus after saves.
 
 ## Storage and privacy
 
-`tracked_error` has one owner per row. Each API query includes the authenticated user's ID. A partial unique index permits only one open row for
-each user and key. An atomic upsert increments repeat counts. The row has
-first- and last-seen times, resolution and dismissal times, JSON debug details,
-and the standard creation and update columns and update trigger.
+Scope every `tracked_error` query to the authenticated owner. A partial unique
+index keeps one open row per user and key. An atomic upsert increments the
+repeat count. Rows store first- and last-seen, resolution and dismissal times,
+JSON details and the standard timestamps and trigger. Use private no-cache
+responses. Account deletion removes history. Keep reports on the application
+server.
 
-Messages and debug details can contain private data. Only the owning user can
-read them. They stay on the application's server and never go to an outside
-error service. The API responses use the same private, no-cache headers as
-other signed-in data. An account deletion removes its error history.
+Filter on both client and server. Remove queries, full URLs, emails and
+credentials. Never capture request bodies or headers. Keep method, route,
+status, error code, request UUID and numeric or stack positions. Treat filtered
+text as private.
 
-An offline report stays in memory. When the browser reports that the connection
-has returned, the list sends the pending changes again. A network failure adds
-no history-save toast. Other history API failures show a toast with Retry history.
-A later capture, resolution, or list reload also sends pending changes. Closing the browser discards reports that the server has
-not received. A project that needs durable offline delivery must choose its
-own local retention and privacy rules.
+Queue offline changes in memory without a save toast. Retry on reconnect,
+capture, resolution or reload. Browser closure loses unsent changes. Durable
+delivery requires project retention and privacy rules.
 
-The browser and server filter reports. They remove query strings, common
-credential formats, email addresses and full URLs. Details can keep the
-method, route, status, error code, request UUID, numeric positions and
-stack positions. Treat free text as private even after filtering.
+Drop rejected 4xx reports from the queue. Non-network write failures show only a
+live toast. History API failures offer Retry history. Failed dismissal restores
+the row in place, names the error in a toast and requires another dismissal.
 
-A project scheduler can run `pnpm --filter server errors:history prune 90`
-to delete reports closed more than 90 days ago. Open reports stay.
+A project scheduler can run `pnpm --filter server errors:history prune 90` to
+remove reports closed over 90 days ago. Open reports remain.

@@ -3,91 +3,55 @@ name: start-project
 description: Start a new project from the template repository, keeping its Git history so that the project can take later template changes. Use when asked to create a new project, app, or repository from this boilerplate, or to set up a fresh clone of the template as a project.
 ---
 
-# Start a project from the template
+# Start a project
 
-A project is a clone of the template with a second remote. It records its
-template commit in `template-version.json`, and a sync takes later template
-changes from that commit.
-Read `docs/agents/template.md` first.
+Read `docs/agents/template.md`. Ask for the project name (lowercase letters,
+digits and hyphens), display name, existing empty repository URL, account
+mode (`single-owner` for one owner, or `open-sign-up` so each visitor can
+make an account) and whether to run Renovate separately.
+Default to template dependency updates. Never create the remote, fork or use
+GitHub's template button. `scripts/start-project.ts` makes every change. Do
+not make its changes by hand or edit the clone before it runs.
 
-`scripts/start-project.ts` makes every change, so each project starts in the
-same way. Do not make its changes by hand, and do not change a file before it
-runs.
+```sh
+git clone <template URL> <project name>
+cd <project name>
+swamp workflow run start-project \
+  --input projectName=<project name> \
+  --input productName="<product name>" \
+  --input originUrl=<project URL> \
+  --input accountMode=<account mode>
+```
 
-## Ask the person first
+For independent Renovate add `--input renovate=keep`. Without Swamp add
+`--renovate keep` to `prepare` for the same choice and use
+these commands in order.
 
-- The project's name, for the package and for the database. It has lowercase
-  letters, digits, and hyphens.
-- The product name that users read.
-- The URL of the project's new, empty repository. Do not create it yourself.
-- The account mode. `single-owner` is for one owner. With `open-sign-up`, each
-  visitor can make an account.
-- Whether the project runs Renovate itself. Usually it does not, and it takes
-  its dependency updates from the template.
+```sh
+pnpm install --frozen-lockfile
+pnpm exec node scripts/start-project.ts prepare \
+  --project-name <project name> --product-name "<product name>" \
+  --origin-url <project URL> --account-mode <account mode>
+pnpm run check
+pnpm exec node scripts/start-project.ts finish
+```
 
-## Workflow
+`prepare` validates before writing. Correct invalid inputs and retry.
+A missing edit target is a template defect. Fix `scripts/start-project.ts`
+in the template repository. After preparation,
+fix failures and resume at the failed step.
 
-1. Clone the template, and go into the clone:
-   ```sh
-   git clone <template URL> <project name>
-   cd <project name>
-   ```
-2. Run the workflow with Swamp. Add `--input renovate=keep` only when the
-   project runs Renovate itself.
-   ```sh
-   swamp workflow run start-project \
-     --input projectName=<project name> \
-     --input productName="<product name>" \
-     --input originUrl=<project URL> \
-     --input accountMode=<account mode>
-   ```
-   When Swamp is not installed, run the steps of the workflow yourself, in
-   this order:
-   ```sh
-   pnpm install --frozen-lockfile
-   pnpm exec node scripts/start-project.ts prepare \
-     --project-name <project name> --product-name "<product name>" \
-     --origin-url <project URL> --account-mode <account mode>
-   pnpm run check
-   pnpm exec node scripts/start-project.ts finish
-   ```
-   Browser, E2E, and live-start checks run in CI after authorized publication.
-   Setup does not require local browser execution or claim remote proof.
-3. Tell the person the four steps that are left. The first is to create
-   `.env`, as `docs/agents/setup.md` describes. The second is to push, with
-   the command that the last step prints. Push only when the person asks for
-   it. The third is to set the maintainers and the label of the
-   "Template-owned files" check, with the commands in `docs/agents/sync.md`.
-   The fourth, after the push, is to turn on the issue tracker, as "Turn on
-   beads in a new project" in `docs/agents/beads.md` describes.
+Expect remotes `template` and `origin`, package and database names,
+`APP_NAME`, account settings including browser tests, a new README,
+`template-version.json` with the starting commit and a unique Swamp ID.
+The script removes `templateOnly` files from `scripts/template-paths.json`,
+including this skill. `finish` commits once and removes the script and its
+workflow. Keep notes until a
+replacement exists, then use `remove-example`.
 
-## What the script does
-
-- It renames the remote `origin` to `template`, and adds the project's
-  repository as `origin`.
-- It sets the package name, the product name in `APP_NAME`, and the database
-  name in `.env.example`.
-- For open sign-up, it sets the mode in `.env.example` and in the setup of the
-  browser tests.
-- It writes a new `README.md`, and `template-version.json` with the template
-  commit that the project started from.
-- It gives the project its own ID for Swamp, in `.swamp.yaml`.
-- It removes the files that only the template needs. `templateOnly` in
-  `scripts/template-paths.json` lists them, and this skill is one of them.
-- The last step makes one commit, and removes the script and its workflow.
-
-## Gotchas
-
-- Do not use GitHub's "Use this template" button or a fork.
-  `docs/agents/template.md` gives the reasons.
-- The project keeps the notes example, because it is the model for a feature.
-  Use the `remove-example` skill later, when the project has a feature of its
-  own.
-- `prepare` checks everything before its first change. When it reports a
-  problem, the clone is as it was. Correct the input, and run it again.
-- When `prepare` reports that a file does not have the text for an edit, the
-  template changed that file. This is a defect of the template. Correct the
-  edit in `scripts/start-project.ts`, in the template repository.
-- When a check fails after `prepare`, correct the cause. Then retry the failed
-  step with the command that Swamp prints, or run the remaining commands
-  yourself.
+Tell the person to create `.env` per `setup.md`, push with the printed command,
+set the maintainers and label of the "Template-owned files" check per
+`sync.md` and enable beads
+after pushing per `beads.md`. Push only on request. Do not run browser
+suites locally for setup or claim remote proof. CI supplies browser, E2E and
+live evidence after authorized publication.

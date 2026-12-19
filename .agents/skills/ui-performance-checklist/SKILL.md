@@ -5,294 +5,159 @@ description: Performance rules and audit for React web frontends - what loads wh
 
 # UI performance checklist
 
-Two modes:
-
-- **Build mode** (adding or changing UI): apply the rules while you write, then
-  walk the checklist over your diff before you finish.
-- **Audit mode** (the user asks to run it against a UI, a route or the app):
-  read-only. Measure, walk the checklist, report findings. Change code only
-  when the user asks.
-
-Before you build anything below, look for the project's existing helper (lazy loader,
-idle scheduler, resize observer, state hook, image cache) and use it. Ask
-before adding a dependency.
-
-## The goal
-
-The first useful content paints as early as possible, nothing that is not
-needed for it competes with it, and every later update touches only what
-changed. Judge every item by that.
+Reuse existing project helpers and ask before dependencies. In build mode
+apply the rules while you write, then check the diff against the list. Audits
+measure, check and report. They change code only on request.
+Prioritize useful first content and limit subsequent updates to changed data.
 
 ## Checklist
 
 ### 1. What loads before the first paint
 
-- [ ] The entry module is small and starts the work in parallel: data
-      requests, platform setup, and the first surface's code. Nothing reaches
-      the first screen through a chain of imports.
-- [ ] Heavy features are not in the static import graph of the first screen:
-      editors, math/markdown renderers, charts, date parsers, animation
-      libraries, schema validators, error/analytics/support SDKs, realtime
-      clients. Check the built chunk graph, not the source imports alone.
-- [ ] Routes, overlays, dialogs, drawers, settings tabs and import flows are
-      separate chunks.
-- [ ] Variants split by device or runtime (desktop popup vs phone sheet, web
-      vs extension) so each device downloads only its own.
-- [ ] Boot chunks are few and acyclic; no hundreds of tiny files on the
-      critical path, no circular chunk edges.
-- [ ] Read-only rich text renders with a static renderer; the editor mounts
-      only for editing.
+- Start data, platform and initial code in parallel from a small entry.
+  Verify a small acyclic boot graph in build output. Check for import chains,
+  editors, heavy renderers, validators, parsers, charts, animation libraries,
+  SDKs and realtime clients. Use static rich text until editing.
+- Split routes, overlays, dialogs, drawers, tabs and imports into chunks.
+  Load only applicable device and runtime variants.
 
 ### 2. How lazy parts load
 
-- [ ] No `React.lazy` + Suspense on first-paint or tap-opened surfaces: React
-      throttles the fallback reveal (about 300 ms) even when the chunk is
-      cached. Use a non-suspending loader: one shared promise, a synchronous
-      `getLoaded()` so an already-loaded part renders on its first render,
-      `.preload()`, the promise reset on failure.
-- [ ] Each lazy part has an error boundary or load-error state that reports
-      to the error system and offers retry. One failed shared load is
-      reported once, not once per waiting component.
+- Avoid `React.lazy` with Suspense on initial or tap-opened screens.
+  Reveal can take about 300 ms even from cache. Share one promise with
+  synchronous `getLoaded()`, `.preload()` and reset on failure.
+- Use an error boundary or error state with retry that reports to the error
+  system. Report one failed shared load once.
 
 ### 3. Preloading
 
-- [ ] The first surface's code starts loading during boot, alongside its data
-      request (modulepreload links in the HTML shell where possible).
-- [ ] Intent preload: hover, focus, hotkey, or opening the parent starts the
-      code (and data where cheap) for what the user is about to open.
-- [ ] Idle preload after the first paint: wait for a painted frame, then
-      download all remaining lazy chunks in parallel at low priority
-      (`fetchPriority=low`), then evaluate one module per idle slot. Pause
-      while the critical request is streaming and briefly after scrolling.
-      Cancel on unmount. Downloads in parallel, evaluation spread out: the
-      network costs no main-thread time, evaluation does.
-- [ ] Preloads come from the build's chunk graph (a manifest), not hand-kept
-      file lists.
+- Start initial code with data, using HTML modulepreload where possible.
+  Preload likely code and cheap data on hover, focus, hotkey or parent open.
+- After a painted frame download remaining chunks from the build manifest
+  in parallel at `fetchPriority=low`. Evaluate one per idle slot. Pause during
+  critical streaming and briefly after scrolling. Cancel on unmount.
 
 ### 4. Startup ordering
 
-- [ ] The critical request starts before the app code has finished
-      downloading (inline boot script or service worker), and the app adopts
-      the in-flight request instead of sending it again.
-- [ ] One boot data request instead of many small ones; data only an
-      unopened surface needs loads when that surface opens.
-- [ ] Everything that is not the first content waits until it has painted:
-      session revalidation, secondary lists, tags, counts, pings, SDK init.
-- [ ] Optimistic session: a stored session renders the app at once and is
-      confirmed in the background. No full-page boot spinner.
-- [ ] The first React commit is complete: synchronous local reads, skeleton
-      present from the first frame and kept across state changes (no
-      remount), first paint already in the right theme.
-- [ ] Focus, keyboard shortcuts and other non-visual setup run after the first
-      content paints.
-- [ ] Repeat visits: app shell and hashed assets served cache-first (service
-      worker or long immutable cache headers).
+- Start one critical request via inline script or service worker before app
+  download completes. Reuse it. Load unopened screens' data on demand.
+- Render stored sessions immediately. Delay confirmation, secondary lists,
+  tags, counts, pings, SDKs, focus and shortcuts until content paints.
+  Avoid full-page spinners.
+- Read local data synchronously. Commit the correct theme and persistent
+  skeleton on frame one. Serve repeat shell and hashed assets cache-first.
 
 ### 5. Render isolation
 
-- [ ] Components subscribe to the fields they read, not to a whole store or
-      cache object. An unrelated state change re-renders nothing.
-- [ ] Per-item data (tags, counts, selection, readiness) reaches each item
-      through its own subscription; one item's update re-renders only that
-      item. No parent-level state that all items read.
-- [ ] Cache writes keep object identity where data is unchanged (deep merge,
-      list entries matched by id); an identical refetch causes zero renders.
-- [ ] State lives in the narrowest owner; a toggle in a small part does not
-      sit in the big screen's state.
-- [ ] React Compiler is on. A project without it is a finding: add it. No
-      `useMemo`/`useCallback`/`memo`; verify hot components actually compile
-      (a skipped compile is silent, so check coverage in CI), no
-      `ref={obj.member}`, no values that are new every render in dependency or
-      identity-compared positions.
-- [ ] Effects only sync with something outside React; async continuations
-      check an abort signal so unmounted work does not loop writes.
-- [ ] Large new result sets mount through `useDeferredValue` or a transition
-      so urgent UI and CSS transitions keep running.
-- [ ] Tooltips, hover controls and menus mount on first hover/focus/open.
-- [ ] Long lists are virtualized, and the virtualizer's scroll element is the
-      real scroll container (an unbounded wrapper mounts every row).
+- Subscribe by field and item, including tags, counts, selection and readiness.
+  Keep state in the smallest owner. Preserve unchanged object identity through
+  deep merges and list IDs. Identical refreshes must cause zero renders.
+- Require React Compiler. Check hot component coverage in CI for silent skips.
+  Avoid `useMemo`, `useCallback`, `memo`, `ref={obj.member}` and unstable
+  dependencies or identity comparisons.
+- Reserve effects for external synchronization. Check abort signals in async
+  continuations. Defer large result mounts with `useDeferredValue` or transitions.
+  Mount tooltips, menus and hover controls on first interaction.
+- Virtualize long lists against the actual scroll container.
 
 ### 6. Layout and measurement
 
-- [ ] No layout reads in render or measurement paths: no
-      `getBoundingClientRect`, `getComputedStyle`, `offsetHeight`,
-      `scrollTop`/`clientHeight` reads after a DOM write in the same task.
-- [ ] Sizes come from a ResizeObserver entry (`borderBoxSize`, which also
-      ignores transforms); one shared observer, not one per component.
-- [ ] Item heights for virtual lists are computed from data where possible
-      (text-measurement model per item type); measure only items whose height
-      is an estimate, once. No offscreen mounting to measure.
-- [ ] Space for late-arriving content is reserved (a row for tags, image
-      aspect ratio) so it causes no layout shift.
+- Avoid layout reads during render and after same-task writes, including
+  `getBoundingClientRect`, `getComputedStyle`, `offsetHeight`, `scrollTop`
+  and `clientHeight`. Share a `ResizeObserver` and read `borderBoxSize`
+  to exclude transforms.
+- Compute virtual heights from data by item type. Measure only estimates
+  once, never through offscreen mounts. Reserve space for late content.
 
 ### 7. Media
 
-- [ ] List and card images use a thumbnail size; the full image only in
-      fullscreen.
-- [ ] `<img decoding="async" loading="lazy">` with width/height or aspect
-      ratio for anything below the first rows.
-- [ ] Remote images go through the project's image cache/proxy if it has one.
+Use thumbnails in lists and cards, through the project's image cache or
+proxy when it has one. Reserve originals for
+fullscreen. Below initial rows set `decoding="async" loading="lazy"` and
+dimensions or aspect ratio.
 
 ### 8. CSS and fonts
 
-- [ ] CSS ships per chunk (a small foundation sheet plus each chunk's own
-      utilities), not one global sheet with every class in the codebase.
-      Class names are complete literals so the scanner sees them.
-- [ ] Fonts are static `@font-face` CSS, few files, and only fonts the first
-      screen renders are preloaded.
-- [ ] Animated placeholders pause offscreen and animate transform/opacity
-      only.
+Ship minimal base CSS and per-chunk utilities with literal classes. Use
+few static `@font-face` files. Preload initial fonts only. Animate placeholder
+opacity or transforms only and pause offscreen.
 
 ### 9. Data shape for the client
 
-- [ ] List responses carry only the fields the list renders; full entities
-      load on open or copy.
-- [ ] Rows stream before their details (tags, references, counts), and the
-      details update per row.
-- [ ] Large secondary collections (tags, options) are paged or searched on
-      demand, not in the boot payload.
-- [ ] JSON responses are compressed (zstd/gzip/brotli) at the gateway.
+List responses carry only the rendered fields. Fetch full records on open
+or copy. Stream rows before their details, then update details per row. Page or search large secondary collections on demand. Compress gateway
+JSON with zstd, gzip or Brotli.
 
 ## Measuring
 
-Numbers decide, not impressions. Measure before and after each change.
-
-### Pick the evidence level per finding
-
-Use the cheapest level that can settle the finding and its rank; go up a
-level only when the cheaper one cannot.
-
-| Level | Settles | Typical items |
-|-------|---------|---------------|
-| 1 Code read | whether a pattern is present; cost only as an estimate | `React.lazy` on tap surfaces, missing error boundary, whole-store subscriptions, identity-breaking cache writes, `useMemo`/`memo`, layout reads in render, effects without abort, `<img>` attributes, non-literal class names |
-| 2 Build output | bytes and structure, deterministic, one sample is enough | heavy libs in the first-screen graph, chunk count and cycles, per-device variants, CSS per chunk, font files, preload manifest |
-| 3 Lab run (local build, browser) | ordering and main-thread time on a page load or interaction | request waterfall, critical request start vs app code, idle preload timing, boot spinner and theme flash, long tasks, render counts, virtualizer mounting every row, layout shift |
-| 4 Production data | anything that varies with data volume, network or device | payload sizes, list lengths, tag/option counts, API latency and TTFB, real first-content times, cost of rows streaming before details |
-
-Level 1 and 2 findings can be confirmed in code but ranked only with an
-estimate; to rank one among the top findings, measure its effect at level 3
-or 4. A level 3 run on an empty dev dataset can understate level 4 costs by
-orders of magnitude: when cost scales with data, use real data.
+Measure before and after. Use the lowest sufficient evidence level. Levels 1
+(code) and 2 (build output) confirm findings but rank them only by estimate.
+Rank leading findings with level 3 (lab) or 4 (production) measurements. Use representative data for costs that scale.
 
 ### Level 2: build output
 
-- Prefer a production build: it shows real-world load (chunking,
-  minification, compression). A dev build is acceptable when no production
-  build is available; say so and mark numbers taken from it.
-- Critical path: list the files and gzip bytes that must download before the
-  first frame (from the build's chunk graph or the network panel).
+One production build suffices. Label development numbers if production is
+unavailable. Save the chunk graph, cycles, variants, CSS, fonts and preload
+manifest. List files and gzip bytes required before the first frame.
 
 ### Level 3: lab runs
 
-- Serve the production build locally (preview server), not the dev server.
-- Fixed conditions, stated with the numbers: CPU throttling (4x as a
-  mid-range phone), a network profile (for example Fast 4G), a clean browser
-  profile without extensions, the tab in the foreground (a hidden or
-  background tab throttles animation frames; never time in one).
-- Run both cold (cache and service worker cleared) and warm (repeat visit).
-- At least 5 runs per condition; report the median and the spread. Single
-  samples swing by tens of milliseconds.
-- Nothing else running: no builds, reviewers or other profiling.
-- Timeline: navigation → critical request start → response → first content
-  painted. Record a Chrome trace or a CPU profile of the window between the
-  response and the paint, and name what runs there besides the content.
-- Request waterfall: list every request before the first content paints;
-  each one needs a reason.
-- Render counts: wrap `__REACT_DEVTOOLS_GLOBAL_HOOK__.onCommitFiberRoot`,
-  count changed fibers per interaction (and `actualDuration`). Compare within
-  one page load, under load or cache writes, not idle.
-- Long tasks: buffered `long-animation-frame` / `longtask` entries.
+Serve the production build locally. Use a clean foreground browser without
+extensions and no competing processes. State CPU and network conditions,
+such as 4x slowdown and Fast 4G. Run at least five times each with cold
+(cache and service worker cleared) and warm visits. Report median and spread.
+
+- Record navigation, critical request start, response and first content paint.
+  Trace response to paint in Chrome or a CPU profile. Identify unrelated work.
+  Justify each request before paint.
+- Wrap `__REACT_DEVTOOLS_GLOBAL_HOOK__.onCommitFiberRoot`. Compare changed
+  fibers and `actualDuration` per interaction within one load during activity
+  or cache writes. Buffer `long-animation-frame` and `longtask` entries.
 
 ### Level 4: production data
 
-- First choice: the project's telemetry or real-user monitoring (first
-  content times, request durations, payload sizes). Report distributions
-  (p50, p75, p95) and the device or network mix, not one number.
-- Then a fixed-location probe against production, repeated over time.
-- For lab runs whose cost depends on data, use a production-sized account
-  or dataset (heaviest realistic user, not the median), read-only and with
-  the user's approval when it is real user data.
-- Local network conditions distort everything (trains, VPNs); never take
-  production timings from a laptop on an unstable connection.
+Prefer telemetry with p50, p75, p95 and device or network mix for content
+times, request latency and payloads. Otherwise probe repeatedly from a fixed
+location. Avoid unstable connections. Model heavy realistic users in labs.
+Get approval before reading real user data. Never modify it.
 
-Present timing tables with one column per round, newest first, and the
-level and conditions in the header.
+Show timing rounds as columns, newest first. Include level and conditions
+in headers.
 
 ## Audit procedure
 
-One agent owns all builds and all level 3 and 4 runs (section
-"Measuring"): the coordinator by default, or a single benchmark sub-agent
-when the measurement list is long and traces would flood the coordinator's
-context. Nothing else runs while it measures. Reviewers never build, open a
-browser, profile or load production; they may read existing telemetry and
-dashboards, which costs no CPU, and they request the measurements they need.
-Concurrent runs compete for CPU and network and skew every number, and one
-owner keeps the conditions identical and runs a shared scenario once (one
-page-load trace answers the waterfall, preload and long-task questions of
-several clusters).
+One owner handles all builds and level 3 and 4 measurements sequentially.
+Use the coordinator or a dedicated benchmark agent for large trace sets.
+Stop other work during measurement.
 
-1. Scope: the route, surface or flow the user names; otherwise the main
-   entry route. State it.
-2. Recon, yourself: framework, bundler, state and cache libraries, entry
-   file, list components, the project's existing helpers. Make one build
-   (production preferred, see "Measuring") and save its chunk graph or
-   stats to a file.
-3. Measure the baseline (section "Measuring"): critical-path bytes, request
-   waterfall, first-content timeline, render counts for one or two common
-   interactions. Save the traces and numbers to files the reviewers can read.
-4. Review the code in parallel clusters. Clusters group items that need the
-   same evidence, so each reviewer reads its files once; one reviewer per
-   checklist item would reread the same code many times and return
-   overlapping findings.
-
-   | Cluster | Items | Reads |
-   |---------|-------|-------|
-   | A Static chunk graph | 1 | build stats, entry and route imports |
-   | B Lazy loading and preloading | 2, 3 | lazy loader, preload/idle scheduler, manifest use |
-   | C Startup ordering | 4 | HTML shell, boot script, service worker, boot requests, session |
-   | D Subscriptions and cache identity | 5 (first four) | store, cache layer, selectors |
-   | E Compiler, effects, deferred mounting | 5 (compiler, effects, deferred values, tooltips/menus) | compiler config and coverage, effects, overlays |
-   | F Lists and layout | 5 (virtualization), 6 | list and virtualizer components, measurement code |
-   | G Assets | 7, 8 | images, image cache, CSS pipeline, fonts |
-   | H Client data shape | 9 | API handlers and serializers; only when the backend is in reach |
-
-   - Spawn the reviewers in one message so they run concurrently: one per
-     cluster, a large cluster split by area (for example F per list type),
-     at most 10 in total.
-   - Each brief holds the scope, the recon notes, the build-stats path, its
-     checklist items verbatim, the baseline numbers that bear on it, and the
-     report format from step 5. Each finding names the evidence level
-     (section "Measuring") that settled it and the level needed to rank it.
-     Reviewers are read-only and run no builds, browsers, profilers or
-     production probes. Each finding states its impact with the evidence
-     available without running the app (bytes from the stats file, requests
-     at boot, renders implied by a subscription), or an estimate marked as
-     such.
-   - Skip the fan-out for build mode and for single-component or small-diff
-     audits: walk the checklist yourself. Useful searches: `React.lazy`,
-     `Suspense`, `useMemo`, `useCallback`, `memo(`, `getBoundingClientRect`,
+1. State the requested scope or default to the main route. Identify framework,
+   bundler, state, cache, entry, lists and helpers. Save one build's stats.
+2. Save baseline critical bytes, waterfall, first-content timeline and
+   render counts for one or two common interactions. Share traces and numbers.
+3. In build mode and for small diffs or single components, check the list
+   yourself. Otherwise start reviewers together in one message, one per
+   group, splitting large groups by area up to ten total.
+   - Groups: chunk graph (1); lazy loading and preload (2, 3); startup (4);
+     subscriptions, state owners and cache identity (5); compiler, effects,
+     deferred mounts and overlays (5); virtualization and layout (5, 6);
+     assets (7, 8); data shape (9), only when the backend is in reach.
+   - Supply scope, project notes, stats path, exact checklist items, relevant
+     baseline, report format and searches: `React.lazy`, `Suspense`,
+     `useMemo`, `useCallback`, `memo(`, `getBoundingClientRect`,
      `getComputedStyle`, `offsetHeight`, `new ResizeObserver`, `useEffect`
-     with fetches, top-level `import` of heavy libraries in entry/route
-     files, `<img` without `loading`/`decoding`, requests fired at mount on
-     the first screen. Include them in reviewer briefs too.
-   - A reviewer that needs a number it cannot read returns a measurement
-     request instead of running anything: the finding, the level, the
-     scenario (route, interaction, data size) and the metric.
-   - Merge yourself: drop duplicates across clusters and reread each
-     confirmed finding's file:line before reporting it.
-5. Back the ranking with data. The measurement owner collects the requests,
-   merges those that share a scenario, and measures the top findings whose
-   impact is still an estimate, at the level each needs (section
-   "Measuring"), one scenario at a time, after the reviewers finish:
-   ms on the first content paint, gzip bytes on the critical path, requests
-   before first paint, renders or ms per interaction. Then report findings
-   sorted by impact, first-paint cost before interaction cost:
+     with fetches, heavy top-level imports in entry or route files, `<img`
+     without `loading` or `decoding` and first-screen mount requests.
+   - Reviewers may read code, saved measurements and dashboards. No builds, browsers, profiles or production requests. Give each
+     finding's confirming and ranking levels, impact or labeled estimate.
+     Request missing measurements by finding, level, route, interaction,
+     data size and metric.
+4. Remove duplicates and recheck each source line. After review combine
+   requests per scenario. Measure top estimates sequentially in paint or
+   interaction milliseconds, gzip bytes, pre-paint requests or renders.
+5. Separate confirmed findings from suspicions. Rank paint before interaction,
+   then by impact. Prefer measurements at similar magnitude. List passes too.
 
-   | # | Rule | Where (file:line) | Impact (measured, or estimated and marked so) | Evidence (level, conditions) | Fix |
-   |---|------|-------------------|-----------------------------------------------|------------------------------|-----|
+| Rank | Rule | File and line | Impact or labeled estimate | Level and conditions | Fix |
+|---|---|---|---|---|---|
 
-   Measured impact ranks above an estimate of similar size. Separate
-   confirmed findings (measured or read in code) from suspected ones. Also
-   list items checked and passing, so the next audit can compare.
-6. Do not fix during an audit unless asked. When asked, fix one finding at a
-   time and re-measure after each.
+When asked to fix, change one finding at a time and repeat measurements.
