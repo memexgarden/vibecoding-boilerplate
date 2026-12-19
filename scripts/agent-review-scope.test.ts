@@ -161,6 +161,26 @@ test("a merge of main that changes a document of the agents checks the new chang
   assert.doesNotMatch(x.prompt, /\{\{/);
 });
 
+test("a merge of main that changes a document of the agents that the pull request changes too rereads it and checks each change against it", async (context) => {
+  const x = await mergedMain(context, {
+    file: "docs/agents/plan.md",
+    text: "A decision from main.\n",
+    shared: true,
+  });
+  assert.ok(
+    x.prompt.includes(
+      `or the merge has conflicts in them:\n\n- "docs/agents/plan.md"\n\n`,
+    ),
+    x.prompt,
+  );
+  assert.ok(
+    x.prompt.includes(
+      `change these documents of the agents:\n\n- "docs/agents/plan.md"\n\nCheck each change from ${x.main} to ${x.head} against them`,
+    ),
+    x.prompt,
+  );
+});
+
 test("a merge of main that adds a rule of the review checks each change against that rule", async (context) => {
   const x = await mergedMain(context, {
     file: ".agents/review/project-rules.md",

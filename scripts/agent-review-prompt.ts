@@ -133,10 +133,7 @@ function baseMove({
   const documents = [
     ...new Set(
       baseFiles.filter(
-        (file) =>
-          file.startsWith(AGENT_DOCUMENTS) &&
-          file !== EXCEPTIONS_FILE &&
-          !shared.includes(file),
+        (file) => file.startsWith(AGENT_DOCUMENTS) && file !== EXCEPTIONS_FILE,
       ),
     ),
   ];
