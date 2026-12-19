@@ -86,6 +86,25 @@ test("a change of reversals.md that only deletes lines quotes the first line", a
   assert.match(found[0]?.explanation ?? "", /The change only removes lines\.$/);
 });
 
+test("each row that the list of review exceptions adds gives its own finding", async (context) => {
+  const file = "docs/agents/project/review-exceptions.md";
+  const header = [
+    "| Code | Where | What | Why it stays |",
+    "| --- | --- | --- | --- |",
+  ];
+  const row =
+    "| RX-01 | chart-frame.tsx | Inline width | Measured at runtime |";
+  const found = await findingsOf(context, {
+    before: { [file]: lines(...header) },
+    after: { [file]: lines(...header, row) },
+  });
+  assert.deepEqual(
+    found.map(({ rule, line, quote }) => ({ rule, line, quote })),
+    [{ rule: "decision-change", line: 3, quote: row }],
+  );
+  assert.match(found[0]?.explanation ?? "", /stops the review from reporting/);
+});
+
 test("a run of checklist items gives one finding", async (context) => {
   const found = await findingsOf(context, {
     before: { [doc]: lines("# Notes") },
