@@ -23,6 +23,10 @@ import {
   type PassedInputs,
   type ReviewResult,
 } from "./pr-ready-checks.ts";
+import {
+  githubRepository,
+  type GithubRepository,
+} from "./github-repository.ts";
 import { fail, git } from "./template-files.ts";
 
 const root = process.cwd();
@@ -372,17 +376,13 @@ function checkIfNeeded() {
   }
   check();
 }
-// The remote URL is read from the config, because `git remote get-url`
-// applies insteadOf rules and can return a URL that is not on GitHub.
+let cachedRepository: GithubRepository | undefined;
 function repository() {
-  const url = command("config", "--get", "remote.origin.url").stdout;
-  const match = url.match(
-    /^(?:git@github\.com:|https:\/\/github\.com\/)([^/]+)\/([^/]+?)(?:\.git)?$/,
-  );
-  if (!match) {
-    fail(`The origin remote is not a GitHub repository: ${url}`);
+  cachedRepository ??= githubRepository(root);
+  if (!cachedRepository) {
+    fail("The origin remote is not a GitHub repository.");
   }
-  return { owner: match[1]!, name: match[2]! };
+  return cachedRepository;
 }
 function github<Result>(endpoint: string): Result {
   const result = spawnSync("gh", ["api", "--method", "GET", endpoint], {

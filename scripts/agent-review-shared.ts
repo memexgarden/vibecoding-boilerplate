@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { root, STATE_PATTERN } from "./agent-review-constants.ts";
+import { githubRepository } from "./github-repository.ts";
 import type {
   Issue,
   Range,
@@ -42,13 +43,11 @@ export const git = (...args: string[]): string =>
   execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
 
 export function repositoryName(): string {
-  // `git remote get-url` applies `insteadOf` rewrites, which hide the host.
-  const url = git("config", "--get", "remote.origin.url");
-  const match = url.match(/github\.com[:/]([^/]+)\/(.+?)(?:\.git)?\/?$/);
-  if (!match) {
-    throw new Error(`The origin remote "${url}" is not a GitHub URL.`);
+  const repository = githubRepository(root);
+  if (!repository) {
+    throw new Error("The origin remote is not a GitHub URL.");
   }
-  return `${match[1]}/${match[2]}`;
+  return `${repository.owner}/${repository.name}`;
 }
 
 /** Returns the commit where the branch left its base, and the head commit. */

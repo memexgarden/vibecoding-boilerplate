@@ -58,6 +58,7 @@ function setup(t: TestContext) {
     "ci-inputs.ts",
     "agent-review-local-pass.ts",
     "template-files.ts",
+    "github-repository.ts",
     "check-black-box-coverage.ts",
   ]) {
     cpSync(new URL(file, import.meta.url), path.join(root, "scripts", file));

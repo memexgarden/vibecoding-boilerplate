@@ -77,6 +77,7 @@ function setup(t: TestContext) {
     "ci-inputs.ts",
     "agent-review-local-pass.ts",
     "template-files.ts",
+    "github-repository.ts",
     "check-black-box-coverage.ts",
   ]) {
     cpSync(new URL(file, import.meta.url), path.join(root, "scripts", file));
@@ -122,6 +123,7 @@ case "$*" in
 *"/ci.yml/runs?"*) next_response "$RUNS_SEQ" "$RUNS";;
 *"/jobs?"*) printf "%s" "$JOBS";;
 *"/issues?"*) printf "[]";;
+"api --method GET repos/old/app") printf '{"full_name":"acme/app"}';;
 esac
 exit 0
 `,
@@ -244,6 +246,24 @@ test("ship pushes by full ref and marks a draft ready", (t) => {
     /gh api --method GET repos\/acme\/app\/pulls\?head=acme:feature%2Ftrial/,
   );
   assert.match(result.output, /github\.com\/acme\/app\/pull\/7/);
+});
+test("ship finds the pull request when origin uses the old name of a moved repository", (t) => {
+  const x = setup(t);
+  git(x.root, "remote", "set-url", "origin", "git@github.com:old/app.git");
+  git(
+    x.root,
+    "config",
+    `url.${x.origin}.insteadOf`,
+    "git@github.com:old/app.git",
+  );
+  x.passAll();
+  const result = x.run("ship");
+  assert.equal(result.status, 0, result.output);
+  assert.match(
+    x.calls(),
+    /gh api --method GET repos\/acme\/app\/pulls\?head=acme:feature%2Ftrial/,
+  );
+  assert.match(x.calls(), /gh pr ready 7 --repo acme\/app/);
 });
 test("ship does not mark a pull request that is not a draft", (t) => {
   const x = setup(t);
