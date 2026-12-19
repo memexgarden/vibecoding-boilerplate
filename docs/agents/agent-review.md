@@ -126,7 +126,14 @@ merging.
 
 The Git directory stores `agent-review-local/<branch>.json` (replace `/` with
 `__`), including progress, open issues and acceptances. Later runs follow CI
-scope. Local review also reads CI maintainer approvals. Identical head, merge
+scope, except that each round after an earlier review is incremental like a
+normal update: it reads the commits after the reviewed one, the files of the
+merge as above, and changed rules. Only a head without the reviewed commit,
+after a rebase or a force push, reads each change again. A new base that does
+not follow the earlier one, conflicts that git cannot list, a change to the
+review exceptions and a change to `.agents/review/` outside its rules do not
+force a full local review. CI keeps its scope. Local review also reads CI
+maintainer approvals. Identical head, merge
 base and text reuse a pass without open findings. Text-only edits rerun affected
 rules. Use `pnpm run review:local --full` for all changes.
 

@@ -14,6 +14,7 @@ import {
   warnOpenBlackBoxFailure,
   writeSavedRecord,
   type CheckRecord,
+  type PassedHeads,
   type PassedInputs,
   type ReviewResult,
 } from "./pr-ready-checks.ts";
@@ -63,6 +64,7 @@ function record<Name extends keyof CheckRecord["checks"]>(
   name: Name,
   result: CheckRecord["checks"][Name],
   passedInputs?: PassedInputs,
+  passedHeads?: PassedHeads,
 ) {
   writeSavedRecord({
     file: recordFile(),
@@ -70,6 +72,7 @@ function record<Name extends keyof CheckRecord["checks"]>(
     name,
     result,
     ...(passedInputs !== undefined ? { passedInputs } : {}),
+    ...(passedHeads !== undefined ? { passedHeads } : {}),
   });
 }
 function run(args: string[]) {
@@ -115,16 +118,18 @@ function check() {
   const saved = readSavedRecord(recordFile());
   // An explicit rerun on a HEAD that already passed re-verifies against
   // origin/main; a new commit or retry after failure reuses earlier passes.
-  const reusable: PassedInputs =
-    saved && (saved.head !== head() || !saved.checks.check)
-      ? { ...saved.passedInputs }
-      : {};
-  record("check", null, reusable);
+  const reuse = saved && (saved.head !== head() || !saved.checks.check);
+  const reusable: PassedInputs = reuse ? { ...saved.passedInputs } : {};
+  const reusableHeads: PassedHeads = reuse ? { ...saved.passedHeads } : {};
+  record("check", null, reusable, reusableHeads);
   const result = runLocalCiCheck({
     root,
+    head: head(),
     reusable,
+    reusableHeads,
     runPnpm: run,
-    onProgress: (passedInputs) => record("check", null, passedInputs),
+    onProgress: (passedInputs, passedHeads) =>
+      record("check", null, passedInputs, passedHeads),
   });
   record(
     "check",
@@ -134,6 +139,7 @@ function check() {
       ...(result.skipped.length > 0 && { skipped: result.skipped }),
     },
     result.passedInputs,
+    result.passedHeads,
   );
 }
 function evidence() {
