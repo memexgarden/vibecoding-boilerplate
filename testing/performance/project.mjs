@@ -56,8 +56,8 @@ function validate(project) {
   ) {
     problems.push("metrics must list some of: " + counts.join(", "));
   }
-  if (!(project.threshold > 0)) {
-    problems.push("threshold must be above 0");
+  if (!Number.isFinite(project.threshold) || project.threshold <= 0) {
+    problems.push("threshold must be a number above 0");
   }
   if (
     typeof project.probe?.rows !== "string" ||

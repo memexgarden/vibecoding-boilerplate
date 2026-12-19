@@ -77,12 +77,14 @@ async function start() {
       throw new Error(`Benchmark server shutdown failed: ${signal ?? code}`);
     }
   };
+  // A timeout or an early exit both mean that the server did not start.
   const ready = await Promise.race([
     once(app, "message", { signal: AbortSignal.timeout(60000) }),
     exit.then(() => null),
-  ]);
+  ]).catch(() => null);
   if (ready?.[0] !== "listening") {
-    await stop();
+    app.kill("SIGKILL");
+    await exit;
     throw new Error("Local benchmark server failed to start");
   }
   return { origin: "http://127.0.0.1:" + port, stop };

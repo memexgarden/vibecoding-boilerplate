@@ -53,7 +53,8 @@ Compiler.
 
 Only drafts labeled `remote-babysit` run `ci.yml`. File protection has its own policy. Ready requests and
 `main` pushes run `Checks` (`ci:checks:fast`), plus uncached `Script tests`,
-three application shards and `Browser tests and live start`. "CI passed" rejects
+three application shards and `Browser tests and live start`. Pull requests also
+run the [`Rendering benchmark`](#rendering-benchmark). "CI passed" rejects
 unintended skips, failures and cancellations. Require only "CI passed" from
 `ci.yml`. Other jobs can skip. Second attempts ignore all markers. Successful
 `main` pushes save all four.
@@ -82,6 +83,10 @@ Browser and startup checks share one merge checkout. Skip
 on `live-start-passed`. Manual reruns can leave stale markers. On a marker hit,
 `plan` checks the latest non-skipped combined job for `head.sha` via the
 read-only Actions API. A failed rerun or API error prevents reuse.
+
+The rendering benchmark uses no marker and no `scripts/ci-inputs.ts` list. The
+project's registration owns its rendering inputs, and the job runs when one of
+them changed since the merge base, as `pr:ship` does on the author's computer.
 
 ### Black box workflows
 

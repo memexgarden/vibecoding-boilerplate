@@ -8,7 +8,8 @@ run-name: ${{ github.event.action == 'labeled' && (!github.event.pull_request.dr
 # pushes to `main` run fast checks, plus script tests, three app-test shards,
 # browser build checks, and live-start verification whenever their input hash
 # has no passed marker. `scripts/ci-inputs.ts` defines the input file set of
-# each job so CI and local `pr:ready` share one source of truth.
+# each of these jobs so CI and local `pr:ready` share one source of truth.
+# The rendering benchmark takes its inputs from the project's registration.
 # The full E2E black box suite is in black-box-suite.yml, and the project's
 # black-box-schedule.yml runs it on a schedule.
 on:
@@ -321,12 +322,9 @@ jobs:
           path: .live-start-passed
           key: ${{ needs.plan.outputs.live-start-key }}
 
-  # The rendering benchmark of `testing/performance.project.mjs`. The plan step
-  # needs no install: it ends the job when the project has no registration,
-  # turned hosted runs off, or changed no rendering input since the base
-  # branch. `pr:ship` applies the same selection on the author's computer.
-  # Review flags are notes in the log. An invalid run or a missing or
-  # incompatible baseline fails the job.
+  # The plan step needs no install. It ends the job without a registration,
+  # with hosted runs off, or without a changed rendering input. `pr:ship` uses
+  # the same selection. Review flags are notes. docs/agents/ci.md has the rest.
   performance:
     name: Rendering benchmark
     if: ${{ github.event_name == 'pull_request' && (github.event.action != 'labeled' || (github.event.pull_request.draft && github.event.label.name == 'remote-babysit')) && (!github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'remote-babysit')) }}
@@ -370,7 +368,8 @@ jobs:
   # GitHub counts a skipped job as passed for a required check, and blocks
   # merging draft pull requests natively. On ready pull requests and pushes to
   # `main`, this job aggregates readiness and verifies every skip had a passed
-  # input-hash marker from `plan`.
+  # input-hash marker from `plan`. The benchmark has no marker and skips only
+  # on `main`.
   passed:
     name: ${{ github.event.action == 'labeled' && (!github.event.pull_request.draft || github.event.label.name != 'remote-babysit') && 'Ignored label' || 'CI passed' }}
     needs: [plan, checks, scripts, tests, browser, performance]
