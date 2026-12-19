@@ -147,10 +147,18 @@ export interface Scope extends Range {
   // stays on the changes after `from`.
   merged?: boolean;
   // The models read each change of the pull request in these files again,
-  // because the merged commits of the base branch change them too.
+  // because the merged commits of the base branch change them too, or the
+  // merge has conflicts in them.
   files?: string[];
+  // The files of `files` where the merge has conflicts. `from` has the
+  // conflict markers of git in them.
+  conflicts?: string[];
+  // The models check each change of the pull request against these documents
+  // of the agents, because the merged commits of the base branch change them.
+  documents?: string[];
   // The models check each change of the pull request against these rules
-  // again, because the pull request changed them after `from`.
+  // again, because the pull request or the merged base branch changed them
+  // after `from`.
   rules?: string[];
   // The head is unchanged. Only the title or the description changed.
   textOnly?: boolean;
