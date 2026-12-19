@@ -14,6 +14,6 @@ Repeat until the checks and review pass. With authorization, open a draft.
 Run `pnpm run pr:ship` to publish it. Use `pnpm run pr:push` for later fixes
 to a ready request. Repeat the same command after each fix.
 
-Verify findings before edits. Follow the [benchmark rules](../../../docs/agents/ci.md#local-performance-benchmark).
+Verify findings before edits. Follow the [benchmark rules](../../../docs/agents/ci.md#rendering-benchmark).
 Keep a draft on request by stopping before publication. Watch the latest ready
 commit through the merge gate. Merge only on request.

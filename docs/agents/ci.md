@@ -53,7 +53,8 @@ Compiler.
 
 Only drafts labeled `remote-babysit` run `ci.yml`. File protection has its own policy. Ready requests and
 `main` pushes run `Checks` (`ci:checks:fast`), plus uncached `Script tests`,
-three application shards and `Browser tests and live start`. "CI passed" rejects
+three application shards and `Browser tests and live start`. Pull requests also
+run the [`Rendering benchmark`](#rendering-benchmark). "CI passed" rejects
 unintended skips, failures and cancellations. Require only "CI passed" from
 `ci.yml`. Other jobs can skip. Second attempts ignore all markers. Successful
 `main` pushes save all four.
@@ -82,6 +83,10 @@ Browser and startup checks share one merge checkout. Skip
 on `live-start-passed`. Manual reruns can leave stale markers. On a marker hit,
 `plan` checks the latest non-skipped combined job for `head.sha` via the
 read-only Actions API. A failed rerun or API error prevents reuse.
+
+The rendering benchmark uses no marker and no `scripts/ci-inputs.ts` list. The
+project's registration owns its rendering inputs, and the job runs when one of
+them changed since the merge base, as `pr:ship` does on the author's computer.
 
 ### Black box workflows
 
@@ -124,7 +129,7 @@ explicit rerun on a passing head rechecks against `origin/main`.
   `pnpm run test:live-start` for their respective changed inputs. Install
   browsers with `test:browser:install` for Playwright or `test:e2e:install` for
   E2E.
-- Run the [benchmark](#local-performance-benchmark) last.
+- Run the [rendering benchmark](#rendering-benchmark) last.
 
 When authorized, open a draft. `pnpm run pr:ship` or Swamp `pr-ship` merges
 `origin/main`, runs checks before `pnpm run review:local` and reuses same-head
@@ -182,30 +187,77 @@ credentials. Artifacts retain base, head, assertion and mutation results for
 seven days. Pull request events still need independent browser and live-start
 evidence from `ci.yml`.
 
-## Local performance benchmark
+## Rendering benchmark
 
-Install Chromium with `pnpm run test:browser:install`. Preparation, shipping and
-ready pushes end with `pnpm run ci:local:project`. For fresh measurements run
-`pnpm run benchmark:render`.
+A project opts in with `testing/performance.project.mjs`. Without that file the
+project has no performance checks and needs no setting or skip reason. The
+template benchmarks its component gallery from `testing/performance.template.mjs`.
+That file and its baseline are template-only, so no project receives them.
 
-The web test build with an isolated database enables `/components` with
-`BUILD_COMPONENT_GALLERY=1`. Never deploy this setting. Vite normally rejects
-gallery modules. Loopback tests block external HTTP. Five fresh contexts per
-width (1280 and 390 px) toggle a retained panel and scroll away and back.
+`testing/performance/` is the runner. Do not change it in a project. It starts
+the app, opens five fresh browser contexts per width (1280 and 390 px), blocks
+other origins, counts React and browser work in each phase (open, expand,
+collapse, scroll, return), checks the samples and compares medians with the
+baseline. The default export of the registration gives:
 
-Customize `testing/performance.project.mjs` only. Keep the
-`testing/performance/` runner unchanged. Use fixed local data, unique accessible
-list labels, a collapsed panel below the fold, an `aria-expanded` button and a
-following row. Change the dataset key with data.
+- `dataset` and `journeyVersion`. Change them when the data or the journey
+  changes.
+- `automatic.local` and `automatic.hosted`. Each turns on one automatic check.
+- `paths.include` and `paths.exclude`: the rendering inputs as Git pathspecs.
+  Include UI, styles, frontend logic, shared components, rendering dependencies,
+  build configuration and benchmark data. Leave out backend-only code,
+  migrations, documents and unrelated tests and tools. The registration, its
+  baseline and the runner are always inputs.
+- `metrics`: the work counts to compare, and `threshold` (0.2 for 20%).
+- `probe.rows` and `probe.rowKey`: the list rows and the attribute that
+  identifies a row.
+- `chromium()`: the Playwright Chromium of the project.
+- `start()`: builds and starts the app, and returns `{ origin, stop }`.
+- `journey({ page, origin, width, phase, afterPaint })`: runs each phase in
+  `phase(name, interact)`, checks the layout and returns `{ target }`, the
+  element that each run acts on. `interact` can return `{ timings }`.
 
-The first valid run sets a machine, browser and scenario baseline.
-`.cache/render-benchmark/passed.json` records medians and ranges for paint times
-from navigation and response end, drawn and long frames, React commits, mounts,
-updates, row measurements and layout per phase. Review median increases above
-20% or new work from zero. Invalid samples, overlap and stale gaps fail. Reuse
-requires matching inputs and commit. Only on operator request, set
-`RENDER_BENCHMARK=skip` and `RENDER_SKIP_REASON` for one command. Skips record
-no pass.
+Import heavy modules inside the functions. The hosted plan step loads the
+registration without installed dependencies.
+
+### Commands
+
+- `pnpm run ci:local:project` is the automatic local check. `pr:ready`,
+  `pr:ship` and `pr:push` run it last. It runs only when `automatic.local` is
+  on and a rendering input changed since the merge base with the default
+  branch. It reuses `.cache/render-benchmark/passed.json` while the inputs are
+  the same, also across commits that change no input.
+- The `Rendering benchmark` job of `ci.yml` is the automatic hosted check. It
+  uses the same selection against the base branch of the pull request.
+- `pnpm run benchmark` runs and compares now.
+- `pnpm run benchmark:update` runs and writes the baseline.
+
+Install Chromium with `pnpm run test:browser:install` first.
+
+### Baseline
+
+The registration's baseline (`testing/performance.project.baseline.json`) is a
+committed file. It records the medians of the compared counts and the
+compatibility values: dataset, journey version, browser version, widths,
+repeats, phases and metrics. No normal run and no merge writes it. Update it
+only for a reviewed performance change, a new dataset or journey, or a browser
+update that makes it incompatible. Commit the update with the reason.
+
+A missing or incompatible baseline, an invalid or incomplete run and a layout
+error fail the check. Compare only counts that repeat on one machine, such as
+React commits, mounts, updates and unmounts, row measurements and remounts,
+layouts and style recalculations. Timings, paints and frames are diagnostics
+in the evidence. Before a project turns on hosted runs, check that the hosted
+runner gives the same counts as the machine that wrote the baseline.
+
+A median above the threshold, or new work where the baseline has zero, prints
+a `REVIEW` line. The flag does not fail the check and needs no approval. An
+agent reports each `REVIEW` line to the person in the conversation. Only on
+operator request, set `RENDER_BENCHMARK=skip` and `RENDER_SKIP_REASON` for one
+automatic command. A skip records no pass.
+
+The gallery build enables `/components` with `BUILD_COMPONENT_GALLERY=1`.
+Never deploy this setting.
 
 ## Project adapters
 

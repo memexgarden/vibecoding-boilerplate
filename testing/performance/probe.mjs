@@ -2,7 +2,7 @@
 // Installed before React loads, only inside the probe's disposable browser.
 // Playwright serializes this function without module scope. React requires the exact hook name.
 /* eslint-disable unicorn/consistent-function-scoping, no-underscore-dangle */
-export function installProbe({ row, target, scroll }) {
+export function installProbe({ rows, rowKey }) {
   let stats;
   let measured;
   let previousFrame;
@@ -84,9 +84,9 @@ export function installProbe({ row, target, scroll }) {
     constructor(callback) {
       super((entries, observer) => {
         for (const { target: element } of entries) {
-          if (element.matches(row)) {
+          if (element.matches(rows)) {
             stats.rowMeasurements++;
-            measured.add(element);
+            measured.add(element.getAttribute(rowKey));
           }
         }
         callback(entries, observer);
@@ -107,53 +107,26 @@ export function installProbe({ row, target, scroll }) {
         if (node.nodeType !== 1) {
           continue;
         }
-        for (const element of node.matches(row)
+        for (const element of node.matches(rows)
           ? [node]
-          : node.querySelectorAll(row)) {
+          : node.querySelectorAll(rows)) {
           if (observedElements.has(element)) {
             continue;
           }
           observedElements.add(element);
-          const index = element.getAttribute("aria-label");
-          if (seenRows.has(index)) {
+          const key = element.getAttribute(rowKey);
+          if (seenRows.has(key)) {
             stats.rowRemounts++;
           }
-          seenRows.add(index);
+          seenRows.add(key);
         }
       }
     }
   });
   mounts.observe(document, { subtree: true, childList: true });
-  const firstResults = new Promise((resolve) => {
-    const observer = new MutationObserver(() => {
-      if (!document.querySelector(target)) {
-        return;
-      }
-      observer.disconnect();
-      resolve(afterPaint());
-    });
-    observer.observe(document, { childList: true, subtree: true });
-  });
-  const rows = () => [...document.querySelectorAll(row)];
-  const scroller = () => document.querySelector(scroll);
-  function layout() {
-    const boxes = rows().map((element) => element.getBoundingClientRect());
-    const index = rows().indexOf(document.querySelector(target));
-    if (index < 0 || index + 1 >= boxes.length) {
-      throw new Error("missing-following-row");
-    }
-    const gaps = boxes.slice(1).map((box, i) => box.top - boxes[i].bottom);
-    if (gaps.some((gap) => gap < -1)) {
-      throw new Error("overlapping-rows");
-    }
-    return { index, height: boxes[index].height, gaps };
-  }
-  window.renderProbe = {
+  window.performanceProbe = {
     reset,
-    firstResults,
     afterPaint,
-    layout,
-    scroller,
     read() {
       if (document.hidden) {
         throw new Error("hidden-page");
@@ -161,7 +134,7 @@ export function installProbe({ row, target, scroll }) {
       return {
         ...stats,
         measuredRows: measured.size,
-        mountedRows: rows().length,
+        mountedRows: document.querySelectorAll(rows).length,
       };
     },
   };

@@ -218,7 +218,10 @@ test("black box coverage comment workflow separates read-only analysis from GitH
 
 test("required aggregation never accepts missing evidence or an unintended skip on ready PRs", () => {
   const block = job(workflow, "passed");
-  assert.match(block, /needs: \[plan, checks, scripts, tests, browser\]/);
+  assert.match(
+    block,
+    /needs: \[plan, checks, scripts, tests, browser, performance\]/,
+  );
   assert.match(
     block,
     /if: \$\{\{ always\(\) && .*github\.event\.label\.name == 'remote-babysit'.*contains\(github\.event\.pull_request\.labels\.\*\.name, 'remote-babysit'\)\) \}\}/,
@@ -240,6 +243,11 @@ test("required aggregation never accepts missing evidence or an unintended skip 
   assert.ok(
     block.includes(
       "!(needs.browser.result == 'success' || (needs.browser.result == 'skipped' && needs.plan.outputs.browser-passed == 'true' && needs.plan.outputs.live-start-passed == 'true'))",
+    ),
+  );
+  assert.ok(
+    block.includes(
+      "!(needs.performance.result == 'success' || (needs.performance.result == 'skipped' && github.event_name == 'push'))",
     ),
   );
   assert.match(block, /exit 1/);

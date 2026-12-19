@@ -15,6 +15,6 @@ With authorization, push the branch and open a draft. Run
 Exit 2 means wait for draft CI. Repeat the same command after CI passes or
 after committing a fix. Stop on a failed sign-off. Never mark ready by hand.
 
-Verify findings before edits. Follow the [benchmark rules](../../../docs/agents/ci.md#local-performance-benchmark).
+Verify findings before edits. Follow the [benchmark rules](../../../docs/agents/ci.md#rendering-benchmark).
 Keep a draft on request by stopping before publication. Watch the latest ready
 commit through the merge gate. Merge only on request.
