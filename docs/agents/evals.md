@@ -32,14 +32,17 @@ incur charges.
      `verify` requires `results.share` to return the fraction correct from 0
      to 1.
    - `estimate` uses `priceOf` to predict cost.
-3. Add the server entry to `knip.jsonc`. Add a root script calling this server
-   script.
+3. Add the server entry to `knip.jsonc`. Add this script to
+   `server/package.json`:
 
    ```json
    {
      "eval:<name>": "pnpm --filter server... run build && node dist/features/<feature>/scripts/<name>-eval.js"
    }
    ```
+
+   Add a root script with the same name that runs
+   `pnpm --filter server run eval:<name>`.
 
 4. Run `pnpm run eval:<name> verify` after every eval or key change.
 
