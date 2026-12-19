@@ -132,7 +132,7 @@ test.describe("at the device scale of ui:screens", () => {
     await page.route("**/element-fixture", (route) =>
       route.fulfill({
         contentType: "text/html",
-        body: `<!doctype html><main><h1>Ready</h1><section aria-label="Card" style="width:400px;height:100px;padding:12px">Card</section></main>`,
+        body: `<!doctype html><main><h1>Ready</h1><section aria-label="Card" style="position:absolute;top:120px;left:20px;width:400px;height:100px;padding:12px">Card</section></main>`,
       }),
     );
     try {

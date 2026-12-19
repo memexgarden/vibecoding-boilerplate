@@ -78,3 +78,13 @@ test("writes where a copied screen came from into its JSON", async (context) => 
   assert.equal(screen.route, "/notes");
   assert.equal(screen.before.origin, "stored");
 });
+
+test("adds to the JSON of a screen in its own folder", async (context) => {
+  const directory = await folder(context);
+  await addScreen(directory, "notes", "/notes");
+  await copyScreens(directory, directory, () => ({ before: { origin: "x" } }));
+  const screen = JSON.parse(
+    await readFile(path.join(directory, "notes.json"), "utf8"),
+  ) as { before: { origin: string } };
+  assert.equal(screen.before.origin, "x");
+});

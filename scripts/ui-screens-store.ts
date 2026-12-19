@@ -66,8 +66,8 @@ export const storedScreens = (store: BeforeStore) =>
   readScreens(store.directory);
 
 /**
- * Copies the screens of a capture folder into another folder, each JSON with
- * `extra` in it. `only` limits it to some stems.
+ * Copies the screens of a capture folder into another folder, or into the
+ * same one, each JSON with `extra` in it. `only` limits it to some stems.
  */
 export async function copyScreens(
   from: string,
@@ -82,7 +82,8 @@ export async function copyScreens(
       continue;
     }
     for (const result of screen.results ?? []) {
-      if (result.file) {
+      // `from` and `to` are the same folder when only the JSON changes.
+      if (result.file && path.resolve(from) !== path.resolve(to)) {
         await cp(path.join(from, result.file), path.join(to, result.file));
       }
     }
