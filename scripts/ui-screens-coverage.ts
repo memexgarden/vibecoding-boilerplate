@@ -10,6 +10,8 @@ interface ScreenResult {
 interface Screen {
   route: string;
   state?: string;
+  /** The reason the screen has no phone width. */
+  desktopOnly?: string;
   results?: ScreenResult[];
 }
 
@@ -36,7 +38,8 @@ export async function checkScreenCoverage(
     }
   }
   for (const screen of screens) {
-    for (const width of ["desktop", "phone"]) {
+    const widths = screen.desktopOnly ? ["desktop"] : ["desktop", "phone"];
+    for (const width of widths) {
       for (const theme of ["light", "dark"]) {
         const result = screen.results?.find(
           (entry) => entry.width === width && entry.theme === theme,

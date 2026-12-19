@@ -221,7 +221,9 @@ and respects `data-theme`. The template sets native `color-scheme`.
 generated source, CSS and license hash. It rejects missing, changed and extra
 files and ignores only a leading `use client`. Inspect particles, project CSS,
 fonts, behavior and appearance with app tests, browser tests and `ui:screens` at
-both widths and themes.
+both widths and themes. Use an `element` screen with its measured numbers for
+a change to one part, and `scale: 1` only for 1 px lines, near colours or small
+text.
 
 ## Chat and drag and drop
 
