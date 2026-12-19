@@ -1,6 +1,8 @@
 // Takes the screenshots and measurements that the `ui-review` skill reads.
 //
 //   pnpm run ui:screens [--name <name>] [--route <route>]... [--ref <commit>]
+//   pnpm run ui:screens --before [--route <route>]...
+//   pnpm run ui:screens --prune
 //
 // - Each `*.screens.ts` file in `client/src/features` lists the screens of
 //   its feature, and seeds fake rows in the test backend first. The app runs
@@ -8,7 +10,12 @@
 // - `--route` takes only the screens of that route pattern, such as
 //   `/notes/:noteId`. With no `--route`, it takes each screen.
 // - `--ref` takes the screens of another commit, such as a baseline, in a
-//   temporary worktree. That commit must have this script.
+//   temporary worktree. That commit must have this script. A route that the
+//   branch's before store has (see `ui-screens-store.ts`) comes from the
+//   store, and the base runs only for the other routes.
+// - `--before` takes the screens of this checkout, before a fix, into the
+//   branch's before store. `--prune` removes the stores of merged or closed
+//   branches.
 // - The files go to `client/.browser-test/screens/<name>/`. Git ignores
 //   that directory. The default name is `current`, or the `--ref` with each
 //   "/" as "-".
@@ -20,6 +27,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { checkScreenCoverage } from "./ui-screens-coverage.ts";
+import {
+  addToStore,
+  branchStore,
+  containsCommit,
+  copyScreens,
+  pruneStores,
+  storedScreens,
+  type BeforeStore,
+} from "./ui-screens-store.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const SCREENS = "client/.browser-test/screens";
@@ -29,11 +45,26 @@ const { values } = parseArgs({
     name: { type: "string" },
     route: { type: "string", multiple: true, default: [] },
     ref: { type: "string" },
+    before: { type: "boolean", default: false },
+    prune: { type: "boolean", default: false },
     "dry-run": { type: "boolean", default: false },
   },
 });
 
-const name = values.name ?? values.ref?.replaceAll("/", "-") ?? "current";
+if (values.prune) {
+  await pruneStores(root, (line) => console.log(line));
+  process.exit(0);
+}
+
+if (values.before && values.ref) {
+  console.error("--before takes this checkout, so it cannot have --ref.");
+  process.exit(1);
+}
+
+const name =
+  values.name ??
+  values.ref?.replaceAll("/", "-") ??
+  (values.before ? "before" : "current");
 if (!/^\w[\w.-]*$/.test(name)) {
   console.error(
     `The name "${name}" must start with a letter or a digit, and have only letters, digits, ".", "_", and "-".`,
@@ -60,12 +91,33 @@ const captureCommands = [
 if (values["dry-run"]) {
   console.log(
     JSON.stringify(
-      { request, ref: values.ref ?? null, capture: captureCommands },
+      {
+        request,
+        ref: values.ref ?? null,
+        before: values.before,
+        capture: captureCommands,
+      },
       null,
       2,
     ),
   );
   process.exit(0);
+}
+
+function git(...args: string[]): string {
+  const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+  if (result.status !== 0) {
+    throw new Error(`Failed: git ${args.join(" ")}\n${result.stderr}`);
+  }
+  return result.stdout.trim();
+}
+
+function currentStore(): BeforeStore {
+  const branch = git("rev-parse", "--abbrev-ref", "HEAD");
+  if (branch === "HEAD") {
+    throw new Error("The before store needs a branch, not a detached HEAD.");
+  }
+  return branchStore(root, branch);
 }
 
 // Throws, not exits, so that `finally` removes the temporary worktree.
@@ -83,8 +135,23 @@ function run(command: string[], cwd: string): void {
 await rm(outputDirectory, { recursive: true, force: true });
 
 try {
-  await capture();
+  if (values.ref) {
+    await captureBefore(values.ref);
+  } else {
+    await capture(values.route);
+  }
   await checkScreenCoverage(outputDirectory, values.route);
+  if (values.before) {
+    const store = currentStore();
+    const stems = await addToStore(store, outputDirectory, {
+      commit: git("rev-parse", "HEAD"),
+      changes: git("status", "--porcelain", "--", "client", "server") !== "",
+      capturedAt: new Date().toISOString(),
+    });
+    console.log(
+      `Stored ${stems.length} screens in ${path.relative(root, store.directory)}/`,
+    );
+  }
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exit(1);
@@ -92,11 +159,65 @@ try {
 
 console.log(`The screens are in ${path.relative(root, outputDirectory)}/`);
 
-async function capture(): Promise<void> {
-  if (values.ref) {
+/**
+ * The screens of the base: each stored route from the branch's before store,
+ * and the other routes from the base commit, which are then stored too. Each
+ * JSON says where it came from in `before`.
+ */
+async function captureBefore(ref: string): Promise<void> {
+  const commit = git("rev-parse", "--verify", `${ref}^{commit}`);
+  const store = currentStore();
+  const wanted = (route: string) =>
+    values.route.length === 0 || values.route.includes(route);
+  const stored = [...(await storedScreens(store))].filter(([, screen]) =>
+    wanted(screen.route),
+  );
+  const storedRoutes = new Set(stored.map(([, screen]) => screen.route));
+  const missing = values.route.filter((route) => !storedRoutes.has(route));
+  if (values.route.length === 0 || missing.length > 0) {
+    const routes = values.route.length === 0 ? [] : missing;
+    await capture(routes, commit);
+    await addToStore(
+      store,
+      outputDirectory,
+      { commit, changes: false, capturedAt: new Date().toISOString() },
+      (stem) => !stored.some(([storedStem]) => storedStem === stem),
+    );
+    await copyScreens(outputDirectory, outputDirectory, () => ({
+      before: { origin: "captured now", commit },
+    }));
+  }
+  const storedStems = new Set(stored.map(([stem]) => stem));
+  await copyScreens(
+    store.directory,
+    outputDirectory,
+    (screen) => ({
+      before: {
+        origin: "stored",
+        ...screen.capture,
+        // Taken on a branch that did not have this base yet.
+        olderBase: screen.capture
+          ? !containsCommit(root, screen.capture.commit, commit)
+          : true,
+      },
+    }),
+    (stem) => storedStems.has(stem),
+  );
+  for (const [stem, screen] of stored) {
+    console.log(
+      `${stem}: stored, taken on ${screen.capture?.commit.slice(0, 10) ?? "an unknown commit"}`,
+    );
+  }
+  if (missing.length > 0 || values.route.length === 0) {
+    console.log(`Taken at ${commit.slice(0, 10)} now: the other screens.`);
+  }
+}
+
+async function capture(routes: string[], ref?: string): Promise<void> {
+  if (ref) {
     const worktree = await mkdtemp(path.join(os.tmpdir(), "ui-screens-"));
     try {
-      run(["git", "worktree", "add", "--detach", worktree, values.ref], root);
+      run(["git", "worktree", "add", "--detach", worktree, ref], root);
       run(["pnpm", "install", "--frozen-lockfile"], worktree);
       run(
         [
@@ -105,7 +226,7 @@ async function capture(): Promise<void> {
           "ui:screens",
           "--name",
           name,
-          ...values.route.flatMap((route) => ["--route", route]),
+          ...routes.flatMap((route) => ["--route", route]),
         ],
         worktree,
       );
@@ -124,7 +245,7 @@ async function capture(): Promise<void> {
     await mkdir(path.join(root, SCREENS), { recursive: true });
     await writeFile(
       path.join(root, SCREENS, "request.json"),
-      `${JSON.stringify(request, null, 2)}\n`,
+      `${JSON.stringify({ ...request, routes }, null, 2)}\n`,
     );
     for (const command of captureCommands) {
       run(command, root);

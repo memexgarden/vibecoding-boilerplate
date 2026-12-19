@@ -10,6 +10,7 @@ const SCRIPT = path.join(root, "scripts/ui-screens.ts");
 interface DryRunPlan {
   request: { outputDirectory: string; routes: string[] };
   ref: string | null;
+  before: boolean;
 }
 
 function plan(...args: string[]) {
@@ -49,4 +50,16 @@ test("refuses a name that leaves the screens folder", () => {
     assert.equal(result.status, 1);
     assert.match(result.stderr, /must start with a letter/);
   }
+});
+
+test("takes the before screens into the before folder", () => {
+  const { plan: result } = plan("--before", "--route", "/notes");
+  assert.equal(result.before, true);
+  assert.match(result.request.outputDirectory, /screens\/before$/);
+});
+
+test("refuses a before capture of another commit", () => {
+  const result = plan("--before", "--ref", "abc123");
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /cannot have --ref/);
 });

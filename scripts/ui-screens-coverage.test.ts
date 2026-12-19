@@ -17,7 +17,12 @@ async function fixture(context: TestContext) {
       results.push({ file, width, theme });
     }
   }
-  const screen = { route: "/", url: "/", results };
+  const screen: {
+    route: string;
+    url: string;
+    desktopOnly?: string;
+    results: typeof results;
+  } = { route: "/", url: "/", results };
   const save = () =>
     writeFile(path.join(directory, "root.json"), JSON.stringify(screen));
   await save();
@@ -53,5 +58,23 @@ test("rejects a PNG that the JSON names but does not exist", async (context) => 
   await assert.rejects(
     checkScreenCoverage(directory, ["/"]),
     /Missing PNG: \/ .*desktop light/,
+  );
+});
+
+test("accepts a desktop-only screen with no phone width", async (context) => {
+  const { directory, screen, save } = await fixture(context);
+  screen.desktopOnly = "The phone layout has no toolbar.";
+  screen.results = screen.results.filter((result) => result.width !== "phone");
+  await save();
+  await checkScreenCoverage(directory, ["/"]);
+});
+
+test("rejects a screen with no phone width and no reason", async (context) => {
+  const { directory, screen, save } = await fixture(context);
+  screen.results = screen.results.filter((result) => result.width !== "phone");
+  await save();
+  await assert.rejects(
+    checkScreenCoverage(directory, ["/"]),
+    /Missing screen result: \/ .*phone light/,
   );
 });

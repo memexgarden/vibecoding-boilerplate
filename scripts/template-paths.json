@@ -381,6 +381,8 @@
     "scripts/server-imports.test.ts",
     "scripts/ui-screens-coverage.test.ts",
     "scripts/ui-screens-coverage.ts",
+    "scripts/ui-screens-store.test.ts",
+    "scripts/ui-screens-store.ts",
     "scripts/ui-screens.test.ts",
     "scripts/ui-screens.ts",
     "scripts/workflows.test.ts",
