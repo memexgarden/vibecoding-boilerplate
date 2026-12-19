@@ -6,6 +6,7 @@ import test from "node:test";
 import type { TestContext } from "node:test";
 import {
   addToStore,
+  baseScreens,
   branchStore,
   copyScreens,
   storedScreens,
@@ -88,4 +89,57 @@ test("adds to the JSON of a screen in its own folder", async (context) => {
     await readFile(path.join(directory, "notes.json"), "utf8"),
   ) as { before: { origin: string } };
   assert.equal(screen.before.origin, "x");
+});
+
+async function takeBase(
+  context: TestContext,
+  store: ReturnType<typeof branchStore> | undefined,
+  routes: string[],
+) {
+  const outputDirectory = await folder(context);
+  const taken: string[][] = [];
+  await baseScreens({
+    root: outputDirectory,
+    store,
+    commit: "base123",
+    routes,
+    outputDirectory,
+    capture: async (wanted) => {
+      taken.push(wanted);
+      for (const route of wanted.length > 0 ? wanted : ["/notes", "/login"]) {
+        await addScreen(outputDirectory, route.slice(1), route);
+      }
+    },
+    log: () => undefined,
+  });
+  const read = async (stem: string) =>
+    JSON.parse(
+      await readFile(path.join(outputDirectory, `${stem}.json`), "utf8"),
+    ) as { before: { origin: string; commit: string; kind?: string } };
+  return { taken, read };
+}
+
+test("marks each base screen of a detached HEAD as taken now", async (context) => {
+  const { taken, read } = await takeBase(context, undefined, ["/notes"]);
+  assert.deepEqual(taken, [["/notes"]]);
+  const { before } = await read("notes");
+  assert.equal(before.origin, "captured now");
+  assert.equal(before.commit, "base123");
+});
+
+test("takes from the base only the routes that the store does not have", async (context) => {
+  const root = await folder(context);
+  const from = await folder(context);
+  await addScreen(from, "notes", "/notes");
+  const store = branchStore(root, "fix/notes-gap");
+  await addToStore(store, from, capture);
+  const { taken, read } = await takeBase(context, store, ["/notes", "/login"]);
+  assert.deepEqual(taken, [["/login"]]);
+  assert.equal((await read("notes")).before.origin, "stored");
+  assert.equal((await read("notes")).before.kind, "before");
+  assert.equal((await read("login")).before.origin, "captured now");
+  assert.equal(
+    (await storedScreens(store)).get("login")?.capture?.kind,
+    "base",
+  );
 });

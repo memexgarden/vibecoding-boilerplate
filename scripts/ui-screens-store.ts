@@ -180,3 +180,83 @@ export async function pruneStores(
     }
   }
 }
+
+/**
+ * The screens of the base in `outputDirectory`: each stored route from the
+ * branch's before store, and the other routes from the base commit, which are
+ * then stored too. Each JSON says where it came from in `before`. A detached
+ * HEAD has no store, so the base gives each route, as before the store
+ * existed. `capture` takes routes at the commit; no route means each route.
+ */
+export async function baseScreens({
+  root,
+  store,
+  commit,
+  routes,
+  outputDirectory,
+  capture,
+  log,
+}: {
+  root: string;
+  store: BeforeStore | undefined;
+  commit: string;
+  routes: string[];
+  outputDirectory: string;
+  capture: (routes: string[], commit: string) => Promise<void>;
+  log: (line: string) => void;
+}): Promise<void> {
+  const markCapturedNow = () =>
+    copyScreens(outputDirectory, outputDirectory, () => ({
+      before: { origin: "captured now", commit },
+    }));
+  if (!store) {
+    log("No before store: HEAD is detached, so the base gives each route.");
+    await capture(routes, commit);
+    await markCapturedNow();
+    return;
+  }
+  const stored = [...(await storedScreens(store))].filter(
+    ([, screen]) => routes.length === 0 || routes.includes(screen.route),
+  );
+  const storedStems = new Set(stored.map(([stem]) => stem));
+  const storedRoutes = new Set(stored.map(([, screen]) => screen.route));
+  const missing = routes.filter((route) => !storedRoutes.has(route));
+  if (routes.length === 0 || missing.length > 0) {
+    await capture(missing, commit);
+    await addToStore(
+      store,
+      outputDirectory,
+      {
+        kind: "base",
+        commit,
+        changes: false,
+        capturedAt: new Date().toISOString(),
+      },
+      (stem) => !storedStems.has(stem),
+    );
+    await markCapturedNow();
+  }
+  await copyScreens(
+    store.directory,
+    outputDirectory,
+    (screen) => ({
+      before: {
+        origin: "stored",
+        ...screen.capture,
+        // Taken on a branch that did not have this base yet.
+        olderBase: screen.capture
+          ? !containsCommit(root, screen.capture.commit, commit)
+          : true,
+      },
+    }),
+    (stem) => storedStems.has(stem),
+  );
+  for (const [stem, screen] of stored) {
+    log(
+      `${stem}: stored ${screen.capture?.kind ?? ""} screens, taken on ${screen.capture?.commit.slice(0, 10) ?? "an unknown commit"}`,
+    );
+  }
+  if (routes.length === 0 || missing.length > 0) {
+    log(`Taken at ${commit.slice(0, 10)} now: the other screens.`);
+  }
+}

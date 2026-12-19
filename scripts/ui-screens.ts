@@ -29,11 +29,9 @@ import { parseArgs } from "node:util";
 import { checkScreenCoverage } from "./ui-screens-coverage.ts";
 import {
   addToStore,
+  baseScreens,
   branchStore,
-  containsCommit,
-  copyScreens,
   pruneStores,
-  storedScreens,
   type BeforeStore,
 } from "./ui-screens-store.ts";
 
@@ -138,7 +136,15 @@ await rm(outputDirectory, { recursive: true, force: true });
 
 try {
   if (values.ref) {
-    await captureBefore(values.ref);
+    await baseScreens({
+      root,
+      store: currentStore(),
+      commit: git("rev-parse", "--verify", `${values.ref}^{commit}`),
+      routes: values.route,
+      outputDirectory,
+      capture,
+      log: (line) => console.log(line),
+    });
   } else {
     await capture(values.route);
   }
@@ -164,78 +170,6 @@ try {
 }
 
 console.log(`The screens are in ${path.relative(root, outputDirectory)}/`);
-
-/**
- * The screens of the base: each stored route from the branch's before store,
- * and the other routes from the base commit, which are then stored too. Each
- * JSON says where it came from in `before`. A detached HEAD has no store, so
- * the base gives each route, as before the store existed.
- */
-async function captureBefore(ref: string): Promise<void> {
-  const commit = git("rev-parse", "--verify", `${ref}^{commit}`);
-  const store = currentStore();
-  if (!store) {
-    console.log(
-      "No before store: HEAD is detached, so the base gives each route.",
-    );
-    await capture(values.route, commit);
-    await markCapturedNow(commit);
-    return;
-  }
-  const wanted = (route: string) =>
-    values.route.length === 0 || values.route.includes(route);
-  const stored = [...(await storedScreens(store))].filter(([, screen]) =>
-    wanted(screen.route),
-  );
-  const storedRoutes = new Set(stored.map(([, screen]) => screen.route));
-  const missing = values.route.filter((route) => !storedRoutes.has(route));
-  if (values.route.length === 0 || missing.length > 0) {
-    const routes = values.route.length === 0 ? [] : missing;
-    await capture(routes, commit);
-    await addToStore(
-      store,
-      outputDirectory,
-      {
-        kind: "base",
-        commit,
-        changes: false,
-        capturedAt: new Date().toISOString(),
-      },
-      (stem) => !stored.some(([storedStem]) => storedStem === stem),
-    );
-    await markCapturedNow(commit);
-  }
-  const storedStems = new Set(stored.map(([stem]) => stem));
-  await copyScreens(
-    store.directory,
-    outputDirectory,
-    (screen) => ({
-      before: {
-        origin: "stored",
-        ...screen.capture,
-        // Taken on a branch that did not have this base yet.
-        olderBase: screen.capture
-          ? !containsCommit(root, screen.capture.commit, commit)
-          : true,
-      },
-    }),
-    (stem) => storedStems.has(stem),
-  );
-  for (const [stem, screen] of stored) {
-    console.log(
-      `${stem}: stored ${screen.capture?.kind ?? ""} screens, taken on ${screen.capture?.commit.slice(0, 10) ?? "an unknown commit"}`,
-    );
-  }
-  if (missing.length > 0 || values.route.length === 0) {
-    console.log(`Taken at ${commit.slice(0, 10)} now: the other screens.`);
-  }
-}
-
-function markCapturedNow(commit: string): Promise<string[]> {
-  return copyScreens(outputDirectory, outputDirectory, () => ({
-    before: { origin: "captured now", commit },
-  }));
-}
 
 async function capture(routes: string[], ref?: string): Promise<void> {
   if (ref) {
