@@ -179,6 +179,7 @@ async function captureBefore(ref: string): Promise<void> {
       "No before store: HEAD is detached, so the base gives each route.",
     );
     await capture(values.route, commit);
+    await markCapturedNow(commit);
     return;
   }
   const wanted = (route: string) =>
@@ -202,9 +203,7 @@ async function captureBefore(ref: string): Promise<void> {
       },
       (stem) => !stored.some(([storedStem]) => storedStem === stem),
     );
-    await copyScreens(outputDirectory, outputDirectory, () => ({
-      before: { origin: "captured now", commit },
-    }));
+    await markCapturedNow(commit);
   }
   const storedStems = new Set(stored.map(([stem]) => stem));
   await copyScreens(
@@ -230,6 +229,12 @@ async function captureBefore(ref: string): Promise<void> {
   if (missing.length > 0 || values.route.length === 0) {
     console.log(`Taken at ${commit.slice(0, 10)} now: the other screens.`);
   }
+}
+
+function markCapturedNow(commit: string): Promise<string[]> {
+  return copyScreens(outputDirectory, outputDirectory, () => ({
+    before: { origin: "captured now", commit },
+  }));
 }
 
 async function capture(routes: string[], ref?: string): Promise<void> {
