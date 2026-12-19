@@ -335,18 +335,35 @@ for (const { name, options } of [
   });
 }
 
-test("a merge of main whose conflicts are only in a generated file keeps the review on the new changes", async (context) => {
+/**
+ * The pull request and `main` both change the generated `coverage.json`, so
+ * the merge has a conflict there. With `moved`, `main` also moves `a/` to `b/`
+ * while the pull request adds `a/new` and `b/new`: git reports that conflict
+ * only in its messages, not in its list of conflicting files.
+ */
+async function generatedConflict(context: TestContext, moved: boolean) {
   const repo = await repository(context);
   const { directory } = repo;
   await writeFile(
     path.join(directory, ".gitattributes"),
     "coverage.json linguist-generated\n",
   );
+  await mkdir(path.join(directory, "a"), { recursive: true });
+  await writeFile(path.join(directory, "a/one"), "one\n");
+  const start = commitAll(directory, "Add a");
   await writeFile(path.join(directory, "coverage.json"), "pull request\n");
+  if (moved) {
+    await mkdir(path.join(directory, "b"), { recursive: true });
+    await writeFile(path.join(directory, "a/new"), "new\n");
+    await writeFile(path.join(directory, "b/new"), "new\n");
+  }
   const reviewed = commitAll(directory, "Add coverage");
-  git(directory, "switch", "--quiet", "-c", "main", repo.base);
+  git(directory, "switch", "--quiet", "-c", "main", start);
   await writeFile(path.join(directory, "coverage.json"), "main\n");
-  const main = commitAll(directory, "Add coverage on main");
+  if (moved) {
+    git(directory, "mv", "a", "b");
+  }
+  const main = commitAll(directory, "Change main");
   git(directory, "switch", "--quiet", "--detach", reviewed);
   await writeFile(path.join(directory, "coverage.json"), "both\n");
   const resolved = commitAll(directory, "Resolve");
@@ -379,18 +396,38 @@ test("a merge of main whose conflicts are only in a generated file keeps the rev
         master: true,
         issues: [],
         reviewed,
-        base: repo.base,
+        base: start,
       }),
       FAKE_CLAUDE_OUTPUT: JSON.stringify({
         structured_output: { findings: [], earlier: [] },
       }),
     },
   });
-  assert.doesNotMatch(result.output, /has conflicts/);
-  const prompt = argAfter(firstCall(result).args, "-p");
-  assert.ok(prompt.includes(`It merges ${main} into ${reviewed}`), prompt);
-  const from = prompt.match(/Start with `git diff --stat (\w+) /)?.[1];
-  assert.ok(from, prompt);
-  assert.notEqual(from, main);
-  assert.notEqual(from, reviewed);
+  return {
+    main,
+    reviewed,
+    output: result.output,
+    prompt: argAfter(firstCall(result).args, "-p"),
+  };
+}
+
+test("a merge of main whose conflicts are only in a generated file keeps the review on the new changes", async (context) => {
+  const x = await generatedConflict(context, false);
+  assert.doesNotMatch(x.output, /has conflicts/);
+  assert.ok(
+    x.prompt.includes(`It merges ${x.main} into ${x.reviewed}`),
+    x.prompt,
+  );
+  const from = x.prompt.match(/Start with `git diff --stat (\w+) /)?.[1];
+  assert.ok(from, x.prompt);
+  assert.notEqual(from, x.main);
+  assert.notEqual(from, x.reviewed);
+});
+
+test("a conflict that git reports only in its messages reads each change again, also next to a generated conflict", async (context) => {
+  const x = await generatedConflict(context, true);
+  assert.match(
+    x.output,
+    /because the merge base changed, and the merge of the base branch has conflicts/,
+  );
 });
