@@ -3,11 +3,12 @@
 // baseline are template-only, so no project receives them. A project
 // registers its journey in testing/performance.project.mjs, as
 // docs/agents/ci.md describes.
-import { execFileSync, fork } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import process from "node:process";
+import { startServer } from "./performance/server.mjs";
 
 const path = "/components";
 const target = 'section[aria-label="RetainedFoldPanel"]';
@@ -58,35 +59,11 @@ async function start() {
   const { port } = socket.address();
   socket.close();
   await once(socket, "close");
-  const app = fork("testing/e2e/start-app.ts", [String(port)], {
+  const { stop } = await startServer({
+    script: "testing/e2e/start-app.ts",
+    args: [String(port)],
     env: { E2E_APP_ROOT: process.cwd() },
   });
-  const exit = once(app, "exit");
-  const stop = async () => {
-    if (app.connected) {
-      app.disconnect();
-    }
-    const timeout = setTimeout(() => app.kill("SIGKILL"), 10000);
-    try {
-      await exit;
-    } finally {
-      clearTimeout(timeout);
-    }
-    const [code, signal] = await exit;
-    if (signal || code !== 0) {
-      throw new Error(`Benchmark server shutdown failed: ${signal ?? code}`);
-    }
-  };
-  // A timeout or an early exit both mean that the server did not start.
-  const ready = await Promise.race([
-    once(app, "message", { signal: AbortSignal.timeout(60000) }),
-    exit.then(() => null),
-  ]).catch(() => null);
-  if (ready?.[0] !== "listening") {
-    app.kill("SIGKILL");
-    await exit;
-    throw new Error("Local benchmark server failed to start");
-  }
   return { origin: "http://127.0.0.1:" + port, stop };
 }
 

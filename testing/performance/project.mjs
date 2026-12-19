@@ -24,7 +24,7 @@ const strings = (value) =>
   Array.isArray(value) &&
   value.every((entry) => typeof entry === "string" && entry !== "");
 
-function validate(project) {
+export function validate(project) {
   const problems = [];
   if (project === undefined) {
     problems.push(
