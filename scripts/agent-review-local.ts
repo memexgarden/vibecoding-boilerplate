@@ -4,15 +4,10 @@
 // the final check. `pnpm run pr:ship` can sign off a pass, so that CI skips
 // the models for that head. docs/agents/agent-review.md describes it.
 
-import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {
-  MASTER_MARKER,
-  SENSITIVE_RULES,
-  root,
-} from "./agent-review-constants.ts";
+import { MASTER_MARKER, SENSITIVE_RULES } from "./agent-review-constants.ts";
 import { modelResult, sameFinding } from "./agent-review-findings.ts";
 import { acceptances } from "./agent-review-followup.ts";
 import { generatedFiles } from "./agent-review-generated.ts";
@@ -21,6 +16,11 @@ import {
   pullTextHash,
   type LocalReviewResult,
 } from "./agent-review-local-pass.ts";
+import {
+  Refusal,
+  runModel,
+  workflowSettings,
+} from "./agent-review-local-models.ts";
 import {
   approvedOf,
   localStateFile,
@@ -59,91 +59,12 @@ import type {
 } from "./agent-review-types.ts";
 import { isOpen, isOpenFinding } from "./agent-review-view.ts";
 
-const WORKFLOW_FILE = ".github/workflows/agent-review.yml";
-const MODEL_VARIABLES = [
-  "CLAUDE_MODEL",
-  "CLAUDE_EFFORT",
-  "CODEX_MODEL",
-  "CODEX_EFFORT",
-] as const;
-
 interface PullInfo {
   number: number;
   title: string;
   body: string | null;
   base: { ref: string };
   user: { login: string };
-}
-
-class Refusal extends Error {}
-
-/** Reads the `env:` block of the workflow, so that CI and this run agree. */
-function workflowSettings(): Record<(typeof MODEL_VARIABLES)[number], string> {
-  const lines = readFileSync(path.join(root, WORKFLOW_FILE), "utf8").split(
-    "\n",
-  );
-  const start = lines.indexOf("env:");
-  const values = new Map<string, string>();
-  for (const line of start === -1 ? [] : lines.slice(start + 1)) {
-    if (line.trim() !== "" && !line.startsWith(" ")) {
-      break;
-    }
-    const match = line.match(/^ +([A-Z_]+): *(.+?) *$/);
-    if (match?.[1] && match[2]) {
-      values.set(match[1], match[2].replace(/^(["'])(.*)\1$/, "$2"));
-    }
-  }
-  const settings = {} as Record<(typeof MODEL_VARIABLES)[number], string>;
-  for (const name of MODEL_VARIABLES) {
-    const value = values.get(name);
-    if (!value) {
-      throw new Refusal(`The env block of ${WORKFLOW_FILE} has no ${name}.`);
-    }
-    settings[name] = value;
-  }
-  return settings;
-}
-
-function runModel({
-  name,
-  directory,
-  environment,
-}: {
-  name: "claude" | "codex";
-  directory: string;
-  environment: NodeJS.ProcessEnv;
-}): Promise<{ code: number | null; outputs: Record<string, string> }> {
-  const outputFile = path.join(directory, `${name}-output.txt`);
-  writeFileSync(outputFile, "");
-  const child = spawn(process.execPath, ["scripts/agent-review.ts", name], {
-    cwd: root,
-    env: { ...environment, GITHUB_OUTPUT: outputFile },
-  });
-  const print = (stream: NodeJS.ReadableStream) => {
-    let rest = "";
-    stream.on("data", (chunk: Buffer) => {
-      const lines = (rest + chunk.toString()).split("\n");
-      rest = lines.pop() ?? "";
-      for (const line of lines) {
-        console.log(`[${name}] ${line}`);
-      }
-    });
-    stream.on("end", () => rest && console.log(`[${name}] ${rest}`));
-  };
-  print(child.stdout);
-  print(child.stderr);
-  return new Promise((resolve) => {
-    child.on("close", (code) => {
-      const outputs: Record<string, string> = {};
-      for (const line of readFileSync(outputFile, "utf8").split("\n")) {
-        const at = line.indexOf("=");
-        if (at > 0) {
-          outputs[line.slice(0, at)] = line.slice(at + 1);
-        }
-      }
-      resolve({ code, outputs });
-    });
-  });
 }
 
 function printIssue(issue: Issue): void {
