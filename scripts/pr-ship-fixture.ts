@@ -95,13 +95,34 @@ export function setup(t: TestContext) {
   fake(
     "pnpm",
     `printf "%s\\n" "$*" >> "$CALLS"
+# With MEET, the review and the checks wait for each other, so they pass only
+# when they run at the same time.
+meet() {
+  [ -n "$MEET" ] || return 0
+  : > "$MEET/$1"
+  i=0
+  while [ ! -f "$MEET/$2" ]; do
+    i=$((i + 1))
+    [ "$i" -gt 100 ] && exit 3
+    sleep 0.1
+  done
+}
+[ "$*" = "$COMMIT_DURING" ] && git commit --allow-empty -q -m During
+[ "$*" = "$EDIT_DURING" ] && : > during.txt
+[ "$*" = "run ci:local:project" ] && [ -n "$BENCHMARK_FLAG" ] && echo "[render-benchmark] REVIEW $BENCHMARK_FLAG"
 if [ "$*" = "run review:local" ]; then
+  meet review check
   if [ "\${REVIEW_STATUS:-0}" = 0 ] && [ -n "$AGENT_REVIEW_RESULT" ]; then
     printf '{"head":"%s","base":"%s","pull":%s,"text":%s%s}' "$(git rev-parse HEAD)" "$(git rev-parse origin/main)" "\${LOCAL_PULL:-null}" "\${LOCAL_TEXT:-null}" "\${LOCAL_APPROVED:-}" > "$AGENT_REVIEW_RESULT"
   fi
   exit "\${REVIEW_STATUS:-0}"
 fi
-case "$*" in "run ci:checks"|"run ci:checks:fast") [ -n "$FAIL_CHECK" ] && exit 1;; esac
+case "$*" in "run ci:checks"|"run ci:checks:fast")
+  meet check review
+  # A test of pr-ready.ts in the checks would get the HEAD of this project.
+  [ -n "$PR_READY_HEAD" ] && echo "PR_READY_HEAD reached a check." && exit 4
+  [ -n "$FAIL_CHECK" ] && echo "A check failed." && exit 1;;
+esac
 exit 0
 `,
   );

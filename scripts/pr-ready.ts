@@ -1,6 +1,7 @@
-import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { closeSync, existsSync, openSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   localPassBody,
   pullTextHash,
@@ -23,9 +24,10 @@ import {
   command,
   containsMain,
   head,
-  record,
+  recordAt,
   recordFile,
   recordOfHead,
+  requireUnchanged,
   root,
 } from "./pr-ready-state.ts";
 import {
@@ -81,24 +83,40 @@ function merge() {
 }
 function check() {
   clean();
+  const sourceHead = head();
+  // A concurrent run gives the HEAD at which it started. The commands of the
+  // checks must not get it: a test of this script runs it in another project.
+  const expected = process.env.PR_READY_HEAD;
+  delete process.env.PR_READY_HEAD;
+  if (expected) {
+    requireUnchanged(expected);
+  }
   const saved = readSavedRecord(recordFile());
   // An explicit rerun on a HEAD that already passed re-verifies against
   // origin/main; a new commit or retry after failure reuses earlier passes.
-  const reuse = saved && (saved.head !== head() || !saved.checks.check);
+  const reuse = saved && (saved.head !== sourceHead || !saved.checks.check);
   const reusable: PassedInputs = reuse ? { ...saved.passedInputs } : {};
   const reusableHeads: PassedHeads = reuse ? { ...saved.passedHeads } : {};
-  record("check", null, reusable, reusableHeads);
+  const save = (
+    result: CheckRecord["checks"]["check"],
+    passedInputs: PassedInputs,
+    passedHeads: PassedHeads,
+  ) =>
+    recordAt({ sourceHead, name: "check", result, passedInputs, passedHeads });
+  save(null, reusable, reusableHeads);
   const result = runLocalCiCheck({
     root,
-    head: head(),
+    head: sourceHead,
     reusable,
     reusableHeads,
     runPnpm: run,
-    onProgress: (passedInputs, passedHeads) =>
-      record("check", null, passedInputs, passedHeads),
+    onProgress: (passedInputs, passedHeads) => {
+      requireUnchanged(sourceHead);
+      save(null, passedInputs, passedHeads);
+    },
   });
-  record(
-    "check",
+  requireUnchanged(sourceHead);
+  save(
     {
       status: "passed",
       commands: result.commands,
@@ -152,8 +170,17 @@ function report() {
 }
 function review() {
   clean();
-  record("review", null);
   const sourceHead = head();
+  recordAt({ sourceHead, name: "review", result: null });
+  const passed = runReview(sourceHead);
+  if (typeof passed === "string") {
+    fail(passed);
+  }
+  requireUnchanged(sourceHead);
+  recordAt({ sourceHead, name: "review", result: passed });
+}
+// Gives the result of a passed review, or the reason of a failure.
+function runReview(sourceHead: string): ReviewResult | string {
   const resultFile = command(
     "rev-parse",
     "--git-path",
@@ -165,35 +192,27 @@ function review() {
     env: { ...process.env, AGENT_REVIEW_RESULT: path.resolve(resultFile) },
   });
   if (result.status === 1) {
-    fail(
-      "The local review has open findings. Fix them, commit, and run the step again.",
-    );
+    return "The local review has open findings. Fix them, commit, and run the step again.";
   } else if (result.status !== 0) {
-    fail(
-      "The local review did not finish. Read its output, then run the step again.",
-    );
+    return "The local review did not finish. Read its output, then run the step again.";
   }
   const local = existsSync(resultFile)
     ? (JSON.parse(readFileSync(resultFile, "utf8")) as LocalReviewResult)
     : undefined;
-  record(
-    "review",
-    local?.head === sourceHead
-      ? {
-          status: "passed",
-          pull: local.pull,
-          text: local.text,
-          base: local.base,
-          ...(local.approved?.length && { approved: local.approved }),
-        }
-      : { status: "passed" },
-  );
+  return local?.head === sourceHead
+    ? {
+        status: "passed",
+        pull: local.pull,
+        text: local.text,
+        base: local.base,
+        ...(local.approved?.length && { approved: local.approved }),
+      }
+    : { status: "passed" };
 }
 // `ship-all` and the Swamp workflow `pr-ship` run the review and the check
 // again only when no pass of them is for HEAD. A review that passed before the pull request existed, or
 // before an edit of its title or description, did not check the description.
-function reviewIfNeeded() {
-  clean();
+function reviewPassed() {
   const passed = recordOfHead()?.checks.review;
   const pull = passed?.pull ? openPull() : undefined;
   if (
@@ -204,17 +223,84 @@ function reviewIfNeeded() {
     console.log(
       "The local review passed at HEAD, with the same title and description. It does not run again.",
     );
-    return;
+    return true;
   }
-  review();
+  return false;
+}
+function reviewIfNeeded() {
+  clean();
+  if (!reviewPassed()) {
+    review();
+  }
+}
+function checkPassed() {
+  if (recordOfHead()?.checks.check) {
+    console.log("Local CI checks passed at HEAD. They do not run again.");
+    return true;
+  }
+  return false;
 }
 function checkIfNeeded() {
   clean();
-  if (recordOfHead()?.checks.check) {
-    console.log("Local CI checks passed at HEAD. They do not run again.");
-    return;
+  if (!checkPassed()) {
+    check();
   }
-  check();
+}
+// The review waits for the models and the checks use this computer, so they
+// run at the same time: the checks in a child process, the review in this
+// one. Until the child exits, only it writes the record.
+async function reviewAndCheck({ reuse }: { reuse: boolean }) {
+  clean();
+  if (reuse && checkPassed()) {
+    return reviewIfNeeded();
+  }
+  if (reuse && reviewPassed()) {
+    return check();
+  }
+  const sourceHead = head();
+  recordAt({ sourceHead, name: "review", result: null });
+  const log = command("rev-parse", "--git-path", "pr-ready-check.log").stdout;
+  console.log(
+    `The local CI checks run during the local review. Their output goes to ${log}.`,
+  );
+  const output = openSync(log, "w");
+  const child = spawn(
+    process.execPath,
+    [fileURLToPath(import.meta.url), "check"],
+    {
+      stdio: ["ignore", output, output],
+      env: { ...process.env, PR_READY_HEAD: sourceHead },
+    },
+  );
+  closeSync(output);
+  const checked = new Promise<number | null>((resolve) => {
+    child.on("error", () => resolve(null));
+    child.on("close", resolve);
+  });
+  const reviewed = runReview(sourceHead);
+  const status = await checked;
+  requireUnchanged(sourceHead);
+  const failures: string[] = [];
+  if (typeof reviewed === "string") {
+    failures.push(reviewed);
+  } else {
+    recordAt({ sourceHead, name: "review", result: reviewed });
+  }
+  const lines = readFileSync(log, "utf8").trimEnd().split("\n");
+  if (status === 0) {
+    lines
+      .filter((line) => line.includes("[render-benchmark] REVIEW "))
+      .forEach((line) => console.log(line));
+    console.log(`The local CI checks passed. Their output is in ${log}.`);
+  } else {
+    console.error(lines.slice(-80).join("\n"));
+    failures.push(
+      `The local CI checks failed. The end of their output is above, and all of it is in ${log}.`,
+    );
+  }
+  if (failures.length > 0) {
+    fail(failures.join("\n"));
+  }
 }
 function warnings() {
   const { owner, name } = repository();
@@ -360,24 +446,29 @@ function signOff({
   return true;
 }
 const steps: Record<string, () => void> = { merge, check, evidence, report };
-const others: Record<string, () => void> = {
+const others: Record<string, () => void | Promise<void>> = {
   browser: evidence,
   "report-local": reportLocal,
-  draft: () =>
-    [merge, check, review, reportLocal].forEach((runStep) => runStep()),
+  draft: async () => {
+    merge();
+    await reviewAndCheck({ reuse: false });
+    reportLocal();
+  },
   review,
   "review-if-needed": reviewIfNeeded,
   "check-if-needed": checkIfNeeded,
   ship,
   push,
-  "push-all": () =>
-    [merge, checkIfNeeded, reviewIfNeeded, push].forEach((runStep) =>
-      runStep(),
-    ),
-  "ship-all": () =>
-    [merge, checkIfNeeded, reviewIfNeeded, ship].forEach((runStep) =>
-      runStep(),
-    ),
+  "push-all": async () => {
+    merge();
+    await reviewAndCheck({ reuse: true });
+    push();
+  },
+  "ship-all": async () => {
+    merge();
+    await reviewAndCheck({ reuse: true });
+    ship();
+  },
 };
 const step = process.argv[2] ?? "all";
 if (step === "mode") {
@@ -399,7 +490,7 @@ if (step === "mode") {
 } else if (step === "all") {
   Object.values(steps).forEach((runStep) => runStep());
 } else if (steps[step] ?? others[step]) {
-  (steps[step] ?? others[step])?.();
+  await (steps[step] ?? others[step])?.();
 } else {
   fail(
     "Use mode, draft, report-local, merge, check, check-if-needed, evidence, browser, report, all, review, review-if-needed, push, push-all, ship, or ship-all.",

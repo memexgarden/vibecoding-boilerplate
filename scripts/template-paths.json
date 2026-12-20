@@ -236,6 +236,7 @@
     "scripts/check-app-test-inputs.ts",
     "workflows/workflow-pr-ready.yaml",
     "scripts/pr-ship.test.ts",
+    "scripts/pr-ship-concurrent.test.ts",
     "workflows/workflow-pr-ship.yaml",
     "scripts/eval-verify.test.ts",
     "scripts/issues-join.ts",

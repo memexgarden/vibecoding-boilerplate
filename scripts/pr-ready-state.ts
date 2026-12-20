@@ -28,18 +28,42 @@ export function recordOfHead(): CheckRecord | undefined {
   const value = readSavedRecord(recordFile());
   return value?.head === head() ? value : undefined;
 }
-export function record<Name extends keyof CheckRecord["checks"]>(
-  name: Name,
-  result: CheckRecord["checks"][Name],
-  passedInputs?: PassedInputs,
-  passedHeads?: PassedHeads,
-) {
+// A step writes its result for the HEAD at which it started, not for the HEAD
+// of the moment of the write.
+export function recordAt<Name extends keyof CheckRecord["checks"]>({
+  sourceHead,
+  name,
+  result,
+  passedInputs,
+  passedHeads,
+}: {
+  sourceHead: string;
+  name: Name;
+  result: CheckRecord["checks"][Name];
+  passedInputs?: PassedInputs;
+  passedHeads?: PassedHeads;
+}) {
   writeSavedRecord({
     file: recordFile(),
-    head: head(),
+    head: sourceHead,
     name,
     result,
     ...(passedInputs !== undefined ? { passedInputs } : {}),
     ...(passedHeads !== undefined ? { passedHeads } : {}),
   });
+}
+export function record<Name extends keyof CheckRecord["checks"]>(
+  name: Name,
+  result: CheckRecord["checks"][Name],
+) {
+  recordAt({ sourceHead: head(), name, result });
+}
+// A commit or an edit during a step changes what the step checked, so its
+// result is not valid for the new state.
+export function requireUnchanged(sourceHead: string) {
+  if (head() !== sourceHead || command("status", "--porcelain").stdout) {
+    fail(
+      `HEAD or the working tree changed after the step started at ${sourceHead}. No pass is recorded for the new state. Commit the changes, then run the step again.`,
+    );
+  }
 }
