@@ -17,14 +17,17 @@ import {
   type LocalReviewResult,
 } from "./agent-review-local-pass.ts";
 import {
+  keepOutputs,
   Refusal,
-  runModel,
+  reviewInputs,
+  runModels,
+  savedOutputsFile,
+  startState,
   workflowSettings,
 } from "./agent-review-local-models.ts";
 import {
   approvedOf,
   localStateFile,
-  readLocalState,
   textChangedSince,
   writeLocalState,
   type LocalState,
@@ -303,7 +306,11 @@ async function review(): Promise<number> {
   };
   const range = rangeOf(event);
   const file = localStateFile(branch);
-  const saved = readLocalState(file);
+  const outputsFile = savedOutputsFile(file);
+  const { saved, outputs: savedOutputs } = startState({
+    stateFile: file,
+    outputsFile,
+  });
   const { accepted: ciApproved, cleared: ciCleared } = ciApprovalState({
     repository,
     pull,
@@ -418,11 +425,14 @@ async function review(): Promise<number> {
     GITHUB_EVENT_PATH: eventFile,
     EARLIER_REVIEW: earlier ? pack(earlier) : "",
   };
-  const [claude, codex] = await Promise.all(
-    (["claude", "codex"] as const).map((name) =>
-      runModel({ name, directory, environment }),
-    ),
-  );
+  const inputs = reviewInputs({ settings, event, range, earlier, full });
+  const runs = await runModels({
+    directory,
+    environment,
+    inputs,
+    saved: savedOutputs,
+  });
+  const { claude, codex } = runs;
   const job = (run: typeof claude) =>
     JSON.stringify({
       result: run?.code === 0 ? "success" : "failure",
@@ -477,6 +487,7 @@ async function review(): Promise<number> {
     reviews: [...state.reviews, record],
   };
   writeLocalState(file, next);
+  keepOutputs({ outputsFile, stateFile: file, before: saved, inputs, runs });
 
   const openFindings = issues.filter(isOpenFinding);
   const openNotes = issues.filter(

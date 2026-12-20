@@ -137,6 +137,17 @@ maintainer approvals. Identical head, merge
 base and text reuse a pass without open findings. Text-only edits rerun affected
 rules. Use `pnpm run review:local --full` for all changes.
 
+When one model fails, the review keeps the output of each model that succeeded
+in `agent-review-local/model-outputs/<branch>.json`, with a hash of its input.
+The input is the head, the merge base, the earlier review that the models get,
+the request number, title and description, `--full`, the model and effort
+settings, and the prompt, project rules and schema files. While the state file
+is unchanged, the next run starts from the state before the failed run. It runs
+only the models without an output for the same input, and prints a line such
+as `Claude: reused the result for the same review input (from <time>)`. A
+different input runs the model again. A run in which each model succeeds
+deletes the file. A failed model still gives exit 2 and never a pass.
+
 Exit 0 means success, 1 means open findings and 2 indicates a dirty tree, model
 failure, invalid arguments or missing settings.
 
