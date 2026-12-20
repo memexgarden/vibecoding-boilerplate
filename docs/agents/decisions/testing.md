@@ -23,7 +23,8 @@ useful tests and use coverage reports for diagnosis.
   to the client.
 - People decide scope and stability in `testing/e2e/black-box-coverage.json`.
   `check:black-box-coverage` rejects invalid manifests and broken paths. Missing
-  or unstable workflows trigger CI and pull request warnings. Old Playwright
+  or unstable workflows trigger CI warnings. In December 2026 the pull request
+  comment was removed, and scheduled reports replaced it. Old Playwright
   specs may remain outside the manifest. Duplicate suites doubled maintenance,
   so the template removed those specs, their mutation script and `legacy`
   credit.
@@ -85,4 +86,6 @@ The template owns `black-box-suite.yml`. Projects can change or disable the
 schedule and request manual runs in `black-box-schedule.yml`. The template runs
 twice weekly to save minutes, new projects daily. Railway runs read-only. A
 GitHub runner maintains one failure issue with a repair prompt and closes it on
-recovery.
+recovery. A separate GitHub job writes a summary of each full run on `main`,
+compares it with the previous one and sends scheduled runs to one Slack channel
+for all projects.

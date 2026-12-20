@@ -76,8 +76,8 @@ Skip repeat questions while the relevant issue remains open.
 - For unstable or unsigned workflows, reuse or file a beads issue.
   Record `unstable` and the issue ID.
 - Report missing or unstable coverage warnings and open `black-box-failure`
-  issues on `main` from `pnpm run check`, `pnpm run pr:ready` or pull
-  request reports directly to the person. Continue the task.
+  issues on `main` from `pnpm run check` or `pnpm run pr:ready` directly
+  to the person. Continue the task.
 
 ## Writing
 

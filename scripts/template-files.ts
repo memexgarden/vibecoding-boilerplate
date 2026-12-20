@@ -84,6 +84,8 @@ const ISSUES_DIRECTORY = ".beads/";
  * project. A template commit that adds a file and its entry here therefore
  * keeps that file out of each project. Add the entry in the commit that adds
  * the file, and do not remove an entry of the four lists that `apply` reads.
+ * The one exception is `.github/workflows/black-box-schedule.yml`: it left
+ * `projectOwned` so that changes to the call of the suite reach each project.
  */
 export const PATHS_FILE = "scripts/template-paths.json";
 

@@ -32,10 +32,6 @@ const scheduleFile = new URL(
   "../.github/workflows/black-box-schedule.yml",
   import.meta.url,
 );
-const coverageWorkflow = readFileSync(
-  new URL("../.github/workflows/black-box-coverage.yml", import.meta.url),
-  "utf8",
-);
 const job = (source: string, name: string): string => {
   const match = source.match(
     new RegExp(`\\n  ${name}:\\n([\\s\\S]*?)(?=\\n  [a-z-]+:\\n|$)`),
@@ -58,10 +54,6 @@ test("only labeled drafts run CI, and ready runs skip unchanged jobs via shared 
   assert.match(
     workflow,
     /group: .*github\.run_id.*\$\{\{ github\.workflow \}\}-\$\{\{ github\.ref \}\}-\$\{\{ github\.event\.pull_request\.draft && .*'draft-ci'.*'draft'\) \|\| 'ready' \}\}/,
-  );
-  assert.match(
-    coverageWorkflow,
-    /group: black-box-coverage-\$\{\{ github\.ref \}\}-\$\{\{ github\.event\.pull_request\.draft && 'draft' \|\| 'ready' \}\}/,
   );
   const plan = job(workflow, "plan");
   assert.match(
@@ -120,9 +112,15 @@ test("the black box suite runs on Railway read-only and notifies from GitHub run
   );
   assert.doesNotMatch(
     blackBoxWorkflow,
-    /pull_request_target|secrets\.|run:.*\$\{\{ inputs\./,
+    /pull_request_target|secrets: inherit|run:.*\$\{\{ inputs\./,
+  );
+  // The only secret is the optional webhook, and only the report job reads it.
+  assert.deepEqual(
+    [...blackBoxWorkflow.matchAll(/secrets\.(\w+)/g)].map((match) => match[1]),
+    ["BLACK_BOX_WEBHOOK_URL"],
   );
   const suite = job(blackBoxWorkflow, "black-box");
+  assert.doesNotMatch(suite, /secrets\./);
   assert.match(
     suite,
     /vars\.BLACK_BOX_RUNNER \|\| vars\.CI_RUNNER \|\| 'ubuntu-latest'/,
@@ -161,9 +159,38 @@ test("the black box suite runs on Railway read-only and notifies from GitHub run
     /BLACK_BOX_REPORT_PATH: testing\/e2e\/\.artifacts\/web\/summary\.md/,
   );
   assert.match(notify, /node scripts\/black-box-failure-issue\.ts/);
+  assert.doesNotMatch(notify, /secrets\.|actions: read/);
 });
 
-test("the project's black box schedule calls the suite with the permissions of its notify job", (t) => {
+test("the black box report runs on GitHub's runner with read access and sends only scheduled full runs", () => {
+  const report = job(blackBoxWorkflow, "report");
+  assert.match(report, /runs-on: ubuntu-latest/);
+  assert.match(report, /needs: \[black-box\]/);
+  // Not after `notify`, so that a report failure never stops the issue update.
+  assert.doesNotMatch(report, /needs: .*notify/);
+  assert.match(
+    report,
+    /if: \$\{\{ always\(\) && github\.ref == 'refs\/heads\/main' && \(inputs\.scenario \|\| ''\) == '' \}\}/,
+  );
+  assert.match(
+    report,
+    /permissions:\n      contents: read\n      actions: read\n/,
+  );
+  assert.doesNotMatch(report, /\w+: write|CI_RUNNER|pull_request/);
+  assert.match(report, /ref: \$\{\{ github\.sha \}\}/);
+  assert.match(report, /persist-credentials: false/);
+  assert.match(
+    report,
+    /BLACK_BOX_WEBHOOK_URL: \$\{\{ github\.event_name == 'schedule' && secrets\.BLACK_BOX_WEBHOOK_URL \|\| '' \}\}/,
+  );
+  assert.match(report, /node scripts\/black-box-report\.ts/);
+  // A rerun of an old run must never compare with a newer run.
+  assert.match(report, /select\(\.workflow_run\.id < \$RUN_ID\)/);
+  assert.match(report, /name: black-box-report\n/);
+  assert.match(report, /retention-days: 30/);
+});
+
+test("the project's black box schedule calls the suite with the permissions and secret of its notify and report jobs", (t) => {
   if (!existsSync(scheduleFile)) {
     t.skip("The project has no black box schedule.");
     return;
@@ -173,46 +200,17 @@ test("the project's black box schedule calls the suite with the permissions of i
   assert.match(caller, /uses: \.\/\.github\/workflows\/black-box-suite\.yml/);
   assert.match(
     caller,
-    /permissions:\n      contents: read\n      issues: write/,
+    /permissions:\n      contents: read\n      issues: write\n      actions: read/,
   );
   assert.match(caller, /scenario: \$\{\{ inputs\.scenario \|\| '' \}\}/);
   // The suite has the concurrency group. The same group in the caller would
   // make the run wait for itself.
   assert.doesNotMatch(schedule, /concurrency:/);
-  assert.doesNotMatch(schedule, /pull_request_target|secrets\./);
-});
-
-test("black box coverage comment workflow separates read-only analysis from GitHub-hosted publishing", () => {
-  const analyze = job(coverageWorkflow, "analyze");
-  assert.match(analyze, /vars\.CI_RUNNER \|\| 'ubuntu-latest'/);
-  assert.doesNotMatch(analyze, /\w+: write|pull_request_target|secrets\./);
-  assert.match(
-    analyze,
-    /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/,
-  );
-  assert.match(
-    analyze,
-    /ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/,
-  );
-  assert.match(
-    analyze,
-    /node trusted\/scripts\/check-black-box-coverage\.ts --root pr --json-out/,
-  );
-
-  const comment = job(coverageWorkflow, "comment");
-  assert.match(comment, /runs-on: ubuntu-latest/);
-  assert.doesNotMatch(
-    comment,
-    /CI_RUNNER|pull_request_target|secrets\.|ref:.*head\.sha/,
-  );
-  assert.match(comment, /pull-requests: write/);
-  assert.match(
-    comment,
-    /ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/,
-  );
-  assert.match(
-    comment,
-    /node scripts\/black-box-coverage-comment\.ts --report coverage-report\.json/,
+  assert.doesNotMatch(schedule, /pull_request_target|secrets: inherit/);
+  // The caller passes only the named webhook secret to the suite.
+  assert.deepEqual(
+    [...schedule.matchAll(/secrets\.(\w+)/g)].map((match) => match[1]),
+    ["BLACK_BOX_WEBHOOK_URL"],
   );
 });
 

@@ -184,10 +184,11 @@ each `client/src/features/` folder in `testing/e2e/black-box-coverage.json`.
 Both `pnpm run check` and CI run `pnpm run check:black-box-coverage`. It rejects
 invalid JSON, unknown fields, references to nonexistent feature folders, broken
 paths and `legacy` status. [Old specs](sync.md#old-black-box-tests-of-a-project)
-do not count. Missing entries and unstable items produce warnings, CI summaries
-and a persistent pull request comment. `black-box-coverage.yml` marks missing
-entries with `[!CAUTION]` and unstable items with `[!WARNING]`. Tell the person
-about warnings and any open `black-box-failure` issues without blocking work.
+do not count. Missing entries and unstable items produce warnings and CI
+summaries, but no pull request comment. Scheduled full runs report their results
+as described in [black box workflows](ci.md#black-box-workflows). Tell the
+person about warnings and any open `black-box-failure` issues without blocking
+work.
 
 ### What each stable workflow covers
 
