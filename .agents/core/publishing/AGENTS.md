@@ -1,29 +1,16 @@
-# Publishing through the bundled GitHub integration
+# Publishing
 
-Use this section when the repository uses the supplied GitHub workflow
-and targets `origin/main`. Other projects follow the modify-project skill
-and their own publishing guide. Never bypass an active hook.
+Follow [modify-project](../../skills/modify-project/SKILL.md#publish-this-change).
+Run checks and review locally. Open a draft only when authorized.
+Never bypass a repository guard or a required approval.
 
-### Pull requests
+For a hosted project, check its configured workflows and required checks.
+If the bundled GitHub checks are enabled for `origin/main`, follow
+[draft publication and readiness](../../../docs/agents/ci.md#draft-publication-and-readiness)
+automatically. Other integrations use the project's publishing guide.
+Files in a checkout alone do not establish that a workflow is active.
 
-Open only on request. Use `gh pr create --draft` or the equivalent draft
-option. Keep it a draft only on request.
-Push to `feature/*` branches unless the person specifically requests a
-push to `main`.
-
-- Use `pnpm run pr:ship` to push and mark the draft ready. For later
-  pushes to a ready pull request use `pnpm run pr:push`. Both commands merge
-  `origin/main`, run [checks](../../../docs/agents/ci.md#draft-publication-and-readiness)
-  and local review, and post sign-off before readiness.
-  Wait for required checks before merging.
-  Read browser evidence with `pnpm run pr:ready evidence`.
-- When `pr:ship` or `pr:push` refuses, for example because the local review
-  has open findings, stop and tell the person why. Make a pull request ready
-  or push to one any other way (`gh pr ready`, the GitHub page,
-  `git push --no-verify`) only on the person's explicit command for that
-  action. Permission to merge past a failed check is not that command.
-- Never bypass hooks (except `git push --no-verify` on the explicit command
-  above), set `PR_READY_PUSH=1` manually or post or copy
-  `agent-review-local-pass` by hand. Only `pr:ship`, `pr:push` or Swamp
-  `pr-ship` can post sign-off after `review:local` passes at the head.
-  Maintainer sign-off skips CI model runs for that head.
+Without CI, verify locally and use the repository's normal review and
+merge process. Do not request CI setup, post a CI sign-off or wait for
+jobs that are not configured. If a required check is missing, disabled
+or inaccessible, stop and report it.
