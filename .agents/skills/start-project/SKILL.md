@@ -49,6 +49,11 @@ including this skill. `finish` commits once and removes the script and its
 workflow. Keep notes until a
 replacement exists, then use `remove-example`.
 
+After initialization, run `node scripts/instructions.mjs` in the new
+project and follow the listed guides. Save project-specific instructions
+through modify-project. Use its deployment scope for installation details
+and its publishing scope for any CI reporting. Keep shared rules intact.
+
 Tell the person to create `.env` per `setup.md`, push with the printed command,
 set the maintainers and label of the "Template-owned files" check per
 `sync.md` and enable beads

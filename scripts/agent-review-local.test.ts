@@ -13,6 +13,7 @@ import {
   commitAll,
   editsAnswer,
   finding,
+  git,
   issue,
   masterComment,
   repoRoot,
@@ -457,4 +458,20 @@ test("a finding already reopened in CI after a cleared box drops saved local acc
   assert.equal(reopened.status, 1, reopened.output);
   assert.equal(modelCalls(reopened).length, 0);
   assert.match(reopened.output, /F1 decision-change/);
+});
+
+test("standalone review needs neither a remote nor a CI workflow", async (context) => {
+  const repo = await localRepository(context);
+  git(repo.directory, "remote", "remove", "origin");
+  git(repo.directory, "rm", WORKFLOW);
+  commitAll(repo.directory, "Remove the hosted workflow");
+  const result = await localReview({ repo, args: ["--base", repo.base] });
+  assert.equal(result.status, 0, result.output);
+  assert.equal(modelCalls(result).length, 2);
+  assert.deepEqual(
+    result.calls.filter(({ call }) =>
+      /^(GET|POST|PATCH|PUT|DELETE) /.test(call),
+    ),
+    [],
+  );
 });

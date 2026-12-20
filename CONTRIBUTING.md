@@ -20,3 +20,12 @@ private details out of commits and pull requests.
 
 Sync preserves this guide and the project review rules. To allow multiple
 outcomes, see [Pull request intent](docs/agents/ci.md#pull-request-intent).
+
+## Instruction layers
+
+Say "make a change" to start a worktree and preview. Say "publish this
+change" to verify, merge and deploy to your configured target. See
+[modify-project](.agents/skills/modify-project/SKILL.md).
+
+See [instruction layers](.agents/core/AGENTS.md#instruction-layers) to add
+project rules or personal preferences.

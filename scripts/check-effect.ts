@@ -145,6 +145,7 @@ function findBase(
   env: NodeJS.ProcessEnv,
   explicit?: string,
 ): { commit: string; from: string } | { skipped: string } {
+  explicit ??= env.PROJECT_PUBLISH_BASE;
   if (explicit) {
     const commit = commitOf(repo, explicit);
     if (!commit) {

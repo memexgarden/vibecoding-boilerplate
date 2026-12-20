@@ -130,7 +130,11 @@ function secretsInStagedChanges() {
 
 /** The commit where the branch left `main`, or `undefined` with no `main`. */
 function branchBase() {
-  return ["origin/main", "main"]
+  return (
+    process.env.PROJECT_PUBLISH_BASE
+      ? [process.env.PROJECT_PUBLISH_BASE]
+      : ["origin/main", "main"]
+  )
     .map((ref) => runGit("merge-base", "HEAD", ref))
     .find(({ status }) => status === 0)
     ?.stdout.trim();

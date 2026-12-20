@@ -43,6 +43,8 @@
     "client/src/features/core/tests/errors-retry.test.ts"
   ],
   "projectOwned": [
+    ".agents/project/",
+    ".agents/personal/",
     "testing/performance.project.mjs",
     "testing/performance.project.baseline.json",
     "testing/e2e/black-box-coverage.json",
@@ -96,6 +98,13 @@
     "docs/agents/keyed-saves.md",
     "client/src/features/core/tests/browser/audio-rendering.spec.ts",
     "AGENTS.md",
+    ".agents/core/",
+    ".agents/skills/modify-project/",
+    ".claude/skills/modify-project",
+    "scripts/change.mjs",
+    "scripts/instructions.mjs",
+    "scripts/instructions.test.ts",
+    "scripts/verify-publication.ts",
     ".github/pull_request_template.md",
     ".github/workflows/pr-intent.yml",
     "scripts/pr-intent.ts",
