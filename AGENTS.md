@@ -118,8 +118,8 @@ push to `main`.
   run `pnpm run pr:ready mode` unless the person selects a mode. Use
   `remote-babysit-pr` for remote and `local-babysit-pr` for local. Remote
   mode adds `--remote` to both commands. Both merge `origin/main`, run
-  [checks](docs/agents/ci.md#draft-publication-and-readiness) before local
-  review and post sign-off before readiness. Only drafts labeled
+  [checks](docs/agents/ci.md#draft-publication-and-readiness) and local
+  review, and post sign-off before readiness. Only drafts labeled
   `remote-babysit` run CI. All drafts skip model review.
   Ready requests need CI to merge.
   Read browser evidence with `pnpm run pr:ready evidence`.

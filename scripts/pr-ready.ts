@@ -1,6 +1,7 @@
-import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { closeSync, existsSync, openSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   localPassBody,
   pullTextHash,
@@ -12,14 +13,24 @@ import {
   runLocalCiCheck,
   waitForDraftPush,
   warnOpenBlackBoxFailure,
-  writeSavedRecord,
   type CheckRecord,
   type PassedHeads,
   type PassedInputs,
   type ReviewResult,
 } from "./pr-ready-checks.ts";
+import { evidence } from "./pr-ready-evidence.ts";
 import {
-  github,
+  clean,
+  command,
+  containsMain,
+  head,
+  recordAt,
+  recordFile,
+  recordOfHead,
+  requireUnchanged,
+  root,
+} from "./pr-ready-state.ts";
+import {
   repository,
   pullsRoute,
   openPull,
@@ -30,51 +41,8 @@ import {
 } from "./pr-remote.ts";
 import { fail, git } from "./template-files.ts";
 
-const root = process.cwd();
-const command = (...args: string[]) => git({ root, args });
-
-interface Job {
-  name: string;
-  status: string;
-  conclusion: string | null;
-  head_sha?: string;
-}
-
-const clean = () => {
-  if (command("status", "--porcelain").stdout) {
-    fail("Commit the changes first. The working tree is not clean.");
-  }
-};
-const head = () => command("rev-parse", "HEAD").stdout;
-const containsMain = () =>
-  git({
-    root,
-    args: ["merge-base", "--is-ancestor", "origin/main", "HEAD"],
-    allowFailure: true,
-  }).status === 0;
 const resolveMessage =
   "Resolve the files, run git add on them, then git commit --no-edit. Run the merge step again.";
-const recordFile = () =>
-  command("rev-parse", "--git-path", "pr-ready.json").stdout;
-function recordOfHead(): CheckRecord | undefined {
-  const value = readSavedRecord(recordFile());
-  return value?.head === head() ? value : undefined;
-}
-function record<Name extends keyof CheckRecord["checks"]>(
-  name: Name,
-  result: CheckRecord["checks"][Name],
-  passedInputs?: PassedInputs,
-  passedHeads?: PassedHeads,
-) {
-  writeSavedRecord({
-    file: recordFile(),
-    head: head(),
-    name,
-    result,
-    ...(passedInputs !== undefined ? { passedInputs } : {}),
-    ...(passedHeads !== undefined ? { passedHeads } : {}),
-  });
-}
 function run(args: string[]) {
   const result = spawnSync("pnpm", args, { stdio: "inherit" });
   if (result.error || result.status !== 0) {
@@ -115,24 +83,40 @@ function merge() {
 }
 function check() {
   clean();
+  const sourceHead = head();
+  // A concurrent run gives the HEAD at which it started. The commands of the
+  // checks must not get it: a test of this script runs it in another project.
+  const expected = process.env.PR_READY_HEAD;
+  delete process.env.PR_READY_HEAD;
+  if (expected) {
+    requireUnchanged(expected);
+  }
   const saved = readSavedRecord(recordFile());
   // An explicit rerun on a HEAD that already passed re-verifies against
   // origin/main; a new commit or retry after failure reuses earlier passes.
-  const reuse = saved && (saved.head !== head() || !saved.checks.check);
+  const reuse = saved && (saved.head !== sourceHead || !saved.checks.check);
   const reusable: PassedInputs = reuse ? { ...saved.passedInputs } : {};
   const reusableHeads: PassedHeads = reuse ? { ...saved.passedHeads } : {};
-  record("check", null, reusable, reusableHeads);
+  const save = (
+    result: CheckRecord["checks"]["check"],
+    passedInputs: PassedInputs,
+    passedHeads: PassedHeads,
+  ) =>
+    recordAt({ sourceHead, name: "check", result, passedInputs, passedHeads });
+  save(null, reusable, reusableHeads);
   const result = runLocalCiCheck({
     root,
-    head: head(),
+    head: sourceHead,
     reusable,
     reusableHeads,
     runPnpm: run,
-    onProgress: (passedInputs, passedHeads) =>
-      record("check", null, passedInputs, passedHeads),
+    onProgress: (passedInputs, passedHeads) => {
+      requireUnchanged(sourceHead);
+      save(null, passedInputs, passedHeads);
+    },
   });
-  record(
-    "check",
+  requireUnchanged(sourceHead);
+  save(
     {
       status: "passed",
       commands: result.commands,
@@ -141,132 +125,6 @@ function check() {
     result.passedInputs,
     result.passedHeads,
   );
-}
-function evidence() {
-  clean();
-  record("evidence", null);
-  const sourceHead = head();
-  const { owner, name } = repository();
-  const repo = `repos/${owner}/${name}`;
-  const branch = encodeURIComponent(command("branch", "--show-current").stdout);
-  const pull = publishedPull();
-  if (pull.head.sha !== sourceHead) {
-    fail(
-      `Remote browser evidence stale: publish HEAD ${sourceHead} on the ready pull request first.`,
-    );
-  }
-  const { workflow_runs: runs } = github<{
-    workflow_runs: {
-      id: number;
-      run_number: number;
-      display_title: string;
-      html_url: string;
-      pull_requests: { number: number }[];
-    }[];
-  }>(
-    `${repo}/actions/workflows/ci.yml/runs?event=pull_request&branch=${branch}&per_page=100`,
-  );
-  // A run can skip the browser job via an earlier pass of the same head or
-  // via input-hash cache markers verified by `CI passed`. Walk newest runs
-  // first so a newer failed run can never borrow an earlier pass.
-  const pullRuns = runs
-    .filter(
-      (entry) =>
-        entry.display_title !== "Ignored label" &&
-        entry.pull_requests.some((pr) => pr.number === pull.number),
-    )
-    .toSorted((left, right) => right.run_number - left.run_number)
-    .slice(0, 10);
-  const newest = pullRuns[0];
-  if (!newest) {
-    fail(
-      `Remote browser evidence pending for ${sourceHead}: no PR CI run exists yet.`,
-    );
-  }
-  const label = "Browser tests and live start";
-  const expected = `${label} (${sourceHead})`;
-  let chosen:
-    | { run: typeof newest; job: Job; ciPassed: boolean; ciPending: boolean }
-    | undefined;
-  let stale = false;
-  for (const entry of pullRuns) {
-    const { jobs } = github<{ jobs: Job[] }>(
-      `${repo}/actions/runs/${entry.id}/jobs?filter=latest&per_page=100`,
-    );
-    // GitHub does not resolve the expression in the name of a skipped job,
-    // so a skip of this head is known by its head_sha.
-    const found = jobs.find(
-      (item) =>
-        item.name === expected ||
-        (item.conclusion === "skipped" &&
-          item.head_sha === sourceHead &&
-          item.name.startsWith(`${label} (`)),
-    );
-    const aggregate = jobs.find((item) => item.name === "CI passed");
-    const ciPassed =
-      aggregate?.status === "completed" && aggregate.conclusion === "success";
-    const ciPending =
-      (aggregate !== undefined && aggregate.status !== "completed") ||
-      jobs.some((item) => item.status !== "completed");
-    stale ||=
-      entry === newest &&
-      jobs.some((item) => item.name.startsWith(`${label} (`));
-    // A run with no job for the head yet is pending, and an older pass does
-    // not replace it.
-    if (!found) {
-      break;
-    }
-    if (!chosen || found.conclusion !== "skipped") {
-      chosen = { run: entry, job: found, ciPassed, ciPending };
-    }
-    if (found.conclusion !== "skipped") {
-      break;
-    }
-  }
-  if (!chosen) {
-    fail(
-      `Remote browser evidence ${stale ? "stale" : "pending"}: ${expected} is missing. ${newest.html_url}`,
-    );
-  }
-  const { run: latest, job, ciPassed, ciPending } = chosen;
-  if (
-    job.status !== "completed" ||
-    (job.conclusion === "skipped" && ciPending)
-  ) {
-    fail(
-      `Remote browser evidence pending: ${expected} is ${job.status === "completed" ? "waiting on CI passed" : job.status}. ${latest.html_url}`,
-    );
-  }
-  // A skipped browser job counts as evidence only when `CI passed` succeeded
-  // on that same run, proving the input-hash cache markers matched.
-  if (
-    job.conclusion !== "success" &&
-    !(job.conclusion === "skipped" && ciPassed)
-  ) {
-    fail(
-      `Remote browser evidence failed or blocked: ${expected} is ${job.conclusion}. ${latest.html_url}`,
-    );
-  }
-  clean();
-  if (head() !== sourceHead || publishedPull().head.sha !== sourceHead) {
-    fail(
-      "Remote browser evidence stale: the local or published head changed during verification.",
-    );
-  }
-  record("evidence", {
-    status: "passed",
-    sourceHead,
-    runId: latest.id,
-    runUrl: latest.html_url,
-  });
-  console.log(
-    `Remote browser evidence passed for source HEAD ${sourceHead}: ${latest.html_url}`,
-  );
-  const coverageWarning = blackBoxCoverageLine(root);
-  if (coverageWarning.startsWith("\n- Warning:")) {
-    console.warn(coverageWarning.slice(3));
-  }
-  warnOpenBlackBoxFailure(repo);
 }
 function localRecord() {
   clean();
@@ -312,8 +170,17 @@ function report() {
 }
 function review() {
   clean();
-  record("review", null);
   const sourceHead = head();
+  recordAt({ sourceHead, name: "review", result: null });
+  const passed = runReview(sourceHead);
+  if (typeof passed === "string") {
+    fail(passed);
+  }
+  requireUnchanged(sourceHead);
+  recordAt({ sourceHead, name: "review", result: passed });
+}
+// Gives the result of a passed review, or the reason of a failure.
+function runReview(sourceHead: string): ReviewResult | string {
   const resultFile = command(
     "rev-parse",
     "--git-path",
@@ -325,35 +192,27 @@ function review() {
     env: { ...process.env, AGENT_REVIEW_RESULT: path.resolve(resultFile) },
   });
   if (result.status === 1) {
-    fail(
-      "The local review has open findings. Fix them, commit, and run the step again.",
-    );
+    return "The local review has open findings. Fix them, commit, and run the step again.";
   } else if (result.status !== 0) {
-    fail(
-      "The local review did not finish. Read its output, then run the step again.",
-    );
+    return "The local review did not finish. Read its output, then run the step again.";
   }
   const local = existsSync(resultFile)
     ? (JSON.parse(readFileSync(resultFile, "utf8")) as LocalReviewResult)
     : undefined;
-  record(
-    "review",
-    local?.head === sourceHead
-      ? {
-          status: "passed",
-          pull: local.pull,
-          text: local.text,
-          base: local.base,
-          ...(local.approved?.length && { approved: local.approved }),
-        }
-      : { status: "passed" },
-  );
+  return local?.head === sourceHead
+    ? {
+        status: "passed",
+        pull: local.pull,
+        text: local.text,
+        base: local.base,
+        ...(local.approved?.length && { approved: local.approved }),
+      }
+    : { status: "passed" };
 }
 // `ship-all` and the Swamp workflow `pr-ship` run the review and the check
 // again only when no pass of them is for HEAD. A review that passed before the pull request existed, or
 // before an edit of its title or description, did not check the description.
-function reviewIfNeeded() {
-  clean();
+function reviewPassed() {
   const passed = recordOfHead()?.checks.review;
   const pull = passed?.pull ? openPull() : undefined;
   if (
@@ -364,17 +223,84 @@ function reviewIfNeeded() {
     console.log(
       "The local review passed at HEAD, with the same title and description. It does not run again.",
     );
-    return;
+    return true;
   }
-  review();
+  return false;
+}
+function reviewIfNeeded() {
+  clean();
+  if (!reviewPassed()) {
+    review();
+  }
+}
+function checkPassed() {
+  if (recordOfHead()?.checks.check) {
+    console.log("Local CI checks passed at HEAD. They do not run again.");
+    return true;
+  }
+  return false;
 }
 function checkIfNeeded() {
   clean();
-  if (recordOfHead()?.checks.check) {
-    console.log("Local CI checks passed at HEAD. They do not run again.");
-    return;
+  if (!checkPassed()) {
+    check();
   }
-  check();
+}
+// The review waits for the models and the checks use this computer, so they
+// run at the same time: the checks in a child process, the review in this
+// one. Until the child exits, only it writes the record.
+async function reviewAndCheck({ reuse }: { reuse: boolean }) {
+  clean();
+  if (reuse && checkPassed()) {
+    return reviewIfNeeded();
+  }
+  if (reuse && reviewPassed()) {
+    return check();
+  }
+  const sourceHead = head();
+  recordAt({ sourceHead, name: "review", result: null });
+  const log = command("rev-parse", "--git-path", "pr-ready-check.log").stdout;
+  console.log(
+    `The local CI checks run during the local review. Their output goes to ${log}.`,
+  );
+  const output = openSync(log, "w");
+  const child = spawn(
+    process.execPath,
+    [fileURLToPath(import.meta.url), "check"],
+    {
+      stdio: ["ignore", output, output],
+      env: { ...process.env, PR_READY_HEAD: sourceHead },
+    },
+  );
+  closeSync(output);
+  const checked = new Promise<number | null>((resolve) => {
+    child.on("error", () => resolve(null));
+    child.on("close", resolve);
+  });
+  const reviewed = runReview(sourceHead);
+  const status = await checked;
+  requireUnchanged(sourceHead);
+  const failures: string[] = [];
+  if (typeof reviewed === "string") {
+    failures.push(reviewed);
+  } else {
+    recordAt({ sourceHead, name: "review", result: reviewed });
+  }
+  const lines = readFileSync(log, "utf8").trimEnd().split("\n");
+  if (status === 0) {
+    lines
+      .filter((line) => line.includes("[render-benchmark] REVIEW "))
+      .forEach((line) => console.log(line));
+    console.log(`The local CI checks passed. Their output is in ${log}.`);
+  } else {
+    console.error(lines.slice(-80).join("\n"));
+    failures.push(
+      `The local CI checks failed. The end of their output is above, and all of it is in ${log}.`,
+    );
+  }
+  if (failures.length > 0) {
+    fail(failures.join("\n"));
+  }
 }
 function warnings() {
   const { owner, name } = repository();
@@ -520,24 +446,29 @@ function signOff({
   return true;
 }
 const steps: Record<string, () => void> = { merge, check, evidence, report };
-const others: Record<string, () => void> = {
+const others: Record<string, () => void | Promise<void>> = {
   browser: evidence,
   "report-local": reportLocal,
-  draft: () =>
-    [merge, check, review, reportLocal].forEach((runStep) => runStep()),
+  draft: async () => {
+    merge();
+    await reviewAndCheck({ reuse: false });
+    reportLocal();
+  },
   review,
   "review-if-needed": reviewIfNeeded,
   "check-if-needed": checkIfNeeded,
   ship,
   push,
-  "push-all": () =>
-    [merge, checkIfNeeded, reviewIfNeeded, push].forEach((runStep) =>
-      runStep(),
-    ),
-  "ship-all": () =>
-    [merge, checkIfNeeded, reviewIfNeeded, ship].forEach((runStep) =>
-      runStep(),
-    ),
+  "push-all": async () => {
+    merge();
+    await reviewAndCheck({ reuse: true });
+    push();
+  },
+  "ship-all": async () => {
+    merge();
+    await reviewAndCheck({ reuse: true });
+    ship();
+  },
 };
 const step = process.argv[2] ?? "all";
 if (step === "mode") {
@@ -559,7 +490,7 @@ if (step === "mode") {
 } else if (step === "all") {
   Object.values(steps).forEach((runStep) => runStep());
 } else if (steps[step] ?? others[step]) {
-  (steps[step] ?? others[step])?.();
+  await (steps[step] ?? others[step])?.();
 } else {
   fail(
     "Use mode, draft, report-local, merge, check, check-if-needed, evidence, browser, report, all, review, review-if-needed, push, push-all, ship, or ship-all.",
