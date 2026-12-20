@@ -142,7 +142,7 @@ export async function scriptFiles(): Promise<string[]> {
         name.startsWith("agent-review") &&
         name.endsWith(".ts") &&
         !name.endsWith(".test.ts") &&
-        name !== "agent-review-fixtures.ts",
+        !/-fixtures?\.ts$/.test(name),
     )
     .map((name) => `scripts/${name}`);
 }
