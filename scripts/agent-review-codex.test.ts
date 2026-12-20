@@ -35,6 +35,45 @@ test("codex gives the findings, and the model's commands do not get the login va
   assert.equal(argAfter(call.args, "--sandbox"), "read-only");
 });
 
+const disabled = (args: string[]): string[] =>
+  args.flatMap((arg, index) => (args[index - 1] === "--disable" ? [arg] : []));
+
+test("codex runs without subagents, apps and plugins", async (context) => {
+  const repo = await repository(context);
+  const result = await run({
+    repo,
+    command: "codex",
+    env: {
+      CODEX_AUTH_JSON: '{"tokens":{"refresh_token":"one"}}',
+      FAKE_CODEX_MESSAGE: JSON.stringify({ findings: [] }),
+    },
+  });
+
+  assert.equal(result.status, 0, result.output);
+  const call = firstCall(result);
+  assert.ok(call.args.includes("--no-subagents"));
+  assert.deepEqual(disabled(call.args), ["multi_agent", "apps", "plugins"]);
+});
+
+test("codex leaves out --no-subagents for a version that does not have it", async (context) => {
+  const repo = await repository(context);
+  const result = await run({
+    repo,
+    command: "codex",
+    env: {
+      CODEX_AUTH_JSON: '{"tokens":{"refresh_token":"one"}}',
+      FAKE_CODEX_MESSAGE: JSON.stringify({ findings: [] }),
+      FAKE_CODEX_HELP: "      --disable <FEATURE>\n",
+    },
+  });
+
+  assert.equal(result.status, 0, result.output);
+  assert.equal(result.outputs.status, "ok");
+  const call = firstCall(result);
+  assert.ok(!call.args.includes("--no-subagents"));
+  assert.deepEqual(disabled(call.args), ["multi_agent", "apps", "plugins"]);
+});
+
 test("save-codex-login saves only a login that Codex refreshed", async (context) => {
   const repo = await repository(context);
   const seed = '{"tokens":{"refresh_token":"one"},"last_refresh":"2026-10-01"}';

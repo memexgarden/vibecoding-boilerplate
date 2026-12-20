@@ -78,8 +78,13 @@ export function followUp({
   ];
   for (const [kind, items] of groups) {
     for (const item of items) {
+      // A finding of another rule on the same text is another problem. An
+      // accepted issue must not take it, or the acceptance passes a fix.
       const match = issues.find(
-        (issue) => kindOf(issue) === kind && sameFinding(issue, item),
+        (issue) =>
+          kindOf(issue) === kind &&
+          issue.rule === item.rule &&
+          sameFinding(issue, item),
       );
       if (match) {
         reported.set(match.id, [

@@ -380,3 +380,96 @@ test("verdict marks an issue in a file that the head does not have as addressed"
     /- \[F1\]\([^)]*\) stale-document in [^\n]*: The quoted text is not in the file now\./,
   );
 });
+
+test("verdict keeps the ID of an issue that a model reports again, and gives a new ID to a new problem next to it and to another rule on the same text", async (context) => {
+  const repo = await repository(context);
+  const master = masterComment({
+    issues: [
+      issue("F1", {
+        rule: "decision-change",
+        file: "docs/agents/plan.md",
+        quote: OVERRIDE,
+        status: "accepted",
+        acceptedBy: "Owner",
+        acceptedIn: 1,
+      }),
+      issue("F2", {
+        rule: "stale-document",
+        file: "docs/agents/setup.md",
+        line: 7,
+        quote: "Run `pnpm run db:reset`",
+      }),
+      issue("F3", {
+        rule: "stale-document",
+        file: "docs/agents/setup.md",
+        quote: "for a new database.",
+        status: "fixed",
+        fixedIn: 1,
+        reason: "Each model that checked it says that it is addressed.",
+      }),
+    ],
+  });
+  const stillOpen = [
+    { id: "F2", status: "open", explanation: "It is still there." },
+  ];
+  const result = await run({
+    repo,
+    command: "verdict",
+    action: "synchronize",
+    answers: {
+      [`GET ${PULL}`]: { head: { sha: repo.head } },
+      [MASTER_GET]: master,
+      "POST graphql": editsAnswer(),
+      [SUMMARY_POST]: { id: 124, html_url: SUMMARY_URL, node_id: "IC_124" },
+      [`GET ${LINE_COMMENTS}`]: [],
+    },
+    env: {
+      MODE: "review",
+      EARLIER_REVIEW: earlierOf(master),
+      CLAUDE_JOB: job(
+        [
+          finding({ quote: OVERRIDE }),
+          finding({
+            rule: "stale-document",
+            file: "docs/agents/setup.md",
+            quote: "# Setup",
+          }),
+          finding({
+            rule: "stale-document",
+            file: "docs/agents/setup.md",
+            quote: "for a new database.",
+          }),
+        ],
+        [],
+        stillOpen,
+      ),
+      CODEX_JOB: job(
+        [
+          finding({
+            rule: "decision-change",
+            file: "docs/agents/setup.md",
+            quote: "Run `pnpm run db:reset`",
+          }),
+        ],
+        [],
+        stillOpen,
+      ),
+    },
+  });
+
+  assert.equal(result.status, 1, result.output);
+  assert.deepEqual(
+    stateIn(inputOf(result, MASTER_PATCH).body).issues.map(
+      ({ id, rule, status, line }) => [id, rule, status, line],
+    ),
+    [
+      ["F1", "decision-change", "accepted", 3],
+      ["F2", "stale-document", "open", 3],
+      ["F3", "stale-document", "open", 3],
+      ["F4", "override", "open", 3],
+      ["F5", "stale-document", "open", 3],
+      ["F6", "decision-change", "open", 3],
+      ["F7", "new-document", "open", 1],
+    ],
+  );
+});
