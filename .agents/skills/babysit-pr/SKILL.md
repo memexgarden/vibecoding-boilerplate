@@ -10,9 +10,8 @@ Read the root instructions for testing, review and publishing. Follow
 Handle existing events first. Watch a ready request without changes.
 
 Use the [publication steps](../modify-project/SKILL.md#publish-this-change)
-through review and readiness. Run checks locally by default. Apply only
-the additions or changes in the active project guides. Never infer the
-check location from repository visibility.
+through review and readiness. Run local checks and follow the project's
+additional requirements.
 
 Verify each finding against source. Commit in-scope fixes in the original
 worktree and repeat the applicable checks and publication step for the new

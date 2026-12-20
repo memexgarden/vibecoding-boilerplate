@@ -73,14 +73,12 @@ test("linked worktrees share preferences and keep private rules outside core", (
   assert.match(run("review").stderr, /Choose either/);
 });
 
-test("only template maintainers inherit the template's publishing policy", (t) => {
+test("the template and new projects share the same publishing defaults", (t) => {
   const cwd = realpathSync(mkdtempSync(path.join(tmpdir(), "publishing-")));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   git(cwd, "init", "-q");
   const shared = path.join(cwd, ".agents/core/AGENTS.md");
-  const policy = path.join(cwd, ".agents/maintainers/publishing/AGENTS.md");
   write(shared);
-  write(policy);
   const guides = () =>
     execFileSync(
       process.execPath,
@@ -89,7 +87,7 @@ test("only template maintainers inherit the template's publishing policy", (t) =
     )
       .trim()
       .split("\n");
-  assert.deepEqual(guides(), [shared, policy]);
+  assert.deepEqual(guides(), [shared]);
   writeFileSync(path.join(cwd, "template-version.json"), "{}");
   assert.deepEqual(guides(), [shared]);
   const own = path.join(cwd, ".agents/project/publishing/AGENTS.md");

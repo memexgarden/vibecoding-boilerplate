@@ -22,13 +22,9 @@ function checkIndex(external) {
     marker,
     ":(icase).agents/project",
     ":(icase).agents/personal",
-    ":(icase).agents/maintainers",
   ).split("\0");
   const instance = paths.includes(marker);
   for (const file of paths) {
-    if (!instance && file.startsWith(".agents/maintainers/")) {
-      continue;
-    }
     if (
       file &&
       file !== marker &&
@@ -111,11 +107,7 @@ function resolveGuides(directory, args) {
     .split("\0")
     .filter((field) => field.startsWith("worktree "))
     .map((field) => field.slice("worktree ".length));
-  const derived = existsSync(path.join(root, marker));
-  const local = path.join(
-    root,
-    derived ? ".agents/project" : ".agents/maintainers",
-  );
+  const local = path.join(root, ".agents/project");
   const core = path.join(root, ".agents/core");
   const personal = path.join(trees[0], ".agents/personal");
   const external = directory !== undefined;
@@ -131,7 +123,7 @@ function resolveGuides(directory, args) {
         "template.projectInstructions must be an absolute directory outside all product worktrees.",
       );
     }
-    if (derived && lstatSync(local, { throwIfNoEntry: false })) {
+    if (lstatSync(local, { throwIfNoEntry: false })) {
       fail("Choose either external or in-repository project instructions.");
     }
   }
@@ -149,6 +141,11 @@ function resolveGuides(directory, args) {
     }
     if (area === "personal") {
       return [preferences.file];
+    }
+    if (!external && !existsSync(path.join(root, marker))) {
+      fail(
+        "Initialize the project with start-project or connect a separate project repository first.",
+      );
     }
     return [
       area === "project"

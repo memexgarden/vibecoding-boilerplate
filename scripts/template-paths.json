@@ -1,6 +1,5 @@
 {
   "templateOnly": [
-    ".agents/maintainers/",
     "workflows/workflow-pr-ship-remote.yaml",
     "optional-features/",
     ".beads/",
