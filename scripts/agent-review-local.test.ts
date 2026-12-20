@@ -375,6 +375,66 @@ test("after local approval, review:local passes without calling models again and
   assert.equal(written.approved[0]?.file, "docs/agents/plan.md");
 });
 
+test("a local review at the reviewed head after an approval reads no change again, and keeps the IDs of the issues", async (context) => {
+  const repo = await localRepository(context);
+  const first = await localReview({
+    repo,
+    claude: {
+      findings: [
+        finding({ rule: "decision-change", quote: OVERRIDE }),
+        finding({ rule: "stale-document", quote: "# The plan" }),
+      ],
+    },
+  });
+  assert.equal(first.status, 1, first.output);
+  const statePath = path.join(
+    repo.directory,
+    ".git/agent-review-local/feature-test.json",
+  );
+  const saved = JSON.parse(await readFile(statePath, "utf8")) as {
+    issues: Record<string, unknown>[];
+  };
+  saved.issues[0] = {
+    ...saved.issues[0],
+    status: "accepted",
+    acceptedBy: "Owner",
+    acceptedIn: 1,
+  };
+  await writeFile(statePath, JSON.stringify(saved));
+
+  const second = await localReview({
+    repo,
+    claude: {
+      findings: [
+        { ...finding({ rule: "decision-change", quote: OVERRIDE }), line: 4 },
+        { ...finding({ rule: "stale-document", quote: "The plan" }), line: 2 },
+      ],
+      earlier: [{ id: "F2", status: "open" }],
+    },
+  });
+  assert.equal(second.status, 1, second.output);
+  assert.match(
+    second.output,
+    new RegExp(
+      `the changes after ${repo.head}, because each model read each change up to ${repo.head.slice(0, 7)}\\.`,
+    ),
+  );
+  assert.doesNotMatch(second.output, /read the same head/);
+  assert.match(
+    argAfter(callOf(second, "claude").args, "-p"),
+    /so this review looks for new problems only after/,
+  );
+  const issues = (
+    JSON.parse(await readFile(statePath, "utf8")) as {
+      issues: { id: string; status: string; line: number }[];
+    }
+  ).issues.map(({ id, status, line }) => [id, status, line]);
+  assert.deepEqual(issues, [
+    ["F1", "accepted", 3],
+    ["F2", "open", 1],
+  ]);
+});
+
 test("the local review counts findings accepted in the CI master comment", async (context) => {
   const repo = await localRepository(context);
   const decisionFinding = finding({

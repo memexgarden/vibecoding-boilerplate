@@ -258,7 +258,12 @@ export function scopeOf(
           "each model read this head, and only the title or the description changed",
       };
     }
-    return full("the earlier review read the same head");
+    // A local round at the reviewed head, for example after an approval,
+    // has no new change to read. A full review there reports text that each
+    // earlier round read, under new IDs.
+    if (!local) {
+      return full("the earlier review read the same head");
+    }
   }
   const inHistory =
     status("merge-base", "--is-ancestor", reviewed, range.head).status === 0;
