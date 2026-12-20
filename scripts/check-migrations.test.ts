@@ -95,9 +95,13 @@ async function createRepository(
   return { directory, git, write };
 }
 
-function check(directory: string): { status: number | null; output: string } {
+function check(
+  directory: string,
+  env = process.env,
+): { status: number | null; output: string } {
   const result = spawnSync(process.execPath, ["scripts/check-migrations.ts"], {
     cwd: directory,
+    env,
     encoding: "utf8",
   });
   return {
@@ -459,4 +463,22 @@ test("passes in a repository with no main branch", async (context) => {
 
   assert.equal(result.status, 0);
   assert.match(result.output, /no `main` branch to compare with/);
+});
+
+test("publication checks deployed SQL against the selected local branch", async (context) => {
+  const { directory, git, write } = await createRepository(context, {
+    deployment: true,
+  });
+  git("branch", "-m", "main", "release");
+  await write(
+    `${MIGRATIONS}/1791000000-create-note.ts`,
+    migration('create table "note" ("id" uuid primary key, "title" text)'),
+  );
+  const result = check(directory, {
+    ...process.env,
+    PROJECT_PUBLISH_ROOT: git("rev-parse", "--show-toplevel").trim(),
+    PROJECT_PUBLISH_BASE: git("rev-parse", "release").trim(),
+  });
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /1791000000-create-note changes/);
 });

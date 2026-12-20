@@ -141,7 +141,10 @@ export function branchMigrations({ root }: { root: string }): {
   changed: string[];
   removed: string[];
 } | null {
-  const base = ["origin/main", "main"]
+  const selected =
+    process.env.PROJECT_PUBLISH_ROOT === path.resolve(root) &&
+    process.env.PROJECT_PUBLISH_BASE;
+  const base = (selected ? [selected] : ["origin/main", "main"])
     .map((ref) =>
       git({ root, args: ["merge-base", "HEAD", ref], allowFailure: true }),
     )

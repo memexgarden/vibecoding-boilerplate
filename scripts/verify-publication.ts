@@ -60,7 +60,11 @@ function verify() {
     console.log("pnpm", ...args);
     execFileSync("pnpm", args, {
       stdio: "inherit",
-      env: { ...process.env, PROJECT_PUBLISH_BASE: base },
+      env: {
+        ...process.env,
+        PROJECT_PUBLISH_BASE: base,
+        PROJECT_PUBLISH_ROOT: process.cwd(),
+      },
     });
   }
   assertCurrent();
