@@ -158,6 +158,28 @@ Setup, once for all repositories of the organization:
 
 Without the secret, the job logs one line and passes.
 
+### Repository activity in Slack
+
+`repo-activity.yml` runs `scripts/repo-activity.ts`, which posts to the Slack
+channel of the repository for these events only:
+
+- A pull request opens, also as a draft, or reopens.
+- A pull request closes. The message tells a merge from a close without a
+  merge.
+- A release is published.
+
+The workflow uses `pull_request_target`, so a pull request from a fork also
+gets a message. That event gives the job the secret, so the job checks out
+only `scripts` and `.nvmrc` from the default branch. It never checks out the
+code of the pull request or the release tag. The script reads the standard
+`GITHUB_EVENT_NAME` and `GITHUB_EVENT_PATH`.
+
+Create a separate Slack app for each repository with the `incoming-webhook`
+bot scope. Enable incoming webhooks and select the project's activity
+channel. Save the URL in that repository's Actions secret
+`SLACK_REPO_ACTIVITY_WEBHOOK_URL`. Without the secret, the job logs one
+line and passes.
+
 ## Draft publication and readiness
 
 `pnpm run check` runs `ci:checks` during development and sync. Use
