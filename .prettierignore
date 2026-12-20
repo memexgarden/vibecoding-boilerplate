@@ -1,3 +1,5 @@
+# Keep intentional gaps in the writing rule numbers.
+.agents/core/writing/unslop.md
 .agents/skills/
 .claude/worktrees/
 # Git can ignore this file through the global gitignore of a person, but Prettier reads only the root ignore files.

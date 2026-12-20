@@ -1,6 +1,6 @@
 # Beads issue tracker
 
-Follow [Issue tracking](../../AGENTS.md#issue-tracking). Run
+Follow [Issue tracking](../../.agents/core/AGENTS.md#issue-tracking). Run
 [Beads](https://github.com/gastownhall/beads) as `pnpm exec bd` (shortened below
 to `bd`).
 

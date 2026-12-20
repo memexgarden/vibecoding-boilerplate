@@ -34,7 +34,8 @@ omissions such as removed examples. Restore with
 
 ### Rules of one project
 
-`AGENTS.md` loads optional `docs/agents/project/rules.md` via bare import. Add
+Sync preserves the [project and personal layers](../../.agents/core/AGENTS.md#instruction-layers).
+`AGENTS.md` also loads optional `docs/agents/project/rules.md` via bare import. Add
 `@AGENTS.md` to any `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` in or
 above the working directory that prevents automatic loading. Claude Code before
 2.1.277 requires that import. Codex follows the instruction to open the file.

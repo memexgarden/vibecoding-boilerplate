@@ -25,7 +25,7 @@ Before each task, read the guides for the changes below.
 ### Client
 
 - Start with [UI components](ui-components.md) and
-  [UI design](../../.agents/skills/ui-design/SKILL.md). Check coss parts, coss
+  [UI design](../../.agents/core/development/ui-design.md). Check coss parts, coss
   particles, Base UI shadcn components, blocks and charts, then template core,
   project and local parts in that order. Check the generated
   [style guide](ui-style-guide.md) before adding markup outside coss.
@@ -36,7 +36,7 @@ Before each task, read the guides for the changes below.
   for per-item actions.
 - Read [UI screens](ui-screens.md) before adding routes or reviewing UI. For
   each UI change, give a fresh
-  [review agent](../../.agents/skills/ui-review/SKILL.md) only the person's
+  [review agent](../../.agents/core/review/ui-review.md) only the person's
   request, base ref and routes. The agent reports findings without edits.
 
 ### Repository operations
@@ -58,7 +58,7 @@ Before each task, read the guides for the changes below.
 Sync preserves `docs/agents/project/` except for the obsolete
 `template-changes.json` removed by `finish`. Create these files as needed.
 
-- `rules.md` contains project instructions, the project document index and skill
+- `rules.md` preserves older rules, the project document index and skill
   notes under matching skill headings.
 - `reversals.md` records [approved exceptions](#reverse-a-decision). Both agents
   load it and `rules.md` through `AGENTS.md`.
@@ -123,9 +123,10 @@ a person's approval for each change to `docs/agents/project/reversals.md`. Use
 one list item per decision. Name the source file and heading, replacement,
 reason and approver.
 
-Keep standing instructions in the root `AGENTS.md` and project-specific rules in
-`docs/agents/project/rules.md`. Do not add another `AGENTS.md`. A `CLAUDE.md`
+Use [instruction layers](../../.agents/core/AGENTS.md#instruction-layers) for
+standing rules. Keep the existing project document index and reversals.
+A `CLAUDE.md`
 can contain just `@AGENTS.md` when direct access fails. Other content prevents
 automatic loading. Follow the
-[skill and script rules](../../AGENTS.md#project-documentation) for repeatable
+[skill and script rules](../../.agents/core/AGENTS.md#project-documentation) for repeatable
 tasks.

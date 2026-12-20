@@ -73,9 +73,13 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "simple-git-hooks",
+    "change": "node scripts/change.mjs",
+    "instructions": "node scripts/instructions.mjs",
+    "check:instructions": "node scripts/instructions.mjs --verify",
+    "publish:verify": "node scripts/change.mjs require && node scripts/verify-publication.ts",
     "pr:ready": "node scripts/pr-ready.ts",
-    "pr:ship": "node scripts/pr-ready.ts ship-all",
-    "pr:push": "node scripts/pr-ready.ts push-all",
+    "pr:ship": "node scripts/change.mjs require && node scripts/pr-ready.ts ship-all",
+    "pr:push": "node scripts/change.mjs require && node scripts/pr-ready.ts push-all",
     "issues:join": "node scripts/issues-join.ts",
     "release:check": "node scripts/release-check.ts"
   },
@@ -117,7 +121,7 @@
     "typescript": "7.0.2"
   },
   "simple-git-hooks": {
-    "pre-commit": "pnpm exec lint-staged",
+    "pre-commit": "( [ ! -f scripts/instructions.mjs ] || node scripts/instructions.mjs --check-index ) && pnpm exec lint-staged",
     "pre-push": "[ ! -f scripts/check-ready-push.ts ] || pnpm exec node scripts/check-ready-push.ts \"$@\""
   },
   "lint-staged": {

@@ -13,7 +13,7 @@ export const MIGRATIONS_DIRECTORY =
 
 /**
  * `hasDeployedDatabase` is false until a database with data runs the
- * migrations. Until then, the check allows a change to a migration on `main`,
+ * migrations. Until then, the check allows a change to a migration on the base branch,
  * and each developer makes a new development database after it.
  */
 export const DEPLOYMENT_FILE =
@@ -128,12 +128,11 @@ const migrationsOf = (output: string): string[] =>
 
 /**
  * The migrations of the working tree that differ from the commit where the
- * branch left `main`: the new ones, the changed ones, and the deleted ones.
+ * branch left the selected publication base, or `main` outside publication.
  * The working tree has the files that are not committed too, so an agent
  * sees a problem before it commits. A moved file is a deleted one and a new
  * one. A new file that the template has at its recorded commit is not a
- * migration of the branch. Returns `null` when the repository has no `main`
- * to compare with.
+ * migration of the branch. Returns `null` without a default branch outside publication.
  */
 export function branchMigrations({ root }: { root: string }): {
   base: string;
@@ -141,12 +140,20 @@ export function branchMigrations({ root }: { root: string }): {
   changed: string[];
   removed: string[];
 } | null {
-  const base = ["origin/main", "main"]
+  const selected =
+    process.env.PROJECT_PUBLISH_ROOT === path.resolve(root) &&
+    process.env.PROJECT_PUBLISH_BASE;
+  const base = (selected ? [selected] : ["origin/main", "main"])
     .map((ref) =>
       git({ root, args: ["merge-base", "HEAD", ref], allowFailure: true }),
     )
     .find((result) => result.status === 0)?.stdout;
   if (!base) {
+    if (selected) {
+      throw new Error(
+        `Cannot compare migrations with publication base ${selected}.`,
+      );
+    }
     return null;
   }
   const byStatus = (status: string): string[] =>
@@ -234,7 +241,7 @@ function mapJsImportsToTs(): void {
 }
 
 /**
- * Whether a migration that differs in text from its version on `main` sends
+ * Whether a migration that differs in text from its version at the comparison base sends
  * the same SQL statements, with the same parameters, such as when only a
  * comment changed. It hashes both versions with `hashMigrations`, as the
  * database does. A version that cannot load counts as a change, because the

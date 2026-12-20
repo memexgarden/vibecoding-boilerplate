@@ -264,8 +264,15 @@ function reusableIssues({
 
 async function review(): Promise<number> {
   const args = process.argv.slice(2).filter((argument) => argument !== "--");
-  if (args.length > 1 || (args[0] !== undefined && args[0] !== "--full")) {
-    console.log("Usage: pnpm run review:local [--full]");
+  const localBase =
+    args[0] === "--base" && args.length === 2 ? args[1] : undefined;
+  if (
+    !localBase &&
+    (args.length > 1 || (args[0] !== undefined && args[0] !== "--full"))
+  ) {
+    console.log(
+      "Usage: pnpm run review:local [--full]\n       pnpm run review:local --base <commit>",
+    );
     return 2;
   }
   const full = args[0] === "--full";
@@ -279,12 +286,14 @@ async function review(): Promise<number> {
   if (branch === "HEAD") {
     throw new Refusal("The checkout has no branch. Switch to a branch first.");
   }
-  const repository = repositoryName();
+  const repository = localBase ? "local/project" : repositoryName();
   const owner = repository.split("/")[0] ?? "";
-  const [pull] = readPages<PullInfo[]>(
-    `repos/${repository}/pulls?head=${owner}:${encodeURIComponent(branch)}&state=open`,
-  ).flat();
-  if (!pull) {
+  const [pull] = localBase
+    ? []
+    : readPages<PullInfo[]>(
+        `repos/${repository}/pulls?head=${owner}:${encodeURIComponent(branch)}&state=open`,
+      ).flat();
+  if (!pull && !localBase) {
     console.log(
       "No open pull request has this branch, so the review cannot check the rules about the description until a pull request exists.",
     );
@@ -292,8 +301,15 @@ async function review(): Promise<number> {
   const title = pull?.title ?? git("log", "-1", "--format=%s");
   const body = pull?.body ?? "";
   const baseRef = pull?.base.ref ?? "main";
-  git("fetch", "origin", baseRef);
-  const baseSha = git("rev-parse", `origin/${baseRef}`);
+  if (!localBase) {
+    git("fetch", "origin", baseRef);
+  }
+  const baseSha = git(
+    "rev-parse",
+    "--verify",
+    "--end-of-options",
+    localBase ?? `origin/${baseRef}`,
+  );
   const head = git("rev-parse", "HEAD");
   const currentPull = pull?.number ?? null;
   const currentText = pull ? pullTextHash({ title, body }) : null;
@@ -313,7 +329,7 @@ async function review(): Promise<number> {
     },
   };
   const range = rangeOf(event);
-  const file = localStateFile(branch);
+  const file = localStateFile(localBase ? "local/" + branch : branch);
   const outputsFile = savedOutputsFile(file);
   const { saved, outputs: savedOutputs } = startState({
     stateFile: file,
@@ -434,7 +450,14 @@ async function review(): Promise<number> {
       text: currentText,
     }),
   };
-  const settings = workflowSettings();
+  const settings = localBase
+    ? {
+        CLAUDE_MODEL: "opus",
+        CLAUDE_EFFORT: "high",
+        CODEX_MODEL: "gpt-6.1-sol",
+        CODEX_EFFORT: "high",
+      }
+    : workflowSettings();
   if (full) {
     console.log("A full review, because --full was given.");
   }

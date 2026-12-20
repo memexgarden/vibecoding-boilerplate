@@ -72,16 +72,6 @@ export function publishedPull() {
   return pull;
 }
 
-export function mode() {
-  const result = spawnSync(
-    "gh",
-    ["repo", "view", "--json", "visibility", "--jq", ".visibility"],
-    { encoding: "utf8" },
-  );
-  return result.status === 0 && result.stdout.trim() === "PUBLIC"
-    ? "remote"
-    : "local";
-}
 const label = "remote-babysit";
 function execute(program: string, ...args: string[]) {
   const result = spawnSync(program, args, { stdio: "inherit" });
