@@ -120,11 +120,19 @@ test("ship does not mark a pull request that is not a draft", (t) => {
     git(x.root, "rev-parse", "HEAD"),
   );
 });
-test("ship-all stops at the first failing step", (t) => {
+test("ship-all stops when a check fails", (t) => {
   const x = setup(t);
   const result = x.run("ship-all", { FAIL_CHECK: "1" });
   assert.equal(result.status, 1);
-  assert.deepEqual(x.calls().match(/^run .*$/gm), ["run ci:checks"]);
+  assert.deepEqual(
+    x
+      .calls()
+      .match(/^run .*$/gm)
+      ?.toSorted(),
+    ["run ci:checks", "run review:local"],
+  );
+  assert.doesNotMatch(x.calls(), /gh pr ready/);
+  assert.equal(git(x.origin, "branch", "--list", "feature/trial"), "");
 });
 test("ship-all runs each step and ships without requiring prior remote browser evidence", (t) => {
   const x = setup(t);

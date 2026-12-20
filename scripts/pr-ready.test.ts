@@ -43,21 +43,33 @@ test("draft preparation reports local checks without requiring remote evidence",
   assert.match(result.output, /test:browser --forbid-only`: passed/);
   assert.match(result.output, /test:live-start`: passed/);
   assert.match(result.output, /Ready to ship with `pnpm run pr:ship`/);
-  assert.equal(
-    readFileSync(x.calls, "utf8"),
-    "run ci:checks\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\nrun review:local\n",
-  );
+  // The review runs during the checks, so its place in the calls can change.
+  assert.deepEqual(readFileSync(x.calls, "utf8").split("\n").toSorted(), [
+    "",
+    "run ci:checks",
+    "run review:local",
+    "run test:app",
+    "run test:browser --forbid-only",
+    "run test:live-start",
+  ]);
   assert.throws(() => readFileSync(x.ghCalls), { code: "ENOENT" });
   assert.equal(x.run("report").status, 1);
   x.commit(x.root, "server/change", "y");
   assert.equal(x.run("report").status, 1);
 });
-test("draft stops at failed checks before review", (t) => {
+test("draft runs the review during the checks and keeps its pass when a check fails", (t) => {
   const x = setup(t);
   const result = x.run("draft", { FAIL_CHECK: "1" });
   assert.equal(result.status, 1);
-  assert.equal(readFileSync(x.calls, "utf8"), "run ci:checks\n");
-  assert.equal(x.record().checks.review, undefined);
+  assert.match(result.output, /local CI checks failed/);
+  assert.deepEqual(readFileSync(x.calls, "utf8").split("\n").toSorted(), [
+    "",
+    "run ci:checks",
+    "run review:local",
+  ]);
+  assert.equal(x.record().checks.review.status, "passed");
+  assert.equal(x.record().checks.check, null);
+  assert.equal(x.run("report-local").status, 1);
 });
 test("report-local needs a local review of the head", (t) => {
   const x = setup(t);
