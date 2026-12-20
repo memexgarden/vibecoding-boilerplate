@@ -40,8 +40,12 @@ policy. Required fixes have no checkbox. Revoking permission reopens prior
 acceptances.
 
 - Open findings (`F3`) and failed configured models block the check. Notes
-  (`N2`, up to three per model) are optional. IDs persist. Unknown rules and
-  quotes absent from the named file are discarded.
+  (`N2`, up to three per model) are optional. Unknown rules and quotes absent
+  from the named file are discarded.
+- IDs persist. A finding keeps the ID of an earlier issue with the same kind,
+  file and rule when one quote contains the other, also on another line. It
+  stays accepted, or an addressed issue opens again. Another rule on the same
+  text, or text outside the earlier quote, gets a new ID and blocks.
 - The master comment stores issues, review history, model results, token counts
   and Claude turns and estimated API cost. Codex supplies no cost. Older reviews
   migrate open findings starting at `F1` without prior checkbox choices.
@@ -79,7 +83,9 @@ The script reports each added row, and a maintainer accepts it.
 Models read the title, description and commit messages. Text edits reach CI
 review on the next push. The master comment tracks the latest commit each model
 read. Review searches subsequent commits for new issues, retaining earlier
-context. After a failure, each model resumes from the last commit it read.
+context. A new change can make earlier text wrong, so a finding on text that
+the new commits do not change still blocks under a new ID when it matches no
+earlier issue. After a failure, each model resumes from the last commit it read.
 
 Rebases and force pushes require full review. So does a base merge when the
 new base does not follow the earlier one or git cannot list the conflicts,
