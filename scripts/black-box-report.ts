@@ -1,6 +1,6 @@
-// Writes the report of a scheduled black box run: a GitHub step summary, a
+// Writes the report of a full black box run on `main`: a GitHub step summary, a
 // JSON snapshot for the next run to compare against, and an optional short
-// message to a Slack incoming webhook.
+// message to a Slack incoming webhook for scheduled runs only.
 //
 //   node scripts/black-box-report.ts
 //
