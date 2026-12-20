@@ -126,7 +126,10 @@ Commit first. `pnpm run review:local` fetches the open request's base. Without a
 request it uses `main` and the last subject, skipping description checks. Both
 models run in parallel using CI rules and settings with local logins. Codex uses
 your existing Codex home with `--ignore-user-config` to avoid copying refresh
-credentials. Installed versions and global instructions can differ. Findings,
+credentials. In CI and locally, Codex runs without subagents and without the
+apps and plugins of the account, because these load MCP servers that
+`--ignore-user-config` does not remove. Installed versions and global
+instructions can differ. Findings,
 notes, fixes and approvals print locally without GitHub posts. CI still gates
 merging.
 
