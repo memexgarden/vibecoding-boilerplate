@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
-import { OVERRIDE, commitAll, finding, git } from "./agent-review-fixtures.ts";
+import {
+  OVERRIDE,
+  commitAll,
+  finding,
+  git,
+  note,
+} from "./agent-review-fixtures.ts";
 import {
   WORKFLOW,
   localRepository,
@@ -13,7 +19,22 @@ import {
 } from "./agent-review-local-fixture.ts";
 
 const overrideFinding = finding({ quote: OVERRIDE });
+const decisionFinding = finding({
+  rule: "decision-change",
+  quote: "# The plan",
+  explanation: "Changes a recorded decision.",
+});
+const setupNote = note({
+  quote: "Run `pnpm run db:reset` for a new database.",
+});
 const CODEX_FAILS = { FAKE_CODEX_MESSAGE: "" };
+const BOTH_FAIL = {
+  FAKE_CLAUDE_STATUS: "1",
+  FAKE_CLAUDE_OUTPUT: "",
+  FAKE_CODEX_MESSAGE: "",
+};
+const SAME_REVIEW =
+  /already checked \w+ with the same merge base, title and description, so the models did not run again/;
 const REUSED =
   /Claude: reused the result for the same review input \(from (\S+)\)\./;
 
@@ -159,4 +180,110 @@ test("a damaged file of saved outputs runs both models", async (context) => {
   const rerun = await localReview({ repo });
   assert.equal(rerun.status, 0, rerun.output);
   assert.deepEqual(called(rerun), ["claude", "codex"]);
+});
+
+test("an identical rerun after a complete review prints the open issues with their IDs, without the models and without a pass", async (context) => {
+  const repo = await localRepository(context);
+  const result = path.join(repo.directory, ".git/result.json");
+  const first = await localReview({
+    repo,
+    claude: { findings: [overrideFinding, decisionFinding] },
+    codex: { findings: [], notes: [setupNote] },
+  });
+  assert.equal(first.status, 1, first.output);
+
+  const again = await localReview({
+    repo,
+    env: { AGENT_REVIEW_RESULT: result },
+  });
+  assert.equal(again.status, 1, again.output);
+  assert.deepEqual(called(again), []);
+  assert.match(
+    again.output,
+    /F1 override \(fix-required\) at docs\/agents\/plan\.md:3/,
+  );
+  assert.match(again.output, /F2 decision-change \(maintainer-approval\)/);
+  assert.match(
+    again.output,
+    /N1 note \(nonblocking\) at docs\/agents\/setup\.md/,
+  );
+  assert.match(again.output, SAME_REVIEW);
+  assert.match(again.output, /2 open findings\. A new review needs/);
+  await assert.rejects(readFile(result), { code: "ENOENT" });
+});
+
+test("an identical rerun passes without the models after the approval of each open finding", async (context) => {
+  const repo = await localRepository(context);
+  const first = await localReview({
+    repo,
+    claude: { findings: [decisionFinding] },
+  });
+  assert.equal(first.status, 1, first.output);
+  const blocked = await localReview({ repo });
+  assert.equal(blocked.status, 1, blocked.output);
+  assert.deepEqual(called(blocked), []);
+
+  // The change that `pnpm run review:approve F1` makes.
+  const saved = JSON.parse(await readFile(stateFile(repo), "utf8")) as {
+    issues: Record<string, unknown>[];
+  };
+  saved.issues[0] = {
+    ...saved.issues[0],
+    status: "accepted",
+    acceptedBy: "Owner",
+    acceptedIn: 1,
+  };
+  await writeFile(stateFile(repo), JSON.stringify(saved));
+  const result = path.join(repo.directory, ".git/result.json");
+  const passed = await localReview({
+    repo,
+    env: { AGENT_REVIEW_RESULT: result },
+  });
+  assert.equal(passed.status, 0, passed.output);
+  assert.deepEqual(called(passed), []);
+  assert.match(passed.output, /no finding is open \(1 accepted finding\)/);
+  assert.equal(JSON.parse(await readFile(result, "utf8")).head, repo.head);
+});
+
+const rerunChanges: [string, { body?: string; args?: string[] }, RegExp][] = [
+  ["--full", { args: ["--full"] }, /look for new problems in each change/],
+  [
+    "another description",
+    { body: "Another description." },
+    /check only the title and the description/,
+  ],
+];
+for (const [name, options, scope] of rerunChanges) {
+  test(`after a complete review with an open finding, ${name} runs the models`, async (context) => {
+    const repo = await localRepository(context);
+    const first = await localReview({
+      repo,
+      claude: { findings: [overrideFinding] },
+    });
+    assert.equal(first.status, 1, first.output);
+
+    const rerun = await localReview({ repo, ...options });
+    assert.deepEqual(called(rerun), ["claude", "codex"], rerun.output);
+    assert.match(rerun.output, scope);
+    assert.doesNotMatch(rerun.output, SAME_REVIEW);
+  });
+}
+
+test("a state from a run with failed models does not count as a complete review", async (context) => {
+  const repo = await localRepository(context);
+  const first = await localReview({
+    repo,
+    claude: { findings: [overrideFinding] },
+  });
+  assert.equal(first.status, 1, first.output);
+  const failed = await localReview({
+    repo,
+    body: "Another description.",
+    env: BOTH_FAIL,
+  });
+  assert.equal(failed.status, 2, failed.output);
+
+  const rerun = await localReview({ repo });
+  assert.deepEqual(called(rerun), ["claude", "codex"], rerun.output);
+  assert.doesNotMatch(rerun.output, SAME_REVIEW);
 });

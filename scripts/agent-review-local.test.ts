@@ -76,9 +76,16 @@ test("the local review exits with 1 for an open finding, 0 for none, and 2 for a
   assert.match(open.output, /Found by: Claude, Codex/);
   assert.match(open.output, /1 open findings/);
 
+  // Without --full, the same input gives the open finding again without the
+  // models.
   const failed = await localReview({
     repo,
-    env: { FAKE_CLAUDE_STATUS: "1", FAKE_CLAUDE_OUTPUT: "" },
+    args: ["--full"],
+    env: {
+      FAKE_CLAUDE_STATUS: "1",
+      FAKE_CLAUDE_OUTPUT: "",
+      FAKE_CODEX_MESSAGE: "",
+    },
   });
   assert.equal(failed.status, 2, failed.output);
   assert.match(failed.output, /Claude failed/);
@@ -331,7 +338,7 @@ test("clearing a CI acceptance checkbox drops the saved local acceptance and reo
     },
   });
   assert.equal(reopened.status, 1, reopened.output);
-  assert.equal(modelCalls(reopened).length, 2);
+  assert.equal(modelCalls(reopened).length, 0);
   assert.match(reopened.output, /F1 decision-change/);
 });
 
@@ -380,6 +387,6 @@ test("a finding already reopened in CI after a cleared box drops saved local acc
     },
   });
   assert.equal(reopened.status, 1, reopened.output);
-  assert.equal(modelCalls(reopened).length, 2);
+  assert.equal(modelCalls(reopened).length, 0);
   assert.match(reopened.output, /F1 decision-change/);
 });

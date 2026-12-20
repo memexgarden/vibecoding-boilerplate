@@ -187,6 +187,12 @@ function writePassResult({
   writeFileSync(resultFile, JSON.stringify(result));
 }
 
+/**
+ * The saved issues, with the current approvals, when the saved review read
+ * this head, merge base and text. A pass has no open finding. A review with
+ * a result of each model gives open findings, because the models would read
+ * the same input again.
+ */
 function reusableIssues({
   full,
   saved,
@@ -203,7 +209,7 @@ function reusableIssues({
   pull: number | null;
   text: string | null;
   approvedFindings: ApprovedFinding[];
-}): Issue[] | undefined {
+}): { issues: Issue[]; open: boolean } | undefined {
   if (
     full ||
     !saved ||
@@ -233,7 +239,9 @@ function reusableIssues({
       : issue;
   });
   if (updated.some(isOpenFinding)) {
-    return undefined;
+    return saved.complete === true
+      ? { issues: updated, open: true }
+      : undefined;
   }
   const scripts = scriptFindings(range);
   const generated = generatedFiles(scripts.map((finding) => finding.file));
@@ -251,7 +259,7 @@ function reusableIssues({
           approval.rule === finding.rule && sameFinding(finding, approval),
       ),
   );
-  return uncoveredScript ? undefined : updated;
+  return uncoveredScript ? undefined : { issues: updated, open: false };
 }
 
 async function review(): Promise<number> {
@@ -356,11 +364,21 @@ async function review(): Promise<number> {
     text: currentText,
     approvedFindings,
   });
+  if (reused?.open) {
+    const open = reused.issues.filter(isOpen);
+    console.log("\nResult of the local review");
+    open.filter(isOpenFinding).forEach(printIssue);
+    open.filter((issue) => kindOf(issue) === "N").forEach(printIssue);
+    console.log(
+      `\nThe local review already checked ${head.slice(0, 7)} with the same merge base, title and description, so the models did not run again. ${count(open.filter(isOpenFinding).length, "open finding")}. A new review needs a new commit, another title or description, an approval (\`pnpm run review:approve <IDs>\`) or \`pnpm run review:local --full\`.`,
+    );
+    return 1;
+  }
   if (reused) {
-    if (reused !== saved?.issues) {
-      writeLocalState(file, { ...effectiveSaved!, issues: reused });
+    if (reused.issues !== saved?.issues) {
+      writeLocalState(file, { ...effectiveSaved!, issues: reused.issues });
     }
-    const approved = approvedOf(reused);
+    const approved = approvedOf(reused.issues);
     console.log(
       `The local review already checked ${head.slice(0, 7)}, and no finding is open${approved.length > 0 ? ` (${count(approved.length, "accepted finding")})` : ""}.`,
     );
@@ -369,7 +387,7 @@ async function review(): Promise<number> {
       base: range.base,
       pull: currentPull,
       text: currentText,
-      issues: reused,
+      issues: reused.issues,
     });
     return 0;
   }
@@ -483,6 +501,7 @@ async function review(): Promise<number> {
     reviewed: read.reviewed,
     pull: failed.length === 0 ? currentPull : saved?.pull,
     text: failed.length === 0 ? currentText : saved?.text,
+    complete: models.every((model) => model.state === "ok"),
     issues,
     reviews: [...state.reviews, record],
   };

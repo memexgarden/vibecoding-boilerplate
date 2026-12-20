@@ -134,8 +134,14 @@ not follow the earlier one, conflicts that git cannot list, a change to the
 review exceptions and a change to `.agents/review/` outside its rules do not
 force a full local review. CI keeps its scope. Local review also reads CI
 maintainer approvals. Identical head, merge
-base and text reuse a pass without open findings. Text-only edits rerun affected
-rules. Use `pnpm run review:local --full` for all changes.
+base and text reuse a pass without open findings. When a review with a result of
+each model left findings open that no approval covers, the same head, merge
+base, request and text do not run the models again. The run prints the open
+findings and notes with their IDs and exits 1. A new commit, another title or
+description or `--full` starts a new review. When `pnpm run review:approve`
+accepts each open finding, the run passes without the models.
+Text-only edits rerun affected rules. Use `pnpm run review:local --full` for all
+changes.
 
 When one model fails, the review keeps the output of each model that succeeded
 in `agent-review-local/model-outputs/<branch>.json`, with a hash of its input.
