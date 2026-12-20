@@ -25,7 +25,7 @@ test("the workflow runs only for the agreed events", () => {
 // `pull_request_target` gives the job the secret. Code from the pull request
 // or the release tag must not run in it.
 test("the job runs only the script of the default branch", () => {
-  assert.match(workflow, /permissions:\n  contents: read\n/);
+  assert.match(workflow, /permissions:\n {2}contents: read\n/);
   assert.doesNotMatch(workflow, /\w+: write/);
   assert.equal(workflow.match(/uses: actions\/checkout@/g)?.length, 1);
   assert.match(
