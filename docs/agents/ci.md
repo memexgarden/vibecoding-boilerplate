@@ -54,7 +54,7 @@ Compiler.
 Only drafts labeled `remote-babysit` run `ci.yml`. File protection has its own policy. Ready requests and
 `main` pushes run `Checks` (`ci:checks:fast`), plus uncached `Script tests`,
 three application shards and `Browser tests and live start`. Pull requests also
-run the [`Rendering benchmark`](rendering-benchmark.md). "CI passed" rejects
+run the [`Rendering benchmark`](testing.md#rendering-benchmark). "CI passed" rejects
 unintended skips, failures and cancellations. Require only "CI passed" from
 `ci.yml`. Other jobs can skip. Second attempts ignore all markers. Successful
 `main` pushes save all four.
@@ -202,7 +202,7 @@ rechecks against `origin/main`.
   `pnpm run test:live-start` for their respective changed inputs. Install
   browsers with `test:browser:install` for Playwright or `test:e2e:install` for
   E2E.
-- Run the [rendering benchmark](rendering-benchmark.md) last.
+- Run the [rendering benchmark](testing.md#rendering-benchmark) last.
 
 To leave jobs to hosted CI, add `"hostedOnly": ["appTests", "browser",
 "liveStart"]` (or some of them) to `scripts/ci-inputs.project.json`. Then

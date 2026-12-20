@@ -114,7 +114,6 @@
     "docs/agents/database.md",
     "docs/agents/error-tracking.md",
     "docs/agents/ci.md",
-    "docs/agents/rendering-benchmark.md",
     "docs/agents/agent-scripts.md",
     "docs/agents/project-hooks.md",
     "lint/",

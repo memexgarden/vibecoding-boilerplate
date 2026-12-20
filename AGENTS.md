@@ -133,7 +133,7 @@ push to `main`.
   `agent-review-local-pass` by hand. Only `pr:ship`, `pr:push` or Swamp
   `pr-ship` can post sign-off after `review:local` passes at the head.
   Maintainer sign-off skips CI model runs for that head.
-- Report each `REVIEW` line of the [rendering benchmark](docs/agents/rendering-benchmark.md)
+- Report each `REVIEW` line of the [rendering benchmark](docs/agents/testing.md#rendering-benchmark)
   in the task thread. The flags do not block.
 - Report each failed Agent review finding. Fix only valid findings.
   Never rerun to seek a different result. After pushing a fix, reply with

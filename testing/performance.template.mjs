@@ -2,7 +2,7 @@
 // The template's own benchmark: the component gallery. This file and its
 // baseline are template-only, so no project receives them. A project
 // registers its journey in testing/performance.project.mjs, as
-// docs/agents/rendering-benchmark.md describes.
+// docs/agents/testing.md describes.
 import { execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { createRequire } from "node:module";
