@@ -22,10 +22,14 @@ permissions:
 jobs:
   black-box:
     # A called workflow gets at most these permissions. Only its notify job
-    # uses `issues: write`.
+    # uses `issues: write`, and only its report job uses `actions: read`.
     permissions:
       contents: read
       issues: write
+      actions: read
     uses: ./.github/workflows/black-box-suite.yml
     with:
       scenario: ${{ inputs.scenario || '' }}
+    # The suite sends this webhook only for scheduled full runs on main.
+    secrets:
+      BLACK_BOX_WEBHOOK_URL: ${{ secrets.BLACK_BOX_WEBHOOK_URL }}

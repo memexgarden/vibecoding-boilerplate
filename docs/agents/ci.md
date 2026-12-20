@@ -28,8 +28,8 @@ cannot use that group and would wait indefinitely. They can use GitHub runners
 for free.
 
 Railway jobs share disk. Keep **all jobs with secrets or write tokens** on
-GitHub. This includes review models and verdicts, file protection, coverage
-comments and failure notifications. Read-only review planning and black box
+GitHub. This includes review models and verdicts, file protection, black box
+reports and failure notifications. Read-only review planning and black box
 tests can use `vars.CI_RUNNER`.
 
 ## Decisions
@@ -90,18 +90,17 @@ them changed since the merge base, as `pr:ship` does on the author's computer.
 
 ### Black box workflows
 
-The read-only `analyze` job in `black-box-coverage.yml` runs trusted base
-scripts on the configured runner (`vars.CI_RUNNER` or `ubuntu-latest`). A GitHub
-job with `pull-requests: write` updates one comment. Missing features trigger
-caution and unstable workflows trigger warnings. Only invalid manifests fail the
-check.
+Pull requests get no black box coverage comment. `pnpm run check` and the
+`Checks` job of `ci.yml` run `check:black-box-coverage`.
 
 Project-owned `black-box-schedule.yml` calls `black-box-suite.yml` at 00:00 UTC
 daily (Monday and Thursday in the template) or via `workflow_dispatch` with
-optional `scenario`. Edit cron or delete the caller. Grant `contents: read` and
-`issues: write` in the caller because the suite cannot grant itself more access.
-Only the suite declares concurrency to prevent deadlock. Runner priority is
-`BLACK_BOX_RUNNER`, `CI_RUNNER`, then `ubuntu-latest`.
+optional `scenario`. Edit cron or delete the caller. The caller grants
+`contents: read`, `issues: write` and `actions: read` and passes the named
+secret `BLACK_BOX_WEBHOOK_URL`, because the suite cannot grant itself more
+access. Never use `secrets: inherit`. Only the suite declares concurrency to
+prevent deadlock. Runner priority is `BLACK_BOX_RUNNER`, `CI_RUNNER`, then
+`ubuntu-latest`.
 
 `pnpm run test:e2e` uses one worker, a temporary directory per run and
 process-group cleanup on cancellation. Even on failure, upload
@@ -110,6 +109,24 @@ cleanup. Names include source SHA, run and attempt. Retain seven days. Remove
 temporary files and local evidence after upload. On scheduled failures on
 `main`, `notify` uses `issues: write` to open or update one `black-box-failure`
 issue with artifacts and a fix prompt. A pass closes it.
+
+After each full run on `main`, the `report` job runs
+`scripts/black-box-report.ts` on GitHub's runner. It writes a formatted job
+summary and compares the run with the previous full run. `actions: read` finds
+the `black-box-report` artifact of the latest older run on `main`, so a rerun
+never compares with a newer run. A failed lookup shows as a failed step and the
+summary says that it has no previous report. The job uploads the new
+`current.json` under that name, also after a failed Slack message, and keeps it
+30 days, so a weekly schedule still finds it. A failure of this job does not
+stop the failure issue update.
+
+Only scheduled full runs send the summary to Slack. All projects send to one
+shared channel. Set the incoming webhook URL as the secret
+`BLACK_BOX_WEBHOOK_URL`. An organization secret serves all repositories, but
+GitHub Free gives organization secrets to public repositories only. Private
+repositories on that plan need a repository secret. Without the secret the job
+writes the summary and sends nothing. Pull request workflows never receive the
+secret.
 
 ## Draft publication and readiness
 
