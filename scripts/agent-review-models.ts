@@ -164,6 +164,21 @@ export function claude(): void {
   });
 }
 
+// Newer Codex versions ignore `--disable multi_agent` for newer models and
+// take `--no-subagents` instead. Older versions, such as the version that CI
+// pins, refuse that flag. A subagent of an `--ephemeral` run cannot load the
+// context of its parent, so the review fails when a model starts one.
+function subagentArgs(environment: NodeJS.ProcessEnv): string[] {
+  const help = spawnSync("codex", ["exec", "--help"], {
+    encoding: "utf8",
+    env: environment,
+    input: "",
+  });
+  return (help.stdout ?? "").includes("--no-subagents")
+    ? ["--no-subagents"]
+    : [];
+}
+
 export function codex(): void {
   const local = isLocal();
   const environment: NodeJS.ProcessEnv = { ...process.env };
@@ -207,6 +222,14 @@ export function codex(): void {
       `model_reasoning_effort=${process.env.CODEX_EFFORT}`,
       "--disable",
       "multi_agent",
+      ...subagentArgs(environment),
+      // The apps and plugins of the ChatGPT account load MCP servers even
+      // with `--ignore-user-config`. A server that needs its own sign-in
+      // stops the run, and the others give the review tools it must not use.
+      "--disable",
+      "apps",
+      "--disable",
+      "plugins",
       "--sandbox",
       "read-only",
       "--skip-git-repo-check",
