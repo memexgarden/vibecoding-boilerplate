@@ -355,22 +355,27 @@ async function review(): Promise<number> {
     }));
   const approvedFindings = [...localApproved, ...ciApproved];
 
-  const reused = reusableIssues({
-    full,
-    saved: effectiveSaved,
-    head,
-    range,
-    pull: currentPull,
-    text: currentText,
-    approvedFindings,
-  });
+  // Saved outputs mean that the last run had a failed model and that the
+  // state is the one before it, so that state cannot stand for this head.
+  const reused = savedOutputs
+    ? undefined
+    : reusableIssues({
+        full,
+        saved: effectiveSaved,
+        head,
+        range,
+        pull: currentPull,
+        text: currentText,
+        approvedFindings,
+      });
   if (reused?.open) {
+    writeLocalState(file, { ...effectiveSaved!, issues: reused.issues });
     const open = reused.issues.filter(isOpen);
     console.log("\nResult of the local review");
     open.filter(isOpenFinding).forEach(printIssue);
     open.filter((issue) => kindOf(issue) === "N").forEach(printIssue);
     console.log(
-      `\nThe local review already checked ${head.slice(0, 7)} with the same merge base, title and description, so the models did not run again. ${count(open.filter(isOpenFinding).length, "open finding")}. A new review needs a new commit, another title or description, an approval (\`pnpm run review:approve <IDs>\`) or \`pnpm run review:local --full\`.`,
+      `\nThe local review already checked ${head.slice(0, 7)} with the same merge base, title and description, so the models did not run again. ${count(open.filter(isOpenFinding).length, "open finding")}. Approve them with \`pnpm run review:approve <IDs>\`, or start a new review with a new commit, another title or description, or \`pnpm run review:local --full\`.`,
     );
     return 1;
   }

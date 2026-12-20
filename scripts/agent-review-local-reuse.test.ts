@@ -208,7 +208,7 @@ test("an identical rerun after a complete review prints the open issues with the
     /N1 note \(nonblocking\) at docs\/agents\/setup\.md/,
   );
   assert.match(again.output, SAME_REVIEW);
-  assert.match(again.output, /2 open findings\. A new review needs/);
+  assert.match(again.output, /2 open findings\. Approve them/);
   await assert.rejects(readFile(result), { code: "ENOENT" });
 });
 
@@ -284,6 +284,27 @@ test("a state from a run with failed models does not count as a complete review"
   assert.equal(failed.status, 2, failed.output);
 
   const rerun = await localReview({ repo });
+  assert.deepEqual(called(rerun), ["claude", "codex"], rerun.output);
+  assert.doesNotMatch(rerun.output, SAME_REVIEW);
+});
+
+test("after a pass, a --full run with a failed model keeps the next run from passing without the models", async (context) => {
+  const repo = await localRepository(context);
+  const passed = await localReview({ repo });
+  assert.equal(passed.status, 0, passed.output);
+  const failed = await localReview({
+    repo,
+    args: ["--full"],
+    claude: { findings: [overrideFinding] },
+    env: CODEX_FAILS,
+  });
+  assert.equal(failed.status, 2, failed.output);
+
+  const rerun = await localReview({
+    repo,
+    claude: { findings: [overrideFinding] },
+  });
+  assert.equal(rerun.status, 1, rerun.output);
   assert.deepEqual(called(rerun), ["claude", "codex"], rerun.output);
   assert.doesNotMatch(rerun.output, SAME_REVIEW);
 });

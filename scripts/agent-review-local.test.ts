@@ -403,6 +403,11 @@ test("clearing a CI acceptance checkbox drops the saved local acceptance and reo
   assert.equal(reopened.status, 1, reopened.output);
   assert.equal(modelCalls(reopened).length, 0);
   assert.match(reopened.output, /F1 decision-change/);
+  const after = JSON.parse(await readFile(statePath, "utf8")) as {
+    issues: Record<string, unknown>[];
+  };
+  assert.equal(after.issues[0]?.status, "open");
+  assert.equal(after.issues[0]?.acceptedBy, undefined);
 });
 
 test("a finding already reopened in CI after a cleared box drops saved local acceptance", async (context) => {
