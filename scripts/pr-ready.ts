@@ -8,6 +8,7 @@ import {
 } from "./agent-review-local-pass.ts";
 import {
   blackBoxCoverageLine,
+  HOSTED_ONLY_REASON,
   readSavedRecord,
   runLocalCiCheck,
   waitForDraftPush,
@@ -137,6 +138,7 @@ function check() {
       status: "passed",
       commands: result.commands,
       ...(result.skipped.length > 0 && { skipped: result.skipped }),
+      ...(result.hostedOnly.length > 0 && { hostedOnly: result.hostedOnly }),
     },
     result.passedInputs,
     result.passedHeads,
@@ -296,6 +298,9 @@ function reportLocal() {
         ...saved.checks.check.commands.map((cmd) => `- \`${cmd}\`: passed`),
         ...(saved.checks.check.skipped ?? []).map(
           (cmd) => `- \`${cmd}\`: skipped (unchanged inputs)`,
+        ),
+        ...(saved.checks.check.hostedOnly ?? []).map(
+          (cmd) => `- \`${cmd}\`: skipped (${HOSTED_ONLY_REASON})`,
         ),
       ].join("\n")
     : "- local CI checks: passed";

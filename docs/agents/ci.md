@@ -204,6 +204,15 @@ rechecks against `origin/main`.
   E2E.
 - Run the [rendering benchmark](#rendering-benchmark) last.
 
+To leave jobs to hosted CI, add `"hostedOnly": ["appTests", "browser",
+"liveStart"]` (or some of them) to `scripts/ci-inputs.project.json`. Then
+`pr:ready check`, `pr:ship` and `pr:push` never run those jobs. They report each
+one as skipped (hosted only) and record no pass for it. Only hosted passes make
+markers, so CI runs them on the ready pull request. `scriptTests` cannot be
+hosted only, because `check:scripts` tests the shipping commands. The checks,
+`ci:local:project` and commands that a person runs, such as
+`pnpm run test:app`, do not change.
+
 When authorized, open a draft. `pnpm run pr:ship` or Swamp `pr-ship` merges
 `origin/main`, runs checks before `pnpm run review:local` and reuses same-head
 passes. Review also requires matching request number, title and description.

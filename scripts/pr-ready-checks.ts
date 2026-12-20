@@ -21,6 +21,9 @@ export type PassedInputs = Partial<CiInputHashes>;
 /** The commit at which each job last passed. */
 export type PassedHeads = Partial<Record<CiJobName, string>>;
 
+export const HOSTED_ONLY_REASON =
+  "hosted only: CI runs it on the ready pull request";
+
 export interface EvidenceResult {
   status: "passed";
   sourceHead: string;
@@ -46,6 +49,7 @@ export interface CheckRecord {
       status: "passed";
       commands?: string[];
       skipped?: string[];
+      hostedOnly?: string[];
     } | null;
     evidence?: EvidenceResult | null;
     review?: ReviewResult | null;
@@ -106,6 +110,8 @@ export interface SkippedJob {
   command: string;
   /** Only the merged base branch changed the inputs since the last pass. */
   merged?: boolean;
+  /** The project leaves the job to hosted CI on the ready pull request. */
+  hostedOnly?: boolean;
 }
 
 export interface LocalCiPlan {
@@ -188,6 +194,7 @@ export function runLocalCiCheck({
 }): {
   commands: string[];
   skipped: string[];
+  hostedOnly: string[];
   passedInputs: PassedInputs;
   passedHeads: PassedHeads;
 } {
@@ -198,13 +205,24 @@ export function runLocalCiCheck({
   });
   for (const skipped of plan.skipped) {
     console.log(
-      skipped.merged
-        ? `Skipping ${skipped.command} (since its last pass, only the merged base branch changed ${skipped.job} inputs).`
-        : `Skipping ${skipped.command} (unchanged ${skipped.job} inputs).`,
+      skipped.hostedOnly
+        ? `Skipping ${skipped.command} (${HOSTED_ONLY_REASON}).`
+        : skipped.merged
+          ? `Skipping ${skipped.command} (since its last pass, only the merged base branch changed ${skipped.job} inputs).`
+          : `Skipping ${skipped.command} (unchanged ${skipped.job} inputs).`,
     );
   }
   const passedInputs: PassedInputs = { ...reusable };
   const passedHeads: PassedHeads = { ...reusableHeads };
+  // A pass from before the job became hosted only must not stay in the record.
+  const hosted = plan.skipped.filter((entry) => entry.hostedOnly);
+  for (const { job } of hosted) {
+    delete passedInputs[job];
+    delete passedHeads[job];
+  }
+  if (hosted.length > 0) {
+    onProgress(passedInputs, passedHeads);
+  }
   for (const step of plan.commands) {
     if (step.job) {
       delete passedInputs[step.job];
@@ -220,7 +238,10 @@ export function runLocalCiCheck({
   }
   return {
     commands: plan.commands.map((step) => `pnpm ${step.args.join(" ")}`),
-    skipped: plan.skipped.map((entry) => entry.command),
+    skipped: plan.skipped
+      .filter((entry) => !entry.hostedOnly)
+      .map((entry) => entry.command),
+    hostedOnly: hosted.map((entry) => entry.command),
     passedInputs,
     passedHeads,
   };
@@ -344,28 +365,20 @@ export function planLocalCi({
     commands.push({ args: ["run", "ci:checks"], job: "scriptTests" });
   }
 
-  if (skippedJob("appTests")) {
-    skipped.push({ job: "appTests", command: "pnpm run test:app" });
-  } else {
-    commands.push({ args: ["run", "test:app"], job: "appTests" });
-  }
-
-  if (skippedJob("browser")) {
-    skipped.push({
-      job: "browser",
-      command: "pnpm run test:browser --forbid-only",
-    });
-  } else {
-    commands.push({
-      args: ["run", "test:browser", "--forbid-only"],
-      job: "browser",
-    });
-  }
-
-  if (skippedJob("liveStart")) {
-    skipped.push({ job: "liveStart", command: "pnpm run test:live-start" });
-  } else {
-    commands.push({ args: ["run", "test:live-start"], job: "liveStart" });
+  const hostedOnly = new Set<CiJobName>(project.hostedOnly);
+  for (const [job, args] of [
+    ["appTests", ["run", "test:app"]],
+    ["browser", ["run", "test:browser", "--forbid-only"]],
+    ["liveStart", ["run", "test:live-start"]],
+  ] as const) {
+    const command = `pnpm ${args.join(" ")}`;
+    if (hostedOnly.has(job)) {
+      skipped.push({ job, command, hostedOnly: true });
+    } else if (skippedJob(job)) {
+      skipped.push({ job, command });
+    } else {
+      commands.push({ args: [...args], job });
+    }
   }
 
   if (hasProjectLocalCiScript(root)) {
@@ -389,14 +402,18 @@ export function localCiCommands({
   changedFiles: readonly string[] | undefined;
 }): string[][] {
   const project = loadProjectCiInputs(root);
+  const hostedOnly = new Set<CiJobName>(project.hostedOnly);
   const runScripts =
     changedFiles === undefined || needsScriptTests(changedFiles, project);
   const runAppTests =
-    changedFiles === undefined || needsAppTests(changedFiles, project);
+    !hostedOnly.has("appTests") &&
+    (changedFiles === undefined || needsAppTests(changedFiles, project));
   const runBrowser =
-    changedFiles === undefined || needsBrowserTests(changedFiles, project);
+    !hostedOnly.has("browser") &&
+    (changedFiles === undefined || needsBrowserTests(changedFiles, project));
   const runLiveStart =
-    changedFiles === undefined || needsLiveStart(changedFiles, project);
+    !hostedOnly.has("liveStart") &&
+    (changedFiles === undefined || needsLiveStart(changedFiles, project));
   const commands: string[][] = [
     ["run", runScripts ? "ci:checks" : "ci:checks:fast"],
   ];
