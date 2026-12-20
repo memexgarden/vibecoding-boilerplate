@@ -158,7 +158,8 @@ for new projects).
 `pnpm run test:browser` checks built assets, routes, cross-origin cookies, API
 URLs and error boundaries across two origins. Local and ready pull request
 checks run `test:browser --forbid-only` and `test:live-start` for uncached
-inputs.
+inputs. Local checks skip a job that the project lists in `hostedOnly`; see
+[CI](ci.md#draft-publication-and-readiness).
 
 Build tests and screens use
 `client/src/features/core/tests/browser/browser-test.ts` and Playwright sets
