@@ -38,9 +38,9 @@ import {
   readTestSnapshot,
   SNAPSHOT_VERSION,
 } from "./black-box-report-snapshot.ts";
+import { sendSlackWebhook } from "./slack-webhook.ts";
 
 const REPORT_DIR = ".black-box-report";
-const WEBHOOK_TIMEOUT_MS = 15_000;
 
 function env(name: string): string | null {
   const value = process.env[name]?.trim();
@@ -53,53 +53,6 @@ function readOptionalText(file: string | null): string | null {
   }
   const text = readFileSync(file, "utf8").trim();
   return text ? text : null;
-}
-
-/**
- * Sends the message and returns a line that is safe to print. The URL of
- * an incoming webhook is its credential, so no line here holds it, and
- * neither does the error text of `fetch`, which can hold the URL.
- */
-async function sendSlackMessage({
-  webhookUrl,
-  message,
-}: {
-  webhookUrl: string;
-  message: { text: string };
-}): Promise<{ ok: boolean; line: string }> {
-  let url: URL;
-  try {
-    url = new URL(webhookUrl);
-  } catch {
-    return { ok: false, line: "BLACK_BOX_WEBHOOK_URL is not a valid URL." };
-  }
-  if (url.protocol !== "https:") {
-    return { ok: false, line: "BLACK_BOX_WEBHOOK_URL must use https." };
-  }
-  try {
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(message),
-      redirect: "error",
-      signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
-    });
-    return response.ok
-      ? { ok: true, line: "Sent the Slack message." }
-      : {
-          ok: false,
-          line: `Slack did not accept the message (HTTP ${response.status}).`,
-        };
-  } catch (error) {
-    const timedOut =
-      error instanceof Error && error.name === "TimeoutError"
-        ? " The request timed out."
-        : "";
-    return {
-      ok: false,
-      line: `The Slack message could not be sent.${timedOut}`,
-    };
-  }
 }
 
 async function main(): Promise<void> {
@@ -158,8 +111,9 @@ async function main(): Promise<void> {
     console.log("BLACK_BOX_WEBHOOK_URL is not set, so no Slack message.");
     return;
   }
-  const result = await sendSlackMessage({
+  const result = await sendSlackWebhook({
     webhookUrl,
+    secretName: "BLACK_BOX_WEBHOOK_URL",
     message: formatSlackMessage({ snapshot, delta }),
   });
   if (result.ok) {

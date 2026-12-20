@@ -128,6 +128,36 @@ repositories on that plan need a repository secret. Without the secret the job
 writes the summary and sends nothing. Pull request workflows never receive the
 secret.
 
+### Alert for failed CI on the default branch
+
+When a ruleset does not require a branch to include the latest `main` before
+it merges, two pull requests that pass alone can break `main` together.
+`main-ci-alert.yml` finds this fast: after each CI run, `workflow_run` starts
+it, and `scripts/main-ci-alert.ts` posts to Slack when the run came from a
+push to the default branch (`main` or `master`) and ended in `failure`. A
+cancelled run sends nothing, because the run of the later push tests the same
+code. The message has the commit title, the author, the attempt and links to
+the run and the commit. Commit text goes to Slack only as `plain_text`, so a
+commit cannot mention a channel or a person.
+
+`ci.yml` reads no secret, because pull requests run it, and
+`pr-ready-ci.test.ts` makes sure of this. So the alert is a separate workflow.
+`workflow_run` runs it from the default branch and it checks out no code of
+the CI run.
+
+Setup, once for all repositories of the organization:
+
+1. Create a Slack app from a manifest with the bot scope `incoming-webhook`.
+   A manifest cannot turn on incoming webhooks, so turn them on in the app
+   settings. Then add a webhook for `#main-branch-ci-alerts`. Slack binds each
+   webhook URL to the one channel picked there.
+2. Add the URL as the organization secret `MAIN_CI_WEBHOOK_URL` with access
+   for all repositories. The same plan limit applies as for
+   `BLACK_BOX_WEBHOOK_URL`. A repository outside the organization sets a
+   repository secret with that name.
+
+Without the secret, the job logs one line and passes.
+
 ## Draft publication and readiness
 
 `pnpm run check` runs `ci:checks` during development and sync. Use
