@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, lstatSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 const scopes = ["development", "testing", "review", "publishing", "deployment"];
@@ -44,16 +44,40 @@ function checkIndex(external) {
   if (!instance && changed.includes(marker)) {
     fail("Keep the template version record.");
   }
-  const protectedPath = changed.find((file) =>
+  const protectedPaths = changed.filter((file) =>
     /^(AGENTS\.md$|\.agents\/core\/|\.agents\/skills\/modify-project\/|scripts\/instructions\.mjs$)/i.test(
       file,
     ),
   );
-  if (instance && protectedPath) {
+  if (instance && protectedPaths.length) {
+    // Sync can repair drift only with the exact contents at its pinned target.
+    const file = git("rev-parse", "--git-path", "template-sync-target.json");
+    if (existsSync(file)) {
+      const target = JSON.parse(readFileSync(file, "utf8"));
+      const version = JSON.parse(git("show", "HEAD:" + marker));
+      if (
+        version.template &&
+        !target.finalizedHead &&
+        target.template === version.template &&
+        /^[0-9a-f]{40}$/.test(target.commit) &&
+        spawnSync("git", [
+          "--literal-pathspecs",
+          "diff",
+          "--cached",
+          "--quiet",
+          target.commit,
+          "--",
+          ...protectedPaths,
+        ]).status === 0
+      ) {
+        return changed.filter(Boolean);
+      }
+    }
     fail(
       "Change shared instructions upstream. Use .agents/project/ for project rules.",
     );
   }
+  return changed.filter(Boolean);
 }
 
 function projectDirectory() {
@@ -174,10 +198,17 @@ const directory = projectDirectory();
 const args = process.argv.slice(2);
 if (args[0] === "--check-index" || args[0] === "--verify") {
   resolveGuides(directory, []);
-  checkIndex(directory !== undefined);
-  // start-project commits the initial version record in the new clone.
+  const staged = checkIndex(directory !== undefined);
+  // Both setup commands run once in the main checkout.
+  const initializingIssues =
+    existsSync(marker) &&
+    staged.length > 0 &&
+    staged.every((file) => file.startsWith(".beads/")) &&
+    !git("ls-tree", "HEAD", "--", ".beads");
+
   if (
     args[0] === "--check-index" &&
+    !initializingIssues &&
     !git("diff", "--cached", "--name-only", "--diff-filter=A", "--", marker)
   ) {
     execFileSync(process.execPath, ["scripts/change.mjs", "require"], {

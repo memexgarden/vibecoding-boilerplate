@@ -63,8 +63,7 @@ One request covers the following steps unless the owner limits the scope.
    reporting and wait for required checks and approvals. Never bypass a
    refusal by switching paths.
 4. Recheck base and head. If either moved, integrate and verify again.
-   Merge the reviewed head through the host with a merge commit. For local
-   repositories use `git merge --no-ff <verified-head>` in the clean
+   Merge the reviewed head through the host with a merge commit. Only for a local repository without a forge or required CI, use `git merge --no-ff <verified-head>` in the clean
    destination worktree. Confirm both parents and the verified tree.
 5. Hand the actual merged revision to the deployment guide. Report the live
    link and outcome or the last completed stage and any blocker.

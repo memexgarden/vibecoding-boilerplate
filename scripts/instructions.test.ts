@@ -28,7 +28,10 @@ test("linked worktrees share preferences and keep private rules outside core", (
   mkdirSync(main);
   git(main, "init", "-q", "-b", "main");
   write(path.join(main, ".agents/core/AGENTS.md"));
-  writeFileSync(path.join(main, "template-version.json"), "{}");
+  writeFileSync(
+    path.join(main, "template-version.json"),
+    JSON.stringify({ template: "source" }),
+  );
   cpSync(import.meta.dirname + "/instructions.mjs", main + "/instructions.mjs");
   git(main, "add", ".");
   git(
@@ -41,6 +44,19 @@ test("linked worktrees share preferences and keep private rules outside core", (
     "-qm",
     "Start",
   );
+  write(path.join(main, ".beads/config.yaml"));
+  git(main, "add", ".beads");
+  const checkSetup = () =>
+    spawnSync(process.execPath, ["instructions.mjs", "--check-index"], {
+      cwd: main,
+      encoding: "utf8",
+    });
+  assert.equal(checkSetup().status, 0);
+  write(path.join(main, "other.md"));
+  mkdirSync(path.join(main, "scripts"));
+  cpSync(import.meta.dirname + "/change.mjs", main + "/scripts/change.mjs");
+  git(main, "add", "other.md");
+  assert.notEqual(checkSetup().status, 0);
   git(main, "worktree", "add", "-q", "-b", "change", work);
   const run = (...args: string[]) =>
     spawnSync(process.execPath, ["instructions.mjs", ...args], {
@@ -69,6 +85,41 @@ test("linked worktrees share preferences and keep private rules outside core", (
   write(path.join(work, ".agents/core/testing/AGENTS.md"));
   git(work, "add", ".");
   assert.match(run("--verify").stderr, /Change shared instructions upstream/);
+  const pin = git(
+    work,
+    "rev-parse",
+    "--path-format=absolute",
+    "--git-path",
+    "template-sync-target.json",
+  ).trim();
+  writeFileSync(
+    pin,
+    JSON.stringify({
+      template: "source",
+      commit: git(work, "rev-parse", "HEAD").trim(),
+    }),
+  );
+  assert.notEqual(run("--verify").status, 0);
+  git(
+    work,
+    "-c",
+    "user.name=Local",
+    "-c",
+    "user.email=local@example.org",
+    "commit",
+    "-qm",
+    "Record drift",
+  );
+  git(
+    work,
+    "restore",
+    "--source=HEAD^",
+    "--staged",
+    "--worktree",
+    "--",
+    ".agents/core",
+  );
+  assert.equal(run("--verify").status, 0);
   write(path.join(work, ".agents/project/AGENTS.md"));
   assert.match(run("review").stderr, /Choose either/);
 });

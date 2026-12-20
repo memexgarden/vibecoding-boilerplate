@@ -2,7 +2,7 @@
 
 Put deterministic steps and tests in `scripts/`. Run them through
 [Swamp](setup.md#swamp) in `workflows/` or use the commands directly. Keep
-judgment in skills. Scripts add no test quota or local E2E requirement. Follow
+judgment in skills. Scripts add no test quota. Follow
 [testing](testing.md) for coverage and proof.
 
 ## The workflows
@@ -45,8 +45,8 @@ across all generated parts, including unbundled parts.
 
 `pnpm run check` runs `ci:checks`, including CSS checks. Run application,
 browser and live-start tests separately. Only drafts with `remote-babysit` run CI. Follow [CI](ci.md) for
-`pr:ship`, `pr:push` and `pr:ready evidence`. CI still gates merges, including
-syncs. Keep evidence outside the source tree. New source commits invalidate it.
+`pr:ship`, `pr:push` and `pr:ready evidence`. Enforce all configured CI gates for merges, including
+syncs. A local repository without a forge uses local verification. Keep evidence outside the source tree. New source commits invalidate it.
 Never commit just to record evidence.
 
 ## E2E commands
@@ -64,7 +64,7 @@ JSON literal assertion. It checks sensitivity only. Distinguish startup, setup,
 device and assertion failures. Missing captures and empty required selections
 cannot pass.
 
-Keep full scheduled E2E and native runs in Railway CI. Local E2E is optional.
+Keep full scheduled E2E and native runs in Railway CI. Run affected E2E scenarios locally during development and before publication.
 `test:e2e:mobile` needs a `DeviceProvider`, actual app and device. A viewport
 cannot establish native proof. `test:browser` checks the build in local
 `pr:ready` and in ready pull request CI.
