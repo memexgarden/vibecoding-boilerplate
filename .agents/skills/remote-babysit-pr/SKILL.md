@@ -18,6 +18,6 @@ tell the person why. Do not mark the request ready or push another way
 (`gh pr ready`, the GitHub page, `git push --no-verify`) unless the person
 explicitly commands that action.
 
-Verify findings before edits. Follow the [benchmark rules](../../../docs/agents/ci.md#rendering-benchmark).
+Verify findings before edits. Follow the [benchmark rules](../../../docs/agents/rendering-benchmark.md).
 Keep a draft on request by stopping before publication. Watch the latest ready
 commit through the merge gate. Merge only on request.

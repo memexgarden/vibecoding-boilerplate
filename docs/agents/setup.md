@@ -221,7 +221,7 @@ default checks.
   manifest. `test:live-start` uses real PostgreSQL.
 - `template:sync plan` lists incoming commits. Local `pr:ready draft`, `pr:ship`
   and `pr:push` mirror `ci.yml` through `scripts/ci-inputs.ts` and include the
-  [rendering benchmark](ci.md#rendering-benchmark).
+  [rendering benchmark](rendering-benchmark.md).
 
 Use `pnpm --filter server dev`, `pnpm --filter client dev` or
 `pnpm --filter client test` for individual workspaces.

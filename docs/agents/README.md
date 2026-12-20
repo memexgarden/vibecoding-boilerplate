@@ -46,7 +46,8 @@ Before each task, read the guides for the changes below.
 - Read [agent scripts](agent-scripts.md) before adding or changing scripts for
   fixed steps. See [project hooks](project-hooks.md) for project-specific
   guards.
-- Read [CI](ci.md) for workflows and [agent review](agent-review.md) before
+- Read [CI](ci.md) for workflows, [rendering benchmark](rendering-benchmark.md)
+  for performance checks, and [agent review](agent-review.md) before
   enabling review or changing its rules, workflows or secrets.
 - Read `docs/agents/template.md` in the template for project creation, adoption
   and dependency updates. [Sync](sync.md) covers protected files and updates.
