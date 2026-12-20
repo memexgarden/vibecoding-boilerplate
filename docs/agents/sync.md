@@ -197,8 +197,12 @@ The editable `browser-test.ts` fixture and component library specs live in
 Keep `*.screens.ts` in feature `screens/`.
 
 Projects can change cron or delete `.github/workflows/black-box-schedule.yml`.
-Give its `black-box-suite.yml` call `contents: read` and `issues: write` for
-notifications. Only the suite declares concurrency.
+The file is in no list of `template-paths.json`, so sync merges template changes
+to the call of `black-box-suite.yml` and keeps the project's cron lines. A
+project that deleted the file keeps it deleted. A conflict in a changed `jobs`
+block stops `apply`. Keep the
+[permissions and secret](ci.md#black-box-workflows) that the call needs. Only
+the suite declares concurrency.
 
 ### Rename of the workspace roots
 

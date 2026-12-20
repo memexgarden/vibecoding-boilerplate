@@ -45,7 +45,6 @@
   "projectOwned": [
     "testing/performance.project.mjs",
     "testing/performance.project.baseline.json",
-    ".github/workflows/black-box-schedule.yml",
     "testing/e2e/black-box-coverage.json",
     "testing/e2e/fixtures.ts",
     "testing/e2e/page-objects/",

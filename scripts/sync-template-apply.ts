@@ -47,6 +47,11 @@ import {
 } from "./sync-template-roots.ts";
 
 const COVERAGE_MANIFEST_PATH = "testing/e2e/black-box-coverage.json";
+// The project owns the schedule of its black box suite, but the file is not in
+// `projectOwned`, so a template change to the call of the suite (permissions or
+// secrets) merges into it and keeps the project's own cron lines. A project
+// that deleted the file keeps it deleted.
+const BLACK_BOX_SCHEDULE_PATH = ".github/workflows/black-box-schedule.yml";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -160,6 +165,11 @@ async function settle({
           `      ${short(commit.commit)} changes ${LOCKFILE}, and the change does not apply to this project's lockfile. The project keeps its own lockfile, so its indirect dependencies do not change.`,
         );
       }
+    } else if (
+      currentPath(file) === BLACK_BOX_SCHEDULE_PATH &&
+      !holds("cat-file", "-e", `HEAD:${file}`)
+    ) {
+      restoreFromHead(file);
     } else if (path.basename(file) === "package.json") {
       for (const key of (await mergePackageJson(file)) ?? []) {
         keyConflicts.push(`${file}: ${key}`);
