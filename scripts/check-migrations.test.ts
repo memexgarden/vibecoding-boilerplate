@@ -479,6 +479,11 @@ test("publication checks deployed SQL against the selected local branch", async 
     PROJECT_PUBLISH_ROOT: git("rev-parse", "--show-toplevel").trim(),
     PROJECT_PUBLISH_BASE: git("rev-parse", "release").trim(),
   });
+  assert.ok(
+    result.output.includes(
+      `Restore each file from ${git("rev-parse", "release").trim()}`,
+    ),
+  );
   assert.equal(result.status, 1, result.output);
   assert.match(result.output, /1791000000-create-note changes/);
 });

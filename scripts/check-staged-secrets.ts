@@ -9,7 +9,7 @@
 // `SKIP_SECRET_CHECK=1 git commit` skips the check, for a value that is not a
 // secret.
 //
-// With `--branch`, it reads each commit that the branch adds to `main`, and not
+// With `--branch`, it reads each commit that the branch adds to its base, and not
 // the staged changes. `pnpm run check` runs this mode, and CI runs it too, so a
 // commit that the hook did not see stops there, before or after the push. It
 // leaves out a commit with a `Not-a-secret: <reason>` line in its message, and
@@ -128,7 +128,7 @@ function secretsInStagedChanges() {
   );
 }
 
-/** The commit where the branch left `main`, or `undefined` with no `main`. */
+/** Compare with the selected publication base or the usual main branch. */
 function branchBase() {
   return (
     process.env.PROJECT_PUBLISH_ROOT === process.cwd() &&

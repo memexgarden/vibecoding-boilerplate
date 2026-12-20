@@ -31,6 +31,7 @@ Skip repeat questions while the relevant issue remains open.
 - Run `pnpm run build` after changes to compiled code or package exports.
 - Run `pnpm run check` locally before pushing and before reporting
   completion.
-  It runs `ci:checks`. Select application tests separately. Local
-  `pnpm run test:e2e` runs the full browser suite. Run affected scenarios during development and again before publication.
+  It runs `ci:checks`. Select application tests separately. Follow the
+  [black box testing rules](../../../docs/agents/testing.md#black-box-tests)
+  for affected scenarios. A full local browser suite is optional.
   See [scheduled runs](../../../docs/agents/ci.md#black-box-workflows).

@@ -8,7 +8,7 @@
 //   migration that creates the table. Without this rule, an agent writes a new
 //   migration for each step of its work, and a pull request has migrations
 //   that change their own tables again.
-// - A migration on `main` must not change, move, or go away when
+// - A migration on the base branch must not change, move, or go away when
 //   `hasDeployedDatabase` in `deployment.json` is true. A database that ran a
 //   migration does not run it again, so it does not get the change. While it
 //   is false, the check allows the change, and reminds each developer to make
@@ -16,7 +16,7 @@
 //   such as a new comment, is no change, because the database does not see it.
 //
 // The branch is the working tree, with the files that are not committed, and
-// it starts at the commit where it left `main`. A migration that the template
+// it starts at the merge base with the publication target or default branch. A migration that the template
 // has at the commit in `template-version.json` is not a migration of the
 // branch. The check reads the table names from the SQL, which is plain, as
 // docs/agents/database.md requires.
@@ -97,24 +97,24 @@ async function check(): Promise<boolean> {
       changedSql.push(file);
     }
   }
-  const changedOnMain = [
+  const changedOnBase = [
     ...changedSql.map((file) => `${nameOf(file)} changes`),
     ...migrations.removed.map((file) => `${nameOf(file)} is deleted or moved`),
   ];
-  if (changedOnMain.length > 0 && hasDeployedDatabase()) {
+  if (changedOnBase.length > 0 && hasDeployedDatabase()) {
     passed = false;
     console.error(
       [
-        "The branch changes migrations that are on `main`:",
-        listOf(changedOnMain),
-        `A database that ran a migration does not run it again, so it does not get the change. Restore each file as it is on \`main\`, and write a new migration for the change. A change that sends the same SQL, such as a comment, is allowed. \`hasDeployedDatabase\` in ${DEPLOYMENT_FILE} is true.`,
+        `The branch changes migrations from base ${migrations.base}:`,
+        listOf(changedOnBase),
+        `A database that ran a migration does not run it again, so it does not get the change. Restore each file from ${migrations.base}, and write a new migration for the change. A change that sends the same SQL, such as a comment, is allowed. \`hasDeployedDatabase\` in ${DEPLOYMENT_FILE} is true.`,
       ].join("\n"),
     );
-  } else if (changedOnMain.length > 0) {
+  } else if (changedOnBase.length > 0) {
     console.log(
       [
-        "The branch changes migrations that are on `main`:",
-        listOf(changedOnMain),
+        `The branch changes migrations from base ${migrations.base}:`,
+        listOf(changedOnBase),
         `\`hasDeployedDatabase\` in ${DEPLOYMENT_FILE} is false, so no database with data ran the migrations, and the check allows the change. After the merge, each developer runs \`pnpm run db:reset\`.`,
       ].join("\n"),
     );
