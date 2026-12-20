@@ -44,9 +44,24 @@ function checkIndex(external) {
   if (!instance && changed.includes(marker)) {
     fail("Keep the template version record.");
   }
+  const deleted = git(
+    "diff",
+    "--cached",
+    "--no-renames",
+    "--name-only",
+    "--diff-filter=D",
+    "-z",
+  ).split("\0");
+  const initializing =
+    git("diff", "--cached", "--name-only", "--diff-filter=A", "--", marker) ===
+    marker;
   const protectedPaths = changed.filter(
     (file) =>
-      !file.startsWith(".agents/core/example/") &&
+      !(
+        deleted.includes(file) &&
+        (file === ".agents/core/example/remove-example.md" ||
+          (initializing && file === ".agents/core/setup/start-project.md"))
+      ) &&
       /^(AGENTS\.md$|\.agents\/core\/|\.agents\/skills\/(?:add-feature|sync-template)\/|scripts\/instructions\.mjs$)/i.test(
         file,
       ),

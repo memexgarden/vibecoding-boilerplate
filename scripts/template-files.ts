@@ -57,7 +57,7 @@ const ISSUES_DIRECTORY = ".beads/";
  *   example. These are the migrations of the example, its browser test, the
  *   screen captures of the error history in
  *   `client/src/features/core/screens/errors.screens.ts`, the old path of the
- *   error tracking browser tests, and the skill that removes the example.
+ *   error tracking browser tests, and the guide that removes the example.
  * - `projectOwned`: files that a project writes for itself. A new file here
  *   reaches an existing project one time, and the project then owns it.
  * - `personOnly`: files that only a person changes, because they can loosen a

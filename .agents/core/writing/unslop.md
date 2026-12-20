@@ -1,13 +1,13 @@
 # Unslop
 
 Review each draft for these patterns. Rewrite without changing meaning or
-tone. Keep rule numbers stable for other skills. Leave gaps after removals.
+tone. Keep rule numbers stable for references. Leave gaps after removals.
 
 ## Content
 
 3. Remove empty phrases such as "highlighting" or "ensuring". Give evidence
    when the claim matters.
-4. Name sources. Delete unsupported appeals to unnamed experts.
+5. Name sources. Delete unsupported appeals to unnamed experts.
 
 ## Language
 
@@ -36,10 +36,10 @@ tone. Keep rule numbers stable for other skills. Leave gaps after removals.
 ## Communication
 
 20. Delete chatbot greetings, offers and filler.
-21. Avoid reflexive agreement and praise.
-22. Replace "in order to" with "to" and "due to the fact that" with "because".
-23. Keep only necessary uncertainty.
-24. Replace generic conclusions with specific plans or facts.
+22. Avoid reflexive agreement and praise.
+23. Replace "in order to" with "to" and "due to the fact that" with "because".
+24. Keep only necessary uncertainty.
+25. Replace generic conclusions with specific plans or facts.
 
 ## Plain speech
 

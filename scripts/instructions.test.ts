@@ -145,3 +145,37 @@ test("the template and new projects share the same publishing defaults", (t) => 
   write(own);
   assert.deepEqual(guides(), [shared, own]);
 });
+
+test("initialization can remove setup guides but cannot edit them", (t) => {
+  const cwd = realpathSync(mkdtempSync(path.join(tmpdir(), "setup-guides-")));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  git(cwd, "init", "-q");
+  write(path.join(cwd, ".agents/core/AGENTS.md"));
+  const setup = ".agents/core/setup/start-project.md";
+  const example = ".agents/core/example/remove-example.md";
+  write(path.join(cwd, setup));
+  write(path.join(cwd, example));
+  git(cwd, "add", ".");
+  git(
+    cwd,
+    "-c",
+    "user.name=Local",
+    "-c",
+    "user.email=local@example.org",
+    "commit",
+    "-qm",
+    "Template",
+  );
+  writeFileSync(path.join(cwd, "template-version.json"), "{}");
+  writeFileSync(path.join(cwd, setup), "Edited");
+  git(cwd, "add", ".");
+  const check = () =>
+    spawnSync(
+      process.execPath,
+      [path.join(import.meta.dirname, "instructions.mjs"), "--check-index"],
+      { cwd, encoding: "utf8" },
+    );
+  assert.match(check().stderr, /Change shared instructions upstream/);
+  git(cwd, "rm", "-qf", setup, example);
+  assert.equal(check().status, 0);
+});

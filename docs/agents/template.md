@@ -6,7 +6,7 @@ starting commit for later cherry-picks.
 ## Start a project
 
 Create an empty repository and clone the template. Follow the `start-project`
-skill with the project name, product name, repository URL and account mode.
+guide with the project name, product name, repository URL and account mode.
 Create `.env`, push and
 [configure maintainers and the label](setup.md#files-that-come-from-the-template).
 
@@ -89,7 +89,7 @@ See [sync decisions](decisions/tooling.md).
 [Swamp](https://github.com/swamp-club/swamp) runs the scripts in order, records
 runs and retries failed steps. Each clone has `.swamp.yaml`. `start-project.ts`
 replaces its repository ID. Without a Swamp account, run the Node commands in
-skill order. `pnpm run check` tests scripts. `scripts/workflows.test.ts`
+the order in the [setup](../../.agents/core/setup/start-project.md) or [sync](../../.agents/core/development/sync-template.md) guide. `pnpm run check` tests scripts. `scripts/workflows.test.ts`
 validates command references without executing Swamp. After workflow edits run
 `swamp workflow validate`. See [setup](setup.md#swamp).
 

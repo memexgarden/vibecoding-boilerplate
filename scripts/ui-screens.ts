@@ -1,4 +1,4 @@
-// Takes the screenshots and measurements that the `ui-review` skill reads.
+// Takes the screenshots and measurements that the `ui-review` guide reads.
 //
 //   pnpm run ui:screens [--name <name>] [--route <route>]... [--ref <commit>]
 //   pnpm run ui:screens --before [--route <route>]...

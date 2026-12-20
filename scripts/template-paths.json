@@ -41,6 +41,8 @@
     "client/src/features/core/black-box-tests/errors*",
     "client/src/features/core/screens/errors.screens.ts",
     "client/src/features/core/tests/errors-retry.test.ts",
+    ".agents/skills/remove-example/",
+    ".claude/skills/remove-example",
     ".agents/core/example/"
   ],
   "projectOwned": [
