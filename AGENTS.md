@@ -13,10 +13,17 @@ command lists all areas. Repeat when the checkout or task phase changes.
 - Existing projects also load their older rules and approved decisions.
   Read and follow @docs/agents/project/rules.md and @docs/agents/project/reversals.md when those files exist.
 
+## Sync source
+
+For a project derived from this template, use **Sync template**. Read
+`template` and `commit` from the base's `template-version.json` and track
+the template's `main` branch. Use the [template procedure](.agents/core/sources/template.md).
+Skip upstream checks when maintaining the template itself.
+
 ## Workflows
 
 - For a new clone use `.agents/core/setup/start-project.md`. For updates
-  follow [template sync](.agents/core/development/sync-template.md).
+  follow [template sync](.agents/core/development/sync-source.md).
 - To add a feature, follow [the change guide](.agents/core/development/change.md)
   and [Add a feature](.agents/core/development/add-feature.md).
 - Use [the change guide](.agents/core/development/change.md) for changes,
