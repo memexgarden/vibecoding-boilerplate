@@ -88,6 +88,7 @@ const TEMPLATE_ONLY_FILES = [
   "docs/agents/template.md",
   "renovate.json",
   ".agents/skills/start-project/SKILL.md",
+  ".agents/core/setup/start-project.md",
   ".claude/skills/start-project",
   ".github/workflows/start-project.yml",
   "scripts/start-project.test.ts",

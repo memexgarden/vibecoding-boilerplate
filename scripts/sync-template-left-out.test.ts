@@ -29,7 +29,7 @@ test("leaves out the files that the project is without, in a commit that changes
       ".agents/skills/start-project/SKILL.md": "A new template file\n",
       "server/src/features/notes/note.txt": "the example, changed\n",
       "server/src/features/notes/new.txt": "a new example file\n",
-      ".agents/skills/remove-example/SKILL.md": "A new part of the example\n",
+      ".agents/core/example/remove-example.md": "A new part of the example\n",
       "src/app.txt": "one\ntwo\nthree\nfour\n",
     },
   });
@@ -143,7 +143,7 @@ test("gives a project that has the example each new part of the example", async 
   const { pathsFile, migration } = await addExampleMigration({
     template,
     files: {
-      ".agents/skills/remove-example/SKILL.md": "The steps\n",
+      ".agents/core/example/remove-example.md": "The steps\n",
       "server/src/features/notes/new.txt": "a new example file\n",
     },
   });
@@ -155,7 +155,7 @@ test("gives a project that has the example each new part of the example", async 
   assert.deepEqual(
     git(project, "show", "--name-only", "--format=", "HEAD").split("\n"),
     [
-      ".agents/skills/remove-example/SKILL.md",
+      ".agents/core/example/remove-example.md",
       pathsFile,
       migration,
       "server/src/features/notes/new.txt",
@@ -177,7 +177,7 @@ test("counts a project as without the example when only a migration of the examp
   const { pathsFile } = await addExampleMigration({
     template,
     files: {
-      ".agents/skills/remove-example/SKILL.md": "The steps\n",
+      ".agents/core/example/remove-example.md": "The steps\n",
       "server/src/features/notes/note.txt": "the example, changed\n",
       "src/app.txt": "one\ntwo\nthree\nfour\n",
     },

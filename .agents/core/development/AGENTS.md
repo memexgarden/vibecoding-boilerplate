@@ -23,3 +23,12 @@
   growing oversized files. The hook and `pnpm run check:file-size` enforce this.
 - Use comments and JSDoc only for reasons, constraints and consequences
   the code cannot express. Remove restatements or improve names.
+
+## Task guides
+
+Start with [the change guide](change.md) for product changes and standing
+rules. For new functionality read [Add a feature](add-feature.md). For UI
+read [UI design](ui-design.md) and [performance](../review/ui-performance-checklist.md).
+For optional modules read [optional features](optional-feature.md).
+To remove the example use `.agents/core/example/remove-example.md` while
+the example exists. For upstream updates read [template sync](sync-template.md).

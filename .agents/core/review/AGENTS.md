@@ -12,3 +12,6 @@
   the CI review or saves local approval for sign-off. On GitHub reply
   with IDs and the approval source. Never edit the master comment manually
   or check a box to report a fix.
+
+For UI use [UI review](ui-review.md) and the [performance checklist](ui-performance-checklist.md).
+For review feedback follow [PR comments](leaving-pr-comments.md).

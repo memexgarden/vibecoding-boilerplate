@@ -15,10 +15,13 @@ command lists all areas. Repeat when the checkout or task phase changes.
 
 ## Workflows
 
-- Use `start-project` for a new project and `sync-template` for updates.
-- Use [modify-project](.agents/skills/modify-project/SKILL.md) for changes,
+- For a new clone use `.agents/core/setup/start-project.md`. For updates
+  follow [template sync](.agents/core/development/sync-template.md).
+- To add a feature, follow [the change guide](.agents/core/development/change.md)
+  and [Add a feature](.agents/core/development/add-feature.md).
+- Use [the change guide](.agents/core/development/change.md) for changes,
   standing instructions and publication. Start every new change or sync
   in a dedicated linked worktree. Resume that worktree for revisions.
   Preserve unrelated work. Questions alone permit read-only diagnosis.
-- Use [babysit-pr](.agents/skills/babysit-pr/SKILL.md) to monitor a pull request.
+- For pull requests load review and publishing. Use [PR monitoring](.agents/core/publishing/babysit-pr.md) to monitor a pull request.
 - Read [instruction layers](.agents/core/AGENTS.md#instruction-layers) for project and personal settings.

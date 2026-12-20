@@ -2,7 +2,7 @@
 
 Put deterministic steps and tests in `scripts/`. Run them through
 [Swamp](setup.md#swamp) in `workflows/` or use the commands directly. Keep
-judgment in skills. Scripts add no test quota. Follow
+judgment in contextual guides. Scripts add no test quota. Follow
 [testing](testing.md) for coverage and proof.
 
 ## The workflows

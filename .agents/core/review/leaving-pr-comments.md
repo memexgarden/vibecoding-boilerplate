@@ -1,8 +1,3 @@
----
-name: leaving-pr-comments
-description: Use whenever leaving comments on GitHub.
----
-
 # Leaving PR comments
 
 Start every comment that an agent posts on the person's behalf with this

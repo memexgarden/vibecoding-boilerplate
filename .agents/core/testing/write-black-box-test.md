@@ -1,8 +1,3 @@
----
-name: write-black-box-test
-description: Protect a stable user workflow with implementation-independent black box E2E tests in testing/e2e/, using shared page objects and the project fixture adapter. Use when adding black box coverage for a stable feature, or when updating or repairing a black box scenario.
----
-
 # Write a black box test
 
 Read "Black box tests" in `docs/agents/testing.md`. Keep the tests apart

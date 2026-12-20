@@ -1,8 +1,3 @@
----
-name: ui-performance-checklist
-description: Performance rules and audit for React web frontends - what loads when, lazy loading and preloading, startup ordering, render isolation, layout measurement, media, CSS and client data shape. Use when the user says "ui-performance-checklist" or asks to audit, review or speed up UI performance, and as a self-check before finishing UI work that adds a surface, a list, a lazy part or a startup request.
----
-
 # UI performance checklist
 
 Reuse existing project helpers and ask before dependencies. In build mode
@@ -158,6 +153,6 @@ Stop other work during measurement.
    then by impact. Prefer measurements at similar magnitude. List passes too.
 
 | Rank | Rule | File and line | Impact or labeled estimate | Level and conditions | Fix |
-|---|---|---|---|---|---|
+| ---- | ---- | ------------- | -------------------------- | -------------------- | --- |
 
 When asked to fix, change one finding at a time and repeat measurements.

@@ -49,7 +49,7 @@ export const TEMPLATE_PATHS = {
   example: ["server/src/features/notes/"],
   withExample: [
     "server/src/features/core/database/migrations/1791009406-create-note.ts",
-    ".agents/skills/remove-example/",
+    ".agents/core/example/",
   ],
   projectOwned: ["README.md", "docs/agents/project/"],
 };

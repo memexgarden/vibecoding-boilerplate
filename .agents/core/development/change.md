@@ -1,9 +1,4 @@
----
-name: modify-project
-description: Start or resume a change, save project or personal instructions, preview the result, or publish a verified change in a project built from this template.
----
-
-# Modify a project
+# Change a project
 
 Follow the root AGENTS.md first. Describe outcomes and decisions in plain
 language. Keep repository mechanics internal unless requested.
@@ -39,7 +34,7 @@ language. Keep repository mechanics internal unless requested.
 
 ## Develop and verify
 
-Use add-feature for new features. Follow ui-design, ui-performance-checklist
+For a new feature follow [Add a feature](add-feature.md). Follow ui-design, ui-performance-checklist
 and ui-review for UI work. Apply the testing guide and write-black-box-test
 for stable changed workflows. Run affected scenarios locally before handoff.
 Load review, resolve valid findings and repeat affected checks. Use

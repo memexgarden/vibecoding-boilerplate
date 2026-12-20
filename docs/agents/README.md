@@ -25,7 +25,7 @@ Before each task, read the guides for the changes below.
 ### Client
 
 - Start with [UI components](ui-components.md) and
-  [UI design](../../.agents/skills/ui-design/SKILL.md). Check coss parts, coss
+  [UI design](../../.agents/core/development/ui-design.md). Check coss parts, coss
   particles, Base UI shadcn components, blocks and charts, then template core,
   project and local parts in that order. Check the generated
   [style guide](ui-style-guide.md) before adding markup outside coss.
@@ -36,7 +36,7 @@ Before each task, read the guides for the changes below.
   for per-item actions.
 - Read [UI screens](ui-screens.md) before adding routes or reviewing UI. For
   each UI change, give a fresh
-  [review agent](../../.agents/skills/ui-review/SKILL.md) only the person's
+  [review agent](../../.agents/core/review/ui-review.md) only the person's
   request, base ref and routes. The agent reports findings without edits.
 
 ### Repository operations

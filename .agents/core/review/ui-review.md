@@ -1,8 +1,3 @@
----
-name: ui-review
-description: Review a completed UI change from its diff, screenshots, and measurements. A fresh subagent runs this at the end of each UI change, never the author. Check scope, component use, sibling pages, and visual craft. Report findings without changing code.
----
-
 # UI review
 
 ## Inputs

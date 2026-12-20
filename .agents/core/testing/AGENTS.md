@@ -32,6 +32,9 @@ Skip repeat questions while the relevant issue remains open.
 - Run `pnpm run check` locally before pushing and before reporting
   completion.
   It runs `ci:checks`. Select application tests separately. Follow the
-  [black box testing rules](../../../docs/agents/testing.md#black-box-tests)
+  [black box testing rules](../../../docs/agents/testing.md#browser-tests)
   for affected scenarios. A full local browser suite is optional.
   See [scheduled runs](../../../docs/agents/ci.md#black-box-workflows).
+
+Use [integration tests](write-integration-test.md) for cross-layer changes
+and [black box tests](write-black-box-test.md) for user workflows.

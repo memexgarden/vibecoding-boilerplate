@@ -1,8 +1,3 @@
----
-name: write-integration-test
-description: Protect cross-layer outcomes through real UI Logic, API, or backend entries with isolated application fixtures. Use for integration regressions and persistence or authorization behavior. Use a pure unit instead when the invariant needs no application.
----
-
 # Write an integration test
 
 Read `docs/agents/testing.md` and relevant fixtures. Identify the failure and

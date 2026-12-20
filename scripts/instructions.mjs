@@ -44,10 +44,12 @@ function checkIndex(external) {
   if (!instance && changed.includes(marker)) {
     fail("Keep the template version record.");
   }
-  const protectedPaths = changed.filter((file) =>
-    /^(AGENTS\.md$|\.agents\/core\/|\.agents\/skills\/modify-project\/|scripts\/instructions\.mjs$)/i.test(
-      file,
-    ),
+  const protectedPaths = changed.filter(
+    (file) =>
+      !file.startsWith(".agents/core/example/") &&
+      /^(AGENTS\.md$|\.agents\/core\/|\.agents\/skills\/(?:add-feature|sync-template)\/|scripts\/instructions\.mjs$)/i.test(
+        file,
+      ),
   );
   if (instance && protectedPaths.length) {
     // Sync can repair drift only with the exact contents at its pinned target.

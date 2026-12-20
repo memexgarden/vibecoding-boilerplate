@@ -10,8 +10,8 @@ for the output folder. From `client/` run
 
 ## Review workflow
 
-[UI design](../../.agents/skills/ui-design/SKILL.md) ends with a fresh
-[reviewer](../../.agents/skills/ui-review/SKILL.md). Supply only the exact
+[UI design](../../.agents/core/development/ui-design.md) ends with a fresh
+[reviewer](../../.agents/core/review/ui-review.md). Supply only the exact
 request, base ref and changed route patterns. The reviewer reads the diff,
 includes sibling routes and repeats `--route <pattern>` for each. Use
 `--name current` and `--ref <base> --name base`. The temporary base worktree

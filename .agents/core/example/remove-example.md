@@ -1,8 +1,3 @@
----
-name: remove-example
-description: Remove the notes example feature from a project that started from the template. Use when asked to remove the notes example, the example feature, or the activity feature.
----
-
 # Remove the notes example
 
 Remove the example when a project can replace it or needs no example pages.
@@ -14,7 +9,7 @@ which page `/` shows. Leave template-owned files intact.
    feature if necessary. Copy the browser page error boundary test to
    the first data page, or save it until that page exists.
 2. Delete the files listed under `example` and `withExample` in
-   `scripts/template-paths.json`, except this skill. Include the notes-based
+   `scripts/template-paths.json`, except this guide. Include the notes-based
    errors screens. Keep `create-set-updated-at-function`. With real data,
    preserve migrations and add an approved migration to drop both tables.
    Run `pnpm run db:migration:create --sync`.
@@ -35,6 +30,6 @@ which page `/` shows. Leave template-owned files intact.
    `useSignedInUser` and `useGlobalReader` public. Repeat checks. Collect
    browser, E2E and live evidence in CI after authorized publication. Do
    not require those suites locally.
-7. Delete `.agents/skills/remove-example/` and `.claude/skills/remove-example`.
+7. Delete `.agents/core/example/remove-example.md`.
    Later syncs omit example files. Keep project edits in example-related
    core conflicts.

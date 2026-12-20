@@ -13,7 +13,7 @@ feature, give its commit and any changes needed to apply it.
 
 ## Commits
 
-Follow [make-commits](.agents/skills/make-commits/SKILL.md). Keep secrets and
+Follow [make-commits](.agents/core/publishing/make-commits.md). Keep secrets and
 private details out of commits and pull requests.
 
 ## This guide in a project
@@ -25,7 +25,7 @@ outcomes, see [Pull request intent](docs/agents/ci.md#pull-request-intent).
 
 Say "make a change" to start a worktree and preview. Say "publish this
 change" to verify, merge and deploy to your configured target. See
-[modify-project](.agents/skills/modify-project/SKILL.md).
+[the change guide](.agents/core/development/change.md).
 
 See [instruction layers](.agents/core/AGENTS.md#instruction-layers) to add
 project rules or personal preferences.

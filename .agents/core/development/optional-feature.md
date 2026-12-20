@@ -1,8 +1,3 @@
----
-name: optional-feature
-description: List, install or update optional features in a project made from the boilerplate. Use for private file storage, image validation, PDF validation or local error counts.
----
-
 # Optional features
 
 Run `pnpm run feature:list`. Fetch the template remote if the recorded commit

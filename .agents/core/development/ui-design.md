@@ -1,8 +1,3 @@
----
-name: ui-design
-description: Follow the design system for each UI change in frontend. Use, with no request from the person, when you add, change, style, or review a page, a component, a dialog, a form, a list, a theme token, a color, or any .tsx or .css file in frontend, and again before you say that the UI work is done.
----
-
 # UI design
 
 Read `docs/agents/ui-components.md` and, for custom markup,

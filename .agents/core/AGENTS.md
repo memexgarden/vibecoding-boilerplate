@@ -77,11 +77,9 @@ Read and follow these guides before the corresponding change.
 Keep stable facts and reasons current in `docs/agents/` or project-specific
 `docs/agents/project/`. Keep plans, phases, checklists and status in beads.
 
-Use `SKILL.md` only for repeatable workflows. Put fixed steps in tested
-`scripts/` code with a [Swamp](../../docs/agents/setup.md#swamp) workflow in
-`workflows/`. Use `sync-template` as an example. Name the workflow and keep judgment
-steps in the skill. Add each skill under `.agents/skills/<name>/` with a
-tracked `.claude/skills/<name>` symlink to `../../.agents/skills/<name>`.
+Keep procedures in contextual guides. Skills only link to those guides.
+For fixed steps use tested scripts. Read [writing guidance](writing/unslop.md)
+for prose and [commit guidance](publishing/make-commits.md) before committing.
 
 ## Instruction layers
 

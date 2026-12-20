@@ -1,8 +1,3 @@
----
-name: make-commits
-description: Create atomic Git commits with plain-English messages and concise bullet-point bodies. Use when asked to stage changes, split work into commits, commit completed features or fixes, or prepare a branch's commit history for review.
----
-
 # Make commits
 
 Make one commit for each feature, fix or improvement. Inspect the full diff
