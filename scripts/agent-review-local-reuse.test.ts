@@ -300,7 +300,8 @@ test("after a pass, the finding of a --full run with a failed model stays open i
   });
   assert.equal(failed.status, 2, failed.output);
 
-  // The next run reads no new commit, so the models do not find it again.
+  // The models find nothing now, so only the state that the failed run
+  // wrote keeps the finding.
   const rerun = await localReview({ repo });
   assert.equal(rerun.status, 1, rerun.output);
   assert.deepEqual(called(rerun), ["claude", "codex"], rerun.output);
