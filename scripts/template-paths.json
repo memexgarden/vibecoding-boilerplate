@@ -225,6 +225,8 @@
     "workflows/workflow-check-coss.yaml",
     "scripts/pr-ready.ts",
     "scripts/pr-ready-checks.ts",
+    "scripts/pr-ready-evidence.ts",
+    "scripts/pr-ready-state.ts",
     "scripts/github-repository.ts",
     "scripts/pr-ready.test.ts",
     "scripts/pr-ready-check.test.ts",
