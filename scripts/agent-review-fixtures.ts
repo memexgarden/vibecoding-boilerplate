@@ -83,11 +83,16 @@ process.exitCode = Number(process.env.FAKE_CLAUDE_STATUS ?? 0);
 `;
 
 // A `codex` that writes FAKE_CODEX_MESSAGE as its last message, and the
-// login in FAKE_CODEX_LOGIN when it is set, as a refresh does.
+// login in FAKE_CODEX_LOGIN when it is set, as a refresh does. Its help text
+// is FAKE_CODEX_HELP, or the flag of a version that has \`--no-subagents\`.
 const FAKE_CODEX = `#!/usr/bin/env node
 const fs = require("node:fs");
 const path = require("node:path");
 const args = process.argv.slice(2);
+if (args.includes("--help")) {
+  process.stdout.write(process.env.FAKE_CODEX_HELP ?? "      --no-subagents\\n");
+  process.exit(0);
+}
 fs.appendFileSync(process.env.FAKE_CALLS, JSON.stringify({
   call: "codex",
   args,
