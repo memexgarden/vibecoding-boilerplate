@@ -288,7 +288,7 @@ test("a state from a run with failed models does not count as a complete review"
   assert.doesNotMatch(rerun.output, SAME_REVIEW);
 });
 
-test("after a pass, a --full run with a failed model keeps the next run from passing without the models", async (context) => {
+test("after a pass, the finding of a --full run with a failed model stays open in the next run", async (context) => {
   const repo = await localRepository(context);
   const passed = await localReview({ repo });
   assert.equal(passed.status, 0, passed.output);
@@ -300,11 +300,10 @@ test("after a pass, a --full run with a failed model keeps the next run from pas
   });
   assert.equal(failed.status, 2, failed.output);
 
-  const rerun = await localReview({
-    repo,
-    claude: { findings: [overrideFinding] },
-  });
+  // The next run reads no new commit, so the models do not find it again.
+  const rerun = await localReview({ repo });
   assert.equal(rerun.status, 1, rerun.output);
   assert.deepEqual(called(rerun), ["claude", "codex"], rerun.output);
+  assert.match(rerun.output, /F1 override \(fix-required\)/);
   assert.doesNotMatch(rerun.output, SAME_REVIEW);
 });

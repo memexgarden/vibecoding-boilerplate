@@ -47,12 +47,14 @@ export interface ModelRun {
 
 /**
  * The outputs of the models that succeeded in a run in which another model
- * failed. `before` is the state that the run started from, and `after` the
- * hash of the state file that it wrote.
+ * failed. `before` is the state that the run started from, `after` the
+ * hash of the state file that it wrote, and `full` whether it read each
+ * change.
  */
 interface SavedOutputs {
   before: LocalState | null;
   after: string;
+  full: boolean;
   models: Partial<
     Record<
       ModelName,
@@ -75,9 +77,10 @@ const isTextRecord = (value: unknown): value is Record<string, string> =>
 function readSavedOutputs(file: string): SavedOutputs | undefined {
   try {
     const value = JSON.parse(readFileSync(file, "utf8")) as SavedOutputs;
-    const { before, after, models } = value;
+    const { before, after, full, models } = value;
     const valid =
       typeof after === "string" &&
+      typeof full === "boolean" &&
       (before === null ||
         (Array.isArray(before?.issues) && Array.isArray(before.reviews))) &&
       typeof models === "object" &&
@@ -101,16 +104,25 @@ export const savedOutputsFile = (stateFile: string): string =>
  * The state that the run starts from. While the state file is the one that
  * a run with a failed model wrote, this is the state before that run, so
  * that the models get the same input again and a saved output can count.
+ * A run with another `full` value cannot reuse an output. It starts from
+ * the state that the failed run wrote, because the state before a `--full`
+ * run does not have the findings that only a read of each change gives.
  */
 export function startState({
   stateFile,
   outputsFile,
+  full,
 }: {
   stateFile: string;
   outputsFile: string;
+  full: boolean;
 }): { saved: LocalState | undefined; outputs: SavedOutputs | undefined } {
   const outputs = readSavedOutputs(outputsFile);
-  if (outputs && outputs.after === stateFileHash(stateFile)) {
+  if (
+    outputs &&
+    outputs.full === full &&
+    outputs.after === stateFileHash(stateFile)
+  ) {
     return { saved: outputs.before ?? undefined, outputs };
   }
   return { saved: readLocalState(stateFile), outputs: undefined };
@@ -196,12 +208,14 @@ export function keepOutputs({
   outputsFile,
   stateFile,
   before,
+  full,
   inputs,
   runs,
 }: {
   outputsFile: string;
   stateFile: string;
   before: LocalState | undefined;
+  full: boolean;
   inputs: Record<ModelName, string>;
   runs: Record<ModelName, ModelRun>;
 }): void {
@@ -214,6 +228,7 @@ export function keepOutputs({
   const saved: SavedOutputs = {
     before: before ?? null,
     after,
+    full,
     models: Object.fromEntries(
       ok.map((name) => [
         name,

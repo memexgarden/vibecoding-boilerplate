@@ -318,6 +318,7 @@ async function review(): Promise<number> {
   const { saved, outputs: savedOutputs } = startState({
     stateFile: file,
     outputsFile,
+    full,
   });
   const { accepted: ciApproved, cleared: ciCleared } = ciApprovalState({
     repository,
@@ -511,7 +512,14 @@ async function review(): Promise<number> {
     reviews: [...state.reviews, record],
   };
   writeLocalState(file, next);
-  keepOutputs({ outputsFile, stateFile: file, before: saved, inputs, runs });
+  keepOutputs({
+    outputsFile,
+    stateFile: file,
+    before: saved,
+    full,
+    inputs,
+    runs,
+  });
 
   const openFindings = issues.filter(isOpenFinding);
   const openNotes = issues.filter(
