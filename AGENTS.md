@@ -25,3 +25,8 @@ command lists all areas. Repeat when the checkout or task phase changes.
   Preserve unrelated work. Questions alone permit read-only diagnosis.
 - For pull requests load review and publishing. Use [PR monitoring](.agents/core/publishing/babysit-pr.md) to monitor a pull request.
 - Read [instruction layers](.agents/core/AGENTS.md#instruction-layers) for project and personal settings.
+
+## Feature implementation
+
+Follow [the application wiring guide](.agents/core/development/feature-implementation.md)
+for backend, client, integration and coverage requirements.
