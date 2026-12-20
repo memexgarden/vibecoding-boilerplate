@@ -54,6 +54,8 @@ export function setup(t: TestContext) {
     "pr-ready.ts",
     "pr-remote.ts",
     "pr-ready-checks.ts",
+    "pr-ready-evidence.ts",
+    "pr-ready-state.ts",
     "ci-inputs.ts",
     "agent-review-local-pass.ts",
     "template-files.ts",

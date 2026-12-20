@@ -184,8 +184,8 @@ line and passes.
 
 `pnpm run check` runs `ci:checks` during development and sync. Use
 `pnpm run pr:ready draft` for local preparation or `report-local` after merge,
-review and checks. `draft` runs checks before `review:local`. Fix failures
-locally to avoid repeated paid runs on ready pushes.
+review and checks. `draft` runs the checks and `review:local` at the same time.
+Fix failures locally to avoid repeated paid runs on ready pushes.
 
 `pr:ready check` compares hashes with `origin/main` and passes in
 `.git/pr-ready.json`. Reuse unchanged jobs after commits or partial failures.
@@ -213,15 +213,27 @@ hosted only, because `check:scripts` tests the shipping commands. The checks,
 `ci:local:project` and commands that a person runs, such as
 `pnpm run test:app`, do not change.
 
-When authorized, open a draft. `pnpm run pr:ship` or Swamp `pr-ship` merges
-`origin/main`, runs checks before `pnpm run review:local` and reuses same-head
-passes. Review also requires matching request number, title and description.
+When authorized, open a draft. `pnpm run pr:ship` merges `origin/main`, then
+runs the checks and `pnpm run review:local` at the same time. Swamp `pr-ship`
+runs the checks first. Both reuse same-head passes. Review also requires
+matching request number, title and description.
 Report coverage and failure warnings without blocking. Shipping posts
 [sign-off](agent-review.md#sign-off-of-a-local-review), pushes `HEAD`, waits for
 GitHub to reflect it and marks ready. Waiting for the draft `ci.yml` synchronize
 run times out after 30 seconds with a warning. Publication continues. CI still
 decides whether the branch can merge. Use `pnpm run pr:push` for later ready
 updates.
+
+Without `--remote`, `pr:ship` and `pr:push` run the review and the checks at
+the same time when neither has a pass at `HEAD`, and `draft` always does. A
+round takes about as long as the slower one. Otherwise only the missing one
+runs. A child process runs the
+checks with output in `git rev-parse --git-path pr-ready-check.log`, and only
+it writes `pr-ready.json` until it exits. On failure the command prints the
+last 80 lines of the log, on success the benchmark `REVIEW` lines. A failure of
+one part keeps the pass of the other, so the next run repeats only the failed
+part. Each result belongs to the `HEAD` at which its step started. A commit or
+an edit during the step records no pass for the new state and fails the step.
 
 `pnpm run pr:ready evidence` (alias `browser`) uses read-only `gh` requests.
 Local `HEAD` must match the open request. Among the latest ten `ci.yml` runs,

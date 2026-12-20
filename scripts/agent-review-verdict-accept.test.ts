@@ -177,11 +177,13 @@ test("verdict moves each issue that a maintainer accepted with its box to the ad
   assert.match(
     summary,
     new RegExp(
-      `\\*\\*Accepted by a maintainer: 2\\*\\*\n\n- \\[F1\\]\\([^)]*\\) decision-change in [^\n]*: accepted by Owner\\.\n- \\[N1\\]\\([^)]*\\) other issue in [^\n]*: accepted by second-owner\\.\n\n\\*\\*Open again: 1\\*\\*\n\n- \\[F4\\]\\([^)]*\\) decision-change in [^\n]*: A maintainer cleared its box\\.`,
+      `\\*\\*Accepted by a maintainer: 2\\*\\*\n\n- \\[F1\\]\\([^)]*\\) decision-change in [^\n]*: accepted by Owner\\.\n- \\[N1\\]\\([^)]*\\) other issue in [^\n]*: accepted by second-owner\\.\n\n\\*\\*New: 1\\*\\*\n\n- \\[F6\\]\\([^)]*\\) new-document in [^\n]*\n\n\\*\\*Open again: 1\\*\\*\n\n- \\[F4\\]\\([^)]*\\) decision-change in [^\n]*: A maintainer cleared its box\\.`,
     ),
   );
   const patched = inputOf(result, MASTER_PATCH).body;
-  assert.match(patched, /blockers=3 /);
+  // F5 quotes the heading of the new plan under another rule, so the
+  // new-document finding of the script is F6.
+  assert.match(patched, /blockers=4 /);
   assert.deepEqual(
     (
       patched.match(/^- (?:\[[ x]\] )?<a id="[\w-]+"><\/a>\*\*\w+ · .*$/gm) ??
@@ -196,6 +198,7 @@ test("verdict moves each issue that a maintainer accepted with its box to the ad
       "- **F2 · [stale-document]** · Fix required · found in review 1",
       "- [ ] **F4 · [decision-change]** · Maintainer approval permitted · found in review 1 · open again in review 2",
       "- **F5 · [override]** · Fix required · found in review 1",
+      "- [ ] **F6 · [new-document]** · Maintainer approval permitted · found in review 2",
       "- [x] **F1 · decision-change** in [`docs/agents/plan.md:3`] · accepted by Owner in [review 2]. To open it again, a maintainer clears its box.",
       "- [x] **N1 · other issue** in [`docs/agents/setup.md:3`] · accepted by second-owner in [review 2]. To open it again, a maintainer clears its box.",
       "- [x] **F3 · decision-change** in [`docs/agents/setup.md:3`] · accepted by second-owner in [review 1]. To open it again, a maintainer clears its box.",
@@ -215,6 +218,7 @@ test("verdict moves each issue that a maintainer accepted with its box to the ad
       ["F4", "open", undefined, undefined],
       ["F5", "open", undefined, undefined],
       ["N1", "accepted", "second-owner", 2],
+      ["F6", "open", undefined, undefined],
     ],
   );
   const lineMarks = result.calls.filter(({ call }) =>
