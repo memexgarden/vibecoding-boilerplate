@@ -137,8 +137,8 @@ The Git directory stores `agent-review-local/<branch>.json` (replace `/` with
 `__`), including progress, open issues and acceptances. Later runs follow CI
 scope, except that each round after an earlier review is incremental like a
 normal update: it reads the commits after the reviewed one, the files of the
-merge as above, and changed rules. A round at the reviewed head, for example
-after a model failed, has no new commits to read. Only a head without the
+merge as above, and changed rules. A round at the reviewed head has no new
+commits to read. Only a head without the
 reviewed commit, after a rebase or a force push, reads each change again. A new
 base that does not follow the earlier one, conflicts that git cannot list, a change to the
 review exceptions and a change to `.agents/review/` outside its rules do not
@@ -158,10 +158,10 @@ in `agent-review-local/model-outputs/<branch>.json`, with a hash of its input.
 The input is the head, the merge base, the earlier review that the models get,
 the request number, title and description, `--full`, the model and effort
 settings, and the prompt, project rules and schema files. While the state file
-is unchanged, the next run starts from the state before the failed run and does
-not reuse a pass or the open findings of that state. It runs only the models
-without an output for the same input, and prints a line such
-as `Claude: reused the result for the same review input (from <time>)`. A
+is unchanged, the next run with the same `--full` value starts from the state
+before the failed run and does not reuse a pass or the open findings of that
+state. It runs only the models without an output for the same input, and
+prints a line such as `Claude: reused the result for the same review input (from <time>)`. A
 different input runs the model again. A run in which each model succeeds
 deletes the file. A failed model still gives exit 2 and never a pass.
 
