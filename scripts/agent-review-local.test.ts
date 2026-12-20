@@ -277,6 +277,9 @@ test("a local review at the reviewed head after an approval reads no change agai
     acceptedBy: "Owner",
     acceptedIn: 1,
   };
+  // A state without `complete`, as from a version before it, makes the
+  // models run again at the same head instead of the saved open issues.
+  Reflect.deleteProperty(saved, "complete");
   await writeFile(statePath, JSON.stringify(saved));
 
   const second = await localReview({
