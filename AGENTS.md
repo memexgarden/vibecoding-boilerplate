@@ -20,4 +20,5 @@ command lists all areas. Repeat when the checkout or task phase changes.
   standing instructions and publication. Start every new change or sync
   in a dedicated linked worktree. Resume that worktree for revisions.
   Preserve unrelated work. Questions alone permit read-only diagnosis.
+- Use [babysit-pr](.agents/skills/babysit-pr/SKILL.md) to monitor a pull request.
 - Read [instruction layers](.agents/core/AGENTS.md#instruction-layers) for project and personal settings.

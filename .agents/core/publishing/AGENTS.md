@@ -12,13 +12,9 @@ Push to `feature/*` branches unless the person specifically requests a
 push to `main`.
 
 - Use `pnpm run pr:ship` to push and mark the draft ready. For later
-  pushes to a ready pull request use `pnpm run pr:push`. For babysitting,
-  run `pnpm run pr:ready mode` unless the person selects a mode. Use
-  `remote-babysit-pr` for remote and `local-babysit-pr` for local. Remote
-  mode adds `--remote` to both commands. Both merge `origin/main`, run
-  [checks](../../../docs/agents/ci.md#draft-publication-and-readiness) and local
-  review, and post sign-off before readiness. Only drafts labeled
-  `remote-babysit` run CI. All drafts skip model review.
+  pushes to a ready pull request use `pnpm run pr:push`. Both commands merge
+  `origin/main`, run [checks](../../../docs/agents/ci.md#draft-publication-and-readiness)
+  and local review, and post sign-off before readiness.
   Wait for required checks before merging.
   Read browser evidence with `pnpm run pr:ready evidence`.
 - When `pr:ship` or `pr:push` refuses, for example because the local review

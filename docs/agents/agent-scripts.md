@@ -14,7 +14,6 @@ judgment in skills. Scripts add no test quota or local E2E requirement. Follow
 | `sync-template`    | `pnpm run template:sync`      | Project sync                           |
 | `pr-ready`         | `pnpm run pr:ready`           | Local checks and CI status             |
 | `pr-ship`          | `pnpm run pr:ship`            | Authorized publication                 |
-| `pr-ship-remote`   | `pnpm run pr:ship --remote`   | Draft CI and local review              |
 | `issues-join`      | `pnpm run issues:join`        | Main checkout                          |
 | `ui-screens`       | `pnpm run ui:screens`         | Visual inspection                      |
 | `check-coss`       | `pnpm run check:coss`         | Component changes                      |

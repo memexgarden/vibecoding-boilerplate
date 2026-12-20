@@ -1,5 +1,7 @@
 {
   "templateOnly": [
+    ".agents/maintainers/",
+    "workflows/workflow-pr-ship-remote.yaml",
     "optional-features/",
     ".beads/",
     "docs/agents/template.md",
@@ -131,9 +133,7 @@
     ".agents/review/findings.schema.json",
     ".agents/review/prompt.md",
     ".agents/skills/add-feature/",
-    ".agents/skills/local-babysit-pr/",
-    ".agents/skills/remote-babysit-pr/",
-    "workflows/workflow-pr-ship-remote.yaml",
+    ".agents/skills/babysit-pr/",
     "scripts/pr-wait",
     "scripts/pr_wait_github.py",
     "scripts/pr-remote.ts",
@@ -348,8 +348,7 @@
     "client/src/features/core/ui/coss/use-composer-editor.ts",
     "client/src/features/core/ui/coss/use-media-query.ts",
     ".claude/skills/add-feature",
-    ".claude/skills/local-babysit-pr",
-    ".claude/skills/remote-babysit-pr",
+    ".claude/skills/babysit-pr",
     ".claude/skills/leaving-pr-comments",
     ".claude/skills/make-commits",
     ".claude/skills/sync-template",

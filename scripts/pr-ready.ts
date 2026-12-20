@@ -36,7 +36,6 @@ import {
   openPull,
   publishedPull,
   remoteShip,
-  mode,
   type Pull,
 } from "./pr-remote.ts";
 import { fail, git } from "./template-files.ts";
@@ -472,7 +471,8 @@ const others: Record<string, () => void | Promise<void>> = {
 };
 const step = process.argv[2] ?? "all";
 if (step === "mode") {
-  console.log(mode());
+  // Older callers ask for the default before selecting a shipping command.
+  console.log("local");
 } else if (
   process.argv[3] === "--remote" &&
   (step === "ship-all" || step === "push-all")

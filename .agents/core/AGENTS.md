@@ -91,6 +91,9 @@ Create the returned file if needed. No index edit is required.
 
 - Shared rules live in `.agents/core/`. Propose reusable changes in the
   template repository. Derived projects receive them through sync-template.
+- The template repository keeps its own project differences in
+  `.agents/maintainers/`. Project setup removes that directory and sync
+  excludes it.
 - Project rules live in `.agents/project/AGENTS.md` for area `project`, or
   `.agents/project/<area>/AGENTS.md` for `development`, `testing`, `review`,
   `publishing` or `deployment`. Commit only additions and differences.

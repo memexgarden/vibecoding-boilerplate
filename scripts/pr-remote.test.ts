@@ -81,12 +81,12 @@ test("remote publication reviews locally and requires sign-off before readiness"
   assert.doesNotMatch(x.calls(), /run ci:checks|run test:/);
 });
 
-test("only public repositories default to remote checks", (t) => {
+test("repository visibility never opts a project into hosted checks", (t) => {
   const x = setup(t);
   for (const visibility of ["PUBLIC", "PRIVATE", "INTERNAL", ""]) {
     assert.equal(
       x.run("mode", { VISIBILITY: visibility }).output.trim(),
-      visibility === "PUBLIC" ? "remote" : "local",
+      "local",
     );
   }
 });

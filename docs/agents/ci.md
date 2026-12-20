@@ -235,22 +235,12 @@ or unverified evidence exits nonzero. `pr-ready.json` stores `head`,
 `checks.evidence.sourceHead`, `runId` and `runUrl`. `report` queries GitHub
 again.
 
-### Remote babysitting
+### Optional draft CI
 
-`pnpm run pr:ready mode` selects remote for public repositories and local
-otherwise. An explicit choice takes precedence. The publication commands
-default to local for callers outside these skills.
-
-Run `pnpm run pr:ship --remote` on an open draft. For a new commit on a
-ready request, `pnpm run pr:push --remote` first converts it to a draft.
-The command creates and applies the `remote-babysit` label if necessary
-and pushes new commits. Exit 2 means wait for CI and repeat the command.
-Exit 1 means check the failure. Fix the cause and commit before retrying.
-
-The latest CI run for the draft commit must have a successful "CI passed"
-job. The command runs the project benchmark and local review, checks CI
-again and posts the review sign-off before marking ready. Ready CI remains
-the merge gate. Follow [monitoring and review](agent-scripts.md#monitor-a-pull-request).
+Publication defaults to local checks for every repository. A project
+publishing guide can opt into draft CI. The bundled integration waits
+for the draft revision's successful "CI passed" job before local review
+and sign-off. See [monitoring and review](agent-scripts.md#monitor-a-pull-request).
 
 ### Focused regression proof
 

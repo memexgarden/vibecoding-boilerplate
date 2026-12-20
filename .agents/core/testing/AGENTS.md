@@ -29,9 +29,8 @@ Skip repeat questions while the relevant issue remains open.
   `pnpm run test:feature src/features/<feature>/<file>.test.ts`.
   This builds common and server first.
 - Run `pnpm run build` after changes to compiled code or package exports.
-- For remote babysitting, CI runs the deterministic checks above. Keep
-  focused regression tests and the project benchmark local. Otherwise run
-  `pnpm run check` before pushing and before reporting completion.
+- Run `pnpm run check` locally before pushing and before reporting
+  completion unless the active project assigns these checks elsewhere.
   It runs `ci:checks`. Select application tests separately. Local
   `pnpm run test:e2e` runs the full browser suite. Run affected scenarios during development and again before publication.
   See [scheduled runs](../../../docs/agents/ci.md#black-box-workflows).
