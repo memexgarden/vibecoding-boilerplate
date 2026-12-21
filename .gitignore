@@ -185,3 +185,5 @@ testing/e2e/.artifacts/
 testing/e2e/.proof/
 client/.e2e-build/
 *.mutated.e2e.ts
+
+/.agents/personal/

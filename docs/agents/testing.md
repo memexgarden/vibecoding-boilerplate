@@ -148,8 +148,8 @@ case-scoped reads. Use Istanbul for `workerd`.
 ## Browser tests
 
 `pnpm run test:e2e` runs `testing/e2e/scenarios/` with `@e2e-dev/web` and
-optional `@e2e-dev/mobile`. Root `e2e.config.ts` forwards to the suite. Local
-runs are optional for pull requests and sync. Railway runs `black-box-suite.yml`
+optional `@e2e-dev/mobile`. Root `e2e.config.ts` forwards to the suite. Run affected scenarios locally
+during development and again before publication. A full local run is optional. Railway runs `black-box-suite.yml`
 via project `black-box-schedule.yml` manually or on schedule (daily at 00:00 UTC
 for new projects).
 

@@ -1,4 +1,0 @@
-interface:
-    display_name: 'Write Integration Test'
-    short_description: 'Protect cross-layer outcomes through real application entries'
-    default_prompt: 'Use $write-integration-test to protect this behavior through a real UI Logic, API, or backend entry.'

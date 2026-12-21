@@ -137,16 +137,33 @@ The Git directory stores `agent-review-local/<branch>.json` (replace `/` with
 `__`), including progress, open issues and acceptances. Later runs follow CI
 scope, except that each round after an earlier review is incremental like a
 normal update: it reads the commits after the reviewed one, the files of the
-merge as above, and changed rules. A round at the reviewed head, for example
-after `review:approve --local` while other findings stay open, has no new
-commits to read. Only a head without the reviewed commit,
-after a rebase or a force push, reads each change again. A new base that does
-not follow the earlier one, conflicts that git cannot list, a change to the
+merge as above, and changed rules. A round at the reviewed head has no new
+commits to read. Only a head without the
+reviewed commit, after a rebase or a force push, reads each change again. A new
+base that does not follow the earlier one, conflicts that git cannot list, a change to the
 review exceptions and a change to `.agents/review/` outside its rules do not
 force a full local review. CI keeps its scope. Local review also reads CI
 maintainer approvals. Identical head, merge
-base and text reuse a pass without open findings. Text-only edits rerun affected
-rules. Use `pnpm run review:local --full` for all changes.
+base and text reuse a pass without open findings. When a review with a result of
+each model left findings open that no approval covers, the same head, merge
+base, request and text do not run the models again. The run prints the open
+findings and notes with their IDs and exits 1. A new commit, another title or
+description or `--full` starts a new review. When `pnpm run review:approve`
+accepts each open finding, the run passes without the models.
+Text-only edits rerun affected rules. Use `pnpm run review:local --full` for all
+changes.
+
+When one model fails, the review keeps the output of each model that succeeded
+in `agent-review-local/model-outputs/<branch>.json`, with a hash of its input.
+The input is the head, the merge base, the earlier review that the models get,
+the request number, title and description, `--full`, the model and effort
+settings, and the prompt, project rules and schema files. While the state file
+is unchanged, the next run with the same `--full` value starts from the state
+before the failed run and does not reuse a pass or the open findings of that
+state. It runs only the models without an output for the same input, and
+prints a line such as `Claude: reused the result for the same review input (from <time>)`. A
+different input runs the model again. A run in which each model succeeds
+deletes the file. A failed model still gives exit 2 and never a pass.
 
 Exit 0 means success, 1 means open findings and 2 indicates a dirty tree, model
 failure, invalid arguments or missing settings.

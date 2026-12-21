@@ -11,6 +11,8 @@ export interface LocalState extends ReviewState {
   reviewed?: string | undefined;
   pull?: number | null | undefined;
   text?: string | null | undefined;
+  /** True when each model gave a result in the run that wrote the state. */
+  complete?: boolean | undefined;
 }
 
 /**

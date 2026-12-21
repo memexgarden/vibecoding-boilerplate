@@ -65,7 +65,7 @@ under `server/src/features/core/database/migrations/` and updates
   changes with a new migration. Stored SQL hashes stop all migration work if an
   applied file's SQL changes or the file disappears.
 - Edits preserving SQL pass. The check compares statements and parameters from
-  both `up` functions on `main` and locally using a dummy driver. SQL comments
+  both `up` functions at the publication base (normally `main`) and locally using a dummy driver. SQL comments
   count. Load failures count as changes.
 - Only before deployment, `hasDeployedDatabase: false` in
   `core/database/deployment.json` permits merged migration changes. Each

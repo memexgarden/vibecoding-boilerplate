@@ -4,15 +4,10 @@
 // the final check. `pnpm run pr:ship` can sign off a pass, so that CI skips
 // the models for that head. docs/agents/agent-review.md describes it.
 
-import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {
-  MASTER_MARKER,
-  SENSITIVE_RULES,
-  root,
-} from "./agent-review-constants.ts";
+import { MASTER_MARKER, SENSITIVE_RULES } from "./agent-review-constants.ts";
 import { modelResult, sameFinding } from "./agent-review-findings.ts";
 import { acceptances } from "./agent-review-followup.ts";
 import { generatedFiles } from "./agent-review-generated.ts";
@@ -22,9 +17,17 @@ import {
   type LocalReviewResult,
 } from "./agent-review-local-pass.ts";
 import {
+  keepOutputs,
+  Refusal,
+  reviewInputs,
+  runModels,
+  savedOutputsFile,
+  startState,
+  workflowSettings,
+} from "./agent-review-local-models.ts";
+import {
   approvedOf,
   localStateFile,
-  readLocalState,
   textChangedSince,
   writeLocalState,
   type LocalState,
@@ -59,91 +62,12 @@ import type {
 } from "./agent-review-types.ts";
 import { isOpen, isOpenFinding } from "./agent-review-view.ts";
 
-const WORKFLOW_FILE = ".github/workflows/agent-review.yml";
-const MODEL_VARIABLES = [
-  "CLAUDE_MODEL",
-  "CLAUDE_EFFORT",
-  "CODEX_MODEL",
-  "CODEX_EFFORT",
-] as const;
-
 interface PullInfo {
   number: number;
   title: string;
   body: string | null;
   base: { ref: string };
   user: { login: string };
-}
-
-class Refusal extends Error {}
-
-/** Reads the `env:` block of the workflow, so that CI and this run agree. */
-function workflowSettings(): Record<(typeof MODEL_VARIABLES)[number], string> {
-  const lines = readFileSync(path.join(root, WORKFLOW_FILE), "utf8").split(
-    "\n",
-  );
-  const start = lines.indexOf("env:");
-  const values = new Map<string, string>();
-  for (const line of start === -1 ? [] : lines.slice(start + 1)) {
-    if (line.trim() !== "" && !line.startsWith(" ")) {
-      break;
-    }
-    const match = line.match(/^ +([A-Z_]+): *(.+?) *$/);
-    if (match?.[1] && match[2]) {
-      values.set(match[1], match[2].replace(/^(["'])(.*)\1$/, "$2"));
-    }
-  }
-  const settings = {} as Record<(typeof MODEL_VARIABLES)[number], string>;
-  for (const name of MODEL_VARIABLES) {
-    const value = values.get(name);
-    if (!value) {
-      throw new Refusal(`The env block of ${WORKFLOW_FILE} has no ${name}.`);
-    }
-    settings[name] = value;
-  }
-  return settings;
-}
-
-function runModel({
-  name,
-  directory,
-  environment,
-}: {
-  name: "claude" | "codex";
-  directory: string;
-  environment: NodeJS.ProcessEnv;
-}): Promise<{ code: number | null; outputs: Record<string, string> }> {
-  const outputFile = path.join(directory, `${name}-output.txt`);
-  writeFileSync(outputFile, "");
-  const child = spawn(process.execPath, ["scripts/agent-review.ts", name], {
-    cwd: root,
-    env: { ...environment, GITHUB_OUTPUT: outputFile },
-  });
-  const print = (stream: NodeJS.ReadableStream) => {
-    let rest = "";
-    stream.on("data", (chunk: Buffer) => {
-      const lines = (rest + chunk.toString()).split("\n");
-      rest = lines.pop() ?? "";
-      for (const line of lines) {
-        console.log(`[${name}] ${line}`);
-      }
-    });
-    stream.on("end", () => rest && console.log(`[${name}] ${rest}`));
-  };
-  print(child.stdout);
-  print(child.stderr);
-  return new Promise((resolve) => {
-    child.on("close", (code) => {
-      const outputs: Record<string, string> = {};
-      for (const line of readFileSync(outputFile, "utf8").split("\n")) {
-        const at = line.indexOf("=");
-        if (at > 0) {
-          outputs[line.slice(0, at)] = line.slice(at + 1);
-        }
-      }
-      resolve({ code, outputs });
-    });
-  });
 }
 
 function printIssue(issue: Issue): void {
@@ -263,6 +187,12 @@ function writePassResult({
   writeFileSync(resultFile, JSON.stringify(result));
 }
 
+/**
+ * The saved issues, with the current approvals, when the saved review read
+ * this head, merge base and text. A pass has no open finding. A review with
+ * a result of each model gives open findings, because the models would read
+ * the same input again.
+ */
 function reusableIssues({
   full,
   saved,
@@ -279,7 +209,7 @@ function reusableIssues({
   pull: number | null;
   text: string | null;
   approvedFindings: ApprovedFinding[];
-}): Issue[] | undefined {
+}): { issues: Issue[]; open: boolean } | undefined {
   if (
     full ||
     !saved ||
@@ -309,7 +239,9 @@ function reusableIssues({
       : issue;
   });
   if (updated.some(isOpenFinding)) {
-    return undefined;
+    return saved.complete === true
+      ? { issues: updated, open: true }
+      : undefined;
   }
   const scripts = scriptFindings(range);
   const generated = generatedFiles(scripts.map((finding) => finding.file));
@@ -327,13 +259,20 @@ function reusableIssues({
           approval.rule === finding.rule && sameFinding(finding, approval),
       ),
   );
-  return uncoveredScript ? undefined : updated;
+  return uncoveredScript ? undefined : { issues: updated, open: false };
 }
 
 async function review(): Promise<number> {
   const args = process.argv.slice(2).filter((argument) => argument !== "--");
-  if (args.length > 1 || (args[0] !== undefined && args[0] !== "--full")) {
-    console.log("Usage: pnpm run review:local [--full]");
+  const localBase =
+    args[0] === "--base" && args.length === 2 ? args[1] : undefined;
+  if (
+    !localBase &&
+    (args.length > 1 || (args[0] !== undefined && args[0] !== "--full"))
+  ) {
+    console.log(
+      "Usage: pnpm run review:local [--full]\n       pnpm run review:local --base <commit>",
+    );
     return 2;
   }
   const full = args[0] === "--full";
@@ -347,12 +286,14 @@ async function review(): Promise<number> {
   if (branch === "HEAD") {
     throw new Refusal("The checkout has no branch. Switch to a branch first.");
   }
-  const repository = repositoryName();
+  const repository = localBase ? "local/project" : repositoryName();
   const owner = repository.split("/")[0] ?? "";
-  const [pull] = readPages<PullInfo[]>(
-    `repos/${repository}/pulls?head=${owner}:${encodeURIComponent(branch)}&state=open`,
-  ).flat();
-  if (!pull) {
+  const [pull] = localBase
+    ? []
+    : readPages<PullInfo[]>(
+        `repos/${repository}/pulls?head=${owner}:${encodeURIComponent(branch)}&state=open`,
+      ).flat();
+  if (!pull && !localBase) {
     console.log(
       "No open pull request has this branch, so the review cannot check the rules about the description until a pull request exists.",
     );
@@ -360,8 +301,15 @@ async function review(): Promise<number> {
   const title = pull?.title ?? git("log", "-1", "--format=%s");
   const body = pull?.body ?? "";
   const baseRef = pull?.base.ref ?? "main";
-  git("fetch", "origin", baseRef);
-  const baseSha = git("rev-parse", `origin/${baseRef}`);
+  if (!localBase) {
+    git("fetch", "origin", baseRef);
+  }
+  const baseSha = git(
+    "rev-parse",
+    "--verify",
+    "--end-of-options",
+    localBase ?? `origin/${baseRef}`,
+  );
   const head = git("rev-parse", "HEAD");
   const currentPull = pull?.number ?? null;
   const currentText = pull ? pullTextHash({ title, body }) : null;
@@ -381,8 +329,13 @@ async function review(): Promise<number> {
     },
   };
   const range = rangeOf(event);
-  const file = localStateFile(branch);
-  const saved = readLocalState(file);
+  const file = localStateFile(localBase ? "local/" + branch : branch);
+  const outputsFile = savedOutputsFile(file);
+  const { saved, outputs: savedOutputs } = startState({
+    stateFile: file,
+    outputsFile,
+    full,
+  });
   const { accepted: ciApproved, cleared: ciCleared } = ciApprovalState({
     repository,
     pull,
@@ -419,20 +372,35 @@ async function review(): Promise<number> {
     }));
   const approvedFindings = [...localApproved, ...ciApproved];
 
-  const reused = reusableIssues({
-    full,
-    saved: effectiveSaved,
-    head,
-    range,
-    pull: currentPull,
-    text: currentText,
-    approvedFindings,
-  });
+  // Saved outputs mean that the last run had a failed model and that the
+  // state is the one before it, so that state cannot stand for this head.
+  const reused = savedOutputs
+    ? undefined
+    : reusableIssues({
+        full,
+        saved: effectiveSaved,
+        head,
+        range,
+        pull: currentPull,
+        text: currentText,
+        approvedFindings,
+      });
+  if (reused?.open) {
+    writeLocalState(file, { ...effectiveSaved!, issues: reused.issues });
+    const open = reused.issues.filter(isOpen);
+    console.log("\nResult of the local review");
+    open.filter(isOpenFinding).forEach(printIssue);
+    open.filter((issue) => kindOf(issue) === "N").forEach(printIssue);
+    console.log(
+      `\nThe local review already checked ${head.slice(0, 7)} with the same merge base, title and description, so the models did not run again. ${count(open.filter(isOpenFinding).length, "open finding")}. Approve them with \`pnpm run review:approve <IDs>\`, or start a new review with a new commit, another title or description, or \`pnpm run review:local --full\`.`,
+    );
+    return 1;
+  }
   if (reused) {
-    if (reused !== saved?.issues) {
-      writeLocalState(file, { ...effectiveSaved!, issues: reused });
+    if (reused.issues !== saved?.issues) {
+      writeLocalState(file, { ...effectiveSaved!, issues: reused.issues });
     }
-    const approved = approvedOf(reused);
+    const approved = approvedOf(reused.issues);
     console.log(
       `The local review already checked ${head.slice(0, 7)}, and no finding is open${approved.length > 0 ? ` (${count(approved.length, "accepted finding")})` : ""}.`,
     );
@@ -441,7 +409,7 @@ async function review(): Promise<number> {
       base: range.base,
       pull: currentPull,
       text: currentText,
-      issues: reused,
+      issues: reused.issues,
     });
     return 0;
   }
@@ -482,7 +450,14 @@ async function review(): Promise<number> {
       text: currentText,
     }),
   };
-  const settings = workflowSettings();
+  const settings = localBase
+    ? {
+        CLAUDE_MODEL: "opus",
+        CLAUDE_EFFORT: "high",
+        CODEX_MODEL: "gpt-6.1-sol",
+        CODEX_EFFORT: "high",
+      }
+    : workflowSettings();
   if (full) {
     console.log("A full review, because --full was given.");
   }
@@ -497,11 +472,14 @@ async function review(): Promise<number> {
     GITHUB_EVENT_PATH: eventFile,
     EARLIER_REVIEW: earlier ? pack(earlier) : "",
   };
-  const [claude, codex] = await Promise.all(
-    (["claude", "codex"] as const).map((name) =>
-      runModel({ name, directory, environment }),
-    ),
-  );
+  const inputs = reviewInputs({ settings, event, range, earlier, full });
+  const runs = await runModels({
+    directory,
+    environment,
+    inputs,
+    saved: savedOutputs,
+  });
+  const { claude, codex } = runs;
   const job = (run: typeof claude) =>
     JSON.stringify({
       result: run?.code === 0 ? "success" : "failure",
@@ -552,10 +530,19 @@ async function review(): Promise<number> {
     reviewed: read.reviewed,
     pull: failed.length === 0 ? currentPull : saved?.pull,
     text: failed.length === 0 ? currentText : saved?.text,
+    complete: models.every((model) => model.state === "ok"),
     issues,
     reviews: [...state.reviews, record],
   };
   writeLocalState(file, next);
+  keepOutputs({
+    outputsFile,
+    stateFile: file,
+    before: saved,
+    full,
+    inputs,
+    runs,
+  });
 
   const openFindings = issues.filter(isOpenFinding);
   const openNotes = issues.filter(

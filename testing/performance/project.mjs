@@ -108,6 +108,12 @@ export const pathspecs = (project) => [
 // A pull request in CI compares with its base branch. A local checkout
 // compares with the default branch of origin, as `pr:ship` does.
 export function baseRef() {
+  if (
+    process.env.PROJECT_PUBLISH_ROOT === process.cwd() &&
+    process.env.PROJECT_PUBLISH_BASE
+  ) {
+    return process.env.PROJECT_PUBLISH_BASE;
+  }
   if (process.env.GITHUB_BASE_REF) {
     return "origin/" + process.env.GITHUB_BASE_REF;
   }
