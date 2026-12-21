@@ -28,9 +28,17 @@ export interface StageEntry {
   file: string;
 }
 
+// Local shipping never runs these jobs, and hosted CI runs them on the ready
+// pull request. `scriptTests` is not here: it runs `check:scripts`, which
+// tests the shipping commands and their sign-off, so it stays a local gate.
+export const HOSTED_ONLY_JOBS = ["appTests", "browser", "liveStart"] as const;
+
+export type HostedOnlyJobName = (typeof HOSTED_ONLY_JOBS)[number];
+
 export interface ProjectCiInputs {
   exclude?: Partial<Record<CiJobName, string[]>>;
   include?: Partial<Record<CiJobName, string[]>>;
+  hostedOnly?: HostedOnlyJobName[];
 }
 
 export const PROJECT_INPUTS_FILE = "scripts/ci-inputs.project.json";
@@ -171,6 +179,25 @@ function parseRuleSection(
   return result;
 }
 
+function parseHostedOnly(raw: unknown): HostedOnlyJobName[] | undefined {
+  if (raw === undefined) {
+    return undefined;
+  }
+  if (!Array.isArray(raw)) {
+    throw new Error(
+      `Invalid ${PROJECT_INPUTS_FILE}: hostedOnly must be a list of job names.`,
+    );
+  }
+  for (const entry of raw) {
+    if (!HOSTED_ONLY_JOBS.includes(entry as HostedOnlyJobName)) {
+      throw new Error(
+        `Invalid ${PROJECT_INPUTS_FILE}: hostedOnly cannot contain ${JSON.stringify(entry)}. Use only ${HOSTED_ONLY_JOBS.join(", ")}.`,
+      );
+    }
+  }
+  return raw as HostedOnlyJobName[];
+}
+
 export function loadProjectCiInputs(root: string): ProjectCiInputs {
   const file = path.join(root, PROJECT_INPUTS_FILE);
   if (!existsSync(file)) {
@@ -181,7 +208,7 @@ export function loadProjectCiInputs(root: string): ProjectCiInputs {
     throw new Error(`Invalid ${PROJECT_INPUTS_FILE}: root must be an object.`);
   }
   for (const key of Object.keys(parsed as Record<string, unknown>)) {
-    if (key !== "exclude" && key !== "include") {
+    if (key !== "exclude" && key !== "include" && key !== "hostedOnly") {
       throw new Error(
         `Invalid ${PROJECT_INPUTS_FILE}: unknown field "${key}".`,
       );
@@ -190,9 +217,11 @@ export function loadProjectCiInputs(root: string): ProjectCiInputs {
   const record = parsed as Record<string, unknown>;
   const exclude = parseRuleSection(record.exclude, "exclude");
   const include = parseRuleSection(record.include, "include");
+  const hostedOnly = parseHostedOnly(record.hostedOnly);
   return {
     ...(exclude ? { exclude } : {}),
     ...(include ? { include } : {}),
+    ...(hostedOnly ? { hostedOnly } : {}),
   };
 }
 

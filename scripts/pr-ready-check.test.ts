@@ -136,3 +136,75 @@ test("check without a merge runs a job again when the branch reverts its own fil
   assert.equal(x.run("check").status, 0);
   assert.match(readFileSync(x.calls, "utf8"), /run test:app/);
 });
+
+test("check leaves hosted-only jobs to CI and records no pass for them", (t) => {
+  const x = setup(t);
+  x.git(x.root, "push", "origin", "HEAD:refs/heads/main");
+  x.git(x.root, "fetch", "origin", "main");
+  x.commit(
+    x.root,
+    "package.json",
+    JSON.stringify({ scripts: { "ci:local:project": "echo ok" } }) + "\n",
+  );
+  x.commit(
+    x.root,
+    "server/src/features/demo/logic.ts",
+    "export const s = 1;\n",
+  );
+  assert.equal(x.run("check").status, 0);
+  const all =
+    "run ci:checks\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\nrun ci:local:project\n";
+  assert.equal(readFileSync(x.calls, "utf8"), all);
+  assert.equal(x.record().checks.check.hostedOnly, undefined);
+  assert.ok(x.record().passedInputs.appTests);
+
+  const hosted = [
+    "pnpm run test:app",
+    "pnpm run test:browser --forbid-only",
+    "pnpm run test:live-start",
+  ];
+  x.commit(
+    x.root,
+    "scripts/ci-inputs.project.json",
+    JSON.stringify({ hostedOnly: ["appTests", "browser", "liveStart"] }),
+  );
+  writeFileSync(x.calls, "");
+  const result = x.run("check");
+  assert.equal(result.status, 0, result.output);
+  // The checks and the project benchmark still run on this computer.
+  assert.equal(
+    readFileSync(x.calls, "utf8"),
+    "run ci:checks\nrun ci:local:project\n",
+  );
+  for (const command of hosted) {
+    assert.ok(
+      result.output.includes(
+        `Skipping ${command} (hosted only: CI runs it on the ready pull request).`,
+      ),
+    );
+  }
+  const saved = x.record();
+  assert.deepEqual(saved.checks.check.hostedOnly, hosted);
+  assert.equal(saved.checks.check.skipped, undefined);
+  // The passes from before the setting are gone too.
+  for (const job of ["appTests", "browser", "liveStart"]) {
+    assert.equal(saved.passedInputs[job], undefined);
+    assert.equal(saved.passedHeads[job], undefined);
+  }
+  assert.ok(saved.passedInputs.scriptTests);
+
+  assert.equal(x.run("review").status, 0);
+  const report = x.run("report-local");
+  assert.equal(report.status, 0, report.output);
+  assert.match(
+    report.output,
+    /`pnpm run test:app`: skipped \(hosted only: CI runs it on the ready pull request\)/,
+  );
+
+  // Without the setting, the jobs run on this computer again.
+  x.commit(x.root, "scripts/ci-inputs.project.json", "{}");
+  writeFileSync(x.calls, "");
+  assert.equal(x.run("check").status, 0);
+  assert.equal(readFileSync(x.calls, "utf8"), all);
+  assert.equal(x.record().checks.check.hostedOnly, undefined);
+});

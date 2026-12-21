@@ -317,6 +317,34 @@ test("project CI input config extends exclude and include rules and rejects inva
   assert.throws(() => loadProjectCiInputs(dir), /relative paths/);
 });
 
+test("project CI input config accepts hosted-only jobs and rejects script tests and unknown names", (t) => {
+  const dir = makeTempRepo(t);
+  const write = (value: unknown) =>
+    writeAndStage(dir, { [PROJECT_INPUTS_FILE]: JSON.stringify(value) });
+  write({ hostedOnly: ["appTests", "browser", "liveStart"] });
+  const project = loadProjectCiInputs(dir);
+  assert.deepEqual(project, {
+    hostedOnly: ["appTests", "browser", "liveStart"],
+  });
+  // The hosted plan step hashes the same inputs, so the setting cannot
+  // make a marker of hosted CI match other files.
+  const entries = readGitEntries(dir);
+  assert.deepEqual(computeRepoInputHashes(dir), hashJobInputs(entries));
+
+  write({ hostedOnly: ["scriptTests"] });
+  assert.throws(
+    () => loadProjectCiInputs(dir),
+    /hostedOnly cannot contain "scriptTests"\. Use only appTests, browser, liveStart\./,
+  );
+  write({ hostedOnly: ["e2e"] });
+  assert.throws(() => loadProjectCiInputs(dir), /cannot contain "e2e"/);
+  write({ hostedOnly: "appTests" });
+  assert.throws(
+    () => loadProjectCiInputs(dir),
+    /hostedOnly must be a list of job names/,
+  );
+});
+
 test("index entries and committed tree entries hash identically for the same tree", (t) => {
   const dir = makeTempRepo(t);
   writeAndStage(dir, {

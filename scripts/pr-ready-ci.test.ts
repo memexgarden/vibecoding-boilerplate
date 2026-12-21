@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -12,6 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
+  localCiCommands,
   needsAppTests,
   needsBrowserTests,
   needsLiveStart,
@@ -49,6 +51,9 @@ test("only labeled drafts run CI, and ready runs skip unchanged jobs via shared 
     workflow,
     /pull_request_target|workflow_dispatch|secrets\./,
   );
+  // Only passes of hosted jobs make markers. A local record, also with
+  // hosted-only jobs, never lets CI skip a job.
+  assert.doesNotMatch(workflow, /pr-ready\.json|passedInputs|hostedOnly/);
   assert.match(workflow, /permissions:\n  contents: read/);
   assert.doesNotMatch(workflow, /\w+: write/);
   assert.match(
@@ -424,4 +429,28 @@ test("local CI check helpers match the shared ci-inputs module", () => {
   assert.equal(needsBrowserTests(["docs/agents/ci.md"]), false);
   assert.equal(needsLiveStart(["docs/agents/ci.md"]), false);
   assert.equal(needsScriptTests(["docs/agents/ci.md"]), true);
+});
+
+test("local CI commands leave hosted-only jobs to CI", (t) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "local-ci-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const all = [
+    ["run", "ci:checks"],
+    ["run", "test:app"],
+    ["run", "test:browser", "--forbid-only"],
+    ["run", "test:live-start"],
+  ];
+  assert.deepEqual(
+    localCiCommands({ root: dir, changedFiles: undefined }),
+    all,
+  );
+  mkdirSync(path.join(dir, "scripts"));
+  writeFileSync(
+    path.join(dir, "scripts/ci-inputs.project.json"),
+    JSON.stringify({ hostedOnly: ["appTests", "liveStart"] }),
+  );
+  assert.deepEqual(localCiCommands({ root: dir, changedFiles: undefined }), [
+    ["run", "ci:checks"],
+    ["run", "test:browser", "--forbid-only"],
+  ]);
 });
