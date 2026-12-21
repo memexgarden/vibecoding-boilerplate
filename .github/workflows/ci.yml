@@ -324,7 +324,7 @@ jobs:
 
   # The plan step needs no install. It ends the job without a registration,
   # with hosted runs off, or without a changed rendering input. `pr:ship` uses
-  # the same selection. Review flags are notes. docs/agents/ci.md has the rest.
+  # the same selection. Review flags are notes. docs/agents/testing.md has the rest.
   performance:
     name: Rendering benchmark
     if: ${{ github.event_name == 'pull_request' && (github.event.action != 'labeled' || (github.event.pull_request.draft && github.event.label.name == 'remote-babysit')) && (!github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'remote-babysit')) }}

@@ -28,7 +28,7 @@ export function validate(project) {
   const problems = [];
   if (project === undefined) {
     problems.push(
-      "no default export. A file from an earlier template sync is not a registration: delete it, or export a registration as docs/agents/ci.md says",
+      "no default export. A file from an earlier template sync is not a registration: delete it, or export a registration as docs/agents/testing.md says",
     );
     return problems;
   }

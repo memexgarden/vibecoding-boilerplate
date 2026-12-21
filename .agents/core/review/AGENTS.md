@@ -1,6 +1,6 @@
 # Review
 
-- Report each `REVIEW` line of the [rendering benchmark](../../../docs/agents/ci.md#rendering-benchmark)
+- Report each `REVIEW` line of the [rendering benchmark](../../../docs/agents/testing.md#rendering-benchmark)
   in the task thread. The flags do not block.
 - Report each failed Agent review finding. Fix only valid findings.
   Never rerun to seek a different result. After pushing a fix, reply with
