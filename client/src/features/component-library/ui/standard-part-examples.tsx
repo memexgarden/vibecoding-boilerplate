@@ -9,7 +9,7 @@ import { ChatMessage } from "../../core/ui/coss/chat/chat-message.js";
 import { ChatMessageText } from "../../core/ui/coss/chat/chat-message-text.js";
 import { ChatTypingIndicator } from "../../core/ui/coss/chat/chat-typing-indicator.js";
 import { SortableList } from "../../core/ui/registry/sortable/sortable-list.js";
-import { useLogicState } from "../../core/logic/use-logic-state.js";
+import { useLogicState } from "@app/common/features/core/logic/use-logic-state";
 import type { ComponentLibraryLogic } from "./component-library-logic.js";
 
 export function StandardPartExamples({

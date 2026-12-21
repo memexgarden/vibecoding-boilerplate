@@ -1,5 +1,5 @@
 import { CircleXIcon } from "lucide-react";
-import { useLogicState } from "../../../logic/use-logic-state.js";
+import { useLogicState } from "@app/common/features/core/logic/use-logic-state";
 import type { ErrorsLogic } from "./errors-logic.js";
 import { Alert, AlertAction, AlertDescription } from "../../coss/alert.js";
 import { Button } from "../../coss/button.js";

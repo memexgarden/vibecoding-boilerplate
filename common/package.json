@@ -32,6 +32,10 @@
       "types": "./dist/features/core/logic/logic.d.ts",
       "default": "./dist/features/core/logic/logic.js"
     },
+    "./features/core/logic/use-logic-state": {
+      "types": "./dist/features/core/logic/use-logic-state.d.ts",
+      "default": "./dist/features/core/logic/use-logic-state.js"
+    },
     "./features/core/services/console-logger-service": {
       "types": "./dist/features/core/services/console-logger-service.d.ts",
       "default": "./dist/features/core/services/console-logger-service.js"
@@ -59,6 +63,14 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "effect": "4.2.1"
+    "effect": "4.2.1",
+    "proxy-compare": "3.0.1"
+  },
+  "peerDependencies": {
+    "react": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "react": "19.3.1"
   }
 }

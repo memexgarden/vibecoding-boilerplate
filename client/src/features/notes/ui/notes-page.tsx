@@ -12,7 +12,7 @@ import {
 } from "../../core/ui/global-logic-provider.js";
 import { useSignedInUser } from "../../core/ui/signed-in-user.js";
 import { useLogic } from "../../core/logic/use-logic.js";
-import { useLogicState } from "../../core/logic/use-logic-state.js";
+import { useLogicState } from "@app/common/features/core/logic/use-logic-state";
 import { Button } from "../../core/ui/coss/button.js";
 import {
   Card,

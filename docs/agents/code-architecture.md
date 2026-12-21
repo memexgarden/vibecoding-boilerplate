@@ -47,8 +47,9 @@ Group code by product or infrastructure feature under `src/features/<feature>/`.
 - Use `services/`, `storage/`, `handlers/` and `scripts/` for Services, Storage,
   backend transport and command entry points.
 - Keep backend Logic in `logic/`, UI components and UI Logic in `ui/`, and
-  plugins with their consumers. Only frontend `core/logic/` holds shared hooks
-  and helpers. Reserve frontend `screens/` for `*.screens.ts`.
+  plugins with their consumers. Only frontend `core/logic/` and `common`
+  `core/logic/` hold shared hooks and helpers. Reserve frontend `screens/`
+  for `*.screens.ts`.
 - Put separate threads in `workers/`. A Service starts the worker and exchanges
   messages. Tests fake that Service. Keep the worker module separate from the
   Service class.
@@ -79,12 +80,20 @@ test is required for each file. Keep cross-feature tests and shared fixtures in
 ### `common` workspace
 
 Use the same layout. Declare each shared import path in `common/package.json`.
-Follow [workspace and export rules](../../AGENTS.md).
+Follow [workspace and export rules](../../AGENTS.md). Another workspace imports
+`common` only by the package name and a path listed in `exports`, never by a
+wildcard, a relative path or an alias into its `src/`. No workspace imports the
+implementation of another runtime. A feature has one owner in every workspace,
+so a feature may import its own exported code from `common`. Other features
+still import only its `types.ts`.
 
 ## Logic and event infrastructure
 
 Under `@app/common/features/core/`, use public paths `logic/logic`,
-`logic/logic-plugin`, `events/event-emitter` and `services/types` (logger).
+`logic/logic-plugin`, `logic/use-logic-state`, `events/event-emitter` and
+`services/types` (logger). `useLogicState` needs only React, so every React
+runtime shares it. Keep hooks that need the DOM or a native platform in that
+runtime's workspace.
 
 Logic and plugins expose separate stable `state` snapshots. Call methods to
 change them. Protected `setState()` merges and compares top-level fields, then
@@ -130,6 +139,10 @@ infrastructure. UI Logic also calls the typed API. Services and Storage can use
 pure utilities but depend on no other application classes except
 [Core Services](#core-services). Combine capabilities in one Service only for a
 single integration. Otherwise coordinate them in Logic.
+
+A feature uses its own Storage and never takes a whole Storage collection or
+another feature's Storage class. A project can also allow
+[Storage contracts](sync.md#lint-rules-of-a-project).
 
 Across features import only public interfaces and types from `types.ts`. Runtime
 imports are allowed for `core`, frontend `api`, registered shared features and
