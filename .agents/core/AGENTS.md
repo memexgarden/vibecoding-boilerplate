@@ -12,8 +12,8 @@
   `scripts/template-paths.json`. Describe the change and, with approval,
   report the gap per `sync-template`. Only a person can change `ownPaths`
   in `template-version.json`. Those paths belong to the project.
-- Sync only from template `main`. Merge required template pull requests
-  there first. Never point sync at another branch.
+- Sync only from the branch that the [sync source](../../AGENTS.md#sync-source)
+  names. Never point sync at another branch.
 
 ## Writing
 
