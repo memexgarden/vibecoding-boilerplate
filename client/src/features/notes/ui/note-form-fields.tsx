@@ -1,6 +1,6 @@
 import { Alert, AlertDescription } from "../../core/ui/coss/alert.js";
 import { InfoIcon } from "lucide-react";
-import { useLogicState } from "../../core/logic/use-logic-state.js";
+import { useLogicState } from "@app/common/features/core/logic/use-logic-state";
 import { Field, FieldError, FieldLabel } from "../../core/ui/coss/field.js";
 import { Input } from "../../core/ui/coss/input.js";
 import { Textarea } from "../../core/ui/coss/textarea.js";

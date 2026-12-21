@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Logic, type TaskState } from "@app/common/features/core/logic/logic";
 import { LogicPlugin } from "@app/common/features/core/logic/logic-plugin";
 import { useLogic } from "./use-logic.js";
-import { useLogicState } from "./use-logic-state.js";
+import { useLogicState } from "@app/common/features/core/logic/use-logic-state";
 import { renderInApp } from "./use-logic-test-app.js";
 
 afterEach(cleanup);

@@ -89,7 +89,10 @@ still import only its `types.ts`.
 ## Logic and event infrastructure
 
 Under `@app/common/features/core/`, use public paths `logic/logic`,
-`logic/logic-plugin`, `events/event-emitter` and `services/types` (logger).
+`logic/logic-plugin`, `logic/use-logic-state`, `events/event-emitter` and
+`services/types` (logger). `useLogicState` needs only React, so every React
+runtime shares it. Keep hooks that need the DOM or a native platform in that
+runtime's workspace.
 
 Logic and plugins expose separate stable `state` snapshots. Call methods to
 change them. Protected `setState()` merges and compares top-level fields, then

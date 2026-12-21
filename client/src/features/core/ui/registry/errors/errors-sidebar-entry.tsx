@@ -1,7 +1,7 @@
 import { Tooltip, TooltipTrigger, TooltipPopup } from "../../coss/tooltip.js";
 import { TriangleAlertIcon } from "lucide-react";
 import { isOpenError } from "./types.js";
-import { useLogicState } from "../../../logic/use-logic-state.js";
+import { useLogicState } from "@app/common/features/core/logic/use-logic-state";
 import { useErrors } from "./error-tracking-provider.js";
 import { Badge } from "../../coss/badge.js";
 import { Button } from "../../coss/button.js";
