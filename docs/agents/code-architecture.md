@@ -47,8 +47,9 @@ Group code by product or infrastructure feature under `src/features/<feature>/`.
 - Use `services/`, `storage/`, `handlers/` and `scripts/` for Services, Storage,
   backend transport and command entry points.
 - Keep backend Logic in `logic/`, UI components and UI Logic in `ui/`, and
-  plugins with their consumers. Only frontend `core/logic/` holds shared hooks
-  and helpers. Reserve frontend `screens/` for `*.screens.ts`.
+  plugins with their consumers. Only frontend `core/logic/` and `common`
+  `core/logic/` hold shared hooks and helpers. Reserve frontend `screens/`
+  for `*.screens.ts`.
 - Put separate threads in `workers/`. A Service starts the worker and exchanges
   messages. Tests fake that Service. Keep the worker module separate from the
   Service class.
@@ -139,10 +140,9 @@ pure utilities but depend on no other application classes except
 [Core Services](#core-services). Combine capabilities in one Service only for a
 single integration. Otherwise coordinate them in Logic.
 
-A feature uses its own Storage. When another feature must read or write that
-data, the owner publishes a `<Name>StorageInterface` in its `types.ts`, and the
-consumer selects the methods it calls with `Pick<<Name>StorageInterface, ...>`.
-No feature takes a whole Storage collection or another feature's Storage class.
+A feature uses its own Storage and never takes a whole Storage collection or
+another feature's Storage class. A project can also allow
+[Storage contracts](sync.md#lint-rules-of-a-project).
 
 Across features import only public interfaces and types from `types.ts`. Runtime
 imports are allowed for `core`, frontend `api`, registered shared features and
