@@ -51,7 +51,7 @@
     "ui:screens": "node scripts/ui-screens.ts",
     "ui:add": "node scripts/ui-add.ts",
     "ui:style-guide": "node scripts/coss-style-guide.ts",
-    "lint": "node lint/run-oxlint.ts server client common scripts testing .agents/hooks lint",
+    "lint": "oxlint --deny-warnings server client common scripts testing .agents/hooks lint",
     "unused:check": "knip",
     "typecheck": "pnpm --filter @app/common build && pnpm -r --if-present run typecheck && tsc -p scripts",
     "test": "pnpm run test:hooks && pnpm run test:lint-rules && pnpm run test:scripts && pnpm -r --if-present run test",
