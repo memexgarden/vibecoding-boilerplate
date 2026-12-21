@@ -31,7 +31,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --dir \"${CLAUDE_PROJECT_DIR}\" exec node \"${CLAUDE_PROJECT_DIR}/.agents/hooks/guard-pr-commands.ts\" claude",
+            "command": "pnpm --dir \"${CLAUDE_PROJECT_DIR}\" --config.verify-deps-before-run=false exec node \"${CLAUDE_PROJECT_DIR}/.agents/hooks/guard-pr-commands.ts\" claude",
             "timeout": 10
           }
         ]
@@ -41,7 +41,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --dir \"${CLAUDE_PROJECT_DIR}\" exec node \"${CLAUDE_PROJECT_DIR}/.agents/hooks/run-project-hooks.ts\" claude",
+            "command": "pnpm --dir \"${CLAUDE_PROJECT_DIR}\" --config.verify-deps-before-run=false exec node \"${CLAUDE_PROJECT_DIR}/.agents/hooks/run-project-hooks.ts\" claude",
             "timeout": 10
           }
         ]
@@ -51,7 +51,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --dir \"${CLAUDE_PROJECT_DIR}\" exec node \"${CLAUDE_PROJECT_DIR}/.agents/hooks/guard-template-owned-files.ts\" claude",
+            "command": "pnpm --dir \"${CLAUDE_PROJECT_DIR}\" --config.verify-deps-before-run=false exec node \"${CLAUDE_PROJECT_DIR}/.agents/hooks/guard-template-owned-files.ts\" claude",
             "timeout": 10
           }
         ]
@@ -73,7 +73,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --dir \"${CLAUDE_PROJECT_DIR}\" exec node \"${CLAUDE_PROJECT_DIR}/.agents/hooks/warn-slow-commands.ts\" claude",
+            "command": "pnpm --dir \"${CLAUDE_PROJECT_DIR}\" --config.verify-deps-before-run=false exec node \"${CLAUDE_PROJECT_DIR}/.agents/hooks/warn-slow-commands.ts\" claude",
             "timeout": 10
           }
         ]
@@ -85,7 +85,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "pnpm --dir \"${CLAUDE_PROJECT_DIR}\" exec node \"${CLAUDE_PROJECT_DIR}/.agents/hooks/warn-slow-commands.ts\" claude",
+            "command": "pnpm --dir \"${CLAUDE_PROJECT_DIR}\" --config.verify-deps-before-run=false exec node \"${CLAUDE_PROJECT_DIR}/.agents/hooks/warn-slow-commands.ts\" claude",
             "timeout": 10
           }
         ]
