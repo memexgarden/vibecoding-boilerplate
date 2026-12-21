@@ -79,7 +79,12 @@ test is required for each file. Keep cross-feature tests and shared fixtures in
 ### `common` workspace
 
 Use the same layout. Declare each shared import path in `common/package.json`.
-Follow [workspace and export rules](../../AGENTS.md).
+Follow [workspace and export rules](../../AGENTS.md). Another workspace imports
+`common` only by the package name and a path listed in `exports`, never by a
+wildcard, a relative path or an alias into its `src/`. No workspace imports the
+implementation of another runtime. A feature has one owner in every workspace,
+so a feature may import its own exported code from `common`. Other features
+still import only its `types.ts`.
 
 ## Logic and event infrastructure
 
@@ -130,6 +135,11 @@ infrastructure. UI Logic also calls the typed API. Services and Storage can use
 pure utilities but depend on no other application classes except
 [Core Services](#core-services). Combine capabilities in one Service only for a
 single integration. Otherwise coordinate them in Logic.
+
+A feature uses its own Storage. When another feature must read or write that
+data, the owner publishes a `<Name>StorageInterface` in its `types.ts`, and the
+consumer selects the methods it calls with `Pick<<Name>StorageInterface, ...>`.
+No feature takes a whole Storage collection or another feature's Storage class.
 
 Across features import only public interfaces and types from `types.ts`. Runtime
 imports are allowed for `core`, frontend `api`, registered shared features and

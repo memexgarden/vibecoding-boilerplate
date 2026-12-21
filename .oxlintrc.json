@@ -113,6 +113,11 @@
       "error",
       {
         "propsTypes": ["BackendLogicProps", "FrontendLogicProps"],
+        "storageCollections": [
+          "BackendStorage",
+          "FrontendStorage",
+          "App.storage"
+        ],
         "exemptFeatures": ["core"]
       }
     ],
