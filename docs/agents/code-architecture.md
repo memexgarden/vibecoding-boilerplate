@@ -30,13 +30,19 @@ boundary. Keep product state and rules in Logic or its plugins.
 
 Reserve Core Services for capabilities that multiple layers need and whose
 implementations cannot affect product decisions, such as logging and frontend
-capture. All layers, including handlers and middleware, can use their
-interfaces. Core Services depend on no classes, even each other.
+capture. Logic, Services and Storage can use their interfaces. Handlers and
+middleware can use only the Core Services in `core`, which depend on no classes,
+even each other.
 
-Put them in `core` (in `common` if shared) and list them in each workspace's
-`CoreServices` in `core/types.ts`. Composition roots construct and combine them
-first. Inject them through `deps.services` in Logic and directly in `deps` in
+Put Core Services in `core` (in `common` if shared) and list them in each
+workspace's `CoreServices` in `core/types.ts`. Composition roots construct and
+combine them first. Inject them through `deps.services` in Logic and directly in `deps` in
 Services and Storage.
+
+A project can also keep a Core Service in a feature of its own, such as object
+storage. List the feature under
+[`coreServiceFeatures`](sync.md#lint-rules-of-a-project). This Service can use
+the Core Services in `core`, but no Core Service of another feature.
 
 ## File organization
 
@@ -228,9 +234,10 @@ Check responses with `requireApiSuccess`.
 Register handlers on the main HTTP app. Chain router calls to preserve endpoint
 types. Validate and normalize input with `validator()`, authenticate as
 required, call Logic selected with `Pick`, then map the result. The validator
-supplies the shared error body. Never inject Storage. Besides Core Services,
-only `requireSession` and `requireTrustedOrigin` may call the auth Service for
-session and origin checks. Logic decides admission. See `.oxlintrc.json`.
+supplies the shared error body. Never inject Storage. Besides Core Services in
+`core`, only `requireSession` and `requireTrustedOrigin` may call the auth
+Service for session and origin checks. Logic decides admission. See
+`.oxlintrc.json`.
 
 Add field messages for new rule kinds in `userMessage` in
 `core/handlers/validation-messages.ts`. Otherwise users see "This value is not

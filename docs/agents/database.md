@@ -41,10 +41,10 @@ The callback receives every Storage class bound to the transaction. Use only
 these instances inside it. Only here can Logic use another feature's Storage,
 unless the project allows [Storage contracts](sync.md#lint-rules-of-a-project).
 Elsewhere use its own via `this.deps.storage`. Limit callbacks to reads,
-decisions and writes. Only Core Services are allowed. External calls delay
-commits and cannot roll back. Make them before or after the transaction. Lint
-rejects transaction starts in Storage, `this.deps.storage` in callbacks and
-non-Core Service calls in callbacks.
+decisions and writes. Only Core Services in `core` are allowed. External calls
+delay commits and cannot roll back. Make them before or after the transaction.
+Lint rejects transaction starts in Storage, `this.deps.storage` in callbacks and
+calls of other Services in callbacks.
 
 ## Database schema
 
