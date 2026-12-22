@@ -11,7 +11,7 @@ import {
   readUser,
   readUserEmails,
   VISITOR,
-} from "./auth-global-plugin-test-support.js";
+} from "./test-auth-global-plugin.js";
 
 function setupTest(params: LogicTestParams = {}) {
   return setupLogicTest(params, (app) => new AuthGlobalPlugin(app.frontend));
