@@ -26,6 +26,39 @@ access decisions can still warrant tests.
 
 [Black box coverage](#black-box-tests) applies independently.
 
+## When to run which tests
+
+- During development run only the tests that the change adds or affects, for
+  example `pnpm run test:feature src/features/<feature>/<file>.test.ts`. It
+  builds common and server first.
+- After TypeScript changes run `pnpm run typecheck` and `pnpm run lint`. Run
+  `pnpm run build` after changes to compiled code or package exports.
+- Run `pnpm run check` before a push and before you report completion. It runs
+  `ci:checks`, not the application tests.
+- The full suite is part of the pull request flow, not of feature work. The
+  shipping commands run it locally, or CI runs it, as the project and the
+  person choose in [draft publication](ci.md#draft-publication-and-readiness).
+  Outside that flow run it only when the person asks.
+- The full suite does not include the black box scenarios. Run the affected
+  ones yourself. [Scheduled runs](ci.md#black-box-workflows) cover them all.
+
+## External APIs
+
+No automated test calls an external API. This applies to unit, integration,
+browser, black box and native tests, and to the backend that they start.
+
+- Answer each external call from a recorded real response, or from an injected
+  fake of the external service such as `FakeAIService`. Then a test knows which
+  output to expect, costs nothing and does not fail with the provider.
+- Record a response once from the real provider and redact it as
+  [replay](#external-transport-replay) describes. Never invent provider output
+  that a test presents as real.
+- A call without a recording fails the test. Never fall back to a live call.
+- For black box tests the app under test gets the replay when it starts, in
+  `testing/e2e/project.ts`. Scenarios do not know about it.
+- Checks against a live provider are separate, explicit commands, such as
+  [evals](evals.md). They never gate a pull request or a release.
+
 ## Functional bug fixes
 
 Questions alone are read-only. A requested functional fix includes a focused
@@ -149,7 +182,7 @@ case-scoped reads. Use Istanbul for `workerd`.
 
 `pnpm run test:e2e` runs `testing/e2e/scenarios/` with `@e2e-dev/web` and
 optional `@e2e-dev/mobile`. Root `e2e.config.ts` forwards to the suite. Run affected scenarios locally
-during development and again before publication. A full local run is optional. Railway runs `black-box-suite.yml`
+during development. The pull request flow does not run these scenarios. Railway runs `black-box-suite.yml`
 via project `black-box-schedule.yml` manually or on schedule (daily at 00:00 UTC
 for new projects).
 
@@ -176,6 +209,8 @@ responses only for unreachable builds.
 
 People confirm named workflows and stability. Cover every stable workflow. Map
 each `client/src/features/` folder in `testing/e2e/black-box-coverage.json`.
+After you change a feature that is missing there or `unstable`, ask the person
+to confirm its workflows and stability. Do not ask again while its issue is open.
 
 - Under `workflows`, mark each `covered` with existing `scenarios/*.e2e.ts`
   paths or `unstable` with a beads `issue` and optional `note`.
@@ -208,7 +243,8 @@ recovery. Leave races and redundant permutations to lower layers.
 - Share one page object per screen. Query only by role, label or accessible
   text. Keep assertions in scenarios and element queries in page objects.
 - Wait for observable results. Confirm the destination before checking
-  disappearance. Keep business logic and persistence real.
+  disappearance. Keep business logic and persistence real. Replay
+  [external APIs](#external-apis).
 
 ## The live start check
 
