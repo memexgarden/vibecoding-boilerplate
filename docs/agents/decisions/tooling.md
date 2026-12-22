@@ -113,7 +113,8 @@ key. Most keys relax checks, with three exceptions.
 
 `externalCaller` exempts non-browser writes from the route contract without a
 lint entry and rejects requests with `Origin`. To avoid cycles, restrict
-cross-feature imports in project shared features to template shared features.
+cross-feature imports in project shared features to template shared features,
+and Services in project Core Service features to template Core Services.
 
 ## Checks and review
 

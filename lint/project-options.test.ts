@@ -225,6 +225,68 @@ test("keeps the boundaries when a project lists each feature as shared", async (
   ]);
 });
 
+/** The files that `architecture/layer-imports` reports. */
+const layerProblems = (problems: string[]) =>
+  problems
+    .filter((problem) => problem.endsWith("architecture(layer-imports)"))
+    .map((problem) => problem.split(":")[0]);
+
+const takesFiles =
+  'import type { FileServiceInterface } from "../../files/types.js";\nexport type Deps = { files: FileServiceInterface };\n';
+const takesMail =
+  'import type { MailServiceInterface } from "../../mail/types.js";\nexport type Deps = { mail: MailServiceInterface };\n';
+
+test("lets Storage and Services depend on a project's Core Service", async (context) => {
+  const plugins = await pluginsWithProjectFile(
+    context,
+    JSON.stringify({ coreServiceFeatures: ["files"] }),
+  );
+  const files = {
+    [`${feature("notes")}/services/export-service.ts`]: takesFiles,
+    [`${feature("notes")}/storage/notes-storage.ts`]: takesFiles,
+    // The entry gives no access to the Service of another feature.
+    [`${feature("notes")}/storage/mail-storage.ts`]: takesMail,
+    // Only a composition root uses the implementation.
+    [`${feature("notes")}/storage/disk-storage.ts`]:
+      'import { DiskFileService } from "../../files/services/disk-file-service.js";\nexport type Deps = { files: DiskFileService };\n',
+  };
+
+  assert.deepEqual(layerProblems(await lint(context, files)), [
+    "server/src/features/notes/services/export-service.ts",
+    "server/src/features/notes/storage/disk-storage.ts",
+    "server/src/features/notes/storage/mail-storage.ts",
+    "server/src/features/notes/storage/notes-storage.ts",
+  ]);
+  assert.deepEqual(layerProblems(await lint(context, files, { plugins })), [
+    "server/src/features/notes/storage/disk-storage.ts",
+    "server/src/features/notes/storage/mail-storage.ts",
+  ]);
+});
+
+test("keeps Core Services apart when a project lists each feature", async (context) => {
+  const plugins = await pluginsWithProjectFile(
+    context,
+    JSON.stringify({ coreServiceFeatures: ["files", "mail"] }),
+  );
+
+  const problems = await lint(
+    context,
+    {
+      [`${feature("files")}/services/disk-file-service.ts`]: takesMail,
+      [`${feature("core")}/services/file-logger-service.ts`]: takesFiles,
+      // A project's Core Service may use a Core Service of the template.
+      [`${feature("mail")}/services/smtp-mail-service.ts`]:
+        'import type { LoggerServiceInterface } from "../../core/services/types.js";\nexport type Deps = { logger: LoggerServiceInterface };\n',
+    },
+    { plugins },
+  );
+
+  assert.deepEqual(layerProblems(problems), [
+    "server/src/features/core/services/file-logger-service.ts",
+    "server/src/features/files/services/disk-file-service.ts",
+  ]);
+});
+
 test("stops lint when the project file has a key or a value that it cannot read", async (context) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "lint-rules-"));
   context.after(() => rm(directory, { recursive: true, force: true }));
@@ -239,6 +301,10 @@ test("stops lint when the project file has a key or a value that it cannot read"
     ['{ "roles": "workers" }', /"roles" must be a list of names/],
     ['{ "roles": [1] }', /"roles" must be a list of names/],
     ['{ "sharedRoles": "black-box-tests" }', /"sharedRoles" must be a list/],
+    [
+      '{ "coreServiceFeatures": "files" }',
+      /"coreServiceFeatures" must be a list of names/,
+    ],
     ['{ "rolesByFeature": ["rides"] }', /"rolesByFeature" must map/],
     ['{ "rolesByFeature": { "rides": "tiles" } }', /"rolesByFeature" must map/],
     [

@@ -38,6 +38,10 @@ Put them in `core` (in `common` if shared) and list them in each workspace's
 first. Inject them through `deps.services` in Logic and directly in `deps` in
 Services and Storage.
 
+A project can keep a Core Service in a feature of its own, such as object
+storage. List the feature under
+[`coreServiceFeatures`](sync.md#lint-rules-of-a-project).
+
 ## File organization
 
 ### Main subdirectories inside a feature directory
