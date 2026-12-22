@@ -225,7 +225,6 @@ test("keeps the boundaries when a project lists each feature as shared", async (
   ]);
 });
 
-/** The files that `architecture/layer-imports` reports. */
 const layerProblems = (problems: string[]) =>
   problems
     .filter((problem) => problem.endsWith("architecture(layer-imports)"))
