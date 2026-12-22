@@ -77,6 +77,12 @@ Put [tests](testing.md) beside code as `<file>.test.ts` when useful. No paired
 test is required for each file. Keep cross-feature tests and shared fixtures in
 `features/core/tests/`.
 
+Name a file that only tests use `test-<name>.ts`, or put it in a `test-fixtures/`
+folder. The architecture rules treat it as test code, so it can construct
+Services or import another feature. Product code must not import it
+(`architecture/feature-boundaries`). The other lint rules, the size limit and
+coverage still treat it as product code.
+
 ### `common` workspace
 
 Use the same layout. Declare each shared import path in `common/package.json`.

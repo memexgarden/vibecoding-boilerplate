@@ -8,7 +8,7 @@ import {
   readAttemptCounts,
   readSessionUserIds,
   readUser,
-} from "./auth-global-plugin-test-support.js";
+} from "./test-auth-global-plugin.js";
 import { TEST_OWNER_CREDENTIALS } from "../../core/tests/test-owner.js";
 
 function setupTest(params: LogicTestParams = {}) {
