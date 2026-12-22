@@ -6,10 +6,7 @@ import {
   type LogicTestParams,
 } from "../../core/tests/full-application.js";
 import { InitializationCancelledError } from "@app/common/features/core/logic/logic";
-import {
-  hearEvents,
-  readSessionUserIds,
-} from "./auth-global-plugin-test-support.js";
+import { hearEvents, readSessionUserIds } from "./test-auth-global-plugin.js";
 import { TEST_OWNER_CREDENTIALS } from "../../core/tests/test-owner.js";
 
 function setupTest(params: LogicTestParams = {}) {
