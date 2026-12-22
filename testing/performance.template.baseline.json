@@ -2,7 +2,7 @@
   "compatibility": {
     "dataset": "component-library-v1",
     "journeyVersion": "retained-fold-panel-v1",
-    "browser": "160.0.8195.19",
+    "browser": "161.0.8219.4",
     "widths": [1280, 390],
     "repeats": 5,
     "phases": ["open", "expand", "collapse", "scroll", "return"],
@@ -19,24 +19,24 @@
     ]
   },
   "recorded": {
-    "head": "2a8ea536c95949ce2bcb2722e4ce7a4e4bfb8974",
+    "head": "eb2cb9de6dc53777acda9f5573093be9ad66f82b",
     "platform": "darwin-arm64"
   },
   "medians": {
     "1280/open/commits": {
-      "median": 8,
-      "min": 8,
-      "max": 8
+      "median": 11,
+      "min": 11,
+      "max": 11
     },
     "1280/open/mounts": {
-      "median": 677,
-      "min": 677,
-      "max": 677
+      "median": 681,
+      "min": 681,
+      "max": 681
     },
     "1280/open/updates": {
-      "median": 117,
-      "min": 117,
-      "max": 117
+      "median": 126,
+      "min": 126,
+      "max": 126
     },
     "1280/open/unmounts": {
       "median": 0,
@@ -59,14 +59,14 @@
       "max": 0
     },
     "1280/open/layouts": {
-      "median": 32,
-      "min": 32,
-      "max": 32
+      "median": 35,
+      "min": 35,
+      "max": 38
     },
     "1280/open/styleRecalculations": {
-      "median": 36,
-      "min": 35,
-      "max": 36
+      "median": 40,
+      "min": 39,
+      "max": 41
     },
     "1280/expand/commits": {
       "median": 4,
@@ -249,19 +249,19 @@
       "max": 17
     },
     "390/open/commits": {
-      "median": 8,
-      "min": 8,
-      "max": 8
+      "median": 10,
+      "min": 10,
+      "max": 10
     },
     "390/open/mounts": {
-      "median": 678,
-      "min": 678,
-      "max": 678
+      "median": 682,
+      "min": 682,
+      "max": 682
     },
     "390/open/updates": {
-      "median": 117,
-      "min": 117,
-      "max": 117
+      "median": 120,
+      "min": 120,
+      "max": 120
     },
     "390/open/unmounts": {
       "median": 0,
@@ -284,14 +284,14 @@
       "max": 0
     },
     "390/open/layouts": {
-      "median": 31,
-      "min": 31,
-      "max": 31
+      "median": 33,
+      "min": 33,
+      "max": 33
     },
     "390/open/styleRecalculations": {
-      "median": 35,
-      "min": 33,
-      "max": 35
+      "median": 38,
+      "min": 37,
+      "max": 38
     },
     "390/expand/commits": {
       "median": 4,
@@ -336,7 +336,7 @@
     "390/expand/styleRecalculations": {
       "median": 19,
       "min": 19,
-      "max": 19
+      "max": 20
     },
     "390/collapse/commits": {
       "median": 2,
@@ -381,7 +381,7 @@
     "390/collapse/styleRecalculations": {
       "median": 18,
       "min": 18,
-      "max": 18
+      "max": 20
     },
     "390/scroll/commits": {
       "median": 0,
