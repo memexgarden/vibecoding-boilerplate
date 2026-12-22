@@ -39,7 +39,8 @@ access decisions can still warrant tests.
   shipping commands run it locally, or CI runs it, as the project and the
   person choose in [draft publication](ci.md#draft-publication-and-readiness).
   Outside that flow run it only when the person asks.
-- [Scheduled runs](ci.md#black-box-workflows) cover the black box suite.
+- The full suite does not include the black box scenarios. Run the affected
+  ones yourself. [Scheduled runs](ci.md#black-box-workflows) cover them all.
 
 ## External APIs
 
@@ -181,7 +182,7 @@ case-scoped reads. Use Istanbul for `workerd`.
 
 `pnpm run test:e2e` runs `testing/e2e/scenarios/` with `@e2e-dev/web` and
 optional `@e2e-dev/mobile`. Root `e2e.config.ts` forwards to the suite. Run affected scenarios locally
-during development. The [pull request flow](#when-to-run-which-tests) runs the rest. Railway runs `black-box-suite.yml`
+during development. The pull request flow does not run these scenarios. Railway runs `black-box-suite.yml`
 via project `black-box-schedule.yml` manually or on schedule (daily at 00:00 UTC
 for new projects).
 
