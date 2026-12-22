@@ -196,7 +196,7 @@ jobs:
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 12.29.0
+          version: 12.30.1
 
       # No step sets up Node. pnpm downloads the Node version in
       # `devEngines.runtime` and runs each script on it. pnpm itself runs on the
@@ -222,7 +222,7 @@ jobs:
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 12.29.0
+          version: 12.30.1
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -252,7 +252,7 @@ jobs:
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 12.29.0
+          version: 12.30.1
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -275,7 +275,7 @@ jobs:
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 12.29.0
+          version: 12.30.1
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -351,7 +351,7 @@ jobs:
         if: ${{ steps.plan.outputs.run == 'true' }}
         uses: pnpm/action-setup@v6
         with:
-          version: 12.29.0
+          version: 12.30.1
 
       - name: Install dependencies
         if: ${{ steps.plan.outputs.run == 'true' }}

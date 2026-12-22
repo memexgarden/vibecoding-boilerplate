@@ -15,6 +15,10 @@
   `@rolldown/plugin-babel`. Compiler 1.0.0 fails on destructured defaults with
   Babel 8. The Vite Rust alternative is experimental. Build time rose from 0.75
   to 3.7 seconds.
+- Lint keeps `no-unused-private-class-members` off. From 1.98.0, oxlint applies
+  it to TypeScript `private` members and reports members that an `Effect.gen`
+  generator reads through `this`. Turn it on when
+  [the false positive](https://github.com/oxc-project/oxc/issues/31538) is fixed.
 - `client/build/chunk-utilities.ts` compiles Tailwind per chunk with
   `@tailwindcss/node` and `@tailwindcss/oxide`. A shared foundation omits
   utilities. This excludes tests and unused components. Initial CSS fell from
