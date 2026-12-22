@@ -38,6 +38,7 @@
         ]
       }
     ],
+    "no-unused-private-class-members": "off",
     "unicorn/require-module-specifiers": "off",
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "warn",
