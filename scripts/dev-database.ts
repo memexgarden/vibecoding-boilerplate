@@ -100,7 +100,16 @@ async function startEmbeddedPostgres(url: URL): Promise<EmbeddedPostgres> {
     // PostgreSQL that cannot listen on one of its addresses still starts on the
     // others. Then the commands, which connect to the host of DATABASE_URL, get
     // a refused connection. With only that host, the start fails at once.
-    postgresFlags: ["-c", `listen_addresses=${host}`],
+    postgresFlags: [
+      "-c",
+      `listen_addresses=${host}`,
+      // The least for data that was made without the small segments below.
+      "-c",
+      "max_wal_size=32MB",
+    ],
+    // The write-ahead log keeps at least five segments. Each worktree has its
+    // own database, and the default 16 MB segments make a small one 80 MB.
+    initdbFlags: ["--wal-segsize=1"],
     // The server's own output is long. It goes to a file, not the terminal.
     onLog: writeLog,
     onError: writeLog,
