@@ -55,9 +55,6 @@ Group code by product or infrastructure feature under `src/features/<feature>/`.
   Service class.
 - Use `utils/` for shared pure functions, including behavior shared across
   layers. Use `core/utils/` across features and `common` across workspaces.
-  A feature's `utils/` or `ui/` also holds the
-  [operation functions](ui-logic.md#cleanup-and-restart) of its UI Logic, which
-  receive the signal or state accessors.
 
 ### Layout of `src/`
 
