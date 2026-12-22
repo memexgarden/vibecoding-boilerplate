@@ -177,6 +177,10 @@ export const layerImports: Rule<ArchitectureOptions> = {
         "A file in {{from}}/ may depend on a Service of another feature only when it is a Core Service. Coordinate other Services in a Logic class. " +
         DOC +
         " (Class roles).",
+      coreService:
+        "'{{feature}}' and '{{target}}' both have a Core Service, and Core Services must not depend on each other. Coordinate them in a Logic class. " +
+        DOC +
+        " (Core Services).",
       ownService:
         "A file in {{from}}/ must not depend on '{{name}}', a Service of its own feature that it does not implement. Coordinate Services in a Logic class. " +
         DOC +
@@ -199,6 +203,11 @@ export const layerImports: Rule<ArchitectureOptions> = {
     }
 
     const isolated = file.role === "storage" || file.role === "services";
+    const templateCore = options.coreServiceFeatures ?? [];
+    const allCore = [...templateCore, ...projectOptions.coreServiceFeatures];
+    // Two Core Services that use each other start a cycle. This also keeps the
+    // boundaries when a project lists each feature.
+    const allowedCore = allCore.includes(file.feature) ? templateCore : allCore;
     const ownFeatureServices: { node: Node; name: string }[] = [];
     const implemented = new Set<string | undefined>();
     const imports = importVisitors((node, source, names) => {
@@ -229,13 +238,19 @@ export const layerImports: Rule<ArchitectureOptions> = {
       if (
         isolated &&
         target.feature !== file.feature &&
-        !(options.coreServiceFeatures ?? []).includes(target.feature) &&
+        !allowedCore.includes(target.feature) &&
         (names ?? []).some((name) => name?.endsWith("ServiceInterface"))
       ) {
         context.report({
           node,
-          messageId: "service",
-          data: { from: file.role },
+          messageId: allCore.includes(target.feature)
+            ? "coreService"
+            : "service",
+          data: {
+            from: file.role,
+            feature: file.feature,
+            target: target.feature,
+          },
         });
         return;
       }
@@ -398,7 +413,7 @@ export const handlerDependencies: Rule<ArchitectureOptions> = {
     type: "problem",
     docs: {
       description:
-        "A handler calls backend Logic. It takes no Storage, and no Service except a Core Service.",
+        "A handler calls backend Logic. It takes no Storage, and no Service except a Core Service in `core`.",
     },
     schema: [{ type: "object" }],
     messages: {
