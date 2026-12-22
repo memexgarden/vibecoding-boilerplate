@@ -9,7 +9,7 @@ import {
   countTrustedBrowsers,
   readSessionUserIds,
   turnOnTwoFactor,
-} from "./test-auth-global-plugin.js";
+} from "./auth-global-plugin-test-support.js";
 
 function setupTest(params: LogicTestParams = {}) {
   return setupLogicTest(

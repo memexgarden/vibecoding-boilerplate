@@ -5,7 +5,7 @@ import {
   type LogicTestParams,
 } from "../../core/tests/full-application.js";
 import { TEST_OWNER_CREDENTIALS } from "../../core/tests/test-owner.js";
-import { readTwoFactor } from "./test-auth-global-plugin.js";
+import { readTwoFactor } from "./auth-global-plugin-test-support.js";
 
 function setupTest(params: LogicTestParams) {
   return setupLogicTest(
