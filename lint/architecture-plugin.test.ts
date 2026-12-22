@@ -91,7 +91,13 @@ test("lets a Logic class import only the abstract Logic class that it extends", 
       importLogic +
       "export interface BaseState {}\nexport abstract class BaseLogic<T> extends Logic<T> {}\n",
     [`${base}/plain-logic.ts`]:
-      importLogic + "export class PlainLogic<T> extends Logic<T> {}\n",
+      importLogic +
+      "/*\nexport abstract class PlainLogic {}\n*/\nexport class PlainLogic<T> extends Logic<T> {}\n",
+    // Each feature may import from core, but not its Logic classes.
+    [`${feature("core")}/logic/shared-logic.ts`]:
+      'import { Logic } from "./logic.js";\nexport abstract class SharedLogic<T> extends Logic<T> {}\n',
+    [`${base}/other-feature-logic.ts`]:
+      'import { SharedLogic } from "../../core/logic/shared-logic.js";\nexport class OtherFeatureLogic extends SharedLogic<unknown> {}\n',
     [`${base}/notes-logic.ts`]:
       'import { BaseLogic } from "./base-logic.js";\nexport class NotesLogic extends BaseLogic<unknown> {}\n',
     [`${base}/concrete-logic.ts`]:
@@ -106,6 +112,7 @@ test("lets a Logic class import only the abstract Logic class that it extends", 
   assert.deepEqual(problems, [
     `${base}/concrete-logic.ts: architecture(layer-imports)`,
     `${base}/holder-logic.ts: architecture(layer-imports)`,
+    `${base}/other-feature-logic.ts: architecture(layer-imports)`,
     `${base}/state-logic.ts: architecture(layer-imports)`,
   ]);
 });
