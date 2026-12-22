@@ -166,6 +166,9 @@ typed notifications or request/response events for coordination. For several
 features, give a coordinating feature their public event interfaces through
 setup or the composition root.
 
+A concrete Logic class may extend an abstract Logic class of its own feature.
+Import only that class from the base file. Never extend a concrete Logic class.
+
 The component that creates UI Logic injects listen-only channels via `deps`.
 
 - The root exposes app channels such as `apiChangeEvents`.
