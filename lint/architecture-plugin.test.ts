@@ -82,6 +82,34 @@ test("keeps Storage and Services independent of other layers", async (context) =
   ]);
 });
 
+test("lets a Logic class import only the abstract Logic class that it extends", async (context) => {
+  const base = `${feature("notes")}/logic`;
+  const problems = await lint(context, {
+    ...coreFiles("server"),
+    ...coreFiles("client"),
+    [`${base}/base-logic.ts`]:
+      importLogic +
+      "export interface BaseState {}\nexport abstract class BaseLogic<T> extends Logic<T> {}\n",
+    [`${base}/plain-logic.ts`]:
+      importLogic + "export class PlainLogic<T> extends Logic<T> {}\n",
+    [`${base}/notes-logic.ts`]:
+      'import { BaseLogic } from "./base-logic.js";\nexport class NotesLogic extends BaseLogic<unknown> {}\n',
+    [`${base}/concrete-logic.ts`]:
+      'import { PlainLogic } from "./plain-logic.js";\nexport class ConcreteLogic extends PlainLogic<unknown> {}\n',
+    [`${base}/holder-logic.ts`]:
+      importLogic +
+      'import type { BaseLogic } from "./base-logic.js";\nexport class HolderLogic extends Logic {\n  other?: BaseLogic<unknown>;\n}\n',
+    [`${base}/state-logic.ts`]:
+      'import { BaseLogic, type BaseState } from "./base-logic.js";\nexport class StateLogic extends BaseLogic<unknown> {\n  state?: BaseState;\n}\n',
+  });
+
+  assert.deepEqual(problems, [
+    `${base}/concrete-logic.ts: architecture(layer-imports)`,
+    `${base}/holder-logic.ts: architecture(layer-imports)`,
+    `${base}/state-logic.ts: architecture(layer-imports)`,
+  ]);
+});
+
 test("lets Logic use only its own feature's Storage", async (context) => {
   const problems = await lint(context, {
     ...coreFiles("server"),
