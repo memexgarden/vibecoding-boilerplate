@@ -32,6 +32,7 @@ Skip upstream checks when maintaining the template itself.
   Preserve unrelated work. Questions alone permit read-only diagnosis.
 - For pull requests load review and publishing. Use [PR monitoring](.agents/core/publishing/babysit-pr.md) to monitor a pull request.
 - Read [instruction layers](.agents/core/AGENTS.md#instruction-layers) for project and personal settings.
+  The Git option for private project instructions is `template.projectInstructions`.
 
 ## Feature implementation
 
