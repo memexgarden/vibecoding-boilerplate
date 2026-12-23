@@ -232,9 +232,9 @@ default checks.
   on request. Install browsers once with `test:browser:install` and
   `test:e2e:install` respectively. `check:black-box-coverage` validates the
   manifest. `test:live-start` uses real PostgreSQL.
-- `template:sync plan` lists incoming commits. Local `pr:ready draft`, `pr:ship`
-  and `pr:push` mirror `ci.yml` through `scripts/ci-inputs.ts` and include the
-  [rendering benchmark](testing.md#rendering-benchmark).
+- `template:sync plan` lists incoming commits. Local checks of
+  `pr:ready draft`, `pr:ship` and `pr:push` mirror `ci.yml` through
+  `scripts/ci-inputs.ts` and include the [rendering benchmark](testing.md#rendering-benchmark).
 
 Use `pnpm --filter server dev`, `pnpm --filter client dev` or
 `pnpm --filter client test` for individual workspaces.

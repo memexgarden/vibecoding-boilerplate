@@ -213,9 +213,10 @@ hosted only, because `check:scripts` tests the shipping commands. The checks,
 `ci:local:project` and commands that a person runs, such as
 `pnpm run test:app`, do not change.
 
-When authorized, open a draft. `pnpm run pr:ship` merges `origin/main`, then
-runs the checks and `pnpm run review:local` at the same time. Swamp `pr-ship`
-runs the checks first. Both reuse same-head passes. Review also requires
+When authorized, open a draft. `pnpm run pr:ship` merges `origin/main`. With
+[local checks](#draft-ci-or-local-checks) it then runs the checks and
+`pnpm run review:local` at the same time. Swamp `pr-ship` always uses local
+checks and runs them first. Both reuse same-head passes. Review also requires
 matching request number, title and description.
 Report coverage and failure warnings without blocking. Shipping posts
 [sign-off](agent-review.md#sign-off-of-a-local-review), pushes `HEAD`, waits for
@@ -224,7 +225,7 @@ run times out after 30 seconds with a warning. Publication continues. CI still
 decides whether the branch can merge. Use `pnpm run pr:push` for later ready
 updates.
 
-Without `--remote`, `pr:ship` and `pr:push` run the review and the checks at
+With local checks, `pr:ship` and `pr:push` run the review and the checks at
 the same time when neither has a pass at `HEAD`, and `draft` always does. A
 round takes about as long as the slower one. Otherwise only the missing one
 runs. A child process runs the
@@ -251,12 +252,24 @@ or push path. Never set `PR_READY_PUSH` manually or copy or post
 `agent-review-local-pass` by hand. Only the shipping commands or Swamp
 `pr-ship` may sign off a passing local review for the current head.
 
-### Optional draft CI
+### Draft CI or local checks
 
-Publication defaults to local checks for every repository. A project
-publishing guide can opt into draft CI. The bundled integration waits
-for the draft revision's successful "CI passed" job before local review
-and sign-off. See [monitoring and review](agent-scripts.md#monitor-a-pull-request).
+`pr:ship` and `pr:push` select where the checks run. `pnpm run pr:ready mode`
+prints the choice.
+
+- `remote`: the repository is public, `ci.yml` is active on GitHub and its
+  `run-name` gives the title `Draft CI` to drafts labeled `remote-babysit`.
+- `local`: every other case, also when a read from GitHub fails.
+
+`--local` or `--remote` on either command overrides the choice.
+
+In remote mode the command labels the draft, pushes it and stops with exit
+code 2. Wait for draft CI, then repeat the same command. It requires a
+successful "CI passed" job for the commit, runs the benchmark and the review on
+this computer, posts the sign-off and marks the request ready. `pr:push` first
+returns a ready request to draft. Exit code 1 means a failure: correct the cause
+and commit before you repeat. CI on the ready request stays the merge gate. See
+[monitoring and review](agent-scripts.md#monitor-a-pull-request).
 
 ### Focused regression proof
 
