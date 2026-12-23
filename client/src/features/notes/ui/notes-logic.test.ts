@@ -405,6 +405,32 @@ describe("NotesLogic tests", () => {
     ]);
   });
 
+  it("reports a draft listener defect once after the delete succeeds", async () => {
+    const app = await setupTest({ skipInitialization: true });
+    const { backend, frontend, logic, owner } = app;
+    const note = await seedNote(app, FIRST);
+    await logic.initialize();
+    const draft = { userId: owner.id, noteId: note.id };
+    frontend.storage.notesDrafts.write(draft, FIRST);
+    const defect = new Error("Internal listener detail");
+    onTestFinished(
+      frontend.storage.notesDrafts.onChange(draft, () => {
+        throw defect;
+      }),
+    );
+
+    expect(await logic.remove(note.id)).toBe(false);
+    expect(await readNotes(backend.db)).toEqual([]);
+    expect(logic.plugins.saves.state.errorsByKey[note.id]).toBe(
+      "An unexpected error occurred",
+    );
+    const reports = frontend.services.logger.entries.filter(
+      (entry) => entry.level === "error",
+    );
+    expect(reports).toHaveLength(1);
+    expect(reports[0]?.fields?.error).toBe(defect);
+  });
+
   it("should delete a second note while the delete of the first runs", async () => {
     const app = await setupTest({ skipInitialization: true });
     const { backend, logic, notes, owner, transport } = app;

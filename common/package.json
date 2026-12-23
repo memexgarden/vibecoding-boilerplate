@@ -32,6 +32,10 @@
       "types": "./dist/features/core/logic/logic.d.ts",
       "default": "./dist/features/core/logic/logic.js"
     },
+    "./features/core/logic/logic-task": {
+      "types": "./dist/features/core/logic/logic-task.d.ts",
+      "default": "./dist/features/core/logic/logic-task.js"
+    },
     "./features/core/logic/use-logic-state": {
       "types": "./dist/features/core/logic/use-logic-state.d.ts",
       "default": "./dist/features/core/logic/use-logic-state.js"

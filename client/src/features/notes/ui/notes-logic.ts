@@ -11,7 +11,7 @@ import { KeyedSavesPlugin } from "../../core/logic/keyed-saves-plugin.js";
 import { NoteDraftPlugin } from "./note-draft-plugin.js";
 import type { NotesReader } from "../types.js";
 
-type NotesProps = FrontendLogicProps<"notesDrafts", never, "notes"> & {
+type NotesProps = FrontendLogicProps<"notesDrafts", "logger", "notes"> & {
   /** The signed-in user, who owns the drafts in browser storage. */
   userId: string;
   authEvents: AuthEvents;
@@ -56,7 +56,7 @@ export class NotesLogic extends Logic<
             authEvents,
             owner: { userId, noteId: null },
           }),
-        saves: () => new KeyedSavesPlugin(),
+        saves: ({ services }) => new KeyedSavesPlugin({ services }),
       },
     });
   }
