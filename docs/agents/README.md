@@ -38,11 +38,10 @@ Before each task, read the guides for the changes below.
   each UI change, give a fresh
   [review agent](../../.agents/core/review/ui-review.md) only the person's
   request, base ref and routes. The agent reports findings without edits.
+  [Fast mode](../../.agents/core/development/fast-mode.md) postpones this
+  review until hardening.
 
 ### Repository operations
-
-[Fast mode](../../.agents/core/development/fast-mode.md)
-postpones this until hardening.
 
 - Read [Beads](beads.md) before issue setup or any change with a deployment
   step.
