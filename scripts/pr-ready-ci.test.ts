@@ -219,6 +219,55 @@ test("the project's black box schedule calls the suite with the permissions and 
   );
 });
 
+test("the merge queue tests the merged commit, and only repeats the names of the checks of the pull request", () => {
+  assert.match(workflow, /  merge_group:\n    types: \[checks_requested\]/);
+  // The queue finds the marker of a pull request with the same files.
+  assert.match(
+    job(workflow, "plan"),
+    /id: lookup-main\n        if: \$\{\{ github\.event_name != 'pull_request' && github\.run_attempt == 1 \}\}/,
+  );
+  // Later, the push to `main` finds the browser markers of the queue.
+  assert.equal(
+    job(workflow, "browser").match(
+      /if: \$\{\{ github\.event_name != 'push' && needs\.plan\.outputs\.(browser|live-start)-passed != 'true' \}\}/g,
+    )?.length,
+    4,
+  );
+  const queue = readFileSync(
+    new URL("../.github/workflows/merge-queue.yml", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    queue,
+    /\non:\n  merge_group:\n    types: \[checks_requested\]\n\npermissions: \{\}\n/,
+  );
+  // A name is the name of the required check, and a skipped job passes it.
+  // `CI passed` must run, so it must never be here.
+  const names = [...queue.matchAll(/^    name: (.+)$/gm)].map(
+    ([, name]) => name,
+  );
+  assert.deepEqual(names, [
+    "PR intent",
+    "Agent review",
+    "Template-owned files",
+  ]);
+  assert.equal(
+    queue.match(/^    if: \$\{\{ github\.event_name != 'merge_group' \}\}$/gm)
+      ?.length,
+    names.length,
+  );
+  const ruleset = readFileSync(
+    new URL("../docs/agents/agent-review.md", import.meta.url),
+    "utf8",
+  );
+  assert.deepEqual(
+    [...ruleset.matchAll(/"context": "([^"]+)"/g)]
+      .map(([, name]) => name)
+      .toSorted(),
+    [...names, "CI passed"].toSorted(),
+  );
+});
+
 test("required aggregation never accepts missing evidence or an unintended skip on ready PRs", () => {
   const block = job(workflow, "passed");
   assert.match(
@@ -250,7 +299,7 @@ test("required aggregation never accepts missing evidence or an unintended skip 
   );
   assert.ok(
     block.includes(
-      "!(needs.performance.result == 'success' || (needs.performance.result == 'skipped' && github.event_name == 'push'))",
+      "!(needs.performance.result == 'success' || (needs.performance.result == 'skipped' && github.event_name != 'pull_request'))",
     ),
   );
   assert.match(block, /exit 1/);

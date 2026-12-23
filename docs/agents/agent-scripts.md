@@ -153,13 +153,17 @@ dismiss the finding. Resolving its thread is optional.
 
 ### Base branch and merging
 
-Track `main` and merge it when needed. `pr-wait` reports overlapping changes
-and BEHIND or DIRTY. T3 reports conflicts only. Check BEHIND yourself before
-you call the pull request ready. If another pull request makes this one
+Merge `main` only for a conflict (DIRTY) or when the change needs something
+new from it. A merge voids the review and checks of the head. `pr-wait` reports
+overlapping changes and DIRTY. An overlap without a conflict needs no update.
+BEHIND appears only when the ruleset requires an up-to-date branch. Then update
+the branch before you call the pull request ready. If another pull request makes this one
 obsolete, stop watching, tell the person and ask before closing unless
 closure was authorized.
 
 Stop on successful `pr-wait` completion or a passing latest-head merge gate
-in T3. Report readiness unless explicitly asked to merge. Immediately before
-merging run `git fetch` and recheck. Never merge BEHIND, DIRTY or after
-overlapping base changes since green. Repeat the selected publication command and wait for green again.
+in T3. Report readiness unless explicitly asked to merge. Never merge BEHIND or
+DIRTY. After an update repeat the selected publication command and wait for
+green again. With a [merge queue](ci.md#merge-queue), `gh pr merge <n>` adds the
+pull request to the queue. Wait until it is merged. When the queue removes it,
+read the failed run of the queue, fix the branch and add it again.

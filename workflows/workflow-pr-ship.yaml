@@ -20,7 +20,7 @@
 id: e9a7bf2c-138e-445a-b8c5-97b021aaa503
 name: pr-ship
 description: >-
-  Merge origin/main, run checks and local agent review, then push the
+  Merge origin/main after a conflict, run checks and local agent review, then push the
   branch and mark its draft pull request ready.
 version: 1
 jobs:
