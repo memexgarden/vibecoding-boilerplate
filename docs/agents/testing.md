@@ -127,6 +127,12 @@ must run for real, such as a search engine or object storage.
 - Set the space that services reserve. Defaults for production servers, such as
   write-ahead logs and one index segment for each CPU core, can take far more
   space than the data.
+- Several worktrees test on one computer at once. Start services with their
+  smallest settings for memory, workers and CPU cores by default. A setting for
+  one environment wins over that default.
+- A run stops each service, device and browser that it started, also after a
+  failure or Ctrl-C. It never stops or takes over one that another run or a
+  person started.
 - Reuse one environment for a task and delete it after its tests pass.
 - Measure the space after a test run, not only after the start.
 
