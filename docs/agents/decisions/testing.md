@@ -76,7 +76,7 @@ for serial screen captures.
 drafts labeled `remote-babysit` run normal CI. Ready pull requests need Checks
 and all uncached jobs before merge. Pending evidence cannot pass.
 [Local checks](../ci.md#draft-publication-and-readiness) compare each job with
-`origin/main` and previous passes. `check:app-test-inputs` prevents Vitest
+the merge base of `origin/main` and previous passes. `check:app-test-inputs` prevents Vitest
 loading excluded TSX, CSS, screens or browser tests. Cache passed hashes in
 `.git/pr-ready.json`. Separate script tests and filter project deploy checks by
 path. Install Playwright without `--with-deps`. Compile CSS directly with
