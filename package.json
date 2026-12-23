@@ -24,6 +24,7 @@
     "check:file-size": "node scripts/check-file-size.ts",
     "check:react-compiler": "node scripts/check-react-compiler.ts",
     "check:pnpm-version": "node scripts/check-pnpm-version.ts",
+    "check:preinstall-imports": "node --experimental-vm-modules --no-warnings scripts/check-preinstall-imports.ts",
     "check:scripts": "pnpm run test:scripts",
     "check:server-imports": "node --test scripts/server-imports.test.ts",
     "check:secrets": "node scripts/check-staged-secrets.ts --branch",
