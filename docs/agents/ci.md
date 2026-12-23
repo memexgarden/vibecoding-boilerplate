@@ -235,6 +235,11 @@ one part keeps the pass of the other, so the next run repeats only the failed
 part. Each result belongs to the `HEAD` at which its step started. A commit or
 an edit during the step records no pass for the new state and fails the step.
 
+All worktrees of a clone share `origin/main`, so a fetch in another one can
+move it during a round. Then `pr:ship` and `pr:push` without `--remote` merge
+it and verify the new `HEAD` in a new round, with its own review. They stop on
+a conflict, on a failure and after three rounds.
+
 `pnpm run pr:ready evidence` (alias `browser`) uses read-only `gh` requests.
 Local `HEAD` must match the open request. Among the latest ten `ci.yml` runs,
 require successful `Browser tests and live start (<full source HEAD SHA>)` or a
