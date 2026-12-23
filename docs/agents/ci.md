@@ -222,13 +222,13 @@ line and passes.
 review and checks. `draft` runs the checks and `review:local` at the same time.
 Fix failures locally to avoid repeated paid runs on ready pushes.
 
-`pr:ready check` compares hashes with `origin/main` and passes in
+`pr:ready check` compares hashes with the merge base of `origin/main` and passes in
 `.git/pr-ready.json`. Reuse unchanged jobs after commits or partial failures.
 After a merge of `origin/main`, a job that passed runs again only when the
 branch's own changes since that pass reach its inputs: its new commits and the
 files of the merge that it changes too, such as a resolved conflict. A file
 that only `main` changed does not count. An explicit rerun on a passing head
-rechecks against `origin/main`.
+rechecks against the merge base.
 
 - Run `pnpm run ci:checks` for changed script inputs, otherwise
   `pnpm run ci:checks:fast` (includes `check:server-imports` and
@@ -248,8 +248,8 @@ hosted only, because `check:scripts` tests the shipping commands. The checks,
 `ci:local:project` and commands that a person runs, such as
 `pnpm run test:app`, do not change.
 
-When authorized, open a draft. `pnpm run pr:ship` merges `origin/main`, then
-runs the checks and `pnpm run review:local` at the same time. Swamp `pr-ship`
+When authorized, open a draft. `pnpm run pr:ship` fetches `origin/main` and
+merges it only when the branch conflicts with it, then runs the checks and `pnpm run review:local` at the same time. Swamp `pr-ship`
 runs the checks first. Both reuse same-head passes. Review also requires
 matching request number, title and description.
 Report coverage and failure warnings without blocking. Shipping posts
@@ -270,10 +270,13 @@ one part keeps the pass of the other, so the next run repeats only the failed
 part. Each result belongs to the `HEAD` at which its step started. A commit or
 an edit during the step records no pass for the new state and fails the step.
 
-All worktrees of a clone share `origin/main`, so a fetch in another one can
-move it during a round. Then `pr:ship` and `pr:push` without `--remote` merge
-it and verify the new `HEAD` in a new round, with its own review. They stop on
-a conflict, on a failure and after three rounds.
+A branch without a conflict keeps its base, so its review, checks and sign-off
+stay valid when `main` moves. The [merge queue](#merge-queue) tests the
+combination. When the change needs something new from `main`, run
+`git merge origin/main` yourself. All worktrees of a clone share `origin/main`,
+so a fetch in another one can add a conflict during a round. Then `pr:ship` and
+`pr:push` push nothing. The next run merges `main` and keeps the conflict for
+you to resolve.
 
 `pnpm run pr:ready evidence` (alias `browser`) uses read-only `gh` requests.
 Local `HEAD` must match the open request. Among the latest ten `ci.yml` runs,
