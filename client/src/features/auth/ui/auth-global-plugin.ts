@@ -10,6 +10,7 @@ import {
 } from "../../api/client/api-client.js";
 import type { App } from "../../core/types.js";
 import type { FrontendLogicProps } from "../../core/logic/types.js";
+import { forwardAbort } from "../../core/logic/forward-abort.js";
 import { LatestRequest } from "../../core/logic/latest-request.js";
 import { createReader } from "../../core/logic/global-reader.js";
 import type { AuthEvent } from "../types.js";
@@ -411,15 +412,22 @@ export class AuthGlobalPlugin extends LogicPlugin<
         const profile = yield* Effect.catch(
           Effect.tryPromise({
             try: async (effectSignal) => {
-              const signal = AbortSignal.any([requestSignal, effectSignal]);
-              const response = await this.deps.api.me.$get(undefined, {
-                init: { signal, capture },
-              });
-              await requireApiSuccess(response);
-              if (response.status !== 200) {
-                throw new Error("Unexpected session response");
+              const request = new AbortController();
+              const unlinkRequest = forwardAbort(requestSignal, request);
+              const unlinkEffect = forwardAbort(effectSignal, request);
+              try {
+                const response = await this.deps.api.me.$get(undefined, {
+                  init: { signal: request.signal, capture },
+                });
+                await requireApiSuccess(response);
+                if (response.status !== 200) {
+                  throw new Error("Unexpected session response");
+                }
+                return await response.json();
+              } finally {
+                unlinkRequest();
+                unlinkEffect();
               }
-              return response.json();
             },
             catch: (error) => error,
           }),
