@@ -8,8 +8,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { git, readVersionFile } from "./template-files.ts";
 
-export const MIGRATIONS_DIRECTORY =
-  "server/src/features/core/database/migrations";
+const MIGRATIONS_DIRECTORY = "server/src/features/core/database/migrations";
 
 /**
  * `hasDeployedDatabase` is false until a database with data runs the

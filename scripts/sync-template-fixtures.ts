@@ -26,7 +26,7 @@ export const GIT_ENVIRONMENT = {
   GIT_COMMITTER_NAME: "Project Person",
   GIT_COMMITTER_EMAIL: "person@project.test",
 };
-export const TEMPLATE_AUTHOR = {
+const TEMPLATE_AUTHOR = {
   GIT_AUTHOR_NAME: "Template Person",
   GIT_AUTHOR_EMAIL: "person@template.test",
   GIT_AUTHOR_DATE: "2026-03-04T05:06:07+02:00",
