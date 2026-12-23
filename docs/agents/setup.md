@@ -111,6 +111,19 @@ simultaneous checkouts or they silently share data. Each worktree stores data in
 local only. Development auto-migrates local databases only. `pnpm run db:reset`
 deletes embedded data.
 
+### Disk space of worktrees
+
+Each worktree has its own database, builds and caches. Git ignores them, so
+finished worktrees fill the disk unnoticed. `pnpm run change clean` lists the
+worktrees that can go and why the others stay. Add `--apply` to remove them. It
+keeps branches, and it keeps a worktree that is unmerged, changed, locked, in
+use, or that has a setting in `.env` which the main checkout lacks, such as an
+API key. Copy such a setting to the main checkout first. Local ports,
+addresses and `BETTER_AUTH_SECRET` may differ. Other ignored files go with the worktree.
+
+pnpm already shares `node_modules` between worktrees. On APFS `du` counts the
+shared blocks again for each one, so it shows gigabytes that are not in use.
+
 ### The pre-commit hook
 
 Installation sets up [pre-push](agent-review.md#sign-off-of-a-local-review) and

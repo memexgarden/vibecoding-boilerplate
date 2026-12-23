@@ -103,8 +103,31 @@ conditions. Never perform the tested action or create its outcome during setup.
 - Give each test an isolated app and database. Never erase shared data, use
   production resources, pass production credentials to shared runners or weaken
   schema, RLS or application interfaces.
+- Keep test data small, as [Size of test environments](#size-of-test-environments) says.
 - Register extra cleanup through `onTestFinished`. Never use `it.concurrent`
   with app fixtures. Cleanup requires serial tests within files.
+
+### Size of test environments
+
+PGlite snapshots keep the default tests small. Seed once and copy the snapshot
+for each test. These rules apply when a project adds a service that its tests
+must run for real, such as a search engine or object storage.
+
+- Give each worktree its own environment, but not its own seeding. Save one
+  seeded copy in the primary checkout's `.cache/`. Start environments from an
+  APFS clone (`cp -c -R`) on macOS, which uses disk space only for changes.
+- Key the copy by its inputs: migrations, service versions and the seed
+  catalog. Give it an age limit. Save it only after all background work
+  succeeded, or each environment repeats and pays for the missing work.
+- Leave out API keys, ports and addresses. Each environment sets its own.
+- Set the space that services reserve. Defaults for production servers, such as
+  write-ahead logs and one index segment for each CPU core, can take far more
+  space than the data.
+- Reuse one environment for a task and delete it after its tests pass.
+- Measure the space after a test run, not only after the start.
+
+Memex went from 340 MB and 88 seconds for each environment to 10 MB and 11
+seconds. It takes 20 MB after a test run.
 
 ## The fixture
 
