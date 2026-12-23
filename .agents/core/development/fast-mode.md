@@ -20,8 +20,7 @@ Skip only these steps.
   missing feature is correct until hardening.
 - `pnpm run check`. Run `pnpm run typecheck` after TypeScript changes and
   `pnpm run lint` once before each handoff.
-- The code review, the independent [UI review](../review/ui-review.md) with
-  its screenshots, and the
+- The code review, the independent [UI review](../review/ui-review.md) and the
   [performance checklist](../review/ui-performance-checklist.md).
 
 All other rules apply in full. Ask the same scoping questions, including those
