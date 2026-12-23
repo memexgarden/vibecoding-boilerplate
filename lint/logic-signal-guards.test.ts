@@ -1,52 +1,12 @@
-import assert from "node:assert/strict";
-import test, { type TestContext } from "node:test";
-import { lint } from "./lint-fixture.ts";
+import test from "node:test";
+import { checkSignals, logic } from "./logic-signal-fixture.ts";
 
-const file = (name: string) => `client/src/features/notes/ui/${name}.ts`;
-const logic = (body: string) =>
-  `class NotesLogic extends Logic { async load() { ${body} } }\n`;
-
-async function checkSignals(
-  context: TestContext,
-  {
-    reported,
-    allowed,
-    strict = false,
-  }: {
-    reported: Record<string, string>;
-    allowed: Record<string, string>;
-    strict?: boolean;
-  },
-) {
-  assert.deepEqual(
-    Object.keys(reported).filter((name) => name in allowed),
-    [],
-  );
-  const problems = await lint(
-    context,
-    Object.fromEntries(
-      Object.entries({ ...reported, ...allowed }).map(([name, code]) => [
-        file(name),
-        code,
-      ]),
-    ),
-    strict
-      ? { rules: { "architecture/logic-signal": ["error", { strict }] } }
-      : {},
-  );
-  assert.deepEqual(
-    problems.filter((problem) => problem.endsWith("(logic-signal)")),
-    Object.keys(reported)
-      .map((name) => `${file(name)}: architecture(logic-signal)`)
-      .toSorted(),
-  );
-}
+const publish = (guard: string) =>
+  logic(`await this.deps.api.get(); ${guard} this.events.emit({});`);
+const read = (argument: string) =>
+  logic(`await prepare(); await this.deps.api.get(${argument});`);
 
 test("checks the value of the signal and the path to the call", async (context) => {
-  const publish = (guard: string) =>
-    logic(`await this.deps.api.get(); ${guard} this.events.emit({});`);
-  const read = (argument: string) =>
-    logic(`await prepare(); await this.deps.api.get(${argument});`);
   await checkSignals(context, {
     reported: {
       overwrite: read("{ ...{ signal: this.signal }, signal: unrelated }"),
@@ -298,6 +258,9 @@ test("strict mode requires the signal of the original run", async (context) => {
       ),
       callback: logic(
         "return read().then(() => this.deps.api.get(this.signal));",
+      ),
+      lateRequest: logic(
+        "const request = new LatestRequest(this.signal); await read(); const run = request.start(); await again(); if (run.aborted) return; this.events.emit({});",
       ),
       getter:
         "async function load(ctx: Context) { await read(); if (ctx.getSignal().aborted) return; ctx.events.emit({}); }",
