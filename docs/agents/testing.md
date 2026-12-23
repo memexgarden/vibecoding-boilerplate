@@ -28,6 +28,9 @@ access decisions can still warrant tests.
 
 ## When to run which tests
 
+[Fast mode](../../.agents/core/development/fast-mode.md) postpones new tests,
+black box runs and `pnpm run check` for a prototype until hardening.
+
 - During development run only the tests that the change adds or affects, for
   example `pnpm run test:feature src/features/<feature>/<file>.test.ts`. It
   builds common and server first.
@@ -62,7 +65,8 @@ browser, black box and native tests, and to the backend that they start.
 ## Functional bug fixes
 
 Questions alone are read-only. A requested functional fix includes a focused
-regression without further permission.
+regression without further permission. For a fault in a
+[fast mode](../../.agents/core/development/fast-mode.md) prototype, hardening adds it.
 
 1. Reproduce at the cheapest sufficient layer. Reuse an existing case when
    possible. Add or correct the assertion before fixing the cause.
@@ -234,6 +238,8 @@ People confirm named workflows and stability. Cover every stable workflow. Map
 each `client/src/features/` folder in `testing/e2e/black-box-coverage.json`.
 After you change a feature that is missing there or `unstable`, ask the person
 to confirm its workflows and stability. Do not ask again while its issue is open.
+[Fast mode](../../.agents/core/development/fast-mode.md) asks too, but adds the
+entries only when it hardens the feature.
 
 - Under `workflows`, mark each `covered` with existing `scenarios/*.e2e.ts`
   paths or `unstable` with a beads `issue` and optional `note`.
