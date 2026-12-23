@@ -41,6 +41,9 @@ Before each task, read the guides for the changes below.
 
 ### Repository operations
 
+[Fast mode](../../.agents/core/development/fast-mode.md)
+postpones this until hardening.
+
 - Read [Beads](beads.md) before issue setup or any change with a deployment
   step.
 - Read [agent scripts](agent-scripts.md) before adding or changing scripts for

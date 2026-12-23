@@ -28,6 +28,9 @@ access decisions can still warrant tests.
 
 ## When to run which tests
 
+[Fast mode](../../.agents/core/development/fast-mode.md) postpones new tests and
+`pnpm run check` for a prototype until hardening.
+
 - During development run only the tests that the change adds or affects, for
   example `pnpm run test:feature src/features/<feature>/<file>.test.ts`. It
   builds common and server first.
@@ -62,7 +65,8 @@ browser, black box and native tests, and to the backend that they start.
 ## Functional bug fixes
 
 Questions alone are read-only. A requested functional fix includes a focused
-regression without further permission.
+regression without further permission. For a fault in a
+[fast mode](../../.agents/core/development/fast-mode.md) prototype, hardening adds it.
 
 1. Reproduce at the cheapest sufficient layer. Reuse an existing case when
    possible. Add or correct the assertion before fixing the cause.
