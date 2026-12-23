@@ -51,8 +51,8 @@ Compiler.
 
 ### Job selection
 
-Only drafts labeled `remote-babysit` run `ci.yml`. File protection has its own policy. Ready requests and
-`main` pushes run `Checks` (`ci:checks:fast`), plus uncached `Script tests`,
+Only drafts labeled `remote-babysit` run `ci.yml`. File protection has its own policy. Ready requests,
+merge queue groups and `main` pushes run `Checks` (`ci:checks:fast`), plus uncached `Script tests`,
 three application shards and `Browser tests and live start`. Pull requests also
 run the [`Rendering benchmark`](testing.md#rendering-benchmark). "CI passed" rejects
 unintended skips, failures and cancellations. Require only "CI passed" from
@@ -87,6 +87,41 @@ read-only Actions API. A failed rerun or API error prevents reuse.
 The rendering benchmark uses no marker and no `scripts/ci-inputs.ts` list. The
 project's registration owns its rendering inputs, and the job runs when one of
 them changed since the merge base, as `pr:ship` does on the author's computer.
+
+### Merge queue
+
+The branch of a pull request keeps its base when `main` moves, so another place
+must test the combination. The merge queue of GitHub does this without an agent
+review. It merges each request with the latest `main` and the requests ahead of
+it on a temporary branch, and `ci.yml` runs there on `merge_group`. A failed
+request leaves the queue, and the others continue. Jobs with the same input
+hash as a passed run skip.
+
+GitHub offers the queue for public repositories of an organization, and for
+private ones only on Enterprise Cloud. Without it, the push to `main` tests the
+combination, and the [alert](#alert-for-failed-ci-on-the-default-branch) reports
+a failure.
+
+Each required check must report on the merged commit. `merge-queue.yml` gives
+the checks that judge only the pull request a skipped job, which GitHub counts
+as passed. When a project requires another check, first add
+`merge_group: { types: [checks_requested] }` to the triggers of its workflow. A
+required check that does not report blocks the queue.
+
+After both workflows are on `main`, an admin turns on the queue:
+
+```sh
+ID=$(gh api repos/$R/rulesets --jq '.[] | select(.name == "Protect main") | .id')
+gh api repos/$R/rulesets/$ID | jq '{name, target, enforcement, conditions,
+  bypass_actors, rules: (.rules + [{type: "merge_queue", parameters: {
+    merge_method: "MERGE", grouping_strategy: "ALLGREEN",
+    min_entries_to_merge: 1, min_entries_to_merge_wait_minutes: 0,
+    max_entries_to_merge: 5, max_entries_to_build: 5,
+    check_response_timeout_minutes: 60}}])}' |
+  gh api --method PUT repos/$R/rulesets/$ID --input -
+```
+
+To turn it off, remove that rule in the ruleset.
 
 ### Black box workflows
 
