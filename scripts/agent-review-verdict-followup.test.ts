@@ -341,7 +341,7 @@ test("verdict stores the commit that each model read, keeps the earlier one when
   );
 });
 
-test("verdict marks an issue in a file that the head does not have as addressed", async (context) => {
+test("verdict marks an issue in a file that the head does not have as addressed when no model says that it is open", async (context) => {
   const repo = await repository(context);
   const master = masterComment({
     issues: [
@@ -364,11 +364,7 @@ test("verdict marks an issue in a file that the head does not have as addressed"
     env: {
       MODE: "review",
       EARLIER_REVIEW: earlierOf(master),
-      CLAUDE_JOB: job(
-        [],
-        [],
-        [{ id: "F1", status: "open", explanation: "It is still there." }],
-      ),
+      CLAUDE_JOB: job([]),
       CODEX_JOB: NOT_SET_UP,
     },
   });

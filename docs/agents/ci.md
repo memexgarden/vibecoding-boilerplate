@@ -255,11 +255,11 @@ merges it only if the branch conflicts with it. With
 checks and runs them first. Both reuse same-head passes. Review also requires
 matching request number, title and description.
 Report coverage and failure warnings without blocking. Shipping posts
-[sign-off](agent-review.md#sign-off-of-a-local-review), pushes `HEAD`, waits for
-GitHub to reflect it and marks ready. Waiting for the draft `ci.yml` synchronize
-run times out after 30 seconds with a warning. Publication continues. CI still
-decides whether the branch can merge. Use `pnpm run pr:push` for later ready
-updates.
+[sign-off](agent-review.md#sign-off-of-a-local-review), pushes the checked
+commit, waits for GitHub to reflect it and marks ready. Waiting for the draft
+`ci.yml` synchronize run times out after 30 seconds with a warning. Publication
+continues. CI still decides whether the branch can merge. Use `pnpm run pr:push`
+for later ready updates.
 
 With local checks, `pr:ship` and `pr:push` run the review and the checks at
 the same time when neither has a pass at `HEAD`, and `draft` always does. A
@@ -271,6 +271,8 @@ last 80 lines of the log, on success the benchmark `REVIEW` lines. A failure of
 one part keeps the pass of the other, so the next run repeats only the failed
 part. Each result belongs to the `HEAD` at which its step started. A commit or
 an edit during the step records no pass for the new state and fails the step.
+The sign-off and the push name the commit that passed. If `HEAD` moved before the
+sign-off, the command stops. A later commit stays local.
 
 A branch without a conflict keeps its base, so its review, checks and sign-off
 stay valid when `main` moves. The [merge queue](#merge-queue) tests the
