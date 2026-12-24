@@ -15,6 +15,7 @@ import path from "node:path";
 import test from "node:test";
 import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
+import { isProjectPath, readVersionFile } from "./template-files.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const script = path.join(root, "scripts/check-coss.ts");
@@ -187,6 +188,59 @@ test("accepts an empty project list", async (context) => {
     "scripts/coss-components.project.json": "[]",
   });
   assert.equal(result.status, 0, result.stderr);
+});
+
+const withAvatar = { "scripts/coss-components.json": '["button", "avatar"]' };
+
+test("a project leaves out a template component by name", async (context) => {
+  const result = await fixture(context, {
+    ...withAvatar,
+    "scripts/coss-components.project.json": '["!avatar"]',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Checked 3 coss files/);
+});
+
+test("a component that the project does not leave out by name must exist", async (context) => {
+  const result = await fixture(context, {
+    ...withAvatar,
+    "scripts/coss-components.project.json": "[]",
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /coss\/avatar\.tsx/);
+  assert.match(result.stderr, /coss\/helpers\/avatar\.ts/);
+});
+
+test("rejects the files of a component that the project leaves out", async (context) => {
+  const result = await fixture(context, {
+    ...withAvatar,
+    ...projectComponents,
+    "scripts/coss-components.project.json": '["!avatar"]',
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /coss\/avatar\.tsx/);
+});
+
+for (const [template, project] of [
+  ['["button"]', '["!avatar"]'],
+  ['["button", "avatar"]', '["!avatar", "avatar"]'],
+] as const) {
+  test(`rejects an omission that does not match the lists: ${template} ${project}`, async (context) => {
+    const result = await fixture(context, {
+      "scripts/coss-components.json": template,
+      "scripts/coss-components.project.json": project,
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /"!avatar" must leave out an item/);
+  });
+}
+
+test("the template list cannot leave out a component", async (context) => {
+  const result = await fixture(context, {
+    "scripts/coss-components.json": '["button", "!avatar"]',
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /must be an array of registry names/);
 });
 
 test("still rejects a template component edit when a project adds components", async (context) => {
@@ -404,9 +458,16 @@ test("lists each coss file and CSS as template-owned, but not the project list",
     .map((entry) =>
       path.relative(root, path.join(entry.parentPath, entry.name)),
     );
+  const ownPaths = readVersionFile({ root })?.ownPaths;
   assert.deepEqual(
     paths.templateOwned
-      .filter((filename: string) => filename.startsWith(cossUi))
+      .filter(
+        (filename: string) =>
+          filename.startsWith(cossUi) &&
+          // A project can leave out a component through ownPaths.
+          (filenames.includes(filename) ||
+            !isProjectPath({ ownPaths, file: filename })),
+      )
       .toSorted(),
     filenames.toSorted(),
   );

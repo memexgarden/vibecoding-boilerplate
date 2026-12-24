@@ -128,7 +128,7 @@ async function fixture(
       globalThis.fetch = (url, options) => {
         if (String(url).includes("cosscom/ui/main/LICENSE")) return Promise.resolve(new Response(${JSON.stringify(cossLicense)}));
         if (String(url).includes("shadcn-ui/ui/main/LICENSE.md")) return Promise.resolve(new Response(${JSON.stringify(shadcnLicense)}));
-        if (String(url).includes("audiocn/ui/main/license.md")) return Promise.resolve(new Response(${JSON.stringify(audiocnLicense)}));
+        if (String(url) === ${JSON.stringify(vendorRegistries["@audiocn"].licenseUrl)}) return Promise.resolve(new Response(${JSON.stringify(audiocnLicense)}));
         return original(url, options);
       };
     `,
@@ -243,6 +243,24 @@ test("adds coss parts to the template or project list and preserves existing nam
       source,
     );
   }
+});
+
+test("adding a coss part that the project left out ends the omission", async (context) => {
+  const directory = await fixture(context, true);
+  const list = path.join(directory, "scripts/coss-components.project.json");
+  await writeFile(list, '["!existing"]');
+  const other = await run(directory, ["@coss/chat"]);
+  assert.equal(other.status, 0, other.stderr);
+  assert.deepEqual(JSON.parse(await readFile(list, "utf8")), [
+    "!existing",
+    "chat",
+  ]);
+  const again = await run(directory, ["@coss/existing"]);
+  assert.equal(again.status, 0, again.stderr);
+  assert.deepEqual(JSON.parse(await readFile(list, "utf8")), [
+    "chat",
+    "existing",
+  ]);
 });
 
 test("rejects missing direct and transitive npm packages before any file or list changes", async (context) => {
