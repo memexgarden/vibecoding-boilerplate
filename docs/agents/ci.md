@@ -165,8 +165,8 @@ secret.
 
 ### Alert for failed CI on the default branch
 
-When a ruleset does not require a branch to include the latest `main` before
-it merges, two pull requests that pass alone can break `main` together.
+Without the [merge queue](#merge-queue), two pull requests that pass alone can
+break `main` together.
 `main-ci-alert.yml` finds this fast: after each CI run, `workflow_run` starts
 it, and `scripts/main-ci-alert.ts` posts to Slack when the run came from a
 push to the default branch (`main` or `master`) and ended in `failure`. A
