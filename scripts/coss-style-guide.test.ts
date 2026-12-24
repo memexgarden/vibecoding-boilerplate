@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -190,4 +190,67 @@ test("the check fails when the guide does not match the parts", async (context) 
   const failed = run("--check");
   assert.equal(failed.status, 1);
   assert.match(failed.stderr, /pnpm run ui:style-guide/);
+});
+
+const repository = fileURLToPath(new URL("..", import.meta.url));
+
+test("the committed guide is the same in each system locale", () => {
+  // Lithuanian sorts "y" beside "i", so it orders "gap-y-*" differently.
+  for (const locale of ["en_US.UTF-8", "lt_LT.UTF-8"]) {
+    const result = spawnSync(
+      process.execPath,
+      [script, "--root", repository, "--check"],
+      { encoding: "utf8", env: { ...process.env, LC_ALL: locale } },
+    );
+    assert.equal(result.status, 0, `${locale}: ${result.stderr}`);
+  }
+});
+
+test("a project without a coss part gets a guide of its own parts", async (context) => {
+  const root = await fixture(context);
+  const run = (...args: string[]) =>
+    spawnSync(process.execPath, [script, "--root", root, ...args], {
+      encoding: "utf8",
+    });
+  const version = (ownPaths: { path: string; reason: string }[]) =>
+    writeFile(
+      path.join(root, "template-version.json"),
+      JSON.stringify({
+        template: "https://github.com/memexgarden/vibecoding-boilerplate",
+        commit: "1bede82d96154425f97a72436de6dd2a4773370d",
+        skipped: [],
+        ownPaths,
+      }),
+    );
+  const coss = path.join(root, "client/src/features/core/ui/coss");
+  const bubble = await readFile(
+    path.join(
+      repository,
+      "client/src/features/core/ui/coss/chat/chat-bubble.tsx",
+    ),
+    "utf8",
+  );
+  await mkdir(path.join(coss, "chat"));
+  await writeFile(path.join(coss, "chat/chat-bubble.tsx"), bubble);
+  assert.equal(run().status, 0);
+  await rm(path.join(coss, "chat"), { recursive: true });
+
+  await version([]);
+  const stale = run("--check");
+  assert.equal(stale.status, 1);
+  assert.match(
+    stale.stderr,
+    /template:sync own docs\/agents\/ui-style-guide\.md/,
+  );
+
+  await version([{ path: styleGuidePath, reason: "The project has no chat." }]);
+  const owned = run("--check");
+  assert.equal(owned.status, 1);
+  assert.doesNotMatch(owned.stderr, /template:sync own/);
+
+  assert.equal(run().status, 0);
+  assert.equal(run("--check").status, 0);
+  const guide = await readFile(path.join(root, styleGuidePath), "utf8");
+  assert.doesNotMatch(guide, /chat/);
+  assert.match(guide, /### card/);
 });
