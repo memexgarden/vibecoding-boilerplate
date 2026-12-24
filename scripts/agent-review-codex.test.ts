@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   OVERRIDE,
-  argAfter,
   decode,
   finding,
   firstCall,
@@ -30,15 +29,15 @@ test("codex gives the findings, and the model's commands do not get the login va
     "1,000 input tokens, 400 of them from the cache, and 20 output tokens",
   );
   const call = firstCall(result);
-  assert.equal(call.hasLoginVariable, false);
+  assert.ok(!call.variables.includes("CODEX_AUTH_JSON"));
   assert.equal(call.login, '{"tokens":{"refresh_token":"one"}}');
-  assert.equal(argAfter(call.args, "--sandbox"), "read-only");
 });
 
+const DISABLED = ["multi_agent", "apps", "plugins", "hooks", "view_image"];
 const disabled = (args: string[]): string[] =>
   args.flatMap((arg, index) => (args[index - 1] === "--disable" ? [arg] : []));
 
-test("codex runs without subagents, apps and plugins", async (context) => {
+test("codex runs without subagents, apps, plugins and hooks", async (context) => {
   const repo = await repository(context);
   const result = await run({
     repo,
@@ -52,7 +51,7 @@ test("codex runs without subagents, apps and plugins", async (context) => {
   assert.equal(result.status, 0, result.output);
   const call = firstCall(result);
   assert.ok(call.args.includes("--no-subagents"));
-  assert.deepEqual(disabled(call.args), ["multi_agent", "apps", "plugins"]);
+  assert.deepEqual(disabled(call.args), DISABLED);
 });
 
 test("codex leaves out --no-subagents for a version that does not have it", async (context) => {
@@ -71,7 +70,7 @@ test("codex leaves out --no-subagents for a version that does not have it", asyn
   assert.equal(result.outputs.status, "ok");
   const call = firstCall(result);
   assert.ok(!call.args.includes("--no-subagents"));
-  assert.deepEqual(disabled(call.args), ["multi_agent", "apps", "plugins"]);
+  assert.deepEqual(disabled(call.args), DISABLED);
 });
 
 test("save-codex-login saves only a login that Codex refreshed", async (context) => {

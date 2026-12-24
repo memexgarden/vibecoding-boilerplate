@@ -153,8 +153,9 @@ rule almost doubled cost without improving totals. Each model checks all shared
 and project rules against changes, title, description and commits. Keep
 change-specific reasons there to avoid filling guides with history. Findings
 fail CI because comments alone can go unread. Up to three notes per model can
-suggest future rules without blocking CI. `pull_request` gives access to
-proposed files. Ownership checks protect workflow changes.
+suggest future rules without blocking CI. `pull_request_target` runs the
+trusted workflow and scripts of the default branch. They read proposed files as
+data, because a pull request must not change its review or read its secrets.
 
 The Codex CLI supports subscription login. The action requires an API key. Run
 jobs serially and save refreshed login data to the secret after each run with a

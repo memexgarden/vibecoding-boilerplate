@@ -295,7 +295,7 @@ Use `gh pr create --draft` or its equivalent. Push to `feature/*` unless
 the person requests a push to main. Report a refusal by `pr:ship` or
 `pr:push`. Only an explicit command for that action permits another ready
 or push path. Never set `PR_READY_PUSH` manually or copy or post
-`agent-review-local-pass` by hand. Only the shipping commands or Swamp
+`agent-review-local-pass` by hand. Only the shipping commands, `review:sign-off` or Swamp
 `pr-ship` may sign off a passing local review for the current head.
 
 ### Draft CI or local checks
