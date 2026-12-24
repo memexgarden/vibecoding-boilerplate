@@ -39,8 +39,8 @@ black box runs and `pnpm run check` for a prototype until hardening.
 - Run `pnpm run check` before a push and before you report completion. It runs
   `ci:checks`, not the application tests.
 - The full suite is part of the pull request flow, not of feature work. The
-  shipping commands run it locally, or CI runs it, as the project and the
-  person choose in [draft publication](ci.md#draft-publication-and-readiness).
+  shipping commands [select](ci.md#draft-ci-or-local-checks) draft CI or a local
+  run, unless the person or the project chooses.
   Outside that flow run it only when the person asks.
 - The full suite does not include the black box scenarios. Run the affected
   ones yourself. [Scheduled runs](ci.md#black-box-workflows) cover them all.
