@@ -307,16 +307,7 @@ test("claude gives the findings, and gives the reviewer the merge base and only 
   );
   assert.equal(argAfter(args, "--model"), "opus");
   assert.equal(argAfter(args, "--permission-mode"), "dontAsk");
-  const allowed = args.slice(
-    args.indexOf("--allowedTools") + 1,
-    args.indexOf("--disallowedTools"),
-  );
-  assert.ok(
-    allowed.every((tool) =>
-      /^(Read|Grep|Glob|Bash\(git (diff|log|show|grep):\*\))$/.test(tool),
-    ),
-    allowed.join(" "),
-  );
+  assert.equal(argAfter(args, "--tools"), "Read,Glob,Bash");
 });
 
 test("claude gives the reviewer the project's rules, without the text before the first rule", async (context) => {
