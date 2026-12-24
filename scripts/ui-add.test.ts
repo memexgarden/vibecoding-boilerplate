@@ -128,7 +128,7 @@ async function fixture(
       globalThis.fetch = (url, options) => {
         if (String(url).includes("cosscom/ui/main/LICENSE")) return Promise.resolve(new Response(${JSON.stringify(cossLicense)}));
         if (String(url).includes("shadcn-ui/ui/main/LICENSE.md")) return Promise.resolve(new Response(${JSON.stringify(shadcnLicense)}));
-        if (String(url).includes("audiocn/ui/main/license.md")) return Promise.resolve(new Response(${JSON.stringify(audiocnLicense)}));
+        if (String(url) === ${JSON.stringify(vendorRegistries["@audiocn"].licenseUrl)}) return Promise.resolve(new Response(${JSON.stringify(audiocnLicense)}));
         return original(url, options);
       };
     `,
