@@ -15,6 +15,7 @@ import path from "node:path";
 import test from "node:test";
 import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
+import { isProjectPath, readVersionFile } from "./template-files.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const script = path.join(root, "scripts/check-coss.ts");
@@ -457,9 +458,16 @@ test("lists each coss file and CSS as template-owned, but not the project list",
     .map((entry) =>
       path.relative(root, path.join(entry.parentPath, entry.name)),
     );
+  const ownPaths = readVersionFile({ root })?.ownPaths;
   assert.deepEqual(
     paths.templateOwned
-      .filter((filename: string) => filename.startsWith(cossUi))
+      .filter(
+        (filename: string) =>
+          filename.startsWith(cossUi) &&
+          // A project can leave out a component through ownPaths.
+          (filenames.includes(filename) ||
+            !isProjectPath({ ownPaths, file: filename })),
+      )
       .toSorted(),
     filenames.toSorted(),
   );

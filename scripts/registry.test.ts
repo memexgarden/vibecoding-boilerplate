@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import {
-  cp,
   mkdir,
   mkdtemp,
   readFile,
@@ -279,23 +278,35 @@ test("rejects a local import supplied only by an unrelated registry item", async
 });
 
 const errors = `${ui}/registry/errors`;
+const historyFiles = [
+  "error-history.tsx",
+  "error-history-logic.ts",
+  "types.ts",
+].map((name) => `${errors}/${name}`);
 const sidebarFiles = [
   "errors-sidebar-entry.tsx",
   "error-history-sheet.tsx",
   "error-tracking-provider.tsx",
   "errors-logic.ts",
 ].map((name) => `${errors}/${name}`);
+const errorItems: RegistryItem[] = [
+  {
+    name: "error-history",
+    type: "registry:ui",
+    files: historyFiles.map((file) => ({ path: file, type: "registry:ui" })),
+  },
+  {
+    name: "errors-sidebar-entry",
+    type: "registry:ui",
+    registryDependencies: ["error-history"],
+    files: sidebarFiles.map((file) => ({ path: file, type: "registry:ui" })),
+  },
+];
 
-// The template's own registry and parts, in a project that owns some paths.
+// Two items of the template in a project that owns some paths. The fixture
+// lists them itself, because a project can leave out each of them.
 async function ownedProject(context: TestContext, owned: string[]) {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "registry-project-"));
-  context.after(() => rm(directory, { recursive: true, force: true }));
-  await cp(path.join(root, "registry.json"), `${directory}/registry.json`);
-  await cp(
-    path.join(root, ui, "registry"),
-    path.join(directory, ui, "registry"),
-    { recursive: true },
-  );
+  const directory = await fixture(context, errorItems, []);
   await writeFile(
     path.join(directory, "template-version.json"),
     JSON.stringify({
@@ -356,11 +367,6 @@ test("rejects missing template files that ownPaths does not explain", async (con
 });
 
 test("rejects an item that depends on an item that the project leaves out", async (context) => {
-  const historyFiles = [
-    "error-history.tsx",
-    "error-history-logic.ts",
-    "types.ts",
-  ].map((name) => `${errors}/${name}`);
   const directory = await ownedProject(context, historyFiles);
   await remove(directory, historyFiles);
   await assert.rejects(

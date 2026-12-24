@@ -192,17 +192,24 @@ test("the check fails when the guide does not match the parts", async (context) 
   assert.match(failed.stderr, /pnpm run ui:style-guide/);
 });
 
-const repository = fileURLToPath(new URL("..", import.meta.url));
-
-test("the committed guide is the same in each system locale", () => {
-  // Lithuanian sorts "y" beside "i", so it orders "gap-y-*" differently.
+test("the guide is the same in each system locale", async (context) => {
+  const root = await fixture(context);
+  await writeFile(
+    path.join(root, "client/src/features/core/ui/coss/grid.tsx"),
+    card.replaceAll("card", "grid").replace("p-6", "gap-x-1 gap-y-1"),
+  );
+  // Lithuanian sorts "y" beside "i", so it puts "gap-y-1" before "gap-x-1".
   for (const locale of ["en_US.UTF-8", "lt_LT.UTF-8"]) {
-    const result = spawnSync(
-      process.execPath,
-      [script, "--root", repository, "--check"],
-      { encoding: "utf8", env: { ...process.env, LC_ALL: locale } },
+    const result = spawnSync(process.execPath, [script, "--root", root], {
+      encoding: "utf8",
+      env: { ...process.env, LC_ALL: locale },
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(
+      await readFile(path.join(root, styleGuidePath), "utf8"),
+      /- \*\*Gap:\*\* .*`gap-x-1` 1, `gap-y-1` 1/,
+      locale,
     );
-    assert.equal(result.status, 0, `${locale}: ${result.stderr}`);
   }
 });
 
@@ -223,15 +230,11 @@ test("a project without a coss part gets a guide of its own parts", async (conte
       }),
     );
   const coss = path.join(root, "client/src/features/core/ui/coss");
-  const bubble = await readFile(
-    path.join(
-      repository,
-      "client/src/features/core/ui/coss/chat/chat-bubble.tsx",
-    ),
-    "utf8",
-  );
   await mkdir(path.join(coss, "chat"));
-  await writeFile(path.join(coss, "chat/chat-bubble.tsx"), bubble);
+  await writeFile(
+    path.join(coss, "chat/chat-bubble.tsx"),
+    card.replaceAll("card", "chat-bubble"),
+  );
   assert.equal(run().status, 0);
   await rm(path.join(coss, "chat"), { recursive: true });
 

@@ -326,18 +326,11 @@ const laterLicense = `${license}
 
 test("reports a file that changed in the registry, and the install command refreshes it", async (context) => {
   const file = "lib/audio/bands.ts";
-  const current = await readFile(path.join(root, vendor, file), "utf8");
-  // The version of this file before the audiocn commit of 2026-12-12.
-  const earlier = current
-    .replace(
-      "const LN10_OVER_POWER_DB_FACTOR = Math.LN10 / POWER_DB_FACTOR;\n",
-      "",
-    )
-    .replace(
-      "Math.exp((spectrumDb[bin] ?? minDb) * LN10_OVER_POWER_DB_FACTOR)",
-      "10 ** ((spectrumDb[bin] ?? minDb) / POWER_DB_FACTOR)",
-    );
-  assert.notEqual(earlier, current);
+  // Lines of this file before and after the audiocn commit of 2026-12-12.
+  const earlier =
+    "      power += 10 ** ((spectrumDb[bin] ?? minDb) / POWER_DB_FACTOR);\n";
+  const current =
+    "      power += Math.exp((spectrumDb[bin] ?? minDb) * LN10_OVER_POWER_DB_FACTOR);\n";
   const { directory } = await fixture(context, {
     [`${vendor}hooks/use-audio.ts`]: null,
     [`${vendor}lib/helper.ts`]: null,
