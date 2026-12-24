@@ -245,6 +245,24 @@ test("adds coss parts to the template or project list and preserves existing nam
   }
 });
 
+test("adding a coss part that the project left out ends the omission", async (context) => {
+  const directory = await fixture(context, true);
+  const list = path.join(directory, "scripts/coss-components.project.json");
+  await writeFile(list, '["!existing"]');
+  const other = await run(directory, ["@coss/chat"]);
+  assert.equal(other.status, 0, other.stderr);
+  assert.deepEqual(JSON.parse(await readFile(list, "utf8")), [
+    "!existing",
+    "chat",
+  ]);
+  const again = await run(directory, ["@coss/existing"]);
+  assert.equal(again.status, 0, again.stderr);
+  assert.deepEqual(JSON.parse(await readFile(list, "utf8")), [
+    "chat",
+    "existing",
+  ]);
+});
+
 test("rejects missing direct and transitive npm packages before any file or list changes", async (context) => {
   for (const project of [false, true]) {
     for (const registry of ["coss", "audiocn", "shadcn"]) {

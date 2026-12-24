@@ -189,6 +189,59 @@ test("accepts an empty project list", async (context) => {
   assert.equal(result.status, 0, result.stderr);
 });
 
+const withAvatar = { "scripts/coss-components.json": '["button", "avatar"]' };
+
+test("a project leaves out a template component by name", async (context) => {
+  const result = await fixture(context, {
+    ...withAvatar,
+    "scripts/coss-components.project.json": '["!avatar"]',
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Checked 3 coss files/);
+});
+
+test("a component that the project does not leave out by name must exist", async (context) => {
+  const result = await fixture(context, {
+    ...withAvatar,
+    "scripts/coss-components.project.json": "[]",
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /coss\/avatar\.tsx/);
+  assert.match(result.stderr, /coss\/helpers\/avatar\.ts/);
+});
+
+test("rejects the files of a component that the project leaves out", async (context) => {
+  const result = await fixture(context, {
+    ...withAvatar,
+    ...projectComponents,
+    "scripts/coss-components.project.json": '["!avatar"]',
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /coss\/avatar\.tsx/);
+});
+
+for (const [template, project] of [
+  ['["button"]', '["!avatar"]'],
+  ['["button", "avatar"]', '["!avatar", "avatar"]'],
+] as const) {
+  test(`rejects an omission that does not match the lists: ${template} ${project}`, async (context) => {
+    const result = await fixture(context, {
+      "scripts/coss-components.json": template,
+      "scripts/coss-components.project.json": project,
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /"!avatar" must leave out an item/);
+  });
+}
+
+test("the template list cannot leave out a component", async (context) => {
+  const result = await fixture(context, {
+    "scripts/coss-components.json": '["button", "!avatar"]',
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /must be an array of registry names/);
+});
+
 test("still rejects a template component edit when a project adds components", async (context) => {
   const result = await fixture(context, {
     ...projectComponents,
