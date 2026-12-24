@@ -16,7 +16,7 @@
 id: ae26cafe-c781-4e93-b5a4-9c53fff5b679
 name: pr-ready
 description: >-
-  Merge origin/main, run local checks, and consume exact-head remote E2E
+  Merge origin/main after a conflict, run local checks, and consume exact-head remote E2E
   evidence. This workflow does not mark a draft ready.
 version: 1
 jobs:

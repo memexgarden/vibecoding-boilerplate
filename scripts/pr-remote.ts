@@ -10,6 +10,7 @@ import {
   hasProjectLocalCiScript,
   type ReviewResult,
 } from "./pr-ready-checks.ts";
+import { requireNoConflict } from "./pr-ready-state.ts";
 const root = process.cwd();
 const command = (...args: string[]) => git({ root, args });
 export interface Pull {
@@ -233,6 +234,8 @@ export function remoteShip({
   }
   reviewIfNeeded();
   warnings();
+  // Main can move to a conflict during the wait for CI or the review.
+  requireNoConflict();
   const current = publishedPull();
   const passed = review();
   if (
@@ -242,7 +245,7 @@ export function remoteShip({
     command("rev-parse", "HEAD").stdout !== head ||
     command("status", "--porcelain").stdout ||
     !passed ||
-    passed.base !== command("rev-parse", "origin/main").stdout ||
+    passed.base !== command("merge-base", "HEAD", "origin/main").stdout ||
     requireCI(current) !== run ||
     !signOff({ pull: current, passed })
   ) {

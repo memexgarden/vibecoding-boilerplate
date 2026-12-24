@@ -86,13 +86,31 @@ async function fixture(
   return directory;
 }
 
-test("builds template and project parts without replacing either", async (context) => {
-  const directory = await fixture(context);
+// The fixture uses the installed packages of this checkout through a link.
+// Without the pinned version, Corepack runs the pnpm that this computer used
+// last. Without the setting, pnpm sees a package that needs no dependencies
+// and removes the installed ones through the link.
+async function linkPackages(directory: string) {
+  const { packageManager } = JSON.parse(
+    await readFile(path.join(root, "package.json"), "utf8"),
+  ) as { packageManager: string };
+  await writeFile(
+    path.join(directory, "package.json"),
+    JSON.stringify({ private: true, packageManager }),
+  );
+  await writeFile(
+    path.join(directory, "pnpm-workspace.yaml"),
+    "verifyDepsBeforeRun: false\n",
+  );
   await symlink(
     path.join(root, "node_modules"),
     path.join(directory, "node_modules"),
   );
-  await writeFile(path.join(directory, "package.json"), '{"private":true}');
+}
+
+test("builds template and project parts without replacing either", async (context) => {
+  const directory = await fixture(context);
+  await linkPackages(directory);
   const output = path.join(directory, "built");
   await buildRegistries(directory, output);
   for (const name of ["template-part", "project-part"]) {
@@ -180,11 +198,7 @@ test("a missing project registry is empty and creates no placeholder", async (co
     registries.map((registry) => registry.filename),
     ["registry.json"],
   );
-  await symlink(
-    path.join(root, "node_modules"),
-    path.join(directory, "node_modules"),
-  );
-  await writeFile(path.join(directory, "package.json"), '{"private":true}');
+  await linkPackages(directory);
   const output = path.join(directory, "built");
   await buildRegistries(directory, output);
   assert.ok(await readFile(path.join(output, "template-part.json"), "utf8"));

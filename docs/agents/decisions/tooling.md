@@ -119,8 +119,12 @@ and Services in project Core Service features to template Core Services.
 ## Checks and review
 
 Session hooks compare against the tracking remote's main branch. CI does not
-rerun when main moves. Private Free repositories cannot require an up-to-date
-branch. The editor guard asks in Claude Code. It denies in Codex because an
+rerun when main moves, and a branch without a conflict keeps its base. In
+December 2026, 30 merged pull requests of one project had 159 merges of main.
+Each one voided the local review, the checks and the sign-off of the head. In
+the template, 7 of 40 such merges had a conflict. So review each change once and
+test the combination once, in the [merge queue](../ci.md#merge-queue). The agent
+review does not see a problem that exists only in the combination. The editor guard asks in Claude Code. It denies in Codex because an
 unsupported confirmation request can fail and allow the edit. Shell writes
 bypass editor guards.
 
