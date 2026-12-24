@@ -70,6 +70,7 @@
     "test:lint-rules": "node --test lint/*.test.ts",
     "review:local": "node scripts/agent-review-local.ts",
     "review:approve": "node scripts/agent-review-approve.ts",
+    "review:sign-off": "node scripts/agent-review-sign-off.ts",
     "test:scripts": "node --test scripts/*.test.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
