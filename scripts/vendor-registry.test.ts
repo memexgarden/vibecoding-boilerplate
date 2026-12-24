@@ -115,15 +115,15 @@ async function run(
   directory: string,
   script = "check-vendor.ts",
   extra: string[] = [],
+  env: Record<string, string> = {},
 ) {
   return new Promise<{ status: number | null; stdout: string; stderr: string }>(
     (resolve, reject) => {
-      const child = spawn(process.execPath, [
-        path.join(root, "scripts", script),
-        "--root",
-        directory,
-        ...extra,
-      ]);
+      const child = spawn(
+        process.execPath,
+        [path.join(root, "scripts", script), "--root", directory, ...extra],
+        { env: { ...process.env, ...env } },
+      );
       let stdout = "";
       let stderr = "";
       child.stdout.on("data", (data) => {
@@ -314,4 +314,54 @@ test("rejects a wrong CLI version and links inside copied source", async (contex
   const link = await run(directory);
   assert.equal(link.status, 1);
   assert.match(link.stderr, /Not a vendor source file/);
+});
+
+// The license file on the main branch of audiocn since 2026-12-16, with the
+// start of its new notice.
+const laterLicense = `${license}
+---
+
+\`public/walzer/\` holds third-party material for the Mix Set showcase. It is not covered by the MIT licence above, is not part of the registry, and is not installed by the shadcn CLI:
+`;
+
+test("reports a file that changed in the registry, and the install command refreshes it", async (context) => {
+  const file = "lib/audio/bands.ts";
+  // Lines of this file before and after the audiocn commit of 2026-12-12.
+  const earlier =
+    "      power += 10 ** ((spectrumDb[bin] ?? minDb) / POWER_DB_FACTOR);\n";
+  const current =
+    "      power += Math.exp((spectrumDb[bin] ?? minDb) * LN10_OVER_POWER_DB_FACTOR);\n";
+  const { directory } = await fixture(context, {
+    [`${vendor}hooks/use-audio.ts`]: null,
+    [`${vendor}lib/helper.ts`]: null,
+    [vendor + file]: earlier,
+    "node_modules/shadcn/dist/index.js": `
+      const lines = ${JSON.stringify(current)}.split("\\n");
+      console.log("├ src/features/core/ui/vendor/audiocn/${file} (create) " + lines.length + " lines");
+      for (const line of lines) console.log("│ │ " + line);
+    `,
+    "licenses.mjs": `
+      const original = globalThis.fetch;
+      globalThis.fetch = async (url, options) =>
+        String(url).includes("/audiocn/ui/main/")
+          ? new Response(${JSON.stringify(laterLicense)})
+          : String(url).startsWith("https://raw.githubusercontent.com/audiocn/ui/")
+            ? new Response(${JSON.stringify(license)})
+            : original(url, options);
+    `,
+  });
+  const stale = await run(directory);
+  assert.equal(stale.status, 1);
+  assert.match(stale.stderr, /differ:\n.+lib\/audio\/bands\.ts\n/);
+  assert.match(stale.stderr, /install-vendor\.ts/);
+  const install = await run(directory, "install-vendor.ts", [], {
+    NODE_OPTIONS: `--import=${path.join(directory, "licenses.mjs")}`,
+  });
+  assert.equal(install.status, 0, install.stderr);
+  assert.equal(
+    await readFile(path.join(directory, vendor, file), "utf8"),
+    current,
+  );
+  const refreshed = await run(directory);
+  assert.equal(refreshed.status, 0, refreshed.stderr);
 });

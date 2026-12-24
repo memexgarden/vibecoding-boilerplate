@@ -168,7 +168,11 @@ test("accepts a template registry item that a sync adds", async (context) => {
   const directory = await fixture(context, [], []);
   await writeFile(
     path.join(directory, "template-version.json"),
-    JSON.stringify({ commit: "0000000000000000000000000000000000000000" }),
+    JSON.stringify({
+      template: "https://github.com/memexgarden/vibecoding-boilerplate",
+      commit: "1bede82d96154425f97a72436de6dd2a4773370d",
+      skipped: [],
+    }),
   );
   await mkdir(path.join(directory, ui, "registry"), { recursive: true });
   await writeFile(
@@ -271,4 +275,111 @@ test("rejects a local import supplied only by an unrelated registry item", async
     readRegistries(directory),
     /history:.*imports .+outside its files/,
   );
+});
+
+const errors = `${ui}/registry/errors`;
+const historyFiles = [
+  "error-history.tsx",
+  "error-history-logic.ts",
+  "types.ts",
+].map((name) => `${errors}/${name}`);
+const sidebarFiles = [
+  "errors-sidebar-entry.tsx",
+  "error-history-sheet.tsx",
+  "error-tracking-provider.tsx",
+  "errors-logic.ts",
+].map((name) => `${errors}/${name}`);
+const errorItems: RegistryItem[] = [
+  {
+    name: "error-history",
+    type: "registry:ui",
+    files: historyFiles.map((file) => ({ path: file, type: "registry:ui" })),
+  },
+  {
+    name: "errors-sidebar-entry",
+    type: "registry:ui",
+    registryDependencies: ["error-history"],
+    files: sidebarFiles.map((file) => ({ path: file, type: "registry:ui" })),
+  },
+];
+
+// Two items of the template in a project that owns some paths. The fixture
+// lists them itself, because a project can leave out each of them.
+async function ownedProject(context: TestContext, owned: string[]) {
+  const directory = await fixture(context, errorItems, []);
+  await writeFile(
+    path.join(directory, "template-version.json"),
+    JSON.stringify({
+      template: "https://github.com/memexgarden/vibecoding-boilerplate",
+      commit: "1bede82d96154425f97a72436de6dd2a4773370d",
+      skipped: [],
+      ownPaths: owned.map((entry) => ({
+        path: entry,
+        reason: "The project has no errors API.",
+      })),
+    }),
+  );
+  return directory;
+}
+
+const remove = (directory: string, files: string[]) =>
+  Promise.all(files.map((file) => rm(path.join(directory, file))));
+
+test("a project leaves out a template item that ownPaths names", async (context) => {
+  const directory = await ownedProject(context, sidebarFiles);
+  await remove(directory, sidebarFiles);
+  await linkPackages(directory);
+  const output = path.join(directory, "built");
+  const [registry] = await buildRegistries(directory, output);
+  assert.deepEqual(registry!.omitted, ["errors-sidebar-entry"]);
+  assert.ok(await readFile(path.join(output, "error-history.json"), "utf8"));
+  await assert.rejects(
+    readFile(path.join(output, "errors-sidebar-entry.json")),
+    { code: "ENOENT" },
+  );
+});
+
+test("a template item that the project owns and keeps is still checked", async (context) => {
+  const directory = await ownedProject(context, sidebarFiles);
+  const [registry] = await readRegistries(directory);
+  assert.deepEqual(registry!.omitted, []);
+  assert.ok(
+    registry!.items.some(({ name }) => name === "errors-sidebar-entry"),
+  );
+});
+
+test("rejects missing template files that ownPaths does not explain", async (context) => {
+  for (const [owned, missing] of [
+    // No entry names the files.
+    [[], sidebarFiles],
+    // One file has no entry.
+    [sidebarFiles.slice(1), sidebarFiles],
+    // The project keeps a part of the item.
+    [sidebarFiles, sidebarFiles.slice(0, 1)],
+  ] as const) {
+    const directory = await ownedProject(context, [...owned]);
+    await remove(directory, [...missing]);
+    await assert.rejects(
+      readRegistries(directory),
+      /errors-sidebar-entry needs .+errors-sidebar-entry\.tsx, which is missing/,
+    );
+  }
+});
+
+test("rejects an item that depends on an item that the project leaves out", async (context) => {
+  const directory = await ownedProject(context, historyFiles);
+  await remove(directory, historyFiles);
+  await assert.rejects(
+    readRegistries(directory),
+    /errors-sidebar-entry: It depends on error-history, which the project leaves out/,
+  );
+});
+
+test("ownPaths does not excuse a missing project part", async (context) => {
+  const directory = await ownedProject(context, [`${ui}/project-registry/`]);
+  await writeFile(
+    path.join(directory, "registry.project.json"),
+    JSON.stringify({ items: [item("own", "project-registry")] }),
+  );
+  await assert.rejects(readRegistries(directory), /own needs .+ is missing/);
 });
