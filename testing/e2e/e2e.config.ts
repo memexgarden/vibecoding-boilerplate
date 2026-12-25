@@ -2,20 +2,6 @@ import type { E2EConfig } from "e2e";
 import { web } from "@e2e-dev/web";
 import { webApp } from "./project.ts";
 
-export function resolveWorkers(raw: string | undefined): number {
-  const trimmed = raw?.trim();
-  if (!trimmed) {
-    return 1;
-  }
-  const parsed = Number(trimmed);
-  if (!Number.isInteger(parsed) || parsed < 1) {
-    throw new Error(
-      `E2E_WORKERS must be a whole number of at least 1, got "${raw}".`,
-    );
-  }
-  return parsed;
-}
-
 export default {
   tests: ["testing/e2e/scenarios/**/*.e2e.ts"],
   targets: [
@@ -25,7 +11,7 @@ export default {
       app: webApp,
     },
   ],
-  workers: resolveWorkers(process.env.E2E_WORKERS),
+  workers: 1,
   retries: 0,
   timeout: 60_000,
   output: process.env.E2E_OUTPUT ?? "testing/e2e/.artifacts/web",
