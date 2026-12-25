@@ -39,7 +39,8 @@ team estimated $15 per month on Railway and $50 to $80 on GitHub. Ubicloud and
 Blacksmith required repository admin access and could see secrets. A similarly
 priced VPS needed maintenance.
 
-pnpm installs pinned Node with project dependencies, saving about 10 seconds.
+pnpm installs pinned Node with project dependencies, saving about 10 seconds,
+and CI install steps set `SKIP_INSTALL_SIMPLE_GIT_HOOKS=1` to skip hook setup.
 Jobs without project installation (review and file protection) use
 `actions/setup-node` because the default runner version can be too old for
 TypeScript. Dependency and browser caches saved no time. Install only the
@@ -52,11 +53,12 @@ Compiler.
 ### Job selection
 
 Only drafts labeled `remote-babysit` run `ci.yml`. File protection has its own policy. Ready requests,
-merge queue groups and `main` pushes run `Checks` (`ci:checks:fast`), plus uncached `Script tests`,
-three application shards and `Browser tests and live start`. Pull requests also
-run the [`Rendering benchmark`](testing.md#rendering-benchmark). "CI passed" rejects
-unintended skips, failures and cancellations. Require only "CI passed" from
-`ci.yml`. Other jobs can skip. Second attempts ignore all markers. Successful
+merge queue groups and `main` pushes run `Checks` (`ci:checks:fast`), plus uncached `Script tests`
+(three weight-balanced shards), three application shards and `Browser tests and live start`. Pull requests also
+run the [`Rendering benchmark`](testing.md#rendering-benchmark). On `ready_for_review`, `scripts/passed-draft.ts`
+reuses `Checks` and `Rendering benchmark` when a passing `Draft CI` already verified the exact merge commit.
+"CI passed" rejects unintended skips, failures and cancellations. Require only "CI passed" from
+`ci.yml`. Other jobs can skip. Second attempts ignore all markers and draft reuse. Successful
 `main` pushes save all four.
 
 The dependency-free `scripts/ci-inputs.ts` hashes Git entries with SHA-256 for

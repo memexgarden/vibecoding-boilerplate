@@ -24,6 +24,10 @@ const workflow = readFileSync(
   new URL("../.github/workflows/ci.yml", import.meta.url),
   "utf8",
 );
+const findMarkersAction = readFileSync(
+  new URL("../.github/actions/find-markers/action.yml", import.meta.url),
+  "utf8",
+);
 const blackBoxWorkflow = readFileSync(
   new URL("../.github/workflows/black-box-suite.yml", import.meta.url),
   "utf8",
@@ -66,13 +70,18 @@ test("only labeled drafts run CI, and ready runs skip unchanged jobs via shared 
     /if: \$\{\{ .*github\.event\.label\.name == 'remote-babysit'.*contains\(github\.event\.pull_request\.labels\.\*\.name, 'remote-babysit'\)\) \}\}/,
   );
   assert.match(plan, /run: node scripts\/ci-inputs\.ts --github-output/);
+  assert.match(plan, /uses: \.\/\.github\/actions\/find-markers/);
+  assert.match(plan, /id: draft/);
+  assert.match(plan, /github\.event\.action == 'ready_for_review'/);
+  assert.match(plan, /run: node scripts\/passed-draft\.ts/);
+  assert.doesNotMatch(findMarkersAction, /secrets\.|\w+: write/);
   assert.match(
-    plan,
-    /id: lookup-browser\n        if: \$\{\{ github\.event_name == 'pull_request' && github\.run_attempt == 1 \}\}/,
+    findMarkersAction,
+    /id: lookup-browser\n      if: \$\{\{ github\.event_name == 'pull_request' && github\.run_attempt == 1 \}\}/,
   );
   assert.match(
-    plan,
-    /id: lookup-live-start\n        if: \$\{\{ github\.event_name == 'pull_request' && github\.run_attempt == 1 \}\}/,
+    findMarkersAction,
+    /id: lookup-live-start\n      if: \$\{\{ github\.event_name == 'pull_request' && github\.run_attempt == 1 \}\}/,
   );
   const block = job(workflow, "browser");
   const settings = block.slice(0, block.indexOf("    steps:"));
@@ -89,15 +98,19 @@ test("only labeled drafts run CI, and ready runs skip unchanged jobs via shared 
   );
   // A failed manual re-run on the same head blocks skipping despite an older marker.
   assert.match(
-    plan,
-    /browser-passed: \$\{\{ \(steps\.lookup-browser\.outputs\.cache-hit == 'true' && steps\.latest-browser\.outputs\.blocked != 'true'\) \|\| steps\.lookup-main\.outputs\.browser-found == 'true' \}\}/,
+    findMarkersAction,
+    /value: \$\{\{ \(steps\.lookup-browser\.outputs\.cache-hit == 'true' && steps\.latest-browser\.outputs\.blocked != 'true'\) \|\| steps\.lookup-main\.outputs\.browser-found == 'true' \}\}/,
   );
   assert.match(
-    plan,
-    /live-start-passed: \$\{\{ \(steps\.lookup-live-start\.outputs\.cache-hit == 'true' && steps\.latest-browser\.outputs\.blocked != 'true'\) \|\| steps\.lookup-main\.outputs\.live-start-found == 'true' \}\}/,
+    findMarkersAction,
+    /value: \$\{\{ \(steps\.lookup-live-start\.outputs\.cache-hit == 'true' && steps\.latest-browser\.outputs\.blocked != 'true'\) \|\| steps\.lookup-main\.outputs\.live-start-found == 'true' \}\}/,
   );
-  assert.ok(plan.includes("key: ${{ steps.key.outputs.browser-key }}"));
-  assert.ok(plan.includes("key: ${{ steps.key.outputs.live-start-key }}"));
+  assert.ok(plan.includes("browser-key: ${{ steps.key.outputs.browser-key }}"));
+  assert.ok(
+    plan.includes("live-start-key: ${{ steps.key.outputs.live-start-key }}"),
+  );
+  assert.ok(findMarkersAction.includes("key: ${{ inputs.browser-key }}"));
+  assert.ok(findMarkersAction.includes("key: ${{ inputs.live-start-key }}"));
   assert.ok(block.includes("key: ${{ needs.plan.outputs.browser-key }}"));
   assert.ok(block.includes("key: ${{ needs.plan.outputs.live-start-key }}"));
   assert.ok(
@@ -223,8 +236,8 @@ test("the merge queue tests the merged commit, and only repeats the names of the
   assert.match(workflow, /  merge_group:\n    types: \[checks_requested\]/);
   // The queue finds the marker of a pull request with the same files.
   assert.match(
-    job(workflow, "plan"),
-    /id: lookup-main\n        if: \$\{\{ github\.event_name != 'pull_request' && github\.run_attempt == 1 \}\}/,
+    findMarkersAction,
+    /id: lookup-main\n      if: \$\{\{ github\.event_name != 'pull_request' && github\.run_attempt == 1 \}\}/,
   );
   // Later, the push to `main` finds the browser markers of the queue.
   assert.equal(
@@ -278,9 +291,12 @@ test("required aggregation never accepts missing evidence or an unintended skip 
     block,
     /if: \$\{\{ always\(\) && .*github\.event\.label\.name == 'remote-babysit'.*contains\(github\.event\.pull_request\.labels\.\*\.name, 'remote-babysit'\)\) \}\}/,
   );
-  for (const name of ["plan", "checks"]) {
-    assert.ok(block.includes(`needs.${name}.result != 'success'`));
-  }
+  assert.ok(block.includes("needs.plan.result != 'success'"));
+  assert.ok(
+    block.includes(
+      "!(needs.checks.result == 'success' || (needs.checks.result == 'skipped' && needs.plan.outputs.draft-passed == 'true'))",
+    ),
+  );
   assert.match(block, /contains\(needs\.\*\.result, 'cancelled'\)/);
   assert.ok(
     block.includes(
@@ -299,15 +315,31 @@ test("required aggregation never accepts missing evidence or an unintended skip 
   );
   assert.ok(
     block.includes(
-      "!(needs.performance.result == 'success' || (needs.performance.result == 'skipped' && github.event_name != 'pull_request'))",
+      "!(needs.performance.result == 'success' || (needs.performance.result == 'skipped' && (github.event_name != 'pull_request' || needs.plan.outputs.draft-passed == 'true')))",
     ),
   );
   assert.match(block, /exit 1/);
   assert.doesNotMatch(workflow, /test:merge|coverage:\n|test-results-/);
   assert.match(job(workflow, "browser"), /pnpm run test:browser --forbid-only/);
+  assert.match(
+    job(workflow, "checks"),
+    /name: Run checks on \$\{\{ github\.sha \}\}/,
+  );
   assert.match(job(workflow, "checks"), /pnpm run ci:checks:fast/);
-  assert.match(job(workflow, "scripts"), /pnpm run check:scripts/);
+  assert.match(job(workflow, "scripts"), /shard: \[1, 2, 3\]/);
+  assert.match(
+    job(workflow, "scripts"),
+    /pnpm run check:scripts -- --shard=\$\{\{ matrix\.shard \}\}\/3/,
+  );
   assert.match(job(workflow, "tests"), /shard: \[1, 2, 3\]/);
+  // Keep SKIP_INSTALL_SIMPLE_GIT_HOOKS scoped to install steps, never GITHUB_ENV.
+  assert.doesNotMatch(workflow, /SKIP_INSTALL_SIMPLE_GIT_HOOKS.*GITHUB_ENV/);
+  assert.equal(
+    workflow.match(
+      /SKIP_INSTALL_SIMPLE_GIT_HOOKS: "1"\n +run: pnpm install --frozen-lockfile/g,
+    )?.length,
+    5,
+  );
 });
 
 test("focused historical and mutation proof has a secret-free remote invocation path", () => {
@@ -368,15 +400,13 @@ test("E2E temporary paths use runner variables only after a runner starts", () =
 // stored answers with the real jq, as gh does. A missing answer fails the
 // call, as an error of GitHub does.
 test("the plan blocks a browser cache skip if the newest browser result of the head failed or could not be read", (t) => {
-  const block = job(workflow, "plan");
-  const script = block
-    .slice(block.indexOf("id: latest-browser"))
-    .match(/run: \|\n((?: {10}.*\n|\n)+)/)?.[1]
-    ?.replace(/^ {10}/gm, "");
-  assert.ok(script, "The latest-browser step has no script.");
+  assert.match(
+    findMarkersAction,
+    /run: bash scripts\/ci-browser-skip-blocked\.sh/,
+  );
+  const scriptPath = new URL("./ci-browser-skip-blocked.sh", import.meta.url);
   const dir = mkdtempSync(path.join(os.tmpdir(), "browser-lookup-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  writeFileSync(path.join(dir, "step.sh"), script);
   writeFileSync(
     path.join(dir, "gh"),
     `#!/bin/sh
@@ -398,7 +428,7 @@ jq -r "$4" "$file"
     }
     const output = path.join(answerDir, "output");
     writeFileSync(output, "");
-    const result = spawnSync("bash", [path.join(dir, "step.sh")], {
+    const result = spawnSync("bash", [scriptPath.pathname], {
       encoding: "utf8",
       env: {
         ...process.env,

@@ -5,11 +5,13 @@ run-name: ${{ github.event.action == 'labeled' && (!github.event.pull_request.dr
 # branch, a pull request runs every check two times.
 #
 # Only drafts with remote-babysit run CI. Ready pull requests, groups of the
-# merge queue and pushes to `main` run fast checks, plus script tests, three app-test shards,
-# browser build checks, and live-start verification whenever their input hash
-# has no passed marker. `scripts/ci-inputs.ts` defines the input file set of
-# each of these jobs so CI and local `pr:ready` share one source of truth.
-# The rendering benchmark takes its inputs from the project's registration.
+# merge queue and pushes to `main` run fast checks, plus three script-test
+# shards, three app-test shards, browser build checks, and live-start
+# verification whenever their input hash has no passed marker.
+# `scripts/ci-inputs.ts` defines the input file set of each of these jobs so
+# CI and local `pr:ready` share one source of truth.
+# On `ready_for_review`, `scripts/passed-draft.ts` reuses `Checks` and
+# `Rendering benchmark` when Draft CI already passed on the exact merge commit.
 # The full E2E black box suite is in black-box-suite.yml, and the project's
 # black-box-schedule.yml runs it on a schedule.
 on:
@@ -53,27 +55,28 @@ jobs:
     if: ${{ (github.event.action != 'labeled' || (github.event.pull_request.draft && github.event.label.name == 'remote-babysit')) && (!github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'remote-babysit')) }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
-    # A push to `main` reads the list of caches, and a PR checks recent browser runs.
+    # A push to `main` reads the list of caches, and a PR checks recent runs.
     permissions:
       contents: read
       actions: read
     outputs:
       key: ${{ steps.key.outputs.key }}
-      passed: ${{ steps.lookup.outputs.cache-hit == 'true' || steps.lookup-main.outputs.app-found == 'true' }}
+      passed: ${{ steps.markers.outputs.app }}
       scripts-key: ${{ steps.key.outputs.scripts-key }}
-      scripts-passed: ${{ steps.lookup-scripts.outputs.cache-hit == 'true' || steps.lookup-main.outputs.scripts-found == 'true' }}
+      scripts-passed: ${{ steps.markers.outputs.scripts }}
       browser-key: ${{ steps.key.outputs.browser-key }}
-      browser-passed: ${{ (steps.lookup-browser.outputs.cache-hit == 'true' && steps.latest-browser.outputs.blocked != 'true') || steps.lookup-main.outputs.browser-found == 'true' }}
+      browser-passed: ${{ steps.markers.outputs.browser }}
       live-start-key: ${{ steps.key.outputs.live-start-key }}
-      live-start-passed: ${{ (steps.lookup-live-start.outputs.cache-hit == 'true' && steps.latest-browser.outputs.blocked != 'true') || steps.lookup-main.outputs.live-start-found == 'true' }}
+      live-start-passed: ${{ steps.markers.outputs.live-start }}
+      draft-passed: ${{ steps.draft.outputs.passed == 'true' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      # `scripts/ci-inputs.ts` uses only Node built-ins, so this job installs
-      # nothing and sets up the pinned Node to run the TypeScript file directly.
+      # `scripts/ci-inputs.ts` and `scripts/passed-draft.ts` use only Node
+      # built-ins, so this job installs nothing and uses the pinned Node.
       - name: Set up the pinned Node
         uses: actions/setup-node@v7
         with:
@@ -85,106 +88,28 @@ jobs:
         id: key
         run: node scripts/ci-inputs.ts --github-output
 
-      # A pull request finds the markers of its own earlier runs and of `main`.
-      # A re-run of all jobs has a second attempt, and runs every job.
-      - name: Look for the marker of passed app tests
-        id: lookup
-        if: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
-        uses: actions/cache/restore@v6
+      - name: Look for markers of earlier passed jobs
+        id: markers
+        uses: ./.github/actions/find-markers
         with:
-          path: .ci-passed
-          key: ${{ steps.key.outputs.key }}
-          lookup-only: true
+          app-key: ${{ steps.key.outputs.key }}
+          scripts-key: ${{ steps.key.outputs.scripts-key }}
+          browser-key: ${{ steps.key.outputs.browser-key }}
+          live-start-key: ${{ steps.key.outputs.live-start-key }}
 
-      - name: Look for the marker of passed script tests
-        id: lookup-scripts
-        if: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
-        uses: actions/cache/restore@v6
-        with:
-          path: .scripts-passed
-          key: ${{ steps.key.outputs.scripts-key }}
-          lookup-only: true
-
-      - name: Look for the marker of passed browser tests
-        id: lookup-browser
-        if: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
-        uses: actions/cache/restore@v6
-        with:
-          path: .browser-passed
-          key: ${{ steps.key.outputs.browser-key }}
-          lookup-only: true
-
-      - name: Look for the marker of passed live start
-        id: lookup-live-start
-        if: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
-        uses: actions/cache/restore@v6
-        with:
-          path: .live-start-passed
-          key: ${{ steps.key.outputs.live-start-key }}
-          lookup-only: true
-
-      # A cache marker stays after a later failure on the same head, such as a
-      # failed manual re-run. Block the skip if the newest non-skipped browser
-      # job of this head failed or if the API lookup fails.
-      - name: Check whether this head failed a recent browser run
-        id: latest-browser
-        if: ${{ github.event_name == 'pull_request' && (steps.lookup-browser.outputs.cache-hit == 'true' || steps.lookup-live-start.outputs.cache-hit == 'true') }}
+      - name: Check whether Draft CI already checked this merge commit
+        id: draft
+        if: ${{ github.event_name == 'pull_request' && github.event.action == 'ready_for_review' && github.run_attempt == 1 && github.event.pull_request.head.repo.full_name == github.repository && contains(github.event.pull_request.labels.*.name, 'remote-babysit') }}
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          JOB: Browser tests and live start (${{ github.event.pull_request.head.sha }})
-        run: |
-          blocked=false
-          if ! runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=20" --jq '.workflow_runs[] | select(.id != (env.GITHUB_RUN_ID | tonumber)) | .id'); then
-            blocked=true
-          else
-            for id in $runs; do
-              if ! found=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?filter=latest&per_page=100" --jq '[.jobs[] | select(.name == env.JOB and .conclusion != "skipped" and .conclusion != null)][0].conclusion // ""'); then
-                blocked=true
-                break
-              fi
-              if [ -n "$found" ]; then
-                if [ "$found" != "success" ]; then
-                  blocked=true
-                fi
-                break
-              fi
-            done
-          fi
-          echo "Browser skip blocked for $HEAD_SHA: $blocked"
-          echo "blocked=$blocked" >> "$GITHUB_OUTPUT"
-
-      # A run on `main` or of the merge queue cannot restore a cache that a pull
-      # request saved, but the API lists the caches of each branch. Every key includes this file,
-      # so only a run of the same workflow can make a marker for these files.
-      - name: Look for markers of a passed pull request
-        id: lookup-main
-        if: ${{ github.event_name != 'pull_request' && github.run_attempt == 1 }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          APP_KEY: ${{ steps.key.outputs.key }}
-          SCRIPTS_KEY: ${{ steps.key.outputs.scripts-key }}
-          BROWSER_KEY: ${{ steps.key.outputs.browser-key }}
-          LIVE_START_KEY: ${{ steps.key.outputs.live-start-key }}
-        run: |
-          lookup() {
-            name="$1"
-            key="$2"
-            if ! count=$(KEY="$key" gh api "repos/$GITHUB_REPOSITORY/actions/caches?key=$key" --jq '[.actions_caches[] | select(.key == env.KEY)] | length'); then
-              echo "::warning::Cache lookup failed for $name, so the job runs."
-              count=0
-            fi
-            if [ "$count" -gt 0 ]; then found=true; else found=false; fi
-            echo "$name=$found" >> "$GITHUB_OUTPUT"
-          }
-          lookup app-found "$APP_KEY"
-          lookup scripts-found "$SCRIPTS_KEY"
-          lookup browser-found "$BROWSER_KEY"
-          lookup live-start-found "$LIVE_START_KEY"
+        run: node scripts/passed-draft.ts
 
   checks:
     name: Checks
-    if: ${{ (github.event.action != 'labeled' || (github.event.pull_request.draft && github.event.label.name == 'remote-babysit')) && (!github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'remote-babysit')) }}
+    needs: plan
+    if: ${{ needs.plan.outputs.draft-passed != 'true' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -200,19 +125,27 @@ jobs:
 
       # No step sets up Node. pnpm downloads the Node version in
       # `devEngines.runtime` and runs each script on it. pnpm itself runs on the
-      # Node of the runner image.
+      # Node of the runner image. Skip git hook setup only on install so
+      # `check:hooks` keeps testing hook installation normally.
       - name: Install dependencies
+        env:
+          SKIP_INSTALL_SIMPLE_GIT_HOOKS: "1"
         run: pnpm install --frozen-lockfile
 
-      - name: Run checks
+      - name: Run checks on ${{ github.sha }}
         run: pnpm run ci:checks:fast
 
   scripts:
-    name: Script tests
+    name: Script tests ${{ matrix.shard }} of 3
     needs: plan
     if: ${{ needs.plan.outputs.scripts-passed != 'true' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
+    strategy:
+      # Report the failures of each shard, not only of the first one.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -223,10 +156,12 @@ jobs:
         uses: pnpm/action-setup@v6
 
       - name: Install dependencies
+        env:
+          SKIP_INSTALL_SIMPLE_GIT_HOOKS: "1"
         run: pnpm install --frozen-lockfile
 
       - name: Run script tests
-        run: pnpm run node-version:check && pnpm --filter server... run build && pnpm run check:scripts
+        run: pnpm run node-version:check && pnpm --filter server... run build && pnpm run check:scripts -- --shard=${{ matrix.shard }}/3
 
   # The tests run in three shards, balanced by test count and application setup.
   # GitHub's runner has one core with two threads, and one Vitest worker
@@ -251,6 +186,8 @@ jobs:
         uses: pnpm/action-setup@v6
 
       - name: Install dependencies
+        env:
+          SKIP_INSTALL_SIMPLE_GIT_HOOKS: "1"
         run: pnpm install --frozen-lockfile
 
       - name: Run tests
@@ -272,6 +209,8 @@ jobs:
         uses: pnpm/action-setup@v6
 
       - name: Install dependencies
+        env:
+          SKIP_INSTALL_SIMPLE_GIT_HOOKS: "1"
         run: pnpm install --frozen-lockfile
 
       # This command has no `--with-deps`. GitHub's runner image and the image
@@ -321,7 +260,8 @@ jobs:
   # the same selection. Review flags are notes. docs/agents/testing.md has the rest.
   performance:
     name: Rendering benchmark
-    if: ${{ github.event_name == 'pull_request' && (github.event.action != 'labeled' || (github.event.pull_request.draft && github.event.label.name == 'remote-babysit')) && (!github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'remote-babysit')) }}
+    needs: plan
+    if: ${{ github.event_name == 'pull_request' && needs.plan.outputs.draft-passed != 'true' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
@@ -347,6 +287,8 @@ jobs:
 
       - name: Install dependencies
         if: ${{ steps.plan.outputs.run == 'true' }}
+        env:
+          SKIP_INSTALL_SIMPLE_GIT_HOOKS: "1"
         run: pnpm install --frozen-lockfile
 
       - name: Install the browser
@@ -360,8 +302,8 @@ jobs:
   # GitHub counts a skipped job as passed for a required check, and blocks
   # merging draft pull requests natively. On ready pull requests and pushes to
   # `main`, this job aggregates readiness and verifies every skip had a passed
-  # input-hash marker from `plan`. The benchmark has no marker and runs only
-  # on pull requests.
+  # input-hash marker or matching Draft CI proof from `plan`. The benchmark has
+  # no marker and runs only on pull requests.
   passed:
     name: ${{ github.event.action == 'labeled' && (!github.event.pull_request.draft || github.event.label.name != 'remote-babysit') && 'Ignored label' || 'CI passed' }}
     needs: [plan, checks, scripts, tests, browser, performance]
@@ -375,11 +317,11 @@ jobs:
             contains(needs.*.result, 'failure') ||
             contains(needs.*.result, 'cancelled') ||
             needs.plan.result != 'success' ||
-            needs.checks.result != 'success' ||
+            !(needs.checks.result == 'success' || (needs.checks.result == 'skipped' && needs.plan.outputs.draft-passed == 'true')) ||
             !(needs.scripts.result == 'success' || (needs.scripts.result == 'skipped' && needs.plan.outputs.scripts-passed == 'true')) ||
             !(needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.plan.outputs.passed == 'true')) ||
             !(needs.browser.result == 'success' || (needs.browser.result == 'skipped' && needs.plan.outputs.browser-passed == 'true' && needs.plan.outputs.live-start-passed == 'true')) ||
-            !(needs.performance.result == 'success' || (needs.performance.result == 'skipped' && github.event_name != 'pull_request'))
+            !(needs.performance.result == 'success' || (needs.performance.result == 'skipped' && (github.event_name != 'pull_request' || needs.plan.outputs.draft-passed == 'true')))
           }}
         run: |
           echo 'CI is blocked until all required jobs pass.'

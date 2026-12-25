@@ -74,7 +74,9 @@ for serial screen captures.
 [CI](../ci.md#job-selection) shares `scripts/ci-inputs.ts` hashes for
 `appTests`, `scriptTests`, `browser` and `liveStart` with local checks. Only
 drafts labeled `remote-babysit` run normal CI. Ready pull requests need Checks
-and all uncached jobs before merge. Pending evidence cannot pass.
+and all uncached jobs before merge, except `ready_for_review` reuses Checks and
+the rendering benchmark when Draft CI already passed on the exact merge commit.
+`Script tests` runs in three weight-balanced shards. Pending evidence cannot pass.
 [Local checks](../ci.md#draft-publication-and-readiness) compare each job with
 the merge base of `origin/main` and previous passes. `check:app-test-inputs` prevents Vitest
 loading excluded TSX, CSS, screens or browser tests. Cache passed hashes in
