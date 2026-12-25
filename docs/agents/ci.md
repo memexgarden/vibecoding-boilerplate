@@ -137,7 +137,7 @@ access. Never use `secrets: inherit`. Only the suite declares concurrency to
 prevent deadlock. Runner priority is `BLACK_BOX_RUNNER`, `CI_RUNNER`, then
 `ubuntu-latest`.
 
-`pnpm run test:e2e` uses one worker, a temporary directory per run and
+`pnpm run test:e2e` uses `E2E_WORKERS` (default `1`), a temporary directory per run and
 process-group cleanup on cancellation. Even on failure, upload
 `testing/e2e/.artifacts/` with report, metadata and `ci-revision.json` before
 cleanup. Names include source SHA, run and attempt. Retain seven days. Remove
