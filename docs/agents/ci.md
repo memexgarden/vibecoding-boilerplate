@@ -263,7 +263,8 @@ commit, waits for GitHub to reflect it and marks ready. Waiting for the draft
 continues. CI still decides whether the branch can merge. Use `pnpm run pr:push`
 for later ready updates.
 
-With local checks, only the missing steps run. A child process runs the
+With local checks on `pr:ship` and `pr:push`, only the missing steps run
+(`pr:ready draft` always reruns both steps). A child process runs the
 checks with output in `git rev-parse --git-path pr-ready-check.log`. Only
 it writes `pr-ready.json` until it exits. Remote mode logs the project
 check to `git rev-parse --git-path pr-ready-project.log`. The command prints
