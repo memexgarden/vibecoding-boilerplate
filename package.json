@@ -71,7 +71,7 @@
     "review:local": "node scripts/agent-review-local.ts",
     "review:approve": "node scripts/agent-review-approve.ts",
     "review:sign-off": "node scripts/agent-review-sign-off.ts",
-    "test:scripts": "node --test scripts/*.test.ts",
+    "test:scripts": "node scripts/run-script-tests.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "simple-git-hooks",
