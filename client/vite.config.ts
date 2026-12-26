@@ -9,7 +9,7 @@ import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
 import { chunkUtilities } from "./build/chunk-utilities.ts";
-import { resolveLocalWorkers } from "../scripts/dev-slot.ts";
+import { resolveLocalWorkers } from "./build/local-workers.ts";
 
 const TEST_CASE_PATTERN = /\b(?:it|test)\s*\(/g;
 

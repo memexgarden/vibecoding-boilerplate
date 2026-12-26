@@ -1,6 +1,6 @@
 import { availableParallelism } from "node:os";
 import { defineConfig, devices } from "@playwright/test";
-import { resolveLocalWorkers } from "../scripts/dev-slot.ts";
+import { resolveLocalWorkers } from "./build/local-workers.ts";
 import type { BrowserTestOptions } from "./src/features/core/tests/browser/browser-test.js";
 import {
   BACKEND_ORIGIN,
