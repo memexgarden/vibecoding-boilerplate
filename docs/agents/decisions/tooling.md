@@ -148,8 +148,11 @@ values need commit message records that survive rebases and reach CI.
 
 [Agent review](../agent-review.md) checks rules that need judgment. On the
 largest October 2026 sample, Opus found eight problems, Codex Sol seven and both
-together twelve of sixteen. Astra found nine but cost more. Separate runs per
-rule almost doubled cost without improving totals. Each model checks all shared
+together twelve of sixteen. Astra found nine but cost more, so Codex Sol was the
+second reviewer until December 2026. Then the maintainer chose GPT-6.3 Astra and
+accepted its higher price per token. No sample compares GPT-6.3 Astra with Sol
+yet. The model has a fixed version, because Codex has no alias for the newest
+model. Separate runs per rule almost doubled cost without improving totals. Each model checks all shared
 and project rules against changes, title, description and commits. Keep
 change-specific reasons there to avoid filling guides with history. Findings
 fail CI because comments alone can go unread. Up to three notes per model can
