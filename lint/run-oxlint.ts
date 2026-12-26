@@ -18,7 +18,6 @@ const threadArgs =
     : [];
 
 const exitCode = await withDevSlot(
-  "heavy",
   () => {
     const result = spawnSync(
       oxlint,
@@ -31,6 +30,6 @@ const exitCode = await withDevSlot(
     }
     return result.status ?? 1;
   },
-  { command: `oxlint ${forwardedArgs.join(" ")}` },
+  { name: "oxlint", kind: `oxlint ${forwardedArgs.join(" ")}` },
 );
 process.exit(exitCode);

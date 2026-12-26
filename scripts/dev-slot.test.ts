@@ -1,27 +1,25 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  utimesSync,
-  writeFileSync,
-} from "node:fs";
+import { spawn } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import {
   defaultSlotRoot,
   isSlotBypassed,
   resolveLocalWorkers,
-  resolveSlotLimit,
   withDevSlot,
 } from "./dev-slot.ts";
+import { readJobs } from "./dev-slot-queue.ts";
+import { isAlive } from "./dev-slot-watch.ts";
 
 const GIB = 1024 ** 3;
-const devSlotScript = fileURLToPath(new URL("./dev-slot.ts", import.meta.url));
+// Windows has no `ps`.
+const hasProcessTable = process.platform !== "win32";
+const devSlotModule = new URL("./dev-slot.ts", import.meta.url).href;
+const devSlotScript = fileURLToPath(devSlotModule);
 
 test("defaultSlotRoot uses /tmp/dev-slots on POSIX and honors DEV_SLOT_ROOT", () => {
   assert.equal(defaultSlotRoot({}, "darwin"), "/tmp/dev-slots");
@@ -33,20 +31,6 @@ test("defaultSlotRoot uses /tmp/dev-slots on POSIX and honors DEV_SLOT_ROOT", ()
   assert.equal(
     defaultSlotRoot({}, "win32"),
     path.join(os.tmpdir(), "dev-slots"),
-  );
-});
-
-test("resolveSlotLimit scales heavy slots by memory and honors explicit overrides", () => {
-  assert.equal(resolveSlotLimit("heavy", {}, { totalMemBytes: 16 * GIB }), 1);
-  assert.equal(resolveSlotLimit("heavy", {}, { totalMemBytes: 32 * GIB }), 1);
-  assert.equal(resolveSlotLimit("heavy", {}, { totalMemBytes: 64 * GIB }), 2);
-  assert.equal(resolveSlotLimit("heavy", {}, { totalMemBytes: 128 * GIB }), 3);
-  assert.equal(resolveSlotLimit("bench", {}, { totalMemBytes: 128 * GIB }), 1);
-  assert.equal(resolveSlotLimit("heavy", { DEV_SLOT_HEAVY_LIMIT: "4" }), 4);
-  assert.equal(resolveSlotLimit("bench", { DEV_SLOT_BENCH_LIMIT: "2" }), 2);
-  assert.throws(
-    () => resolveSlotLimit("heavy", { DEV_SLOT_HEAVY_LIMIT: "0" }),
-    /DEV_SLOT_HEAVY_LIMIT must be a positive integer/,
   );
 });
 
@@ -75,264 +59,191 @@ test("resolveLocalWorkers caps local runs, bypasses CI, and rejects invalid valu
   );
 });
 
-test("withDevSlot recovers stale dead-PID locks and prevents nested AB-BA deadlock", async (t) => {
+/** A queue of its own, so the jobs of this computer do not decide the result. */
+function createQueue(t: TestContext) {
   const slotRoot = mkdtempSync(path.join(os.tmpdir(), "dev-slot-test-"));
   t.after(() => rmSync(slotRoot, { recursive: true, force: true }));
-
-  mkdirSync(path.join(slotRoot, "heavy", "0"), { recursive: true });
-  writeFileSync(
-    path.join(slotRoot, "heavy", "0", "owner.json"),
-    JSON.stringify({
-      pid: 999_999,
-      pool: "heavy",
-      cwd: slotRoot,
-      command: "stale",
-      acquiredAt: 0,
-    }),
-  );
-
   const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    CI: "",
+    DEV_SLOT_BYPASS: "",
+    DEV_SLOT_HELD: "",
     DEV_SLOT_ROOT: slotRoot,
-    DEV_SLOT_HEAVY_LIMIT: "1",
-    DEV_SLOT_BENCH_LIMIT: "1",
   };
-  const result = await withDevSlot(
-    "heavy",
+  async function run(script: string, options: string[] = []) {
+    const child = spawn(
+      process.execPath,
+      [
+        devSlotScript,
+        "run",
+        ...options,
+        "--",
+        process.execPath,
+        "--input-type=module",
+        "-e",
+        script,
+      ],
+      { env, stdio: ["ignore", "pipe", "pipe"] },
+    );
+    let output = "";
+    child.stdout.on("data", (chunk) => (output += chunk));
+    child.stderr.on("data", (chunk) => (output += chunk));
+    const code = await new Promise<number | null>((resolve) => {
+      child.once("close", resolve);
+    });
+    return { code, output };
+  }
+  return { slotRoot, env, run };
+}
+
+test("a second job waits for the first and an abort takes it out of the line", async (t) => {
+  const { slotRoot, env } = createQueue(t);
+  const oneJob = { ...env, DEV_SLOT_MAX: "1" };
+  const order: string[] = [];
+  const gate = Promise.withResolvers<void>();
+  const first = withDevSlot(
     async () => {
-      assert.equal(process.env.DEV_SLOT_HELD_POOLS, "heavy");
-      // Nested bench acquisition while already holding heavy must not deadlock.
-      return await withDevSlot("bench", () => "nested-ok", {
-        env: { ...env, DEV_SLOT_HELD_POOLS: process.env.DEV_SLOT_HELD_POOLS },
-      });
+      await gate.promise;
+      order.push("first");
     },
-    { env, command: "outer-test" },
+    { env: oneJob },
   );
-  assert.equal(result, "nested-ok");
-});
-
-test("CLI serializes bench and heavy runs across processes and reports status", async (t) => {
-  const slotRoot = mkdtempSync(path.join(os.tmpdir(), "dev-slot-cli-"));
-  t.after(() => rmSync(slotRoot, { recursive: true, force: true }));
-
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    CI: "",
-    DEV_SLOT_BYPASS: "",
-    DEV_SLOT_HELD_POOLS: "",
-    DEV_SLOT_ROOT: slotRoot,
-    DEV_SLOT_HEAVY_LIMIT: "1",
-    DEV_SLOT_BENCH_LIMIT: "1",
-  };
-
-  const startedAt = Date.now();
-  const holder = spawn(
-    process.execPath,
-    [
-      devSlotScript,
-      "bench",
-      "--nice",
-      "0",
-      "--",
-      process.execPath,
-      "-e",
-      "setTimeout(() => {}, 500)",
-    ],
-    { env, stdio: "ignore" },
-  );
-  t.after(() => {
-    if (!holder.killed) {
-      holder.kill("SIGTERM");
-    }
-  });
-
-  await new Promise((resolve) => setTimeout(resolve, 120));
-  const statusOutput = execFileSync(
-    process.execPath,
-    [devSlotScript, "status"],
-    { env, encoding: "utf8" },
-  );
-  assert.match(statusOutput, /pool "bench" \(limit=1, active=1\)/);
-  assert.match(statusOutput, /pool "heavy" \(limit=1, active=1\)/);
-
-  const waiterOutput = execFileSync(
-    process.execPath,
-    [
-      devSlotScript,
-      "heavy",
-      "--nice",
-      "0",
-      "--",
-      process.execPath,
-      "-e",
-      "console.log('after-bench')",
-    ],
-    { env, encoding: "utf8" },
-  ).trim();
-
-  const elapsedMs = Date.now() - startedAt;
-  assert.equal(waiterOutput, "after-bench");
-  assert.ok(
-    elapsedMs >= 450,
-    `Expected heavy run to wait for bench slot (>=450ms), got ${elapsedMs}ms`,
-  );
-});
-
-test("withDevSlot aborts cleanly while waiting and releases partial bench locks", async (t) => {
-  const slotRoot = mkdtempSync(path.join(os.tmpdir(), "dev-slot-abort-"));
-  t.after(() => rmSync(slotRoot, { recursive: true, force: true }));
-
-  // Pre-hold heavy/0 with current live PID so bench acquisition acquires
-  // bench/0 and then blocks on heavy/0.
-  mkdirSync(path.join(slotRoot, "heavy", "0"), { recursive: true });
-  writeFileSync(
-    path.join(slotRoot, "heavy", "0", "owner.json"),
-    JSON.stringify({
-      pid: process.pid,
-      pool: "heavy",
-      cwd: slotRoot,
-      command: "holder",
-      acquiredAt: Date.now(),
-    }),
-  );
-
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(new Error("SIGTERM")), 80);
-  t.after(() => clearTimeout(timer));
+  const aborted = withDevSlot(() => order.push("aborted"), {
+    env: oneJob,
+    signal: controller.signal,
+  });
+  const second = withDevSlot(() => order.push("second"), { env: oneJob });
+  await delay(600);
+  assert.equal(readJobs(slotRoot).length, 3);
+  controller.abort(new Error("stopped by the person"));
+  await assert.rejects(aborted, /stopped by the person|AbortError|aborted/);
+  gate.resolve();
+  await Promise.all([first, second]);
 
-  const env: NodeJS.ProcessEnv = {
-    DEV_SLOT_ROOT: slotRoot,
-    DEV_SLOT_HEAVY_LIMIT: "1",
-    DEV_SLOT_BENCH_LIMIT: "1",
-  };
-  await assert.rejects(
-    withDevSlot("bench", () => "should-not-run", {
-      env,
-      signal: controller.signal,
-    }),
-    /SIGTERM|AbortError/,
-  );
-
-  // Partial bench/0 lock must have been released on abort.
-  const benchSlotDir = path.join(slotRoot, "bench", "0");
-  assert.equal(
-    await withDevSlot("bench", () => true, {
-      env: { ...env, DEV_SLOT_BENCH_HOLDS_HEAVY: "0" },
-    }),
-    true,
-    `Expected ${benchSlotDir} to be released after abort`,
-  );
+  assert.deepEqual(order, ["first", "second"]);
+  assert.equal(readJobs(slotRoot).length, 0);
 });
 
-test("concurrent contenders reclaiming one stale dead-PID lock stay mutually exclusive", async (t) => {
-  const slotRoot = mkdtempSync(path.join(os.tmpdir(), "dev-slot-reclaim-"));
-  t.after(() => rmSync(slotRoot, { recursive: true, force: true }));
+test(
+  "a job inside a job runs at once, also without its environment",
+  { skip: !hasProcessTable },
+  async (t) => {
+    const { slotRoot, run } = createQueue(t);
+    const { code, output } = await run(`
+    import { withDevSlot } from ${JSON.stringify(devSlotModule)};
+    process.env.DEV_SLOT_MAX = "1";
+    await withDevSlot(() => console.log("first inner job"));
+    delete process.env.DEV_SLOT_HELD;
+    await withDevSlot(() => console.log("second inner job"));
+  `);
 
-  mkdirSync(path.join(slotRoot, "heavy", "0"), { recursive: true });
-  writeFileSync(
-    path.join(slotRoot, "heavy", "0", "owner.json"),
-    JSON.stringify({
-      pid: 999_999,
-      pool: "heavy",
-      cwd: slotRoot,
-      command: "dead-holder",
-      acquiredAt: 0,
-    }),
+    assert.equal(code, 0, output);
+    assert.match(output, /first inner job\nsecond inner job/);
+    assert.equal(readJobs(slotRoot).length, 0);
+  },
+);
+
+test("a job over its time limit stops with all that it started", async (t) => {
+  const { slotRoot, run } = createQueue(t);
+  // `spawnSync` blocks the job, as the lint and script test runners do.
+  const { code, output } = await run(
+    `
+      import { spawnSync } from "node:child_process";
+      spawnSync(process.execPath, ["-e", \`
+        require("node:fs").writeFileSync(process.env.DEV_SLOT_ROOT + "/pid", String(process.pid));
+        setTimeout(() => {}, 60_000);
+      \`]);
+    `,
+    ["--max-minutes", "0.02"],
   );
 
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    CI: "",
-    DEV_SLOT_BYPASS: "",
-    DEV_SLOT_HELD_POOLS: "",
-    DEV_SLOT_ROOT: slotRoot,
-    DEV_SLOT_HEAVY_LIMIT: "1",
-  };
-  const activeMarker = path.join(slotRoot, "active");
-  const script = `
-    const fs = require("node:fs");
-    fs.mkdirSync(${JSON.stringify(activeMarker)});
-    setTimeout(() => { fs.rmdirSync(${JSON.stringify(activeMarker)}); }, 220);
-  `;
-  const runOne = () =>
-    new Promise<number>((resolve) => {
-      const child = spawn(
-        process.execPath,
-        [
-          devSlotScript,
-          "heavy",
-          "--nice",
-          "0",
-          "--",
-          process.execPath,
-          "-e",
-          script,
-        ],
-        { env, stdio: "inherit" },
-      );
-      child.once("close", (code) => resolve(code ?? 1));
-    });
-
-  // Both children race on the same dead-PID lock; mkdirSync(activeMarker)
-  // fails with EEXIST if both ever enter concurrently.
-  const codes = await Promise.all([runOne(), runOne()]);
-  assert.deepEqual(codes, [0, 0]);
+  assert.notEqual(code, 0, output);
+  assert.match(output, /stopped .* its time limit/);
+  const started = Number(readFileSync(path.join(slotRoot, "pid"), "utf8"));
+  assert.ok(started > 0);
+  assert.equal(isAlive(started), false);
+  assert.equal(readJobs(slotRoot).length, 0);
 });
 
-test("expired reclaim directories are cleared without breaking mutual exclusion", async (t) => {
-  const slotRoot = mkdtempSync(path.join(os.tmpdir(), "dev-slot-expired-"));
-  t.after(() => rmSync(slotRoot, { recursive: true, force: true }));
-
-  const slotDir = path.join(slotRoot, "heavy", "0");
-  const reclaimDir = `${slotDir}.reclaim`;
-  mkdirSync(slotDir, { recursive: true });
-  writeFileSync(
-    path.join(slotDir, "owner.json"),
-    JSON.stringify({
-      pid: 999_999,
-      pool: "heavy",
-      cwd: slotRoot,
-      command: "dead-holder",
-      acquiredAt: 0,
-    }),
+test("the time limit also stops a process that ignores the first signal", async (t) => {
+  const { slotRoot, run } = createQueue(t);
+  // The command ends with code 0, and the run must still count as failed.
+  const { code, output } = await run(
+    `
+      import { spawn } from "node:child_process";
+      process.on("SIGTERM", () => process.exit(0));
+      const child = spawn(process.execPath, ["-e", \`
+        process.on("SIGTERM", () => {});
+        require("node:fs").writeFileSync(process.env.DEV_SLOT_ROOT + "/pid", String(process.pid));
+        setTimeout(() => {}, 60_000);
+      \`], { stdio: "ignore" });
+      await new Promise((resolve) => child.once("close", resolve));
+    `,
+    ["--max-minutes", "0.02"],
   );
-  mkdirSync(reclaimDir);
-  const expiredTime = new Date(Date.now() - 20_000);
-  utimesSync(reclaimDir, expiredTime, expiredTime);
+  assert.equal(code, 1, output);
+  assert.match(output, /its time limit/);
+  const stubborn = Number(readFileSync(path.join(slotRoot, "pid"), "utf8"));
+  const deadline = Date.now() + 15_000;
+  while (isAlive(stubborn) && Date.now() < deadline) {
+    await delay(100);
+  }
 
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    CI: "",
-    DEV_SLOT_BYPASS: "",
-    DEV_SLOT_HELD_POOLS: "",
-    DEV_SLOT_ROOT: slotRoot,
-    DEV_SLOT_HEAVY_LIMIT: "1",
-  };
-  const activeMarker = path.join(slotRoot, "active");
-  const script = `
-    const fs = require("node:fs");
-    fs.mkdirSync(${JSON.stringify(activeMarker)});
-    setTimeout(() => { fs.rmdirSync(${JSON.stringify(activeMarker)}); }, 220);
-  `;
-  const runOne = () =>
-    new Promise<number>((resolve) => {
-      const child = spawn(
-        process.execPath,
-        [
-          devSlotScript,
-          "heavy",
-          "--nice",
-          "0",
-          "--",
-          process.execPath,
-          "-e",
-          script,
-        ],
-        { env, stdio: "inherit" },
-      );
-      child.once("close", (code) => resolve(code ?? 1));
-    });
-
-  const codes = await Promise.all([runOne(), runOne()]);
-  assert.deepEqual(codes, [0, 0]);
-  assert.equal(existsSync(reclaimDir), false);
+  assert.equal(isAlive(stubborn), false);
 });
+
+test("no file or message of the queue holds the arguments of a job", async (t) => {
+  const { run } = createQueue(t);
+  const { output } = await run(
+    `
+      import { readdirSync, readFileSync } from "node:fs";
+      const jobs = process.env.DEV_SLOT_ROOT + "/jobs/";
+      for (const file of readdirSync(jobs)) {
+        console.log(readFileSync(jobs + file, "utf8"));
+      }
+      setTimeout(() => {}, 60_000, "password-in-an-argument");
+    `,
+    ["--max-minutes", "0.02"],
+  );
+
+  assert.match(output, /"startedAt":\d+/);
+  assert.match(output, /its time limit/);
+  assert.doesNotMatch(output, /password-in-an-argument/);
+});
+
+test("the time limit does not run while a job waits for another job", async (t) => {
+  const { run } = createQueue(t);
+  const { code, output } = await run(
+    `
+      import { rmSync, writeFileSync } from "node:fs";
+      writeFileSync(process.env.DEV_SLOT_PAUSE_FILE, "");
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      rmSync(process.env.DEV_SLOT_PAUSE_FILE);
+    `,
+    ["--max-minutes", "0.02"],
+  );
+
+  assert.equal(code, 0, output);
+});
+
+test(
+  "the load of a job is measured for the next one of its kind",
+  { skip: !hasProcessTable },
+  async (t) => {
+    const { slotRoot, run } = createQueue(t);
+    const { code, output } = await run(`
+    const end = Date.now() + 2500;
+    while (Date.now() < end);
+  `);
+
+    assert.equal(code, 0, output);
+    const [file] = readdirSync(path.join(slotRoot, "loads"));
+    assert.ok(file);
+    const load = JSON.parse(
+      readFileSync(path.join(slotRoot, "loads", file), "utf8"),
+    ) as { cores: number; memoryBytes: number };
+    assert.ok(load.cores > 0.05 && load.cores < 3, `cores ${load.cores}`);
+    assert.ok(load.memoryBytes > 20 * 1024 ** 2);
+  },
+);

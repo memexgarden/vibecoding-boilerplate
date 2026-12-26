@@ -1,55 +1,76 @@
 // Coordinates heavy local builds, checks, tests, and browser or simulator runs
 // across worktrees and repositories on the same machine.
 //
-// Each pool lives under `/tmp/dev-slots/<pool>` on POSIX (or `%TEMP%\dev-slots`
-// on Windows) so GUI agents, shells, and different repositories share one
-// queue without per-user setup. CI runs bypass the gate and keep full runner
+// All jobs share one queue under `/tmp/dev-slots` on POSIX (or
+// `%TEMP%\dev-slots` on Windows), so GUI agents, shells, and different
+// repositories need no per-user setup. `dev-slot-queue.ts` starts as many jobs
+// as the computer has room for, and `dev-slot-watch.ts` measures each job and
+// stops one that hangs. CI runs bypass the gate and keep full runner
 // parallelism.
 //
 // Usage:
-//   node scripts/dev-slot.ts heavy [--limit N] [--nice N] [--] <command> [...args]
-//   node scripts/dev-slot.ts bench [--limit N] [--nice N] [--] <command> [...args]
+//   node scripts/dev-slot.ts run [options] [--] <command> [...args]
+//     --max-minutes N   stop the job after this time (default 60)
+//     --nice N          the priority (default 10)
 //   node scripts/dev-slot.ts status
+//
+// `heavy` and `bench`, the names of the former two queues, mean `run`, and
+// their option `--limit` has no effect.
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, realpathSync, rmSync } from "node:fs";
-import {
-  mkdir,
-  readdir,
-  readFile,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { existsSync, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { ancestorPids, type Load } from "./dev-slot-load.ts";
+import {
+  joinQueue,
+  readJobs,
+  readTask,
+  type JobRequest,
+  type KnownJob,
+} from "./dev-slot-queue.ts";
+import { pauseFile, startWatch, stopFile } from "./dev-slot-watch.ts";
 
 const GIB = 1024 ** 3;
 const POLL_MS = 250;
-const STALE_NO_OWNER_MS = 30_000;
-const STALE_RECLAIM_MS = 10_000;
+const MINUTE_MS = 60_000;
 const DEFAULT_NICE = 10;
-
-interface SlotOwner {
-  pid: number;
-  pool: string;
-  cwd: string;
-  command: string;
-  acquiredAt: number;
-}
-
-interface AcquiredSlot {
-  pool: string;
-  poolDir: string;
-  slotDir: string;
-}
+const DEFAULT_MAX_JOBS = 5;
+// A mobile run also builds both apps, which took 32 minutes in total under load.
+const DEFAULT_MAX_MINUTES = 60;
+const COMMANDS = ["run", "heavy", "bench"];
 
 export interface HardwareProfile {
   totalMemBytes?: number;
   parallelism?: number;
+}
+
+export interface SlotOptions {
+  /** Names the job for people. Leave out arguments, they can hold secrets. */
+  name?: string;
+  /** Jobs with the same kind have about the same load. */
+  kind?: string;
+  cwd?: string;
+  env?: NodeJS.ProcessEnv;
+  signal?: AbortSignal;
+  maxMinutes?: number;
+}
+
+function parsePositiveNumber(
+  raw: string | undefined,
+  name: string,
+): number | undefined {
+  const trimmed = raw?.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  const parsed = Number(trimmed);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new Error(`${name} must be a positive number, got "${trimmed}".`);
+  }
+  return parsed;
 }
 
 function parsePositiveInteger(
@@ -86,38 +107,6 @@ export function defaultSlotRoot(
     : "/tmp/dev-slots";
 }
 
-export function resolveSlotLimit(
-  pool: string,
-  env: NodeJS.ProcessEnv = process.env,
-  hardware: HardwareProfile = {},
-): number {
-  if (pool === "bench") {
-    return (
-      parsePositiveInteger(env.DEV_SLOT_BENCH_LIMIT, "DEV_SLOT_BENCH_LIMIT") ??
-      1
-    );
-  }
-  if (pool === "heavy") {
-    const override = parsePositiveInteger(
-      env.DEV_SLOT_HEAVY_LIMIT,
-      "DEV_SLOT_HEAVY_LIMIT",
-    );
-    if (override !== undefined) {
-      return override;
-    }
-    const memGiB = (hardware.totalMemBytes ?? os.totalmem()) / GIB;
-    if (memGiB <= 36) {
-      return 1;
-    }
-    if (memGiB <= 72) {
-      return 2;
-    }
-    return 3;
-  }
-  const key = `DEV_SLOT_${pool.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}_LIMIT`;
-  return parsePositiveInteger(env[key], key) ?? 1;
-}
-
 /**
  * Default worker cap for local test, lint, and check runners.
  * Returns `undefined` on CI or when bypassed so runners keep full parallelism.
@@ -150,156 +139,45 @@ export function resolveLocalWorkers(
   return Math.max(1, Math.min(6, Math.floor(parallelism / 2) || 1));
 }
 
-function isAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) {
-    return false;
-  }
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
-}
+const minutesSince = (time: number) =>
+  Math.round((Date.now() - time) / MINUTE_MS);
 
-async function readOwner(ownerFile: string): Promise<SlotOwner | null> {
-  try {
-    return JSON.parse(await readFile(ownerFile, "utf8")) as SlotOwner;
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (code === "ENOENT" || error instanceof SyntaxError) {
-      return null;
-    }
-    throw error;
-  }
-}
-
-async function writeJsonAtomic(filePath: string, data: unknown): Promise<void> {
-  const tempPath = `${filePath}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
-  await writeFile(tempPath, `${JSON.stringify(data, null, 2)}\n`);
-  await rename(tempPath, filePath);
-}
-
-async function isLockStale(lockDir: string): Promise<boolean> {
-  const owner = await readOwner(path.join(lockDir, "owner.json")).catch(
-    () => null,
-  );
-  if (owner && Number.isInteger(owner.pid)) {
-    return !isAlive(owner.pid);
-  }
-  const age = await stat(lockDir)
-    .then((details) => Date.now() - details.mtimeMs)
-    .catch(() => 0);
-  return age > STALE_NO_OWNER_MS;
-}
-
-async function removeStaleLock(lockDir: string): Promise<boolean> {
-  if (!(await isLockStale(lockDir))) {
-    return false;
-  }
-  const reclaimDir = `${lockDir}.reclaim`;
-  try {
-    await mkdir(reclaimDir);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
-      throw error;
-    }
-    const reclaimAge = await stat(reclaimDir)
-      .then((details) => Date.now() - details.mtimeMs)
-      .catch(() => 0);
-    if (reclaimAge > STALE_RECLAIM_MS) {
-      const expired = `${reclaimDir}.expired.${process.pid}.${Math.random().toString(36).slice(2)}`;
-      try {
-        await rename(reclaimDir, expired);
-        await rm(expired, { recursive: true, force: true });
-      } catch {
-        // Another contender already moved or removed it.
-      }
-    }
-    return false;
-  }
-  try {
-    if (!(await isLockStale(lockDir))) {
-      return false;
-    }
-    await rm(lockDir, { recursive: true, force: true });
-    return true;
-  } finally {
-    await rm(reclaimDir, { recursive: true, force: true });
-  }
-}
-
-async function tryLock(lockDir: string, owner: SlotOwner): Promise<boolean> {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      await mkdir(lockDir);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
-        throw error;
-      }
-      if (await removeStaleLock(lockDir)) {
-        continue;
-      }
-      return false;
-    }
-    try {
-      await writeJsonAtomic(path.join(lockDir, "owner.json"), owner);
-    } catch (error) {
-      await rm(lockDir, { recursive: true, force: true });
-      throw error;
-    }
+/** A job inside another job is part of the load of that job. */
+function isInsideJob(slotRoot: string, env: NodeJS.ProcessEnv): boolean {
+  if (env.DEV_SLOT_HELD === slotRoot) {
     return true;
   }
-  return false;
-}
-
-async function describeHolders(
-  poolDir: string,
-  limit: number,
-): Promise<string[]> {
-  const holders: string[] = [];
-  for (let index = 0; index < limit; index++) {
-    const owner = await readOwner(
-      path.join(poolDir, String(index), "owner.json"),
-    ).catch(() => null);
-    if (owner && isAlive(owner.pid)) {
-      holders.push(`pid ${owner.pid} (${owner.command.slice(0, 60)})`);
-    }
+  // The variable is absent when a script cleans the environment of a child.
+  const running = readJobs(slotRoot).filter((job) => job.startedAt !== null);
+  if (running.length === 0) {
+    return false;
   }
-  return holders;
+  const ancestors = ancestorPids();
+  return running.some(({ pid }) => ancestors.has(pid));
 }
 
-async function acquirePool({
-  slotRoot,
-  pool,
-  limit,
-  owner,
-  signal,
-}: {
-  slotRoot: string;
-  pool: string;
-  limit: number;
-  owner: Omit<SlotOwner, "pool">;
-  signal?: AbortSignal;
-}): Promise<AcquiredSlot> {
-  signal?.throwIfAborted();
-  const poolDir = path.join(slotRoot, pool);
-  await mkdir(poolDir, { recursive: true });
-  const startedAt = Date.now();
+async function waitForStart(
+  tryStart: () => boolean,
+  slotRoot: string,
+  signal: AbortSignal | undefined,
+): Promise<void> {
+  const requestedAt = Date.now();
   let notified = false;
   while (true) {
     signal?.throwIfAborted();
-    for (let index = 0; index < limit; index++) {
-      const slotDir = path.join(poolDir, String(index));
-      if (await tryLock(slotDir, { ...owner, pool })) {
-        return { pool, poolDir, slotDir };
-      }
+    if (tryStart()) {
+      return;
     }
-    if (!notified && Date.now() - startedAt >= 1000) {
-      const holders = await describeHolders(poolDir, limit);
-      const who = holders.length > 0 ? `: ${holders.join(", ")}` : "";
+    if (!notified && Date.now() - requestedAt >= 1000) {
+      const running = readJobs(slotRoot)
+        .flatMap((job) =>
+          job.startedAt === null
+            ? []
+            : `pid ${job.pid} for ${minutesSince(job.startedAt)} min (${job.name})`,
+        )
+        .join(", ");
       process.stderr.write(
-        `[dev-slot] waiting for "${pool}" slot (limit ${limit}${who})...\n`,
+        `[dev-slot] waiting for free processor and memory. Running: ${running || "nothing"}\n`,
       );
       notified = true;
     }
@@ -307,159 +185,95 @@ async function acquirePool({
   }
 }
 
-function parseHeldPools(env: NodeJS.ProcessEnv): Set<string> {
-  return new Set(
-    (env.DEV_SLOT_HELD_POOLS ?? "")
-      .split(",")
-      .map((entry) => entry.trim())
-      .filter(Boolean),
-  );
-}
-
-function poolsNeeded({
-  pool,
-  limit,
-  env,
-}: {
-  pool: string;
-  limit?: number;
-  env: NodeJS.ProcessEnv;
-}): Array<{ pool: string; limit: number }> {
-  const held = parseHeldPools(env);
-  // Deadlock-free re-entrancy: if the caller already holds any slot, do not
-  // block waiting for a second pool (prevents AB-BA deadlocks when a heavy run
-  // invokes a bench sub-task).
-  if (held.size > 0) {
-    return [];
-  }
-  if (pool === "bench") {
-    const requests = [
-      { pool: "bench", limit: limit ?? resolveSlotLimit("bench", env) },
-    ];
-    if (env.DEV_SLOT_BENCH_HOLDS_HEAVY !== "0") {
-      requests.push({
-        pool: "heavy",
-        limit: resolveSlotLimit("heavy", env),
-      });
-    }
-    return requests;
-  }
-  return [{ pool, limit: limit ?? resolveSlotLimit(pool, env) }];
-}
-
+/** Runs `fn` when the computer has room for it. */
 export async function withDevSlot<T>(
-  pool: string,
   fn: () => Promise<T> | T,
-  options: {
-    limit?: number;
-    command?: string;
-    cwd?: string;
-    env?: NodeJS.ProcessEnv;
-    signal?: AbortSignal;
-  } = {},
+  options: SlotOptions = {},
 ): Promise<T> {
   options.signal?.throwIfAborted();
   const env = options.env ?? process.env;
-  if (isSlotBypassed(env)) {
-    return await fn();
-  }
-  const requests = poolsNeeded({
-    pool,
-    ...(options.limit !== undefined ? { limit: options.limit } : {}),
-    env,
-  });
-  if (requests.length === 0) {
-    return await fn();
-  }
-
   const slotRoot = defaultSlotRoot(env);
-  const acquired: AcquiredSlot[] = [];
-  const priorHeld = process.env.DEV_SLOT_HELD_POOLS;
-  let cleaned = false;
+  if (isSlotBypassed(env) || isInsideJob(slotRoot, env)) {
+    return await fn();
+  }
 
-  const releaseSync = () => {
-    if (cleaned) {
-      return;
-    }
-    cleaned = true;
-    for (let index = acquired.length - 1; index >= 0; index--) {
-      const slot = acquired[index];
-      if (!slot) {
-        continue;
-      }
-      try {
-        const ownerPath = path.join(slot.slotDir, "owner.json");
-        if (existsSync(ownerPath)) {
-          const current = JSON.parse(
-            readFileSync(ownerPath, "utf8"),
-          ) as Partial<SlotOwner>;
-          if (current.pid !== undefined && current.pid !== process.pid) {
-            continue;
-          }
-        }
-        rmSync(slot.slotDir, { recursive: true, force: true });
-      } catch {
-        // Best-effort cleanup on exit.
-      }
+  const script = env.npm_lifecycle_event || undefined;
+  const name =
+    script ?? options.name ?? path.basename(process.argv[1] ?? "node");
+  const cwd = options.cwd ?? process.cwd();
+  const task = readTask(cwd);
+  const request: JobRequest = {
+    name,
+    cwd,
+    kind: [task.repository, script, options.kind ?? options.name ?? name].join(
+      " ",
+    ),
+    taskStartedAt: task.since,
+  };
+  const maxMinutes =
+    options.maxMinutes ??
+    parsePositiveNumber(env.DEV_SLOT_MAX_MINUTES, "DEV_SLOT_MAX_MINUTES") ??
+    DEFAULT_MAX_MINUTES;
+  const maxJobs =
+    parsePositiveInteger(env.DEV_SLOT_MAX, "DEV_SLOT_MAX") ?? DEFAULT_MAX_JOBS;
+
+  const place = joinQueue({ slotRoot, request, maxJobs });
+  let watch: { end: () => void } | undefined;
+  let left = false;
+  const leave = () => {
+    if (!left) {
+      left = true;
+      watch?.end();
+      place.leave();
     }
   };
-
-  const onExit = () => releaseSync();
-  process.on("exit", onExit);
-
+  process.on("exit", leave);
+  const before = {
+    DEV_SLOT_HELD: process.env.DEV_SLOT_HELD,
+    DEV_SLOT_PAUSE_FILE: process.env.DEV_SLOT_PAUSE_FILE,
+  };
   try {
-    const owner = {
-      pid: process.pid,
-      cwd: options.cwd ?? process.cwd(),
-      command: (options.command ?? process.argv.slice(1).join(" ")).slice(
-        0,
-        240,
-      ),
-      acquiredAt: Date.now(),
-    };
-    for (const request of requests) {
-      acquired.push(
-        await acquirePool({
-          slotRoot,
-          pool: request.pool,
-          limit: request.limit,
-          owner,
-          ...(options.signal ? { signal: options.signal } : {}),
-        }),
-      );
+    await waitForStart(place.tryStart, slotRoot, options.signal);
+    watch = startWatch({
+      limitMs: maxMinutes * MINUTE_MS,
+      jobFile: place.jobFile,
+      message: `[dev-slot] stopped "${name}" after ${maxMinutes} min, its time limit. It probably hangs. Give a job that needs longer --max-minutes N or DEV_SLOT_MAX_MINUTES.`,
+    });
+    process.env.DEV_SLOT_HELD = slotRoot;
+    // A job that waits for another job writes this file for that time. It then
+    // takes no place, and its time limit does not run.
+    process.env.DEV_SLOT_PAUSE_FILE = pauseFile(place.jobFile);
+    const result = await fn();
+    // A command can answer the stop signal with a normal end.
+    if (existsSync(stopFile(place.jobFile))) {
+      throw new Error("The time limit stopped this job, so it has no result.");
     }
-    const nextHeld = new Set(parseHeldPools(env));
-    for (const slot of acquired) {
-      nextHeld.add(slot.pool);
-    }
-    process.env.DEV_SLOT_HELD_POOLS = Array.from(nextHeld).join(",");
-    return await fn();
+    return result;
   } finally {
-    if (priorHeld === undefined) {
-      delete process.env.DEV_SLOT_HELD_POOLS;
-    } else {
-      process.env.DEV_SLOT_HELD_POOLS = priorHeld;
+    for (const [variable, value] of Object.entries(before)) {
+      if (value === undefined) {
+        delete process.env[variable];
+      } else {
+        process.env[variable] = value;
+      }
     }
-    process.off("exit", onExit);
-    releaseSync();
+    process.off("exit", leave);
+    leave();
   }
 }
 
 async function runCommandInSlot({
-  pool,
   command,
   args,
-  limit,
   niceLevel,
+  options,
 }: {
-  pool: string;
   command: string;
   args: string[];
-  limit?: number;
   niceLevel: number;
+  options: SlotOptions;
 }): Promise<number> {
   return await withDevSlot(
-    pool,
     async () => {
       const childEnv: NodeJS.ProcessEnv = { ...process.env };
       if (!isSlotBypassed(childEnv)) {
@@ -517,102 +331,84 @@ async function runCommandInSlot({
       }
     },
     {
-      ...(limit !== undefined ? { limit } : {}),
-      command: [command, ...args].join(" "),
+      ...options,
+      name: path.basename(command),
+      // More arguments mostly select files, and the load then stays similar.
+      kind: [command, ...args.slice(0, 2)].join(" "),
     },
   );
 }
 
-async function showStatus(env: NodeJS.ProcessEnv = process.env): Promise<void> {
-  const slotRoot = defaultSlotRoot(env);
-  if (!existsSync(slotRoot)) {
-    process.stdout.write(`No active slots under ${slotRoot}\n`);
-    return;
-  }
-  const entries = await readdir(slotRoot, { withFileTypes: true });
-  let foundPool = false;
-  for (const entry of entries) {
-    if (!entry.isDirectory() || entry.name.startsWith(".")) {
-      continue;
-    }
-    const pool = entry.name;
-    const poolDir = path.join(slotRoot, pool);
-    const limit = resolveSlotLimit(pool, env);
-    const slots = await readdir(poolDir, { withFileTypes: true }).catch(
-      () => [],
-    );
-    const active: string[] = [];
-    for (const slot of slots) {
-      if (!slot.isDirectory() || slot.name.includes(".reclaim")) {
-        continue;
-      }
-      const slotDir = path.join(poolDir, slot.name);
-      if (await removeStaleLock(slotDir)) {
-        continue;
-      }
-      const owner = await readOwner(path.join(slotDir, "owner.json"));
-      if (owner && isAlive(owner.pid)) {
-        const ageSec = Math.max(
-          0,
-          Math.round((Date.now() - owner.acquiredAt) / 1000),
-        );
-        active.push(
-          `  slot ${slot.name}: pid=${owner.pid} age=${ageSec}s cwd=${owner.cwd} cmd=${owner.command.slice(0, 90)}`,
-        );
-      }
-    }
-    foundPool = true;
-    process.stdout.write(
-      `pool "${pool}" (limit=${limit}, active=${active.length}):\n`,
-    );
-    process.stdout.write(
-      active.length === 0 ? "  (idle)\n" : `${active.join("\n")}\n`,
-    );
-  }
-  if (!foundPool) {
-    process.stdout.write(`No active slots under ${slotRoot}\n`);
-  }
+const describeLoad = ({ cores, memoryBytes }: Load) =>
+  `${cores.toFixed(1)} cores ${(memoryBytes / GIB).toFixed(1)} GB`;
+
+function describeJob(job: KnownJob): string {
+  const { startedAt, requestedAt, measured, expected } = job;
+  return [
+    startedAt === null
+      ? `  waits ${minutesSince(requestedAt)} min`
+      : `  ${job.isPaused ? "is paused, started" : "runs"} ${minutesSince(startedAt)} min`,
+    `pid ${job.pid}`,
+    `expected ${describeLoad(expected)}`,
+    ...(measured ? [`uses ${describeLoad(measured.now)}`] : []),
+    job.cwd,
+    job.name,
+  ].join(" | ");
+}
+
+function showStatus(): void {
+  const slotRoot = defaultSlotRoot();
+  const jobs = readJobs(slotRoot);
+  process.stdout.write(
+    jobs.length === 0
+      ? `No jobs under ${slotRoot}\n`
+      : `${jobs.map(describeJob).join("\n")}\n`,
+  );
 }
 
 function usage(): never {
   process.stderr.write(
     "Usage:\n" +
-      "  node scripts/dev-slot.ts <heavy|bench> [--limit N] [--nice N] [--] <command> [...args]\n" +
+      "  node scripts/dev-slot.ts run [--max-minutes N] [--nice N] [--] <command> [...args]\n" +
       "  node scripts/dev-slot.ts status\n",
   );
   process.exit(2);
 }
 
-async function runCli(argv: string[]): Promise<void> {
-  if (argv.length === 0 || argv[0] === "-h" || argv[0] === "--help") {
-    usage();
+function parseNice(raw = ""): number {
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isInteger(parsed) || parsed < 0 || String(parsed) !== raw) {
+    throw new Error(`--nice must be a non-negative integer, got "${raw}".`);
   }
-  if (argv[0] === "status") {
-    await showStatus();
+  return parsed;
+}
+
+async function runCli(argv: string[]): Promise<void> {
+  const name = argv.shift();
+  if (name === "status") {
+    showStatus();
     return;
   }
-  const pool = argv.shift();
-  if (!pool || !/^[a-zA-Z0-9._-]+$/.test(pool)) {
+  if (name === undefined || !COMMANDS.includes(name)) {
     usage();
   }
 
-  let limit: number | undefined;
+  const options: SlotOptions = {};
   let niceLevel = DEFAULT_NICE;
   while (argv[0]?.startsWith("--")) {
     const flag = argv.shift();
     if (flag === "--") {
       break;
     }
-    if (flag === "--limit" && argv.length > 0) {
-      limit = parsePositiveInteger(argv.shift(), "--limit");
-    } else if (flag === "--nice" && argv.length > 0) {
-      const raw = argv.shift() ?? "";
-      const parsed = Number.parseInt(raw, 10);
-      if (!Number.isInteger(parsed) || parsed < 0 || String(parsed) !== raw) {
-        throw new Error(`--nice must be a non-negative integer, got "${raw}".`);
-      }
-      niceLevel = parsed;
-    } else {
+    const value = argv.shift();
+    if (!value) {
+      usage();
+    }
+    if (flag === "--max-minutes") {
+      options.maxMinutes = parsePositiveNumber(value, flag)!;
+    } else if (flag === "--nice") {
+      niceLevel = parseNice(value);
+    } else if (flag !== "--limit") {
       usage();
     }
   }
@@ -620,14 +416,9 @@ async function runCli(argv: string[]): Promise<void> {
   if (!command) {
     usage();
   }
-  const code = await runCommandInSlot({
-    pool,
-    command,
-    args: argv,
-    ...(limit !== undefined ? { limit } : {}),
-    niceLevel,
-  });
-  process.exit(code);
+  process.exit(
+    await runCommandInSlot({ command, args: argv, niceLevel, options }),
+  );
 }
 
 if (

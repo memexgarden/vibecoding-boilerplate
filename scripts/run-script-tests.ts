@@ -143,7 +143,6 @@ if (
       ? [`--test-concurrency=${localWorkers}`]
       : [];
   const exitCode = await withDevSlot(
-    "heavy",
     () => {
       const result = spawnSync(
         process.execPath,
@@ -156,7 +155,7 @@ if (
       }
       return result.status ?? 1;
     },
-    { command: "run-script-tests", cwd: root },
+    { name: "run-script-tests", cwd: root },
   );
   process.exit(exitCode);
 }
