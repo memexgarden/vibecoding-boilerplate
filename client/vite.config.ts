@@ -9,6 +9,7 @@ import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
 import { chunkUtilities } from "./build/chunk-utilities.ts";
+import { resolveLocalWorkers } from "./build/local-workers.ts";
 
 const TEST_CASE_PATTERN = /\b(?:it|test)\s*\(/g;
 
@@ -133,6 +134,7 @@ export default defineConfig(({ command, mode }) => {
   const backendOrigin = `http://${env.HOST || "127.0.0.1"}:${env.PORT || "3000"}`;
   const gallery =
     command === "serve" || process.env.BUILD_COMPONENT_GALLERY === "1";
+  const localTestWorkers = resolveLocalWorkers();
 
   return {
     define: { "import.meta.env.COMPONENT_GALLERY": gallery },
@@ -165,6 +167,9 @@ export default defineConfig(({ command, mode }) => {
       // Reuse Vitest workers across files to skip per-file process start, module
       // re-import, and WASM re-compilation. Each test owns its app and database.
       isolate: false,
+      ...(localTestWorkers !== undefined
+        ? { maxWorkers: localTestWorkers }
+        : {}),
       restoreMocks: true,
       unstubGlobals: true,
       unstubEnvs: true,
