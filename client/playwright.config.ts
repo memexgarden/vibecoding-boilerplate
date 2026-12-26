@@ -1,5 +1,6 @@
 import { availableParallelism } from "node:os";
 import { defineConfig, devices } from "@playwright/test";
+import { resolveLocalWorkers } from "../scripts/dev-slot.ts";
 import type { BrowserTestOptions } from "./src/features/core/tests/browser/browser-test.js";
 import {
   BACKEND_ORIGIN,
@@ -27,11 +28,12 @@ const STATIC_SPECS = [
 // Cap concurrent Chromium workers so large or containerized runners do not
 // launch dozens of browsers at once and exhaust memory or PID limits.
 const MAX_BROWSER_WORKERS = 4;
+const localBrowserWorkers = resolveLocalWorkers();
 
 export default defineConfig<BrowserTestOptions>({
   workers: Math.min(
     MAX_BROWSER_WORKERS,
-    Math.max(1, Math.floor(availableParallelism() / 2)),
+    localBrowserWorkers ?? Math.max(1, Math.floor(availableParallelism() / 2)),
   ),
   // The build checks are in `core/tests/browser/`. The whole features
   // directory stays the root, so that a project that keeps its old

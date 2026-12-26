@@ -242,3 +242,22 @@ Use `pnpm --filter server dev`, `pnpm --filter client dev` or
 tests include unit and application projects. Client development, type checks and
 tests build API types and shared code in `dist` first. Editors use TypeScript
 project references directly.
+
+## Local resource limits
+
+Heavy checks, builds, tests, browser runs and mobile runs coordinate through
+`scripts/dev-slot.ts` using shared lock pools under `/tmp/dev-slots` on POSIX
+(or `%TEMP%\dev-slots` on Windows). All worktrees and repositories derived from
+this template share the same pools so parallel agents queue instead of thrashing
+memory. CI (`CI=true`) bypasses the gate and keeps full runner parallelism.
+
+| Variable                     | Value                                                              |
+| ---------------------------- | ------------------------------------------------------------------ |
+| `DEV_SLOT_ROOT`              | Override the shared lock directory (default `/tmp/dev-slots`)      |
+| `DEV_SLOT_HEAVY_LIMIT`       | Max concurrent `heavy` runs (auto: 1 ≤ 36 GiB, 2 ≤ 72 GiB, else 3) |
+| `DEV_SLOT_BENCH_LIMIT`       | Max concurrent `bench` browser/E2E/mobile runs (default `1`)       |
+| `DEV_SLOT_BENCH_HOLDS_HEAVY` | Set `0` to let `heavy` runs overlap a `bench` run (default `1`)    |
+| `DEV_LOCAL_WORKERS`          | Local worker cap for Vitest, Playwright, oxlint and script tests   |
+| `DEV_SLOT_BYPASS`            | Set `1` to bypass local slot locking and worker caps               |
+
+Inspect active slot holders with `pnpm run dev-slot:status`.
