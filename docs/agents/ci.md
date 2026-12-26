@@ -263,15 +263,14 @@ commit, waits for GitHub to reflect it and marks ready. Waiting for the draft
 continues. CI still decides whether the branch can merge. Use `pnpm run pr:push`
 for later ready updates.
 
-With local checks, `pr:ship` and `pr:push` run the review and the checks at
-the same time when neither has a pass at `HEAD`, and `draft` always does. A
-round takes about as long as the slower one. Otherwise only the missing one
-runs. A child process runs the
-checks with output in `git rev-parse --git-path pr-ready-check.log`, and only
-it writes `pr-ready.json` until it exits. On failure the command prints the
-last 80 lines of the log, on success the benchmark `REVIEW` lines. A failure of
-one part keeps the pass of the other, so the next run repeats only the failed
-part. Each result belongs to the `HEAD` at which its step started. A commit or
+With local checks on `pr:ship` and `pr:push`, only the missing steps run
+(`pr:ready draft` always reruns both steps). A child process runs the
+checks with output in `git rev-parse --git-path pr-ready-check.log`. Only
+it writes `pr-ready.json` until it exits. Remote mode logs the project
+check to `git rev-parse --git-path pr-ready-project.log`. The command prints
+the last 80 lines on failure and the benchmark `REVIEW` lines on success.
+If one step fails, the next run reuses the other step if it passed.
+Each result belongs to the `HEAD` at which its step started. A commit or
 an edit during the step records no pass for the new state and fails the step.
 The sign-off and the push name the commit that passed. If `HEAD` moved before the
 sign-off, the command stops. A later commit stays local.
@@ -280,8 +279,8 @@ A branch without a conflict keeps its base, so its review, checks and sign-off
 stay valid when `main` moves. The [merge queue](#merge-queue) tests the
 combination. When the change needs something new from `main`, run
 `git merge origin/main` yourself. All worktrees of a clone share `origin/main`,
-so a fetch in another one can add a conflict during a round. Then `pr:ship` and
-`pr:push` push nothing. The next run merges `main` and keeps the conflict for
+so a fetch in another one can add a conflict during a round. Then publication
+stops before sign-off. The next run merges `main` and keeps the conflict for
 you to resolve.
 
 `pnpm run pr:ready evidence` (alias `browser`) uses read-only `gh` requests.
@@ -311,12 +310,15 @@ prints the choice.
 
 `--local` or `--remote` on either command overrides the choice.
 
-In remote mode the command labels the draft, pushes it and stops with exit
-code 2. Wait for draft CI, then repeat the same command. It requires a
-successful "CI passed" job for the commit, runs the benchmark and the review on
-this computer, posts the sign-off and marks the request ready. `pr:push` first
-returns a ready request to draft. Exit code 1 means a failure: correct the cause
-and commit before you repeat. CI on the ready request stays the merge gate. See
+In remote mode `pr:push` first returns a ready request to draft. Both commands
+label the draft and push the commit as needed. While Draft CI runs, they run
+`ci:local:project` (if defined) and `review:local` together. A local failure
+stops the command with code 1. Each completed pass is saved for that commit.
+Review reuse also requires the same request number, title and description.
+
+If Draft CI is pending, exit code 2 means wait and repeat the same command.
+Once "CI passed" succeeds for this commit, the command signs off and marks
+the request ready in the same run. Ready CI remains the merge gate. See
 [monitoring and review](agent-scripts.md#monitor-a-pull-request).
 
 ### Focused regression proof

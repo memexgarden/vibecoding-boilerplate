@@ -322,11 +322,12 @@ registration without installed dependencies.
 
 ### Commands
 
-- `pnpm run ci:local:project` is the automatic local check. `pr:ready`,
-  `pr:ship` and `pr:push` run it last. It runs only when `automatic.local` is
-  on and a rendering input changed since the merge base with the default
-  branch. It reuses `.cache/render-benchmark/passed.json` while the inputs are
-  the same, also across commits that change no input.
+- `pnpm run ci:local:project` is the automatic local check. With local checks,
+  `pr:ready`, `pr:ship` and `pr:push` run it last. With remote checks, `pr:ship`
+  and `pr:push` run it alongside draft CI and the local review. It runs only
+  when `automatic.local` is on and a rendering input changed since the merge
+  base with the default branch. It reuses `.cache/render-benchmark/passed.json`
+  while the inputs are the same, also across commits that change no input.
 - The `Rendering benchmark` job of `ci.yml` is the automatic hosted check. It
   uses the same selection against the base branch of the pull request.
 - `pnpm run benchmark` runs and compares now.
