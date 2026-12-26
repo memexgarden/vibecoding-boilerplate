@@ -245,19 +245,29 @@ project references directly.
 
 ## Local resource limits
 
-Heavy checks, builds, tests, browser runs and mobile runs coordinate through
-`scripts/dev-slot.ts` using shared lock pools under `/tmp/dev-slots` on POSIX
-(or `%TEMP%\dev-slots` on Windows). All worktrees and repositories derived from
-this template share the same pools so parallel agents queue instead of thrashing
-memory. CI (`CI=true`) bypasses the gate and keeps full runner parallelism.
+Heavy checks, builds, tests, browser runs and mobile runs wait in one queue of
+`scripts/dev-slot.ts` under `/tmp/dev-slots` on POSIX (or `%TEMP%\dev-slots` on
+Windows). All worktrees and repositories derived from this template share it,
+so parallel agents queue instead of thrashing memory. CI (`CI=true`) bypasses
+the gate and keeps full runner parallelism.
 
-| Variable                     | Value                                                                         |
-| ---------------------------- | ----------------------------------------------------------------------------- |
-| `DEV_SLOT_ROOT`              | Override the shared lock directory (default `/tmp/dev-slots`)                 |
-| `DEV_SLOT_HEAVY_LIMIT`       | Max concurrent `heavy` runs (auto: 1 ≤ 36 GiB, 2 ≤ 72 GiB, else 3)            |
-| `DEV_SLOT_BENCH_LIMIT`       | Max concurrent `bench` browser/E2E/mobile runs (default `1`)                  |
-| `DEV_SLOT_BENCH_HOLDS_HEAVY` | Set `0` to stop `bench` runs from also holding one `heavy` slot (default `1`) |
-| `DEV_LOCAL_WORKERS`          | Local worker cap for Vitest, Playwright, oxlint and script tests              |
-| `DEV_SLOT_BYPASS`            | Set `1` to bypass local slot locking and worker caps                          |
+- **Start:** The queue measures the processor and memory of each job and expects
+  the same of the next job of that kind. The first job in line starts when that
+  load is free, or when no other job runs. A job of an unknown load counts as 2
+  cores and 3 GB. No job counts as more than half of the cores. Windows has no
+  measurement of single jobs.
+- **Order:** The oldest task goes first. A task is as old as its worktree, so it
+  keeps its place when it comes back with its next check. A job from the main
+  checkout counts from the time that it joins the queue.
+- **End:** A job over its time limit fails. The queue stops its process and the
+  processes below it. A background process that lost its parent stays.
 
-Inspect active slot holders with `pnpm run dev-slot:status`.
+| Variable               | Value                                                            |
+| ---------------------- | ---------------------------------------------------------------- |
+| `DEV_SLOT_ROOT`        | Override the shared queue directory (default `/tmp/dev-slots`)   |
+| `DEV_SLOT_MAX`         | Max concurrent jobs, also when more would fit (default `5`)      |
+| `DEV_SLOT_MAX_MINUTES` | Time limit of a job without `--max-minutes` (default `60`)       |
+| `DEV_LOCAL_WORKERS`    | Local worker cap for Vitest, Playwright, oxlint and script tests |
+| `DEV_SLOT_BYPASS`      | Set `1` to bypass the queue and worker caps                      |
+
+See the jobs that run and wait with `pnpm run dev-slot:status`.

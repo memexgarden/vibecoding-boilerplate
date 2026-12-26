@@ -1,10 +1,10 @@
-// Runs the `ci:checks` sequence inside one `heavy` dev-slot with bounded local
+// Runs the `ci:checks` sequence as one dev-slot job with bounded local
 // check concurrency.
 //
 // `pnpm run --no-bail "/^check:/"` starts every matching `check:*` script at
 // once, which spikes 20+ compilers, linters, and test runners on a laptop.
 // Locally this runner keeps concurrency at `resolveLocalWorkers()` while
-// holding a single machine-wide `heavy` slot; on CI it keeps high parallelism.
+// it is one job of the machine-wide queue; on CI it keeps high parallelism.
 //
 // Usage:
 //   node scripts/run-ci-checks.ts "^check:"
@@ -180,8 +180,9 @@ if (
 ) {
   const pattern = process.argv[2] ?? "^check:";
   const root = fileURLToPath(new URL("..", import.meta.url));
-  withDevSlot("heavy", () => runChecks(root, pattern), {
-    command: `run-ci-checks ${pattern}`,
+  withDevSlot(() => runChecks(root, pattern), {
+    name: "run-ci-checks",
+    kind: `run-ci-checks ${pattern}`,
     cwd: root,
   })
     .then((code) => {

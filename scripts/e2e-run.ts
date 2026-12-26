@@ -44,7 +44,6 @@ const record = {
 };
 try {
   await withDevSlot(
-    "bench",
     async () => {
       try {
         if (!webApp.command) {
@@ -84,7 +83,7 @@ try {
       }
     },
     {
-      command: `e2e-run ${record.selection.join(" ")}`,
+      name: "e2e-run",
       cwd: root,
       signal: controller.signal,
     },
