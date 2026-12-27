@@ -18,7 +18,7 @@ Use `t3_thread_launch` with the chosen `modelSelection`, a descriptive title and
 
 Give the new thread a self-contained brief with the agreed plan, relevant evidence and file paths, project rules, validation and authorization limits. Include the actual originating thread ID and environment where needed. Give these directions:
 
-> Own implementation and verification through completion. Report success in this new thread only. Resolve routine implementation problems within the plan. If an unexpected blocker requires a plan change, missing permission or a new decision, pause. Use t3_thread_send with mode auto to contact the originating thread. Include the evidence, the blocked step, options, your recommendation and how to reply to this thread. Wait for a decision. Do not change the plan independently or send progress updates.
+> Own implementation and verification through completion. Report success in this new thread only. Resolve routine implementation problems within the plan. Fix a small blocker with one clear solution as the working rules say. If another unexpected blocker requires a plan change, missing permission or a new decision, pause the work that depends on it. Use t3_thread_send with mode auto to contact the originating thread. Include the evidence, the blocked step, options, your recommendation and how to reply to this thread. Wait for a decision and continue the work that does not depend on it. Do not make other changes to the plan independently or send progress updates.
 
 Return the launch result's exact thread link to the user and end the turn. Do not wait, poll or monitor. If launch is uncertain, check the original request ID before retrying to avoid duplicate threads.
 
