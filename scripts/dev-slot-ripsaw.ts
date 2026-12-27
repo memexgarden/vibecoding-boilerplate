@@ -41,7 +41,13 @@ export function submitScript(
   binary: string,
   project: string,
   task: string,
-): never {
+): void {
+  const args = JSON.stringify([...process.execArgv, ...process.argv.slice(1)]);
+  // A large lint file list can exceed the limit for one environment value.
+  // Leave it with the regular slot queue in that case.
+  if (Buffer.byteLength(args) > 120 * 1024) {
+    return;
+  }
   const label = [project, task]
     .map((part) => part.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 55))
     .join(":");
@@ -60,10 +66,7 @@ export function submitScript(
     ],
     {
       ...process.env,
-      DEV_SLOT_ARGV: JSON.stringify([
-        ...process.execArgv,
-        ...process.argv.slice(1),
-      ]),
+      DEV_SLOT_ARGV: args,
     },
   );
 }

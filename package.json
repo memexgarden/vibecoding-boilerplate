@@ -68,7 +68,7 @@
     "test:e2e:mobile": "node scripts/dev-slot.ts run -- e2e run --config e2e.mobile.config.ts",
     "test:live-start": "node scripts/dev-slot.ts run -- pnpm --filter server... run build && node scripts/dev-slot.ts run -- node scripts/check-live-start.ts",
     "test:hooks": "node --test .agents/hooks/*.test.ts",
-    "test:lint-rules": "node --test lint/*.test.ts",
+    "test:lint-rules": "node scripts/run-script-tests.ts lint/*.test.ts",
     "review:local": "node scripts/agent-review-local.ts",
     "review:approve": "node scripts/agent-review-approve.ts",
     "review:sign-off": "node scripts/agent-review-sign-off.ts",
