@@ -246,13 +246,12 @@ test(
   "the processor time of a process has parts of a second on each system",
   { skip: process.platform === "win32" },
   () => {
-    const readUsed = () => {
-      const { user, system } = process.cpuUsage();
-      return (user + system) / 1_000_000;
-    };
     // Whole seconds would be wrong by about half a second here.
-    while (Math.abs((readUsed() % 1) - 0.5) > 0.05);
-    const used = readUsed();
+    let used = 0;
+    while (Math.abs((used % 1) - 0.5) > 0.05) {
+      const { user, system } = process.cpuUsage();
+      used = (user + system) / 1_000_000;
+    }
     const measured = readProcesses().get(process.pid)?.cpuSeconds ?? 0;
 
     assert.ok(Math.abs(measured - used) < 0.1, `${measured} of ${used} s`);

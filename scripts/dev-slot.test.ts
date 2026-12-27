@@ -232,8 +232,8 @@ test(
   async (t) => {
     await Promise.all(
       Object.entries(activities).map(([activity, script]) =>
-        t.test(`it ${activity}`, async (t) => {
-          const { env, run } = createQueue(t);
+        t.test(`it ${activity}`, async (activityTest) => {
+          const { env, run } = createQueue(activityTest);
           env.DEV_SLOT_STALL_MINUTES = "0.02";
           const { code, output } = await run(`
             import { spawnSync } from "node:child_process";
