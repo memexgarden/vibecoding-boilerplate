@@ -256,10 +256,10 @@ the gate and keeps full runner parallelism.
   load is free, or when no other job runs. A job of an unknown load counts as 2
   cores and 3 GB. No job counts as more than half of the cores. Windows has no
   measurement of single jobs.
-- **Order:** A job of a branch counts from the first `pr:ship`, `pr:push` or Swamp
-  `pr-ship` of that branch, so a pull request keeps its place when it comes back
-  with its next check. Any other job counts from the time that it joins the queue. The job with
-  the earliest time goes first.
+- **Order:** The job with the earliest time goes first. For a job of a branch that
+  is the first `pr:ship` or `pr:push` of the branch, or the check step of its first
+  Swamp `pr-ship`. A pull request so keeps its place when it comes back with its
+  next check. Any other job has the time at which it joined the queue.
 - **End:** A job over its time limit fails. The queue stops its process and the
   processes below it. A background process that lost its parent stays.
 

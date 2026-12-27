@@ -19,7 +19,7 @@ import {
   readTask,
   type JobRequest,
 } from "./dev-slot-queue.ts";
-import { recordShipStart } from "./dev-slot-ship.ts";
+import { recordShipStart, shipFile } from "./dev-slot-ship.ts";
 import { measuredFile, pauseFile, type Measured } from "./dev-slot-watch.ts";
 
 const MINUTE_MS = 60_000;
@@ -177,10 +177,11 @@ test("a branch keeps the time of its first ship, and other jobs count from now",
   assert.equal(readTask(project).repository, "project");
   assert.ok(isNew());
 
-  t.mock.timers.enable({ apis: ["Date"], now: Date.now() - 60 * MINUTE_MS });
-  const shippedAt = Date.now();
   recordShipStart(project);
-  t.mock.timers.reset();
+  const hourAgo = new Date(Date.now() - 60 * MINUTE_MS);
+  utimesSync(shipFile(project)!, hourAgo, hourAgo);
+  const shippedAt = readTask(project).since;
+  assert.ok(!isNew());
   recordShipStart(project);
 
   assert.equal(readTask(project).since, shippedAt);
