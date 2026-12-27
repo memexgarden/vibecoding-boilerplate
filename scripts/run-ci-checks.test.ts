@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -66,3 +67,48 @@ test("only configured root checks use Turbo locally", (t) => {
   assert.deepEqual([...cachedChecks(root, {})], ["check:types"]);
   assert.deepEqual([...cachedChecks(root, { CI: "true" })], []);
 });
+
+test(
+  "checks that stall stop on a computer without Ripsaw",
+  { skip: process.platform === "win32" },
+  (t) => {
+    const cwd = mkdtempSync(path.join(os.tmpdir(), "stalled-checks-"));
+    t.after(() => rmSync(cwd, { recursive: true, force: true }));
+    const {
+      DEV_SLOT_PAUSE_FILE: _pauseFile,
+      RIPSAW_ACTIVE: _active,
+      ...inherited
+    } = process.env;
+    const module = new URL("./run-ci-checks.ts", import.meta.url).href;
+    const result = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `
+          import { runProjectChecks } from ${JSON.stringify(module)};
+          const stalls = () => new Promise((resolve) => setTimeout(resolve, 60_000, 0));
+          await runProjectChecks(".", "^check:", 1, stalls);
+        `,
+      ],
+      {
+        cwd,
+        env: {
+          ...inherited,
+          CI: "",
+          DEV_SLOT_BYPASS: "",
+          DEV_SLOT_STALL_MINUTES: "0.02",
+          PATH: "/usr/bin:/bin",
+          TMPDIR: cwd,
+        },
+        encoding: "utf8",
+        timeout: 50_000,
+      },
+    );
+
+    // Without the watcher, only the time limit of this test ends the job.
+    assert.equal(result.error, undefined);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /stopped "run-ci-checks", because it stalled/);
+  },
+);

@@ -7,7 +7,7 @@ import path from "node:path";
 import {
   resolveLocalWorkers,
   scheduleScript,
-  withDevSlot,
+  withStallWatch,
 } from "../scripts/dev-slot.ts";
 
 scheduleScript("lint");
@@ -22,19 +22,16 @@ const threadArgs =
     ? [`--threads=${localWorkers}`]
     : [];
 
-const exitCode = await withDevSlot(
-  () => {
-    const result = spawnSync(
-      oxlint,
-      ["--deny-warnings", ...threadArgs, ...forwardedArgs],
-      { stdio: "inherit" },
-    );
-    if (result.error) {
-      console.error(result.error.message);
-      return 1;
-    }
-    return result.status ?? 1;
-  },
-  { name: "oxlint", kind: `oxlint ${forwardedArgs.join(" ")}` },
-);
+const exitCode = await withStallWatch(() => {
+  const result = spawnSync(
+    oxlint,
+    ["--deny-warnings", ...threadArgs, ...forwardedArgs],
+    { stdio: "inherit" },
+  );
+  if (result.error) {
+    console.error(result.error.message);
+    return 1;
+  }
+  return result.status ?? 1;
+}, "oxlint");
 process.exit(exitCode);
