@@ -193,6 +193,62 @@ test("the time limit also stops a process that ignores the first signal", async 
   assert.equal(isAlive(stubborn), false);
 });
 
+test(
+  "a job that stalls stops before its time limit",
+  { skip: !hasProcessTable },
+  async (t) => {
+    const { env, run } = createQueue(t);
+    env.DEV_SLOT_STALL_MINUTES = "0.02";
+    const { code, output } = await run("setTimeout(() => {}, 60_000);");
+
+    assert.notEqual(code, 0, output);
+    assert.match(output, /stopped .* it stalled/);
+    assert.doesNotMatch(output, /its time limit/);
+  },
+);
+
+const activities = {
+  "uses the processor": `
+    for (const end = Date.now() + 8000; Date.now() < end; ) {
+      const before = process.cpuUsage();
+      while (process.cpuUsage(before).user < 200_000);
+      await delay(500);
+    }
+  `,
+  "starts processes": `
+    for (const end = Date.now() + 8000; Date.now() < end; ) {
+      spawnSync("sleep", ["0.5"]);
+    }
+  `,
+  "waits for another job": `
+    writeFileSync(process.env.DEV_SLOT_PAUSE_FILE, "");
+    await delay(8000);
+  `,
+};
+
+test(
+  "a job that still does something does not stall",
+  { skip: !hasProcessTable, concurrency: true },
+  async (t) => {
+    await Promise.all(
+      Object.entries(activities).map(([activity, script]) =>
+        t.test(`it ${activity}`, async (t) => {
+          const { env, run } = createQueue(t);
+          env.DEV_SLOT_STALL_MINUTES = "0.02";
+          const { code, output } = await run(`
+            import { spawnSync } from "node:child_process";
+            import { writeFileSync } from "node:fs";
+            import { setTimeout as delay } from "node:timers/promises";
+            ${script}
+          `);
+
+          assert.equal(code, 0, output);
+        }),
+      ),
+    );
+  },
+);
+
 test("no file or message of the queue holds the arguments of a job", async (t) => {
   const { run } = createQueue(t);
   const { output } = await run(

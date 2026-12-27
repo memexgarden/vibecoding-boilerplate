@@ -260,15 +260,19 @@ the gate and keeps full runner parallelism.
   is the first `pr:ship` or `pr:push` of the branch, or the check step of its first
   Swamp `pr-ship`. A pull request so keeps its place when it comes back with its
   next check. Any other job has the time at which it joined the queue.
-- **End:** A job over its time limit fails. The queue stops its process and the
-  processes below it. A background process that lost its parent stays.
+- **End:** A job over its time limit fails. A job also fails when it stalls: for 5
+  minutes it uses almost no processor and starts no process. Time in which the
+  job waits for another job does not count. The queue stops its process and the
+  processes below it. A background process that lost its parent stays. A hanging
+  job with a busy child, such as an emulator, only ends at its time limit.
 
-| Variable               | Value                                                            |
-| ---------------------- | ---------------------------------------------------------------- |
-| `DEV_SLOT_ROOT`        | Override the shared queue directory (default `/tmp/dev-slots`)   |
-| `DEV_SLOT_MAX`         | Max concurrent jobs, also when more would fit (default `5`)      |
-| `DEV_SLOT_MAX_MINUTES` | Time limit of a job without `--max-minutes` (default `60`)       |
-| `DEV_LOCAL_WORKERS`    | Local worker cap for Vitest, Playwright, oxlint and script tests |
-| `DEV_SLOT_BYPASS`      | Set `1` to bypass the queue and worker caps                      |
+| Variable                 | Value                                                            |
+| ------------------------ | ---------------------------------------------------------------- |
+| `DEV_SLOT_ROOT`          | Override the shared queue directory (default `/tmp/dev-slots`)   |
+| `DEV_SLOT_MAX`           | Max concurrent jobs, also when more would fit (default `5`)      |
+| `DEV_SLOT_MAX_MINUTES`   | Time limit of a job without `--max-minutes` (default `60`)       |
+| `DEV_SLOT_STALL_MINUTES` | Quiet time after which a job has stalled (default `5`)           |
+| `DEV_LOCAL_WORKERS`      | Local worker cap for Vitest, Playwright, oxlint and script tests |
+| `DEV_SLOT_BYPASS`        | Set `1` to bypass the queue and worker caps                      |
 
 See the jobs that run and wait with `pnpm run dev-slot:status`.

@@ -91,7 +91,10 @@ export function ancestorPids(): Set<number> {
 const perSecond = (used: number, ms: number) =>
   ms > 0 ? used / (ms / 1000) : 0;
 
-/** Measures one job: its average processor use and its highest memory. */
+/**
+ * Measures one job: its average processor use, its highest memory, and if it
+ * started a process since the last measurement.
+ */
 export function createJobMeter(root: number) {
   const startedAt = Date.now();
   let previous = new Map<number, ProcessRow>();
@@ -102,7 +105,8 @@ export function createJobMeter(root: number) {
     const now = Date.now();
     const processes = readProcesses();
     let memoryBytes = 0;
-    for (const pid of processTree(root, processes)) {
+    const tree = processTree(root, processes);
+    for (const pid of tree) {
       const row = processes.get(pid);
       if (row) {
         memoryBytes += row.memoryBytes;
@@ -111,6 +115,7 @@ export function createJobMeter(root: number) {
         cpuSeconds += Math.max(0, row.cpuSeconds - (before?.cpuSeconds ?? 0));
       }
     }
+    const startedProcess = tree.some((pid) => !previous.has(pid));
     previous = processes;
     memoryPeak = Math.max(memoryPeak, memoryBytes);
     history = [...history, { at: now, cpuSeconds }].filter(
@@ -126,6 +131,7 @@ export function createJobMeter(root: number) {
         cores: perSecond(cpuSeconds, now - startedAt),
         memoryBytes: memoryPeak,
       },
+      startedProcess,
     };
   };
 }
