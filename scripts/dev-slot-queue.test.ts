@@ -205,32 +205,36 @@ test("a branch keeps the time of its first ship, and other jobs count from now",
   assert.equal(readTask(project).since, shippedAt);
 });
 
-test("ship commands that start together keep the time of the first one", async (t) => {
-  const { slotRoot } = createQueue(t);
-  const { project } = createProject(slotRoot, "first");
-  const module = new URL("./dev-slot-ship.ts", import.meta.url).href;
-  const ships = Array.from({ length: 4 }, () =>
-    once(
-      spawn(process.execPath, [
-        "--input-type=module",
-        "-e",
-        `import { recordShipStart } from "${module}"; recordShipStart(${JSON.stringify(project)});`,
-      ]),
-      "close",
-    ),
-  );
-  let first = readShipStart(project);
-  while (first === null) {
-    await delay(5);
-    first = readShipStart(project);
-  }
+test(
+  "ship commands that start together keep the time of the first one",
+  { timeout: 30_000 },
+  async (t) => {
+    const { slotRoot } = createQueue(t);
+    const { project } = createProject(slotRoot, "first");
+    const module = new URL("./dev-slot-ship.ts", import.meta.url).href;
+    const ships = Array.from({ length: 4 }, () =>
+      once(
+        spawn(process.execPath, [
+          "--input-type=module",
+          "-e",
+          `import { recordShipStart } from "${module}"; recordShipStart(${JSON.stringify(project)});`,
+        ]),
+        "close",
+      ),
+    );
+    let first = readShipStart(project);
+    while (first === null) {
+      await delay(5);
+      first = readShipStart(project);
+    }
 
-  assert.deepEqual(
-    (await Promise.all(ships)).map(([status]) => status),
-    [0, 0, 0, 0],
-  );
-  assert.equal(readShipStart(project), first);
-});
+    assert.deepEqual(
+      (await Promise.all(ships)).map(([status]) => status),
+      [0, 0, 0, 0],
+    );
+    assert.equal(readShipStart(project), first);
+  },
+);
 
 test("the processor time of ps is read on each system", () => {
   assert.equal(parseCpuTime("18:42.50"), 1122.5);
