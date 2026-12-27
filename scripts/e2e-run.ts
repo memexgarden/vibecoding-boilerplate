@@ -32,6 +32,7 @@ if (!path.resolve(root, output).startsWith(`${artifactRoot}${path.sep}`)) {
 }
 await rm(output, { recursive: true, force: true });
 // Even a scheduler failure must invalidate the previous mutation report.
+controller.signal.throwIfAborted();
 scheduleScript("test-e2e");
 await mkdir(output, { recursive: true });
 const revision = execFileSync("git", ["rev-parse", "HEAD"], {
