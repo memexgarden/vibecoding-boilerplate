@@ -29,7 +29,11 @@ export function ripsawPath(env: NodeJS.ProcessEnv): string | undefined {
       accessSync(candidate, constants.X_OK);
       return candidate;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EACCES") {
+      if (
+        !["EACCES", "ENOTDIR", "ELOOP"].includes(
+          (error as NodeJS.ErrnoException).code ?? "",
+        )
+      ) {
         throw error;
       }
     }

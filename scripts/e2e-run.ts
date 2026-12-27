@@ -11,7 +11,6 @@ import {
   webApp,
 } from "../testing/e2e/project.ts";
 
-scheduleScript("test-e2e");
 const root = process.cwd();
 const appRoot = path.resolve(process.env.E2E_APP_ROOT ?? root);
 if (
@@ -32,6 +31,8 @@ if (!path.resolve(root, output).startsWith(`${artifactRoot}${path.sep}`)) {
   throw new Error("E2E_OUTPUT must be a child of testing/e2e/.artifacts.");
 }
 await rm(output, { recursive: true, force: true });
+// Even a scheduler failure must invalidate the previous mutation report.
+scheduleScript("test-e2e");
 await mkdir(output, { recursive: true });
 const revision = execFileSync("git", ["rev-parse", "HEAD"], {
   encoding: "utf8",

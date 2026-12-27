@@ -238,7 +238,10 @@ export async function withDevSlot<T>(
     slotRoot,
     request,
     maxJobs,
-    admitted: env.RIPSAW_ACTIVE === "1" && !env.DEV_SLOT_ROOT?.trim(),
+    admitted:
+      env.RIPSAW_ACTIVE === "1" &&
+      !env.DEV_SLOT_ROOT?.trim() &&
+      !env.DEV_SLOT_MAX?.trim(),
   });
   let watch: { end: () => void } | undefined;
   let left = false;

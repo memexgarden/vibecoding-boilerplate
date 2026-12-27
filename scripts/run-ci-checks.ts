@@ -97,7 +97,11 @@ function runBuffered(
     const child = spawn(command, args, {
       cwd,
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, npm_lifecycle_event: name },
+      env: {
+        ...process.env,
+        npm_lifecycle_event: name,
+        TURBO_TELEMETRY_DISABLED: "1",
+      },
       shell: process.platform === "win32",
     });
     const chunks: Buffer[] = [];
@@ -167,17 +171,16 @@ function checkCommand() {
 }
 
 async function prepare(root: string) {
-  const pnpm = pnpmCommand();
+  const { command, prefix } = checkCommand();
   const nodeVersionCode = await runStreaming(
-    pnpm,
-    ["run", "node-version:check"],
+    command,
+    [...prefix, "run", "node-version:check"],
     root,
   );
   if (nodeVersionCode !== 0) {
     return nodeVersionCode;
   }
 
-  const { command, prefix } = checkCommand();
   return runStreaming(
     command,
     [...prefix, "--filter", "server...", "run", "build"],

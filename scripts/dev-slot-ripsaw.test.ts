@@ -39,6 +39,11 @@ exec "$@"
     assert.equal(ripsawPath({ ...env, DEV_SLOT_ROOT: dir }), undefined);
     assert.equal(ripsawPath({ ...env, DEV_SLOT_MAX: "2" }), undefined);
     assert.equal(ripsawPath({ PATH: "" }), undefined);
+    const binary = path.join(dir, "ripsaw");
+    assert.equal(
+      ripsawPath({ PATH: [binary, dir].join(path.delimiter) }),
+      binary,
+    );
     // The test runner may itself hold a slot. Submit this fixture directly
     // so the test cannot depend on the machine's live queue.
     const script = path.join(dir, "run.mjs");

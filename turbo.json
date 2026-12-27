@@ -14,7 +14,9 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "common/dist/**/*.d.ts",
-        "server/dist/**/*.d.ts"
+        "server/dist/**/*.d.ts",
+        "testing/**/*.mutated.e2e.ts",
+        "client/**/*.mutated.spec.ts"
       ],
       "outputs": []
     },
@@ -22,7 +24,9 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "common/dist/**/*.d.ts",
-        "server/dist/**/*.d.ts"
+        "server/dist/**/*.d.ts",
+        "testing/**/*.mutated.e2e.ts",
+        "client/**/*.mutated.spec.ts"
       ],
       "outputs": []
     },
@@ -30,7 +34,9 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "common/dist/**/*.d.ts",
-        "server/dist/**/*.d.ts"
+        "server/dist/**/*.d.ts",
+        "testing/**/*.mutated.e2e.ts",
+        "client/**/*.mutated.spec.ts"
       ],
       "outputs": []
     },
@@ -38,7 +44,9 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "common/dist/**/*.d.ts",
-        "server/dist/**/*.d.ts"
+        "server/dist/**/*.d.ts",
+        "testing/**/*.mutated.e2e.ts",
+        "client/**/*.mutated.spec.ts"
       ],
       "outputs": []
     }
