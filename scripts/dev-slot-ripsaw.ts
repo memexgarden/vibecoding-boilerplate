@@ -62,6 +62,8 @@ function repositoryName(cwd: string): string {
 }
 
 const ARGUMENTS = "DEV_SLOT_ARGV_";
+/** The task whose limit of jobs the current job of Ripsaw obeys. */
+export const LIMITED_TASK = "DEV_SLOT_LIMITED_TASK";
 // Linux limits one environment value to 128 KiB. A UTF-16 unit has at most
 // three bytes, so a long list of files needs several values of this length.
 const PART_LENGTH = 40_000;
@@ -109,7 +111,11 @@ export function submitScript(
       process.execPath,
       fileURLToPath(import.meta.url),
     ],
-    { ...process.env, ...parts },
+    {
+      ...process.env,
+      ...parts,
+      ...(maxJobs === undefined ? {} : { [LIMITED_TASK]: task }),
+    },
   );
 }
 

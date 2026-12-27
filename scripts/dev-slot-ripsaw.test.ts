@@ -85,32 +85,50 @@ test(
   (t) => {
     const dir = mkdtempSync(path.join(os.tmpdir(), "schedule-"));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
-    writeFileSync(path.join(dir, "ripsaw"), '#!/bin/sh\necho "$@"\n', {
-      mode: 0o755,
-    });
+    writeFileSync(
+      path.join(dir, "ripsaw"),
+      `#!/bin/sh
+echo "$@"
+while [ "$1" != -- ]; do shift; done
+shift
+RIPSAW_ACTIVE=1 exec "$@"
+`,
+      { mode: 0o755 },
+    );
     const module = new URL("./dev-slot.ts", import.meta.url).href;
-    const result = spawnSync(
-      process.execPath,
-      [
-        "--input-type=module",
-        "-e",
-        `
-          import { scheduleScript } from ${JSON.stringify(module)};
-          scheduleScript("phones", { maxJobs: 1 });
-          console.log("ran without Ripsaw");
-        `,
-      ],
-      {
-        cwd: dir,
-        env: { PATH: `${dir}${path.delimiter}/usr/bin:/bin` },
-        encoding: "utf8",
-      },
-    );
-    assert.equal(result.status, 0, result.stderr);
+    const schedule = (env: Record<string, string> = {}) =>
+      spawnSync(
+        process.execPath,
+        [
+          "--input-type=module",
+          "-e",
+          `
+            import { scheduleScript } from ${JSON.stringify(module)};
+            scheduleScript("phones", { maxJobs: 1 });
+            console.log("started");
+          `,
+        ],
+        {
+          cwd: dir,
+          env: { PATH: `${dir}${path.delimiter}/usr/bin:/bin`, ...env },
+          encoding: "utf8",
+        },
+      );
+    const own = schedule();
+    const insideOther = schedule({ RIPSAW_ACTIVE: "1" });
+    const bypassed = schedule({ RIPSAW_ACTIVE: "1", DEV_SLOT_BYPASS: "1" });
+
+    assert.equal(own.status, 0, own.stderr);
     assert.match(
-      result.stdout,
-      /^run -j [^ ]+:phones -t 3600s --max-job 1 -- /,
+      own.stdout,
+      /^run -j [^ ]+:phones -t 3600s --max-job 1 -- .*\nstarted\n$/,
     );
-    assert.doesNotMatch(result.stdout, /ran without Ripsaw/);
+    assert.equal(insideOther.status, 1);
+    assert.match(
+      insideOther.stderr,
+      /Start "phones" outside other Ripsaw jobs/,
+    );
+    assert.equal(insideOther.stdout, "");
+    assert.equal(bypassed.stdout, "started\n", bypassed.stderr);
   },
 );
