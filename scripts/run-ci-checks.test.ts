@@ -99,12 +99,15 @@ test(
           DEV_SLOT_BYPASS: "",
           DEV_SLOT_STALL_MINUTES: "0.02",
           PATH: "/usr/bin:/bin",
+          TMPDIR: cwd,
         },
         encoding: "utf8",
         timeout: 50_000,
       },
     );
 
+    // Without the watcher, only the time limit of this test ends the job.
+    assert.equal(result.error, undefined);
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /stopped "run-ci-checks", because it stalled/);
   },
