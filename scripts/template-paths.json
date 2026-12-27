@@ -400,6 +400,7 @@
     "scripts/dev-slot-load.ts",
     "scripts/dev-slot-queue.test.ts",
     "scripts/dev-slot-queue.ts",
+    "scripts/dev-slot-ship.ts",
     "scripts/dev-slot-watch.ts",
     "scripts/dev-slot.test.ts",
     "scripts/dev-slot.ts",
