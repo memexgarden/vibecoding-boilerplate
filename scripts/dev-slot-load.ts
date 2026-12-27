@@ -1,5 +1,6 @@
 // The processor and memory that dev-slot jobs use and that is free.
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import os from "node:os";
 import process from "node:process";
 
@@ -28,6 +29,25 @@ export function parseCpuTime(text: string): number {
   return Number(days) * 24 * 60 * 60 + seconds;
 }
 
+/**
+ * The processor time of a process. `ps` of Linux has whole seconds only, so a
+ * job that does almost nothing would look busy for the second that it reaches.
+ */
+function readCpuSeconds(pid: number, psTime: string): number {
+  if (process.platform === "linux") {
+    try {
+      const stat = readFileSync(`/proc/${pid}/stat`, "latin1");
+      // The name is in parentheses and can hold spaces. The numbers follow it.
+      const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+      // User and system time, in the hundredths of a second of Linux.
+      return (Number(fields[11]) + Number(fields[12])) / 100;
+    } catch {
+      // The process ended by itself.
+    }
+  }
+  return parseCpuTime(psTime);
+}
+
 /** Every process of this computer. Windows has no `ps`, so it is empty there. */
 export function readProcesses(): Map<number, ProcessRow> {
   if (process.platform === "win32") {
@@ -48,7 +68,7 @@ export function readProcesses(): Map<number, ProcessRow> {
           {
             parent: Number(parent),
             memoryBytes: Number(rss) * 1024,
-            cpuSeconds: parseCpuTime(time),
+            cpuSeconds: readCpuSeconds(Number(pid), time),
           },
         ];
       }),

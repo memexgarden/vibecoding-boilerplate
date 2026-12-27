@@ -261,8 +261,9 @@ the gate and keeps full runner parallelism.
   Swamp `pr-ship`. A pull request so keeps its place when it comes back with its
   next check. Any other job has the time at which it joined the queue.
 - **End:** A job over its time limit fails. A job also fails when it stalls: for 5
-  minutes it uses almost no processor and starts no process. Time in which the
-  job waits for another job does not count. The queue stops its process and the
+  minutes it uses almost no processor and starts no process. The queue looks once
+  each second, so it can miss a shorter command. Time in which the job waits for
+  another job does not count. The queue stops its process and the
   processes below it. A background process that lost its parent stays. A hanging
   job with a busy child, such as an emulator, only ends at its time limit.
 

@@ -14,7 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { parseCpuTime } from "./dev-slot-load.ts";
+import { parseCpuTime, readProcesses } from "./dev-slot-load.ts";
 import {
   joinQueue,
   readJobs,
@@ -241,3 +241,20 @@ test("the processor time of ps is read on each system", () => {
   assert.equal(parseCpuTime("01:00:05"), 3605);
   assert.equal(parseCpuTime("2-01:00:00"), 176_400);
 });
+
+test(
+  "the processor time of a process has parts of a second on each system",
+  { skip: process.platform === "win32" },
+  () => {
+    const readUsed = () => {
+      const { user, system } = process.cpuUsage();
+      return (user + system) / 1_000_000;
+    };
+    // Whole seconds would be wrong by about half a second here.
+    while (Math.abs((readUsed() % 1) - 0.5) > 0.05);
+    const used = readUsed();
+    const measured = readProcesses().get(process.pid)?.cpuSeconds ?? 0;
+
+    assert.ok(Math.abs(measured - used) < 0.1, `${measured} of ${used} s`);
+  },
+);
