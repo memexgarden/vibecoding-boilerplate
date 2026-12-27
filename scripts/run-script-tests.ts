@@ -4,7 +4,11 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveLocalWorkers, withDevSlot } from "./dev-slot.ts";
+import {
+  resolveLocalWorkers,
+  scheduleScript,
+  withDevSlot,
+} from "./dev-slot.ts";
 
 const TEST_CASE_PATTERN = /\b(?:it|test)\s*\(/g;
 const SHARD_PATTERN = /^(\d+)\/(\d+)$/;
@@ -117,6 +121,7 @@ if (
   process.argv[1] &&
   realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
 ) {
+  scheduleScript(process.env.npm_lifecycle_event || "test-scripts");
   const root = fileURLToPath(new URL("..", import.meta.url));
   let parsed: ReturnType<typeof parseCli>;
   try {
@@ -124,6 +129,16 @@ if (
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);
+  }
+  // Windows may pass a literal glob through the package script.
+  if (parsed.explicitFiles[0] === "lint/*.test.ts") {
+    parsed.explicitFiles.splice(
+      0,
+      1,
+      ...readdirSync(path.join(root, "lint"))
+        .filter((entry) => entry.endsWith(".test.ts"))
+        .map((entry) => `lint/${entry}`),
+    );
   }
   const selected = selectScriptTests({
     root,

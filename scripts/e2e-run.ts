@@ -4,7 +4,7 @@ import path from "node:path";
 import { run } from "e2e/runner";
 import { classifyReport } from "./e2e-results.ts";
 import { execute } from "./e2e-process.ts";
-import { withDevSlot } from "./dev-slot.ts";
+import { scheduleScript, withDevSlot } from "./dev-slot.ts";
 import {
   buildCommands,
   verifyDeployedRevision,
@@ -31,6 +31,9 @@ if (!path.resolve(root, output).startsWith(`${artifactRoot}${path.sep}`)) {
   throw new Error("E2E_OUTPUT must be a child of testing/e2e/.artifacts.");
 }
 await rm(output, { recursive: true, force: true });
+// Even a scheduler failure must invalidate the previous mutation report.
+controller.signal.throwIfAborted();
+scheduleScript("test-e2e");
 await mkdir(output, { recursive: true });
 const revision = execFileSync("git", ["rev-parse", "HEAD"], {
   encoding: "utf8",

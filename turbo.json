@@ -1,0 +1,54 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "globalDependencies": [".nvmrc", "pnpm-workspace.yaml", "tsconfig.base.json"],
+  "globalPassThroughEnv": [
+    "DEV_SLOT_*",
+    "DEV_LOCAL_WORKERS",
+    "RIPSAW_*",
+    "GOMAXPROCS",
+    "RAYON_NUM_THREADS",
+    "UV_THREADPOOL_SIZE"
+  ],
+  "tasks": {
+    "//#check:types": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "common/dist/**/*.d.ts",
+        "server/dist/**/*.d.ts",
+        "testing/**/*.mutated.e2e.ts",
+        "client/**/*.mutated.spec.ts"
+      ],
+      "outputs": []
+    },
+    "//#check:script-types": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "common/dist/**/*.d.ts",
+        "server/dist/**/*.d.ts",
+        "testing/**/*.mutated.e2e.ts",
+        "client/**/*.mutated.spec.ts"
+      ],
+      "outputs": []
+    },
+    "//#check:lint": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "common/dist/**/*.d.ts",
+        "server/dist/**/*.d.ts",
+        "testing/**/*.mutated.e2e.ts",
+        "client/**/*.mutated.spec.ts"
+      ],
+      "outputs": []
+    },
+    "//#check:lint-rules": {
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "common/dist/**/*.d.ts",
+        "server/dist/**/*.d.ts",
+        "testing/**/*.mutated.e2e.ts",
+        "client/**/*.mutated.spec.ts"
+      ],
+      "outputs": []
+    }
+  }
+}

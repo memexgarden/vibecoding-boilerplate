@@ -9,6 +9,7 @@
     "benchmark": "node scripts/dev-slot.ts run -- node testing/performance/check.mjs --fresh",
     "benchmark:update": "node scripts/dev-slot.ts run -- node testing/performance/check.mjs --update",
     "ci:local:project": "node scripts/dev-slot.ts run -- node testing/performance/check.mjs",
+    "cache:check": "turbo run --cache=local:rw --concurrency=1",
     "check": "pnpm run ci:checks",
     "ci:checks": "node scripts/run-ci-checks.ts \"^check:\"",
     "ci:checks:fast": "node scripts/run-ci-checks.ts \"^check:(?!scripts$)\"",
@@ -68,7 +69,7 @@
     "test:e2e:mobile": "node scripts/dev-slot.ts run -- e2e run --config e2e.mobile.config.ts",
     "test:live-start": "node scripts/dev-slot.ts run -- pnpm --filter server... run build && node scripts/dev-slot.ts run -- node scripts/check-live-start.ts",
     "test:hooks": "node --test .agents/hooks/*.test.ts",
-    "test:lint-rules": "node --test lint/*.test.ts",
+    "test:lint-rules": "node scripts/run-script-tests.ts lint/*.test.ts",
     "review:local": "node scripts/agent-review-local.ts",
     "review:approve": "node scripts/agent-review-approve.ts",
     "review:sign-off": "node scripts/agent-review-sign-off.ts",
@@ -121,6 +122,7 @@
     "prettier": "3.10.3",
     "shadcn": "4.24.1",
     "simple-git-hooks": "2.14.0",
+    "turbo": "2.11.17",
     "typescript": "7.1.2"
   },
   "simple-git-hooks": {

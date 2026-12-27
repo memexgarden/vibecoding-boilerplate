@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 import {
+  cachedChecks,
   resolveCheckConcurrency,
   runWithConcurrency,
   selectCheckScripts,
@@ -42,4 +46,23 @@ test("runWithConcurrency enforces max active tasks and preserves result order", 
   });
   assert.equal(peak, 2);
   assert.deepEqual(results, [10, 20, 30, 40, 50]);
+});
+
+test("only configured root checks use Turbo locally", (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "checks-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  assert.deepEqual([...cachedChecks(root, {})], []);
+  writeFileSync(
+    path.join(root, "turbo.json"),
+    JSON.stringify({
+      tasks: {
+        "//#check:types": {},
+        "//#check:live": { cache: false },
+        "check:package": {},
+        "//#build": {},
+      },
+    }),
+  );
+  assert.deepEqual([...cachedChecks(root, {})], ["check:types"]);
+  assert.deepEqual([...cachedChecks(root, { CI: "true" })], []);
 });
