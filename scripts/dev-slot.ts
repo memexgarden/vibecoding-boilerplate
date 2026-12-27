@@ -40,6 +40,8 @@ const DEFAULT_NICE = 10;
 const DEFAULT_MAX_JOBS = 5;
 // A mobile run also builds both apps, which took 32 minutes in total under load.
 const DEFAULT_MAX_MINUTES = 60;
+// Test runs and app builds that worked were quiet for less than one minute.
+const DEFAULT_STALL_MINUTES = 5;
 const COMMANDS = ["run", "heavy", "bench"];
 
 export interface HardwareProfile {
@@ -214,6 +216,9 @@ export async function withDevSlot<T>(
     options.maxMinutes ??
     parsePositiveNumber(env.DEV_SLOT_MAX_MINUTES, "DEV_SLOT_MAX_MINUTES") ??
     DEFAULT_MAX_MINUTES;
+  const stallMinutes =
+    parsePositiveNumber(env.DEV_SLOT_STALL_MINUTES, "DEV_SLOT_STALL_MINUTES") ??
+    DEFAULT_STALL_MINUTES;
   const maxJobs =
     parsePositiveInteger(env.DEV_SLOT_MAX, "DEV_SLOT_MAX") ?? DEFAULT_MAX_JOBS;
 
@@ -235,18 +240,20 @@ export async function withDevSlot<T>(
   try {
     await waitForStart(place.tryStart, slotRoot, options.signal);
     watch = startWatch({
-      limitMs: maxMinutes * MINUTE_MS,
       jobFile: place.jobFile,
-      message: `[dev-slot] stopped "${name}" after ${maxMinutes} min, its time limit. It probably hangs. Give a job that needs longer --max-minutes N or DEV_SLOT_MAX_MINUTES.`,
+      stallMs: stallMinutes * MINUTE_MS,
+      stallMessage: `[dev-slot] stopped "${name}", because it stalled: it used almost no processor and started no process for ${stallMinutes} min. Give a job that only waits for so long DEV_SLOT_STALL_MINUTES.`,
+      limitMs: maxMinutes * MINUTE_MS,
+      limitMessage: `[dev-slot] stopped "${name}" after ${maxMinutes} min, its time limit. It probably hangs. Give a job that needs longer --max-minutes N or DEV_SLOT_MAX_MINUTES.`,
     });
     process.env.DEV_SLOT_HELD = slotRoot;
     // A job that waits for another job writes this file for that time. It then
-    // takes no place, and its time limit does not run.
+    // takes no place, its time limit does not run and it cannot stall.
     process.env.DEV_SLOT_PAUSE_FILE = pauseFile(place.jobFile);
     const result = await fn();
     // A command can answer the stop signal with a normal end.
     if (existsSync(stopFile(place.jobFile))) {
-      throw new Error("The time limit stopped this job, so it has no result.");
+      throw new Error("The queue stopped this job, so it has no result.");
     }
     return result;
   } finally {
