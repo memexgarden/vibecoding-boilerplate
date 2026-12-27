@@ -33,7 +33,7 @@ export function shipFile(cwd: string): string | null {
 export function readShipStart(cwd: string): number | null {
   try {
     const file = shipFile(cwd);
-    return file && statSync(file).mtimeMs;
+    return file ? statSync(file).mtimeMs : null;
   } catch {
     // Not a Git folder, or no such file. The order must not stop a job.
     return null;
