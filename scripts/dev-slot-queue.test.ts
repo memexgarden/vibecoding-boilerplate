@@ -19,6 +19,7 @@ import {
   readTask,
   type JobRequest,
 } from "./dev-slot-queue.ts";
+import { recordShipStart } from "./dev-slot-ship.ts";
 import { measuredFile, pauseFile, type Measured } from "./dev-slot-watch.ts";
 
 const MINUTE_MS = 60_000;
@@ -66,7 +67,7 @@ function createQueue(t: TestContext) {
   return { slotRoot, join, teach };
 }
 
-test("a job of an older task goes before the jobs of newer tasks", (t) => {
+test("a job of a task that ships longer goes before the jobs of later tasks", (t) => {
   const queue = createQueue(t);
   const running = queue.join({ taskStartedAt: 3000 });
   assert.equal(running.tryStart(), true);
@@ -165,25 +166,29 @@ test("a suspended or dead job does not stop the jobs behind it", (t) => {
   assert.deepEqual(readdirSync(path.join(queue.slotRoot, "jobs")), []);
 });
 
-test("a task is as old as its worktree, and the main checkout is new", (t) => {
+test("a branch keeps the time of its first ship, and other jobs count from now", (t) => {
   const { slotRoot } = createQueue(t);
-  const main = path.join(slotRoot, "project");
-  const worktree = path.join(slotRoot, "task");
-  mkdirSync(main);
+  const project = path.join(slotRoot, "project");
+  mkdirSync(project);
   const git = (...args: string[]) =>
-    execFileSync("git", args, { cwd: main, stdio: "pipe" });
-  git("init", "--quiet");
-  git("config", "user.name", "Test");
-  git("config", "user.email", "test@example.com");
-  git("commit", "--quiet", "--allow-empty", "--no-verify", "-m", "Base");
-  git("worktree", "add", "--quiet", worktree);
-  const dayAgo = new Date(Date.now() - 24 * 60 * MINUTE_MS);
-  utimesSync(path.join(main, ".git/worktrees/task/commondir"), dayAgo, dayAgo);
+    execFileSync("git", args, { cwd: project, stdio: "pipe" });
+  git("init", "--quiet", "--initial-branch=first");
+  const isNew = () => Date.now() - readTask(project).since < MINUTE_MS;
+  assert.equal(readTask(project).repository, "project");
+  assert.ok(isNew());
 
-  const task = readTask(worktree);
-  assert.equal(task.repository, "project");
-  assert.equal(Math.round(task.since), dayAgo.getTime());
-  assert.ok(Date.now() - readTask(main).since < MINUTE_MS);
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() - 60 * MINUTE_MS });
+  const shippedAt = Date.now();
+  recordShipStart(project);
+  t.mock.timers.reset();
+  recordShipStart(project);
+
+  assert.equal(readTask(project).since, shippedAt);
+  git("switch", "--quiet", "-c", "second");
+  assert.ok(isNew());
+  recordShipStart(project);
+  git("symbolic-ref", "HEAD", "refs/heads/first");
+  assert.equal(readTask(project).since, shippedAt);
 });
 
 test("the processor time of ps is read on each system", () => {

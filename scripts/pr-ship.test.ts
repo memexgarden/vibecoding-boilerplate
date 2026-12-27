@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { readShipStart } from "./dev-slot-ship.ts";
 import { localPassBody, pullTextHash } from "./agent-review-local-pass.ts";
 
 import {
@@ -133,6 +134,35 @@ test("ship-all stops when a check fails", (t) => {
   );
   assert.doesNotMatch(x.calls(), /gh pr ready/);
   assert.equal(git(x.origin, "branch", "--list", "feature/trial"), "");
+});
+test("a pull request keeps its place in the queue from its first ship", (t) => {
+  for (const step of ["ship-all", "check-if-needed"]) {
+    const x = setup(t);
+    assert.equal(x.run("check").status, 0);
+    writeFileSync(path.join(x.root, "change"), "x");
+    git(x.root, "add", ".");
+    git(x.root, "commit", "-m", "Change");
+    assert.equal(readShipStart(x.root), null);
+    assert.equal(x.run(step, { FAIL_CHECK: "1" }).status, 1);
+    const first = readShipStart(x.root);
+    assert.ok(first);
+    assert.equal(x.run(step, withPull).status, 0);
+    assert.equal(readShipStart(x.root), first);
+  }
+});
+test("a first ship that stops at a merge conflict keeps its place", (t) => {
+  const x = setup(t);
+  writeFileSync(path.join(x.root, "file.txt"), "branch\n");
+  git(x.root, "commit", "-am", "Branch");
+  writeFileSync(path.join(x.upstream, "file.txt"), "main\n");
+  git(x.upstream, "commit", "-am", "Main");
+  git(x.upstream, "push", "origin", "main");
+
+  const { status, output } = x.run("ship-all");
+
+  assert.equal(status, 1);
+  assert.match(output, /Resolve the files/);
+  assert.ok(readShipStart(x.root));
 });
 test("ship-all runs each step and ships without requiring prior remote browser evidence", (t) => {
   const x = setup(t);

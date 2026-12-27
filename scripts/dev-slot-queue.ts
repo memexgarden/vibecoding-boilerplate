@@ -1,10 +1,11 @@
 // The one queue of all dev-slot jobs of this computer.
 //
-// Each job has a file in `jobs`. The job of the oldest task goes first, so a
-// task that comes back with its next job does not start again at the end. The
-// first job in line starts when its expected load is free, or when no other job
-// runs. A later job starts only when the load of each job before it is free
-// too, because small jobs would keep a large one waiting.
+// Each job has a file in `jobs`. A job of a pull request counts from the time
+// when that started to ship, so it does not start again at the end with its next
+// job. Any other job counts from the time when it asks. The first job in line
+// starts when its expected load is free, or when no other job runs. A later job
+// starts only when the load of each job before it is free too, because small
+// jobs would keep a large one waiting.
 // `loads` keeps the load that each kind of job had, for the next time.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -23,6 +24,7 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import type { Load } from "./dev-slot-load.ts";
+import { readShipStart } from "./dev-slot-ship.ts";
 import {
   isAlive,
   measuredFile,
@@ -50,7 +52,7 @@ export interface JobRequest {
   cwd: string;
   /** Jobs of one kind have about the same load. It never goes into a file. */
   kind: string;
-  /** Unix time in ms. `readTask` takes it from the age of the worktree. */
+  /** Unix time in ms from `readTask`. The job with the lowest one goes first. */
   taskStartedAt: number;
 }
 
@@ -93,33 +95,19 @@ const loadFile = (slotRoot: string, kind: string) =>
     `${createHash("sha256").update(kind).digest("hex").slice(0, 16)}.json`,
   );
 
-/**
- * Identifies the task and the repository of a folder. A task has its own
- * worktree, so the task is as old as the worktree. The main checkout is not one
- * task, so each of its jobs counts from now.
- */
+/** Finds the repository of a folder, and since when its task is in line. */
 export function readTask(cwd: string): { repository: string; since: number } {
-  let folders: string[];
+  const since = readShipStart(cwd) ?? Date.now();
   try {
-    folders = execFileSync(
+    const commonDir = execFileSync(
       "git",
-      ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"],
+      ["rev-parse", "--path-format=absolute", "--git-common-dir"],
       { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
-    )
-      .trim()
-      .split("\n");
+    ).trim();
+    return { repository: path.basename(path.dirname(commonDir)), since };
   } catch {
-    return { repository: cwd, since: Date.now() };
+    return { repository: cwd, since };
   }
-  const [gitDir = "", commonDir = ""] = folders;
-  return {
-    repository: path.basename(path.dirname(commonDir)),
-    // Git writes this file once, when it makes the worktree.
-    since:
-      gitDir === commonDir
-        ? Date.now()
-        : statSync(path.join(gitDir, "commondir")).mtimeMs,
-  };
 }
 
 const goesBefore = (left: Job, right: Job) =>

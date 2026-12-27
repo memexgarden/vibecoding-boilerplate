@@ -256,9 +256,10 @@ the gate and keeps full runner parallelism.
   load is free, or when no other job runs. A job of an unknown load counts as 2
   cores and 3 GB. No job counts as more than half of the cores. Windows has no
   measurement of single jobs.
-- **Order:** The oldest task goes first. A task is as old as its worktree, so it
-  keeps its place when it comes back with its next check. A job from the main
-  checkout counts from the time that it joins the queue.
+- **Order:** A job of a branch counts from the first `pr:ship`, `pr:push` or Swamp
+  `pr-ship` of that branch, so a pull request keeps its place when it comes back
+  with its next check. Any other job counts from the time that it joins the queue. The job with
+  the earliest time goes first.
 - **End:** A job over its time limit fails. The queue stops its process and the
   processes below it. A background process that lost its parent stays.
 

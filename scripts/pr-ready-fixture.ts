@@ -52,6 +52,7 @@ export function setup(t: TestContext) {
   mkdirSync(path.join(root, "scripts"));
   for (const file of [
     "pr-ready.ts",
+    "dev-slot-ship.ts",
     "pr-remote.ts",
     "pr-ready-checks.ts",
     "pr-ready-evidence.ts",
