@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import {
   resolveLocalWorkers,
   scheduleScript,
-  withDevSlot,
+  withStallWatch,
 } from "./dev-slot.ts";
 
 const TEST_CASE_PATTERN = /\b(?:it|test)\s*\(/g;
@@ -157,20 +157,17 @@ if (
     !hasExplicitConcurrency && localWorkers !== undefined
       ? [`--test-concurrency=${localWorkers}`]
       : [];
-  const exitCode = await withDevSlot(
-    () => {
-      const result = spawnSync(
-        process.execPath,
-        ["--test", ...concurrencyArgs, ...parsed.extraArgs, ...selected],
-        { cwd: root, stdio: "inherit" },
-      );
-      if (result.error) {
-        console.error(result.error.message);
-        return 1;
-      }
-      return result.status ?? 1;
-    },
-    { name: "run-script-tests", cwd: root },
-  );
+  const exitCode = await withStallWatch(() => {
+    const result = spawnSync(
+      process.execPath,
+      ["--test", ...concurrencyArgs, ...parsed.extraArgs, ...selected],
+      { cwd: root, stdio: "inherit" },
+    );
+    if (result.error) {
+      console.error(result.error.message);
+      return 1;
+    }
+    return result.status ?? 1;
+  }, "run-script-tests");
   process.exit(exitCode);
 }

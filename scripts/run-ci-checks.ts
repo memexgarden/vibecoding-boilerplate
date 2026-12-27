@@ -1,6 +1,5 @@
-// Keep only a bounded number of checks in flight. Ripsaw can admit
-// each one separately. Without Ripsaw, keep one place for the suite so
-// another branch cannot delay every step.
+// Keep only a bounded number of checks in flight. Ripsaw admits each one
+// separately.
 //
 // Usage:
 //   node scripts/run-ci-checks.ts "^check:"
@@ -12,7 +11,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { ripsawPath } from "./dev-slot-ripsaw.ts";
-import { resolveLocalWorkers, withDevSlot } from "./dev-slot.ts";
+import { resolveLocalWorkers } from "./dev-slot.ts";
 
 interface PackageManifest {
   scripts?: Record<string, string>;
@@ -148,17 +147,8 @@ export async function runProjectChecks(
   concurrency = resolveCheckConcurrency(),
   setup?: (root: string) => Promise<number>,
 ): Promise<number> {
-  const run = async () => {
-    const code = setup ? await setup(root) : 0;
-    return code === 0 ? runSelectedChecks(root, pattern, concurrency) : code;
-  };
-  return ripsawPath(process.env)
-    ? run()
-    : withDevSlot(run, {
-        name: "run-ci-checks",
-        kind: `run-ci-checks ${pattern}`,
-        cwd: root,
-      });
+  const code = setup ? await setup(root) : 0;
+  return code === 0 ? runSelectedChecks(root, pattern, concurrency) : code;
 }
 
 function checkCommand() {

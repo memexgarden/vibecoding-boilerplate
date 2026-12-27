@@ -1,6 +1,7 @@
 // Only the script and its label go into Ripsaw history. Arguments can
 // contain credentials, so carry them through the environment and remove
 // them before starting the actual command.
+import { execFileSync } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
@@ -10,8 +11,6 @@ export function ripsawPath(env: NodeJS.ProcessEnv): string | undefined {
   if (
     process.platform === "win32" ||
     !process.execve ||
-    env.DEV_SLOT_ROOT?.trim() ||
-    env.DEV_SLOT_MAX?.trim() ||
     env.CI === "true" ||
     env.DEV_SLOT_BYPASS === "1"
   ) {
@@ -41,18 +40,46 @@ export function ripsawPath(env: NodeJS.ProcessEnv): string | undefined {
   return undefined;
 }
 
+export interface JobLimits {
+  /** Ripsaw stops the job after this time. */
+  maxMinutes: number;
+  /** The most jobs with this name at one time, in all worktrees. */
+  maxJobs?: number | undefined;
+}
+
+/** The folder name of the main checkout, so all worktrees share job names. */
+function repositoryName(cwd: string): string {
+  try {
+    const gitDir = execFileSync(
+      "git",
+      ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+      { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+    ).trim();
+    return path.basename(path.dirname(gitDir));
+  } catch {
+    return path.basename(cwd);
+  }
+}
+
+const ARGUMENTS = "DEV_SLOT_ARGV_";
+// Linux limits one environment value to 128 KiB. A UTF-16 unit has at most
+// three bytes, so a long list of files needs several values of this length.
+const PART_LENGTH = 40_000;
+
 export function submitScript(
   binary: string,
-  project: string,
   task: string,
-): void {
+  { maxMinutes, maxJobs }: JobLimits,
+): never {
   const args = JSON.stringify([...process.execArgv, ...process.argv.slice(1)]);
-  // A large lint file list can exceed the limit for one environment value.
-  // Leave it with the regular slot queue in that case.
-  if (Buffer.byteLength(args) > 120 * 1024) {
-    return;
+  const parts: NodeJS.ProcessEnv = {};
+  for (let start = 0; start < args.length; start += PART_LENGTH) {
+    parts[ARGUMENTS + start / PART_LENGTH] = args.slice(
+      start,
+      start + PART_LENGTH,
+    );
   }
-  const label = [project, task]
+  const label = [repositoryName(process.cwd()), task]
     .map((part) => part.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 55))
     .join(":");
   // Replace this process so interrupts, standard streams and exit codes
@@ -64,23 +91,33 @@ export function submitScript(
       "run",
       "-j",
       label,
+      "-t",
+      `${Math.ceil(maxMinutes * 60)}s`,
+      ...(maxJobs === undefined ? [] : ["--max-job", String(maxJobs)]),
       "--",
       process.execPath,
       fileURLToPath(import.meta.url),
     ],
-    {
-      ...process.env,
-      DEV_SLOT_ARGV: args,
-    },
+    { ...process.env, ...parts },
   );
 }
 
 if (import.meta.main) {
-  const args = JSON.parse(process.env.DEV_SLOT_ARGV ?? "null") as
-    string[] | null;
+  let args = "";
+  for (let part = 0; ; part++) {
+    const value = process.env[ARGUMENTS + part];
+    if (value === undefined) {
+      break;
+    }
+    args += value;
+    delete process.env[ARGUMENTS + part];
+  }
   if (!args || process.env.RIPSAW_ACTIVE !== "1") {
     throw new Error("Expected a Ripsaw job with script arguments.");
   }
-  delete process.env.DEV_SLOT_ARGV;
-  process.execve!(process.execPath, [process.execPath, ...args], process.env);
+  process.execve!(
+    process.execPath,
+    [process.execPath, ...(JSON.parse(args) as string[])],
+    process.env,
+  );
 }

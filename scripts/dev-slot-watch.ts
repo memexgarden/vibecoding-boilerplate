@@ -1,19 +1,15 @@
-// Runs beside one dev-slot job. It measures the job and the computer, and it
-// stops the job when it stalls or reaches its time limit. This is a separate
-// process, because a job can block its own event loop, as `spawnSync` does.
+// Runs beside one dev-slot job and stops it when it stalls. Ripsaw has a time
+// limit, but it does not see that a job hangs. This is a separate process,
+// because a job can block its own event loop, as `spawnSync` does.
 //
 //   node scripts/dev-slot-watch.ts <pid> <options as JSON>
-import { execFileSync, spawn } from "node:child_process";
-import { existsSync, realpathSync, renameSync, writeFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, realpathSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import process from "node:process";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import {
-  createFreeMeter,
-  createJobMeter,
-  processTree,
-  type Load,
-} from "./dev-slot-load.ts";
+import { createJobMeter, processTree } from "./dev-slot-load.ts";
 
 const TICK_MS = 1000;
 // A computer that sleeps makes one very long tick, and the job did not run then.
@@ -22,18 +18,10 @@ const STOP_GRACE_MS = 5000;
 // A stalled job still runs a few timers. Working jobs use far more than this.
 const STALLED_CORES = 0.05;
 
-/** What the watcher writes beside the file of its job. */
-export interface Measured {
-  at: number;
-  now: Load;
-  whole: Load;
-  free: Load | null;
-}
-
-export const measuredFile = (jobFile: string) => `${jobFile}.measured`;
-export const pauseFile = (jobFile: string) => `${jobFile}.paused`;
-/** Exists while the watcher stops the job. */
-export const stopFile = (jobFile: string) => `${jobFile}.stopping`;
+/** Exists while the job waits for another one. It cannot stall in that time. */
+export const pauseFile = (jobDir: string) => path.join(jobDir, "paused");
+/** Exists from the moment that the watcher stops the job. */
+export const stopFile = (jobDir: string) => path.join(jobDir, "stopping");
 
 export function isAlive(pid: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0) {
@@ -58,10 +46,6 @@ function send(pids: Iterable<number>, signal: NodeJS.Signals): void {
 }
 
 async function stopTree(root: number): Promise<void> {
-  if (process.platform === "win32") {
-    execFileSync("taskkill", ["/T", "/F", "/PID", String(root)]);
-    return;
-  }
   const stopping = new Set(processTree(root));
   send(stopping, "SIGTERM");
   const deadline = Date.now() + STOP_GRACE_MS;
@@ -79,10 +63,8 @@ async function stopTree(root: number): Promise<void> {
 }
 
 interface WatchOptions {
-  jobFile: string;
-  /** The longest time that the job may run. */
-  limitMs: number;
-  limitMessage: string;
+  /** A folder for the signs between the job and its watcher. */
+  jobDir: string;
   /** The longest time with almost no processor use and no new process. */
   stallMs: number;
   stallMessage: string;
@@ -90,52 +72,35 @@ interface WatchOptions {
 
 async function watch(
   pid: number,
-  { jobFile, limitMs, limitMessage, stallMs, stallMessage }: WatchOptions,
+  { jobDir, stallMs, stallMessage }: WatchOptions,
 ): Promise<void> {
   const measureJob = createJobMeter(pid);
-  const measureFree = createFreeMeter();
-  let canMeasure = true;
-  let ranMs = 0;
   let quietMs = 0;
   let lastTick = Date.now();
-  while (ranMs < limitMs && quietMs < stallMs) {
-    await delay(Math.min(TICK_MS, limitMs - ranMs));
-    if (!isAlive(pid) || !existsSync(jobFile)) {
+  while (quietMs < stallMs) {
+    await delay(TICK_MS);
+    if (!isAlive(pid) || !existsSync(jobDir)) {
       return;
     }
     const now = Date.now();
     const tickMs = Math.min(Math.max(1, now - lastTick), LONGEST_TICK_MS);
-    const isPaused = existsSync(pauseFile(jobFile));
-    if (!isPaused) {
-      ranMs += tickMs;
-    }
     lastTick = now;
-    if (canMeasure) {
-      try {
-        const { startedProcess, ...load } = measureJob();
-        const measured: Measured = { at: now, ...load, free: measureFree() };
-        const isQuiet =
-          !isPaused &&
-          !startedProcess &&
-          load.now.cores < STALLED_CORES &&
-          // Windows has no measurement of single jobs.
-          load.now.memoryBytes > 0;
-        quietMs = isQuiet ? quietMs + tickMs : 0;
-        const file = measuredFile(jobFile);
-        writeFileSync(`${file}.tmp`, JSON.stringify(measured));
-        renameSync(`${file}.tmp`, file);
-      } catch (error) {
-        // The time limit must hold also when the load cannot be read.
-        canMeasure = false;
-        quietMs = 0;
-        process.stderr.write(
-          `[dev-slot] cannot measure the load of this job: ${(error as NodeJS.ErrnoException).code ?? "unknown error"}\n`,
-        );
-      }
+    try {
+      const { cores, startedProcess } = measureJob();
+      const isQuiet =
+        cores < STALLED_CORES &&
+        !startedProcess &&
+        !existsSync(pauseFile(jobDir));
+      quietMs = isQuiet ? quietMs + tickMs : 0;
+    } catch (error) {
+      process.stderr.write(
+        `[dev-slot] nothing stops this run when it stalls: ${(error as NodeJS.ErrnoException).code ?? "unknown error"}\n`,
+      );
+      return;
     }
   }
-  writeFileSync(stopFile(jobFile), "");
-  process.stderr.write(`${quietMs < stallMs ? limitMessage : stallMessage}\n`);
+  writeFileSync(stopFile(jobDir), "");
+  process.stderr.write(`${stallMessage}\n`);
   await stopTree(pid);
 }
 
@@ -152,7 +117,7 @@ export function startWatch(options: WatchOptions): { end: () => void } {
   );
   watcher.on("error", (error: NodeJS.ErrnoException) => {
     process.stderr.write(
-      `[dev-slot] nothing stops this run when it hangs: ${error.code ?? "unknown error"}\n`,
+      `[dev-slot] nothing stops this run when it stalls: ${error.code ?? "unknown error"}\n`,
     );
   });
   watcher.unref();
@@ -160,7 +125,7 @@ export function startWatch(options: WatchOptions): { end: () => void } {
     end() {
       // The job can end first, while a process that it started still runs. The
       // watcher then stays to stop that process.
-      if (!existsSync(stopFile(options.jobFile))) {
+      if (!existsSync(stopFile(options.jobDir))) {
         watcher.kill("SIGKILL");
       }
     },

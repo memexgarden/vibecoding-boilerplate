@@ -245,14 +245,23 @@ project references directly.
 
 ## Local resource limits
 
-On macOS and Linux, install the optional [Ripsaw CLI](https://github.com/shreeve/ripsaw)
-on your PATH to share a CPU budget across projects. Use the usual pnpm
-commands. The local runner submits each check once. For a heavy standalone
-command outside those scripts, use `ripsaw run -j project:task -- command`.
-Ripsaw records the command, so keep secrets out of its arguments.
-Use `pnpm run dev-slot:status` to see the pool and local watchdogs.
-The watchdog still enforces the time and stall limits. Each tool keeps
-its worker cap. CI keeps its existing parallelism.
+[Ripsaw](https://github.com/shreeve/ripsaw) decides when a heavy job starts and
+[Turborepo](https://turborepo.dev) reuses the results of local checks. Do not add
+another queue, lock or result cache for the same purpose.
+
+Install the Ripsaw CLI on your PATH, on macOS or Linux. All projects and
+worktrees then share one CPU budget. Use the usual pnpm commands, because
+`scripts/dev-slot.ts` submits each one. For a heavy standalone command outside
+those scripts, use `ripsaw run -j project:task -- command`. Ripsaw records the
+command, so keep secrets out of its arguments. Change the budget with
+`ripsaw set --cpus N`.
+
+Give a job that must not run twice at a time a name and a limit:
+`scheduleScript("task", { maxJobs: 1 })`. Jobs over that limit wait in Ripsaw
+and take no place there.
+
+Without Ripsaw, on Windows and in CI, a job starts at once. Each tool keeps its
+local worker limit, except in CI.
 
 Local `pnpm run check` uses the pinned Turborepo CLI for root checks
 listed as `//#check:…` in `turbo.json`. Include all inputs, even ignored
@@ -261,36 +270,18 @@ results go into the local cache. Run the underlying check directly for fresh
 output. CI runs every selected check directly. Keep live tests, branch
 checks, secrets scans and release evidence out of this cache.
 
-Without Ripsaw, or with an explicit `DEV_SLOT_ROOT` or `DEV_SLOT_MAX`,
-heavy checks, builds, tests, browser runs and mobile runs wait in one queue of
-`scripts/dev-slot.ts` under `/tmp/dev-slots` on POSIX (or `%TEMP%\dev-slots` on
-Windows). All worktrees and repositories derived from this template share it,
-so parallel agents queue instead of thrashing memory. CI (`CI=true`) bypasses
-the gate and keeps full runner parallelism.
-
-- **Start:** The queue measures the processor and memory of each job and expects
-  the same of the next job of that kind. The first job in line starts when that
-  load is free, or when no other job runs. A job of an unknown load counts as 2
-  cores and 3 GB. No job counts as more than half of the cores. Windows has no
-  measurement of single jobs.
-- **Order:** The job with the earliest time goes first. For a job of a branch that
-  is the first `pr:ship` or `pr:push` of the branch, or the check step of its first
-  Swamp `pr-ship`. A pull request so keeps its place when it comes back with its
-  next check. Any other job has the time at which it joined the queue.
-- **End:** A job over its time limit fails. A job also fails when it stalls: for 5
-  minutes it uses almost no processor and starts no process. The queue looks once
-  each second, so it can miss a shorter command. Time in which the job waits for
-  another job does not count. The queue stops its process and the
-  processes below it. A background process that lost its parent stays. A hanging
-  job with a busy child, such as an emulator, only ends at its time limit.
+Ripsaw stops a job at its time limit. `scripts/dev-slot.ts` also stops a job that
+stalls: for 5 minutes it uses almost no processor and starts no process. It looks
+once each second, so it can miss a shorter command. Time in which the job waits
+for another job does not count. A background process that lost its parent stays.
+A hanging job with a busy child, such as an emulator, only ends at its time
+limit. Windows has no measurement of single jobs.
 
 | Variable                 | Value                                                            |
 | ------------------------ | ---------------------------------------------------------------- |
-| `DEV_SLOT_ROOT`          | Override the shared queue directory (default `/tmp/dev-slots`)   |
-| `DEV_SLOT_MAX`           | Max concurrent jobs, also when more would fit (default `5`)      |
 | `DEV_SLOT_MAX_MINUTES`   | Time limit of a job without `--max-minutes` (default `60`)       |
 | `DEV_SLOT_STALL_MINUTES` | Quiet time after which a job has stalled (default `5`)           |
 | `DEV_LOCAL_WORKERS`      | Local worker cap for Vitest, Playwright, oxlint and script tests |
-| `DEV_SLOT_BYPASS`        | Set `1` to bypass the queue and worker caps                      |
+| `DEV_SLOT_BYPASS`        | Set `1` to start at once, without the worker caps                |
 
 See the jobs that run and wait with `pnpm run dev-slot:status`.

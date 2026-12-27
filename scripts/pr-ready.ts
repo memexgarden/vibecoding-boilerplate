@@ -7,7 +7,6 @@ import {
   pullTextHash,
   type LocalReviewResult,
 } from "./agent-review-local-pass.ts";
-import { recordShipStart } from "./dev-slot-ship.ts";
 import {
   blackBoxCoverageLine,
   HOSTED_ONLY_REASON,
@@ -265,7 +264,6 @@ function checkPassed() {
 }
 function checkIfNeeded() {
   clean();
-  recordShipStart(root);
   if (!checkPassed()) {
     check();
   }
@@ -507,7 +505,6 @@ if (
 if (step === "mode") {
   console.log(mode());
 } else if (publishes) {
-  recordShipStart(root);
   // The merge can change the workflow, so the choice comes after it.
   merge();
   const selected = flag?.slice(2) ?? mode();
