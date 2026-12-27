@@ -62,16 +62,19 @@ function repositoryName(cwd: string): string {
 }
 
 const ARGUMENTS = "DEV_SLOT_ARGV_";
-// Linux limits one environment value to 128 KiB. A UTF-16 unit has at most
-// three bytes, so a long list of files needs several values of this length.
-const PART_LENGTH = 40_000;
+// Linux limits one environment value to 128 KiB, so a long list of files needs
+// several values.
+const PART_LENGTH = 100_000;
 
 export function submitScript(
   binary: string,
   task: string,
   { maxMinutes, maxJobs }: JobLimits,
 ): never {
-  const args = JSON.stringify([...process.execArgv, ...process.argv.slice(1)]);
+  // Base64 has one byte for each character, so a part never splits a character.
+  const args = Buffer.from(
+    JSON.stringify([...process.execArgv, ...process.argv.slice(1)]),
+  ).toString("base64");
   const parts: NodeJS.ProcessEnv = {};
   for (let start = 0; start < args.length; start += PART_LENGTH) {
     parts[ARGUMENTS + start / PART_LENGTH] = args.slice(
@@ -117,7 +120,10 @@ if (import.meta.main) {
   }
   process.execve!(
     process.execPath,
-    [process.execPath, ...(JSON.parse(args) as string[])],
+    [
+      process.execPath,
+      ...(JSON.parse(Buffer.from(args, "base64").toString()) as string[]),
+    ],
     process.env,
   );
 }

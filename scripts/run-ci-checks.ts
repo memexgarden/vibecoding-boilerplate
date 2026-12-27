@@ -11,7 +11,7 @@ import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { ripsawPath } from "./dev-slot-ripsaw.ts";
-import { resolveLocalWorkers } from "./dev-slot.ts";
+import { resolveLocalWorkers, withStallWatch } from "./dev-slot.ts";
 
 interface PackageManifest {
   scripts?: Record<string, string>;
@@ -147,8 +147,12 @@ export async function runProjectChecks(
   concurrency = resolveCheckConcurrency(),
   setup?: (root: string) => Promise<number>,
 ): Promise<number> {
-  const code = setup ? await setup(root) : 0;
-  return code === 0 ? runSelectedChecks(root, pattern, concurrency) : code;
+  const run = async () => {
+    const code = setup ? await setup(root) : 0;
+    return code === 0 ? runSelectedChecks(root, pattern, concurrency) : code;
+  };
+  // Each job of Ripsaw has its own watcher, and this process only waits for it.
+  return ripsawPath(process.env) ? run() : withStallWatch(run, "run-ci-checks");
 }
 
 function checkCommand() {

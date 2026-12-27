@@ -43,7 +43,8 @@ exec "$@"
       ripsawPath({ PATH: [binary, dir].join(path.delimiter) }),
       binary,
     );
-    const long = "x".repeat(300_000);
+    // Linux limits one argument to 128 KiB. The emoji has two UTF-16 units.
+    const long = Array.from({ length: 5 }, () => "x🙂".repeat(20_000));
     const result = spawnSync(
       process.execPath,
       [
@@ -59,18 +60,19 @@ exec "$@"
         process.execPath,
         "-e",
         `
-          const [, first, second] = process.argv;
+          const [, first, ...rest] = process.argv;
           const left = Object.keys(process.env).filter((name) => name.startsWith("DEV_SLOT_ARGV"));
-          console.log(first, second.length, left.length, process.env.RIPSAW_ACTIVE);
+          const same = rest.length === 5 && rest.every((text) => text === "x🙂".repeat(20_000));
+          console.log(first, same, left.length, process.env.RIPSAW_ACTIVE);
           process.exit(17);
         `,
         "private value",
-        long,
+        ...long,
       ],
       { cwd: dir, env, encoding: "utf8", timeout: 15000 },
     );
     assert.equal(result.status, 17, result.stderr);
-    assert.equal(result.stdout.trim(), "private value 300000 0 1");
+    assert.equal(result.stdout.trim(), "private value true 0 1");
     const calls = readFileSync(log, "utf8").trim();
     assert.match(calls, /^run -j [^ ]+:check-types -t 5400s -- /);
     assert.doesNotMatch(calls, /private value|xxx|\n/);

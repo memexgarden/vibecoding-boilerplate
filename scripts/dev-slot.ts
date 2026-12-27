@@ -5,7 +5,7 @@
 //
 // Usage:
 //   node scripts/dev-slot.ts run [options] [--] <command> [...args]
-//     --max-minutes N   stop the job after this time (default 60)
+//     --max-minutes N   the time limit for Ripsaw (default 60)
 //     --nice N          the priority (default 10)
 //   node scripts/dev-slot.ts status
 //
@@ -239,7 +239,9 @@ async function runCommand(
 function showStatus(): void {
   const binary = ripsawPath(process.env);
   if (!binary) {
-    process.stdout.write("Ripsaw is not installed, so jobs do not wait.\n");
+    process.stdout.write(
+      "No job waits, because Ripsaw is not installed or not in use here.\n",
+    );
     return;
   }
   const status = spawnSync(binary, ["status"], { stdio: "inherit" });
