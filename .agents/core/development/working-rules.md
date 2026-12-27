@@ -23,8 +23,16 @@ These rules apply to every task and every delegated brief.
   or an API. This includes a part of a feature, and a removal through a
   refactor, a merge, a conflict or a template sync. Say what people lose, then
   wait. A request that names the removal is the confirmation.
-- When the main approach is blocked, explain the blocker and the options, then
-  wait. Fix clear problems that are in scope without asking.
+- Fix clear problems that are in scope without asking. A fix for something that
+  blocks the requested work is in scope when it is small and has one clear
+  solution. This is also true when it needs its own worktree, branch and pull
+  request in the same repository. A request to publish or merge the blocked work
+  also covers the fix, with the normal review and checks. Without such a
+  request, keep the fix in local commits.
+- Explain a blocker and the options, then wait, only when the way past it needs
+  a person. That is a decision on architecture, a decision on what a feature
+  does, or a step that another rule reserves for a person. Continue all work
+  that does not depend on the answer.
 - Changes that you did not make belong to someone else. Never revert them.
   Never rewrite `HEAD` of a shared branch. Correct your commit with a new one.
 - Never use shell `sleep` polling loops (such as `sleep 300; tail ...`) or manual
@@ -41,7 +49,8 @@ These rules apply to every task and every delegated brief.
 - Put each decision in the thread itself: the item, the options, what each one
   changes and your recommendation. Never ask only by ID. For a decision about
   UI, show an image of each option.
-- Report what you verified, the assumptions, the gaps and the risks.
+- Report what you verified, the assumptions, the gaps and the risks. Name each
+  extra pull request that removed a blocker.
 
 ## Delegated work
 
