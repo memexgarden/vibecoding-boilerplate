@@ -2,6 +2,7 @@
 // orders the jobs by it, so a pull request keeps its place from its first
 // `pnpm run pr:ship` until the last check.
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { closeSync, mkdirSync, openSync, statSync } from "node:fs";
 import path from "node:path";
 
@@ -24,7 +25,8 @@ export function shipFile(cwd: string): string | null {
           "--git-path",
           "dev-slot-ship",
         ),
-        encodeURIComponent(branch),
+        // A name can be too long for a file, or differ only in its case.
+        createHash("sha256").update(branch).digest("hex").slice(0, 16),
       )
     : null;
 }

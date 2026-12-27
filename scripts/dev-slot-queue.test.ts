@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import {
   existsSync,
   mkdirSync,
@@ -12,6 +13,7 @@ import {
 import os from "node:os";
 import path from "node:path";
 import test, { type TestContext } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 import { parseCpuTime } from "./dev-slot-load.ts";
 import {
   joinQueue,
@@ -19,7 +21,7 @@ import {
   readTask,
   type JobRequest,
 } from "./dev-slot-queue.ts";
-import { recordShipStart, shipFile } from "./dev-slot-ship.ts";
+import { readShipStart, recordShipStart, shipFile } from "./dev-slot-ship.ts";
 import { measuredFile, pauseFile, type Measured } from "./dev-slot-watch.ts";
 
 const MINUTE_MS = 60_000;
@@ -166,13 +168,21 @@ test("a suspended or dead job does not stop the jobs behind it", (t) => {
   assert.deepEqual(readdirSync(path.join(queue.slotRoot, "jobs")), []);
 });
 
-test("a branch keeps the time of its first ship, and other jobs count from now", (t) => {
-  const { slotRoot } = createQueue(t);
+function createProject(slotRoot: string, branch: string) {
   const project = path.join(slotRoot, "project");
   mkdirSync(project);
   const git = (...args: string[]) =>
     execFileSync("git", args, { cwd: project, stdio: "pipe" });
-  git("init", "--quiet", "--initial-branch=first");
+  git("init", "--quiet");
+  const checkout = (name: string) =>
+    git("symbolic-ref", "HEAD", `refs/heads/${name}`);
+  checkout(branch);
+  return { project, checkout };
+}
+
+test("a branch keeps the time of its first ship, and other jobs count from now", (t) => {
+  const { slotRoot } = createQueue(t);
+  const { project, checkout } = createProject(slotRoot, "first");
   const isNew = () => Date.now() - readTask(project).since < MINUTE_MS;
   assert.equal(readTask(project).repository, "project");
   assert.ok(isNew());
@@ -185,11 +195,41 @@ test("a branch keeps the time of its first ship, and other jobs count from now",
   recordShipStart(project);
 
   assert.equal(readTask(project).since, shippedAt);
-  git("switch", "--quiet", "-c", "second");
-  assert.ok(isNew());
-  recordShipStart(project);
-  git("symbolic-ref", "HEAD", "refs/heads/first");
+  for (const name of ["constructor", `feature/${"\u6e2c".repeat(30)}`]) {
+    checkout(name);
+    assert.equal(readShipStart(project), null);
+    recordShipStart(project);
+    assert.ok(readShipStart(project));
+  }
+  checkout("first");
   assert.equal(readTask(project).since, shippedAt);
+});
+
+test("ship commands that start together keep the time of the first one", async (t) => {
+  const { slotRoot } = createQueue(t);
+  const { project } = createProject(slotRoot, "first");
+  const module = new URL("./dev-slot-ship.ts", import.meta.url).href;
+  const ships = Array.from({ length: 4 }, () =>
+    once(
+      spawn(process.execPath, [
+        "--input-type=module",
+        "-e",
+        `import { recordShipStart } from "${module}"; recordShipStart(${JSON.stringify(project)});`,
+      ]),
+      "close",
+    ),
+  );
+  let first = readShipStart(project);
+  while (first === null) {
+    await delay(5);
+    first = readShipStart(project);
+  }
+
+  assert.deepEqual(
+    (await Promise.all(ships)).map(([status]) => status),
+    [0, 0, 0, 0],
+  );
+  assert.equal(readShipStart(project), first);
 });
 
 test("the processor time of ps is read on each system", () => {
