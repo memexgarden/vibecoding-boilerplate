@@ -75,7 +75,7 @@ exec "$@"
     assert.equal(result.stdout.trim(), "private value true 0 1");
     const calls = readFileSync(log, "utf8").trim();
     assert.match(calls, /^run -j [^ ]+:check-types -t 5400s -- /);
-    assert.doesNotMatch(calls, /private value|xxx|\n/);
+    assert.doesNotMatch(calls, /private value|x🙂|\n/);
   },
 );
 

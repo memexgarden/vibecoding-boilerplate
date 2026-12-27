@@ -62,26 +62,34 @@ function repositoryName(cwd: string): string {
 }
 
 const ARGUMENTS = "DEV_SLOT_ARGV_";
-// Linux limits one environment value to 128 KiB, so a long list of files needs
-// several values.
-const PART_LENGTH = 100_000;
+// Linux limits one environment value to 128 KiB. A UTF-16 unit has at most
+// three bytes, so a long list of files needs several values of this length.
+const PART_LENGTH = 40_000;
+
+/** Cuts a text into parts, and never between the two units of one character. */
+function splitText(text: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  while (start < text.length) {
+    let end = Math.min(start + PART_LENGTH, text.length);
+    if (text.codePointAt(end - 1)! > 0xffff) {
+      end--;
+    }
+    parts.push(text.slice(start, end));
+    start = end;
+  }
+  return parts;
+}
 
 export function submitScript(
   binary: string,
   task: string,
   { maxMinutes, maxJobs }: JobLimits,
 ): never {
-  // Base64 has one byte for each character, so a part never splits a character.
-  const args = Buffer.from(
-    JSON.stringify([...process.execArgv, ...process.argv.slice(1)]),
-  ).toString("base64");
-  const parts: NodeJS.ProcessEnv = {};
-  for (let start = 0; start < args.length; start += PART_LENGTH) {
-    parts[ARGUMENTS + start / PART_LENGTH] = args.slice(
-      start,
-      start + PART_LENGTH,
-    );
-  }
+  const args = JSON.stringify([...process.execArgv, ...process.argv.slice(1)]);
+  const parts = Object.fromEntries(
+    splitText(args).map((part, index) => [ARGUMENTS + index, part]),
+  );
   const label = [repositoryName(process.cwd()), task]
     .map((part) => part.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 55))
     .join(":");
@@ -120,10 +128,7 @@ if (import.meta.main) {
   }
   process.execve!(
     process.execPath,
-    [
-      process.execPath,
-      ...(JSON.parse(Buffer.from(args, "base64").toString()) as string[]),
-    ],
+    [process.execPath, ...(JSON.parse(args) as string[])],
     process.env,
   );
 }
