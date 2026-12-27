@@ -9,6 +9,7 @@
     "benchmark": "node scripts/dev-slot.ts run -- node testing/performance/check.mjs --fresh",
     "benchmark:update": "node scripts/dev-slot.ts run -- node testing/performance/check.mjs --update",
     "ci:local:project": "node scripts/dev-slot.ts run -- node testing/performance/check.mjs",
+    "cache:check": "turbo run --cache=local:rw --concurrency=1",
     "check": "pnpm run ci:checks",
     "ci:checks": "node scripts/run-ci-checks.ts \"^check:\"",
     "ci:checks:fast": "node scripts/run-ci-checks.ts \"^check:(?!scripts$)\"",
@@ -121,6 +122,7 @@
     "prettier": "3.10.3",
     "shadcn": "4.24.1",
     "simple-git-hooks": "2.14.0",
+    "turbo": "2.11.17",
     "typescript": "7.1.2"
   },
   "simple-git-hooks": {

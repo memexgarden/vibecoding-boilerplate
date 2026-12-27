@@ -6,7 +6,7 @@
 //   node scripts/run-ci-checks.ts "^check:"
 //   node scripts/run-ci-checks.ts "^check:(?!scripts$)"
 import { spawn } from "node:child_process";
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import process from "node:process";
@@ -41,6 +41,27 @@ export function resolveCheckConcurrency(
     return local;
   }
   return Math.max(4, parallelism);
+}
+
+// Projects opt in one root check at a time. Never reuse local results in CI.
+export function cachedChecks(
+  root: string,
+  env: NodeJS.ProcessEnv,
+): Set<string> {
+  const config = path.join(root, "turbo.json");
+  if (env.CI || !existsSync(config)) {
+    return new Set();
+  }
+  const { tasks } = JSON.parse(readFileSync(config, "utf8")) as {
+    tasks?: Record<string, { cache?: boolean }>;
+  };
+  return new Set(
+    Object.entries(tasks ?? {})
+      .filter(
+        ([name, task]) => name.startsWith("//#check:") && task.cache !== false,
+      )
+      .map(([name]) => name.slice(3)),
+  );
 }
 
 function pnpmCommand(): string {
@@ -116,13 +137,37 @@ export async function runWithConcurrency<Item, Result>(
   return results;
 }
 
-async function runChecks(root: string, pattern: string): Promise<number> {
-  const manifest = JSON.parse(
-    readFileSync(path.join(root, "package.json"), "utf8"),
-  ) as PackageManifest;
-  const checkNames = selectCheckScripts(manifest.scripts ?? {}, pattern);
+// A project with different prerequisites can call this after its own setup.
+export async function runProjectChecks(
+  root: string,
+  pattern: string,
+  concurrency = resolveCheckConcurrency(),
+  setup?: (root: string) => Promise<number>,
+): Promise<number> {
+  const run = async () => {
+    const code = setup ? await setup(root) : 0;
+    return code === 0 ? runSelectedChecks(root, pattern, concurrency) : code;
+  };
+  return ripsawPath(process.env)
+    ? run()
+    : withDevSlot(run, {
+        name: "run-ci-checks",
+        kind: `run-ci-checks ${pattern}`,
+        cwd: root,
+      });
+}
+
+function checkCommand() {
   const pnpm = pnpmCommand();
 
+  const scheduled = ripsawPath(process.env) !== undefined;
+  const command = scheduled ? process.execPath : pnpm;
+  const prefix = scheduled ? ["scripts/dev-slot.ts", "run", "--", pnpm] : [];
+  return { command, prefix };
+}
+
+async function prepare(root: string) {
+  const pnpm = pnpmCommand();
   const nodeVersionCode = await runStreaming(
     pnpm,
     ["run", "node-version:check"],
@@ -132,30 +177,42 @@ async function runChecks(root: string, pattern: string): Promise<number> {
     return nodeVersionCode;
   }
 
-  const scheduled = ripsawPath(process.env) !== undefined;
-  const command = scheduled ? process.execPath : pnpm;
-  const prefix = scheduled ? ["scripts/dev-slot.ts", "run", "--", pnpm] : [];
-  const serverBuildCode = await runStreaming(
+  const { command, prefix } = checkCommand();
+  return runStreaming(
     command,
     [...prefix, "--filter", "server...", "run", "build"],
     root,
   );
-  if (serverBuildCode !== 0) {
-    return serverBuildCode;
-  }
+}
 
+async function runSelectedChecks(
+  root: string,
+  pattern: string,
+  concurrency: number,
+): Promise<number> {
+  const manifest = JSON.parse(
+    readFileSync(path.join(root, "package.json"), "utf8"),
+  ) as PackageManifest;
+  const checkNames = selectCheckScripts(manifest.scripts ?? {}, pattern);
+  const { command, prefix } = checkCommand();
   if (checkNames.length === 0) {
     return 0;
   }
 
-  const concurrency = resolveCheckConcurrency();
+  const cached = manifest.scripts?.["cache:check"]
+    ? cachedChecks(root, process.env)
+    : new Set<string>();
   const outcomes = await runWithConcurrency(
     checkNames,
     concurrency,
     async (name): Promise<CheckResult> => {
       const { code, output } = await runBuffered(
         command,
-        [...prefix, "run", name],
+        [
+          ...prefix,
+          "run",
+          ...(cached.has(name) ? ["cache:check", `//#${name}`] : [name]),
+        ],
         root,
         name,
       );
@@ -186,15 +243,7 @@ if (
 ) {
   const pattern = process.argv[2] ?? "^check:";
   const root = fileURLToPath(new URL("..", import.meta.url));
-  const run = () => runChecks(root, pattern);
-  const checks = ripsawPath(process.env)
-    ? run()
-    : withDevSlot(run, {
-        name: "run-ci-checks",
-        kind: `run-ci-checks ${pattern}`,
-        cwd: root,
-      });
-  checks
+  runProjectChecks(root, pattern, resolveCheckConcurrency(), prepare)
     .then((code) => {
       process.exit(code);
     })
