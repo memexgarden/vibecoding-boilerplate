@@ -1,10 +1,6 @@
-// Runs the `ci:checks` sequence as one dev-slot job with bounded local
-// check concurrency.
-//
-// `pnpm run --no-bail "/^check:/"` starts every matching `check:*` script at
-// once, which spikes 20+ compilers, linters, and test runners on a laptop.
-// Locally this runner keeps concurrency at `resolveLocalWorkers()` while
-// it is one job of the machine-wide queue; on CI it keeps high parallelism.
+// Keep only a bounded number of checks in flight. Ripsaw can admit
+// each one separately. Without Ripsaw, keep one place for the suite so
+// another branch cannot delay every step.
 //
 // Usage:
 //   node scripts/run-ci-checks.ts "^check:"
@@ -15,6 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { ripsawPath } from "./dev-slot-ripsaw.ts";
 import { resolveLocalWorkers, withDevSlot } from "./dev-slot.ts";
 
 interface PackageManifest {
@@ -73,12 +70,13 @@ function runBuffered(
   command: string,
   args: string[],
   cwd: string,
+  name: string,
 ): Promise<{ code: number; output: string }> {
   return new Promise((resolveExit, reject) => {
     const child = spawn(command, args, {
       cwd,
       stdio: ["ignore", "pipe", "pipe"],
-      env: process.env,
+      env: { ...process.env, npm_lifecycle_event: name },
       shell: process.platform === "win32",
     });
     const chunks: Buffer[] = [];
@@ -134,9 +132,12 @@ async function runChecks(root: string, pattern: string): Promise<number> {
     return nodeVersionCode;
   }
 
+  const scheduled = ripsawPath(process.env) !== undefined;
+  const command = scheduled ? process.execPath : pnpm;
+  const prefix = scheduled ? ["scripts/dev-slot.ts", "run", "--", pnpm] : [];
   const serverBuildCode = await runStreaming(
-    pnpm,
-    ["--filter", "server...", "run", "build"],
+    command,
+    [...prefix, "--filter", "server...", "run", "build"],
     root,
   );
   if (serverBuildCode !== 0) {
@@ -152,7 +153,12 @@ async function runChecks(root: string, pattern: string): Promise<number> {
     checkNames,
     concurrency,
     async (name): Promise<CheckResult> => {
-      const { code, output } = await runBuffered(pnpm, ["run", name], root);
+      const { code, output } = await runBuffered(
+        command,
+        [...prefix, "run", name],
+        root,
+        name,
+      );
       process.stdout.write(`\n> ${name}${code === 0 ? "" : " (FAILED)"}\n`);
       if (output.length > 0) {
         process.stdout.write(output);
@@ -180,11 +186,15 @@ if (
 ) {
   const pattern = process.argv[2] ?? "^check:";
   const root = fileURLToPath(new URL("..", import.meta.url));
-  withDevSlot(() => runChecks(root, pattern), {
-    name: "run-ci-checks",
-    kind: `run-ci-checks ${pattern}`,
-    cwd: root,
-  })
+  const run = () => runChecks(root, pattern);
+  const checks = ripsawPath(process.env)
+    ? run()
+    : withDevSlot(run, {
+        name: "run-ci-checks",
+        kind: `run-ci-checks ${pattern}`,
+        cwd: root,
+      });
+  checks
     .then((code) => {
       process.exit(code);
     })

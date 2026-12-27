@@ -245,7 +245,17 @@ project references directly.
 
 ## Local resource limits
 
-Heavy checks, builds, tests, browser runs and mobile runs wait in one queue of
+On macOS and Linux, install the optional [Ripsaw CLI](https://github.com/shreeve/ripsaw)
+on your PATH to share a CPU budget across projects. Use the usual pnpm
+commands. The local runner submits each check once. For a heavy standalone
+command outside those scripts, use `ripsaw run -j project:task -- command`.
+Ripsaw records the command, so keep secrets out of its arguments.
+Use `pnpm run dev-slot:status` to see the pool and local watchdogs.
+The watchdog still enforces the time and stall limits. Each tool keeps
+its worker cap. CI keeps its existing parallelism.
+
+Without Ripsaw, or with an explicit `DEV_SLOT_ROOT` or `DEV_SLOT_MAX`,
+heavy checks, builds, tests, browser runs and mobile runs wait in one queue of
 `scripts/dev-slot.ts` under `/tmp/dev-slots` on POSIX (or `%TEMP%\dev-slots` on
 Windows). All worktrees and repositories derived from this template share it,
 so parallel agents queue instead of thrashing memory. CI (`CI=true`) bypasses

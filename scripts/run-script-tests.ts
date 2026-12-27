@@ -4,7 +4,11 @@ import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveLocalWorkers, withDevSlot } from "./dev-slot.ts";
+import {
+  resolveLocalWorkers,
+  scheduleScript,
+  withDevSlot,
+} from "./dev-slot.ts";
 
 const TEST_CASE_PATTERN = /\b(?:it|test)\s*\(/g;
 const SHARD_PATTERN = /^(\d+)\/(\d+)$/;
@@ -117,6 +121,7 @@ if (
   process.argv[1] &&
   realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
 ) {
+  scheduleScript("test-scripts");
   const root = fileURLToPath(new URL("..", import.meta.url));
   let parsed: ReturnType<typeof parseCli>;
   try {

@@ -4,13 +4,14 @@ import path from "node:path";
 import { run } from "e2e/runner";
 import { classifyReport } from "./e2e-results.ts";
 import { execute } from "./e2e-process.ts";
-import { withDevSlot } from "./dev-slot.ts";
+import { scheduleScript, withDevSlot } from "./dev-slot.ts";
 import {
   buildCommands,
   verifyDeployedRevision,
   webApp,
 } from "../testing/e2e/project.ts";
 
+scheduleScript("test-e2e");
 const root = process.cwd();
 const appRoot = path.resolve(process.env.E2E_APP_ROOT ?? root);
 if (

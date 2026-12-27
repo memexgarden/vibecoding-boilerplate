@@ -247,10 +247,14 @@ export function joinQueue({
   slotRoot,
   request: { kind, ...request },
   maxJobs,
+  admitted = false,
 }: {
   slotRoot: string;
   request: JobRequest;
   maxJobs: number;
+  /** Ripsaw already started this job. Publish it for the watcher and
+   * older worktrees without waiting for a second scheduler. */
+  admitted?: boolean;
 }): { jobFile: string; tryStart: () => boolean; leave: () => void } {
   const requestedAt = Date.now();
   const folder = path.join(slotRoot, "jobs");
@@ -263,7 +267,7 @@ export function joinQueue({
     id,
     pid: process.pid,
     requestedAt,
-    startedAt: null,
+    startedAt: admitted ? requestedAt : null,
     expected: readExpected(slotRoot, kind),
   };
   writeJson(jobFile, job);
@@ -271,6 +275,9 @@ export function joinQueue({
   return {
     jobFile,
     tryStart() {
+      if (admitted) {
+        return true;
+      }
       if (Date.now() - refreshedAt > REFRESH_MS) {
         refreshedAt = Date.now();
         const now = new Date();

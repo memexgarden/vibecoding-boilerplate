@@ -1,12 +1,9 @@
 // Coordinates heavy local builds, checks, tests, and browser or simulator runs
 // across worktrees and repositories on the same machine.
 //
-// All jobs share one queue under `/tmp/dev-slots` on POSIX (or
-// `%TEMP%\dev-slots` on Windows), so GUI agents, shells, and different
-// repositories need no per-user setup. `dev-slot-queue.ts` starts as many jobs
-// as the computer has room for, and `dev-slot-watch.ts` measures each job and
-// stops one that hangs. CI runs bypass the gate and keep full runner
-// parallelism.
+// Ripsaw admits local commands when installed. Other machines share
+// the file queue. Both paths use the same watchdog and worker limits.
+// CI runs bypass the gate and keep full runner parallelism.
 //
 // Usage:
 //   node scripts/dev-slot.ts run [options] [--] <command> [...args]
@@ -16,7 +13,7 @@
 //
 // `heavy` and `bench`, the names of the former two queues, mean `run`, and
 // their option `--limit` has no effect.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -31,6 +28,7 @@ import {
   type JobRequest,
   type KnownJob,
 } from "./dev-slot-queue.ts";
+import { ripsawPath, submitScript } from "./dev-slot-ripsaw.ts";
 import { pauseFile, startWatch, stopFile } from "./dev-slot-watch.ts";
 
 const GIB = 1024 ** 3;
@@ -158,6 +156,20 @@ function isInsideJob(slotRoot: string, env: NodeJS.ProcessEnv): boolean {
   return running.some(({ pid }) => ancestors.has(pid));
 }
 
+/** Call from CLI entry points before any side effects. A callback already
+ * in progress cannot be transferred to another process. */
+export function scheduleScript(task: string): void {
+  if (process.env.RIPSAW_ACTIVE === "1") {
+    return;
+  }
+  const binary = ripsawPath(process.env);
+  if (!binary || isInsideJob(defaultSlotRoot(), process.env)) {
+    return;
+  }
+  const { repository } = readTask(process.cwd());
+  submitScript(binary, repository, task);
+}
+
 async function waitForStart(
   tryStart: () => boolean,
   slotRoot: string,
@@ -222,7 +234,12 @@ export async function withDevSlot<T>(
   const maxJobs =
     parsePositiveInteger(env.DEV_SLOT_MAX, "DEV_SLOT_MAX") ?? DEFAULT_MAX_JOBS;
 
-  const place = joinQueue({ slotRoot, request, maxJobs });
+  const place = joinQueue({
+    slotRoot,
+    request,
+    maxJobs,
+    admitted: env.RIPSAW_ACTIVE === "1" && !env.DEV_SLOT_ROOT?.trim(),
+  });
   let watch: { end: () => void } | undefined;
   let left = false;
   const leave = () => {
@@ -364,6 +381,15 @@ function describeJob(job: KnownJob): string {
 }
 
 function showStatus(): void {
+  const binary = ripsawPath(process.env);
+  if (binary) {
+    const status = spawnSync(binary, ["status"], { stdio: "inherit" });
+    if (status.error) {
+      throw status.error;
+    }
+    process.exitCode = status.status ?? 1;
+    process.stdout.write("Local watchdogs and fallback queue:\n");
+  }
   const slotRoot = defaultSlotRoot();
   const jobs = readJobs(slotRoot);
   process.stdout.write(
@@ -423,6 +449,7 @@ async function runCli(argv: string[]): Promise<void> {
   if (!command) {
     usage();
   }
+  scheduleScript(process.env.npm_lifecycle_event || path.basename(command));
   process.exit(
     await runCommandInSlot({ command, args: argv, niceLevel, options }),
   );

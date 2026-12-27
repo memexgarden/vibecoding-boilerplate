@@ -4,8 +4,13 @@
 // keeps the same policy.
 import { spawnSync } from "node:child_process";
 import path from "node:path";
-import { resolveLocalWorkers, withDevSlot } from "../scripts/dev-slot.ts";
+import {
+  resolveLocalWorkers,
+  scheduleScript,
+  withDevSlot,
+} from "../scripts/dev-slot.ts";
 
+scheduleScript("lint");
 const oxlint = path.join(import.meta.dirname, "../node_modules/.bin/oxlint");
 const forwardedArgs = process.argv.slice(2);
 const hasExplicitThreads = forwardedArgs.some(
