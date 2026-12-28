@@ -105,7 +105,7 @@ RIPSAW_ACTIVE=1 exec "$@"
           `
             import { scheduleScript } from ${JSON.stringify(module)};
             scheduleScript("phones", { maxJobs: 1 });
-            console.log("started");
+            console.log("started", Object.keys(process.env).filter((name) => name.startsWith("DEV_SLOT_LIMITED")).length);
           `,
         ],
         {
@@ -121,7 +121,7 @@ RIPSAW_ACTIVE=1 exec "$@"
     assert.equal(own.status, 0, own.stderr);
     assert.match(
       own.stdout,
-      /^run -j [^ ]+:phones -t 3600s --max-job 1 -- .*\nstarted\n$/,
+      /^run -j [^ ]+:phones -t 3600s --max-job 1 -- .*\nstarted 0\n$/,
     );
     assert.equal(insideOther.status, 1);
     assert.match(
@@ -129,6 +129,6 @@ RIPSAW_ACTIVE=1 exec "$@"
       /Start "phones" outside other Ripsaw jobs/,
     );
     assert.equal(insideOther.stdout, "");
-    assert.equal(bypassed.stdout, "started\n", bypassed.stderr);
+    assert.equal(bypassed.stdout, "started 0\n", bypassed.stderr);
   },
 );

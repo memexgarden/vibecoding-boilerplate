@@ -134,6 +134,8 @@ export function scheduleScript(
         `Start "${task}" outside other Ripsaw jobs. It waits for its turn by itself.`,
       );
     }
+    // Only this script was admitted, and not the scripts that it starts.
+    delete process.env[LIMITED_TASK];
     return;
   }
   const binary = ripsawPath(process.env);
