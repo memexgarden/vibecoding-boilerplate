@@ -269,6 +269,11 @@ recovery. Leave races and redundant permutations to lower layers.
 
 ### Rules of black box tests
 
+- Follow only the path a real user regularly takes. Never use alternative
+  internal routes, legacy entry points, or test-only shortcuts to complete a
+  workflow or work around a failure or environment limitation. If the real user
+  path is blocked by test setup, fix the setup or stop and report the test as
+  blocked instead of routing around it.
 - Scenarios import only `e2e`, `@e2e-dev/*`, shared `page-objects/` and
   `fixtures.ts` under `testing/e2e/`. No app imports or direct `fetch()` in
   scenarios or page objects.
