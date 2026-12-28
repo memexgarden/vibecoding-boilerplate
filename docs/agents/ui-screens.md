@@ -55,14 +55,14 @@ Use `seedThroughApi()` for realistic lists, long titles and empty fields. Pass
 route patterns and addresses to `captureScreens()`. Give each extra picture a
 `state`.
 
-- In `steps` use `click`, `focus`, `fill` with `value`, `drag` or `waitFor` for
-  the opening part to reach a stable position. Visibility can occur during an
+- In `steps` use `click`, `focus`, `fill` with `value`, `drag`, `pull` or
+  `waitFor` for the opening part to reach a stable position. Visibility can occur during an
   entrance transition. Locate by `{ role, name }`, `{ label }` or exact text
   `{ name }`. Scope with `within: { role, name }`. Restrict `width` to `phone`
   or `desktop` for layout-specific steps.
 - Drag between `from` and `to` centers in ten pointer steps. Capture a completed
   drop separately from a held indicator. Set `hold: true` for the indicator and
-  omit it or use `false` for a drop. Only `waitFor` may follow a held drag. Held
+  omit it or use `false` for a drop. Only `waitFor` may follow a held drag or pull. Held
   captures use the viewport because full-page resizing can cancel dragging. The
   pointer releases after measurements even on failure. Other captures use full
   pages.
@@ -79,6 +79,12 @@ steps: [
 ];
 ```
 
+- A drag moves the mouse, so it cannot reach a state that needs a finger. For
+  a touch such as pull to refresh use `pull` with `from` and `distance`, the
+  pixels that the finger moves down. Set `hold: true` for the indicator before
+  the release. The touch is cancelled after the picture, so the page starts no
+  action. For the load after a release omit `hold`, and give the list response
+  `hold: true` with `responsesBeforeSteps: true`.
 - For retained pages or data, capture leaving and returning, then retry with a
   5xx on return using `responsesBeforeSteps: true`. The first visit loads
   without the fake response.

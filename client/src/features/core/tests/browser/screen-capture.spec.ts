@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
+import type { ScreenStep } from "./screen-steps.js";
 import { captureScreens, type Screen } from "./screens.js";
 
 const REQUEST_FILE = path.resolve(".browser-test/screens/request.json");
@@ -35,11 +36,65 @@ const DRAG_PAGE = `<!doctype html>
     }
   });
 </script>`;
+const PULL_PAGE = `<!doctype html>
+<main style="min-height:2000px">
+  <h1>Ready</h1>
+</main>
+<script>
+  const heading = document.querySelector('h1');
+  let startY = 0;
+  document.addEventListener('touchstart', (event) => {
+    startY = event.touches[0].clientY;
+  });
+  document.addEventListener('touchmove', (event) => {
+    event.preventDefault();
+    if (event.touches[0].clientY - startY >= 150) heading.textContent = 'Pulled';
+  }, { passive: false });
+  document.addEventListener('touchend', () => { heading.textContent = 'Refreshed'; });
+  document.addEventListener('touchcancel', () => { heading.textContent = 'Cancelled'; });
+</script>`;
 
-for (const hold of [true, false]) {
-  test(`captures pointer drag states with hold=${hold}`, async ({ page }) => {
+function gestureCase(gesture: "drag" | "pull", hold: boolean) {
+  if (gesture === "pull") {
+    return {
+      body: PULL_PAGE,
+      step: {
+        action: "pull",
+        from: { role: "heading", name: "Ready" },
+        distance: 150,
+        hold,
+      } satisfies ScreenStep,
+      captured: hold ? "Pulled" : "Refreshed",
+      after: hold ? "Cancelled" : "Refreshed",
+    };
+  }
+  return {
+    body: DRAG_PAGE,
+    step: {
+      action: "drag",
+      from: hold
+        ? { role: "button", name: "Move note" }
+        : { label: "Move note" },
+      to: hold
+        ? { role: "region", name: "Drop target" }
+        : { name: "Drop here" },
+      hold,
+    } satisfies ScreenStep,
+    captured: hold ? "Dragging" : "Dropped",
+    after: "Dropped",
+  };
+}
+
+for (const { gesture, hold } of [
+  { gesture: "drag", hold: true },
+  { gesture: "drag", hold: false },
+  { gesture: "pull", hold: true },
+  { gesture: "pull", hold: false },
+] as const) {
+  test(`captures ${gesture} states with hold=${hold}`, async ({ page }) => {
+    const { body, step, captured, after } = gestureCase(gesture, hold);
     const outputDirectory = await mkdtemp(
-      path.join(os.tmpdir(), "screen-drag-"),
+      path.join(os.tmpdir(), "screen-gesture-"),
     );
     const original = await readFile(REQUEST_FILE, "utf8").catch(() => null);
     await mkdir(path.dirname(REQUEST_FILE), { recursive: true });
@@ -47,31 +102,23 @@ for (const hold of [true, false]) {
       REQUEST_FILE,
       JSON.stringify({ outputDirectory, routes: [] }),
     );
-    await page.route("**/drag-fixture", (route) =>
-      route.fulfill({ contentType: "text/html", body: DRAG_PAGE }),
+    await page.route("**/gesture-fixture", (route) =>
+      route.fulfill({ contentType: "text/html", body }),
     );
     try {
       const screens: Screen[] = [
         {
-          route: "/drag-fixture",
-          url: "/drag-fixture",
-          steps: [
-            {
-              action: "drag",
-              from: hold
-                ? { role: "button", name: "Move note" }
-                : { label: "Move note" },
-              to: hold
-                ? { role: "region", name: "Drop target" }
-                : { name: "Drop here" },
-              hold,
-            },
-          ],
+          route: "/gesture-fixture",
+          url: "/gesture-fixture",
+          steps: [step],
         },
       ];
       await captureScreens(page, screens);
       const capture = JSON.parse(
-        await readFile(path.join(outputDirectory, "drag-fixture.json"), "utf8"),
+        await readFile(
+          path.join(outputDirectory, "gesture-fixture.json"),
+          "utf8",
+        ),
       ) as {
         results: {
           file: string;
@@ -84,9 +131,7 @@ for (const hold of [true, false]) {
       };
       expect(capture.results).toHaveLength(4);
       for (const result of capture.results) {
-        expect(result.measurements.headings[0]?.text).toBe(
-          hold ? "Dragging" : "Dropped",
-        );
+        expect(result.measurements.headings[0]?.text).toBe(captured);
         const png = await readFile(path.join(outputDirectory, result.file));
         expect(png.subarray(1, 4).toString()).toBe("PNG");
         expect(png.readUInt32BE(20)).toBe(
@@ -95,14 +140,14 @@ for (const hold of [true, false]) {
             : result.measurements.document.height,
         );
       }
-      await expect(page.getByRole("heading")).toHaveText("Dropped");
+      await expect(page.getByRole("heading")).toHaveText(after);
       page.screenshot = async () => {
         throw new Error("Capture failed");
       };
       await expect(captureScreens(page, screens)).rejects.toThrow(
         "Capture failed",
       );
-      await expect(page.getByRole("heading")).toHaveText("Dropped");
+      await expect(page.getByRole("heading")).toHaveText(after);
     } finally {
       if (original === null) {
         await rm(REQUEST_FILE, { force: true });
