@@ -37,7 +37,7 @@ const DRAG_PAGE = `<!doctype html>
   });
 </script>`;
 const PULL_PAGE = `<!doctype html>
-<main style="min-height:2000px">
+<main aria-label="Page" style="min-height:2000px">
   <h1>Ready</h1>
 </main>
 <script>
@@ -48,9 +48,11 @@ const PULL_PAGE = `<!doctype html>
   });
   document.addEventListener('touchmove', (event) => {
     event.preventDefault();
-    if (event.touches[0].clientY - startY >= 150) heading.textContent = 'Pulled';
+    if (startY < innerHeight && event.touches[0].clientY - startY >= 150) heading.textContent = 'Pulled';
   }, { passive: false });
-  document.addEventListener('touchend', () => { heading.textContent = 'Refreshed'; });
+  document.addEventListener('touchend', () => {
+    if (heading.textContent === 'Pulled') heading.textContent = 'Refreshed';
+  });
   document.addEventListener('touchcancel', () => { heading.textContent = 'Cancelled'; });
 </script>`;
 
@@ -60,7 +62,8 @@ function gestureCase(gesture: "drag" | "pull", hold: boolean) {
       body: PULL_PAGE,
       step: {
         action: "pull",
-        from: { role: "heading", name: "Ready" },
+        // Its center is below both viewports.
+        from: { role: "main", name: "Page" },
         distance: 150,
         hold,
       } satisfies ScreenStep,

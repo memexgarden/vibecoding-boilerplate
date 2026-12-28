@@ -50,11 +50,15 @@ async function pullDown(
   step: Extract<ScreenStep, { action: "pull" }>,
 ): Promise<void> {
   const box = await screenLocator(page, step.from).boundingBox();
-  if (!box) {
-    throw new Error("A pull source has no visible box.");
+  const viewport = page.viewportSize();
+  // A tall source can have its center below the viewport, where a touch misses.
+  const top = Math.max(0, box?.y ?? 0);
+  const bottom = Math.min(viewport?.height ?? 0, box ? box.y + box.height : 0);
+  if (!box || bottom <= top) {
+    throw new Error("A pull source is not in the viewport.");
   }
   const x = box.x + box.width / 2;
-  const startY = box.y + box.height / 2;
+  const startY = (top + bottom) / 2;
   const session = await page.context().newCDPSession(page);
   heldTouches.set(page, session);
   await session.send("Input.dispatchTouchEvent", {
