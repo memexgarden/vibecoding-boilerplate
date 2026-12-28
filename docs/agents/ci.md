@@ -52,7 +52,8 @@ Compiler.
 
 ### Job selection
 
-Only drafts labeled `remote-babysit` run `ci.yml`. File protection has its own policy. Ready requests,
+Drafts without `remote-babysit` get lint on changed sources, formatting,
+Effect and migration checks. Only labeled drafts run `ci.yml`. Ready requests,
 merge queue groups and `main` pushes run `Checks` (`ci:checks:fast`), plus uncached `Script tests`
 (three weight-balanced shards), three application shards and `Browser tests and live start`. Pull requests also
 run the [`Rendering benchmark`](testing.md#rendering-benchmark). On `ready_for_review`, `scripts/passed-draft.ts`
