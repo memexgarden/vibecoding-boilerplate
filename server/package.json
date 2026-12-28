@@ -28,12 +28,12 @@
     "auth:reset-two-factor": "pnpm --filter server... run build && node --env-file-if-exists=../.env dist/features/auth/scripts/reset-two-factor.js"
   },
   "dependencies": {
-    "@hono/node-server": "2.1.13",
-    "@hono/zod-validator": "0.9.1",
+    "@hono/node-server": "2.2.0",
+    "@hono/zod-validator": "0.9.2",
     "@app/common": "workspace:*",
-    "better-auth": "1.7.31",
-    "effect": "4.2.1",
-    "hono": "5.0.3",
+    "better-auth": "1.7.32",
+    "effect": "4.2.2",
+    "hono": "5.0.5",
     "kysely": "0.29.10",
     "pg": "8.23.1",
     "zod": "4.6.7"

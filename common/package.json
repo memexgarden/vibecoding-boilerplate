@@ -67,7 +67,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "effect": "4.2.1",
+    "effect": "4.2.2",
     "proxy-compare": "3.0.1"
   },
   "peerDependencies": {
