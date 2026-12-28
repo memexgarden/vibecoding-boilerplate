@@ -69,7 +69,7 @@ test("only labeled drafts run CI, and ready runs skip unchanged jobs via shared 
     plan.slice(0, plan.indexOf("    steps:")),
     /if: \$\{\{ .*github\.event\.label\.name == 'remote-babysit'.*contains\(github\.event\.pull_request\.labels\.\*\.name, 'remote-babysit'\)\) \}\}/,
   );
-  assert.match(plan, /run: node scripts\/ci-inputs\.ts --github-output/);
+  assert.match(plan, /run: node scripts\/ci-suite-inputs\.ts/);
   assert.match(plan, /uses: \.\/\.github\/actions\/find-markers/);
   assert.match(plan, /id: draft/);
   assert.match(plan, /github\.event\.action == 'ready_for_review'/);
@@ -305,7 +305,7 @@ test("required aggregation never accepts missing evidence or an unintended skip 
   );
   assert.ok(
     block.includes(
-      "!(needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.plan.outputs.passed == 'true'))",
+      "!(needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.plan.outputs.passed == 'true' && needs.plan.outputs.unit-passed == 'true'))",
     ),
   );
   assert.ok(
@@ -331,7 +331,7 @@ test("required aggregation never accepts missing evidence or an unintended skip 
     job(workflow, "scripts"),
     /pnpm run check:scripts -- --shard=\$\{\{ matrix\.shard \}\}\/3/,
   );
-  assert.match(job(workflow, "tests"), /shard: \[1, 2, 3\]/);
+  assert.match(job(workflow, "tests"), /'\[1\]' \|\| '\[1,2,3\]'/);
   // Keep SKIP_INSTALL_SIMPLE_GIT_HOOKS scoped to install steps, never GITHUB_ENV.
   assert.doesNotMatch(workflow, /SKIP_INSTALL_SIMPLE_GIT_HOOKS.*GITHUB_ENV/);
   assert.equal(

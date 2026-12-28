@@ -255,7 +255,7 @@ export function extractRuntimeSpecifiers(source: string): string[] {
   return specifiers;
 }
 
-function resolveSpecifier(
+export function resolveSpecifier(
   fromFile: string,
   specifier: string,
   tracked: ReadonlySet<string>,

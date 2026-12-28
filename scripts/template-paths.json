@@ -254,6 +254,8 @@
     "scripts/ci-inputs.ts",
     "scripts/ci-inputs.test.ts",
     "scripts/performance-reuse.test.ts",
+    "scripts/ci-suite-inputs.ts",
+    "scripts/ci-suite-inputs.test.ts",
     "scripts/check-app-test-inputs.ts",
     "workflows/workflow-pr-ready.yaml",
     "scripts/pr-ship.test.ts",

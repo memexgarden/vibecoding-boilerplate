@@ -52,6 +52,8 @@ const ALWAYS_INCLUDED = new Set([
   "scripts/ci-browser-skip-blocked.sh",
   "scripts/ci-main-markers.sh",
   "scripts/ci-inputs.ts",
+  "scripts/ci-suite-inputs.ts",
+  "scripts/check-app-test-inputs.ts",
   PROJECT_INPUTS_FILE,
   ".nvmrc",
   "package.json",
@@ -130,7 +132,7 @@ const LIVE_START_FILES = new Set([
   "scripts/dev-database.ts",
 ]);
 
-function matchesRule(rule: string, file: string): boolean {
+export function matchesRule(rule: string, file: string): boolean {
   if (rule.endsWith("/")) {
     return file.startsWith(rule);
   }

@@ -4,6 +4,9 @@ inputs:
   app-key:
     description: Marker key of the app tests.
     required: true
+  unit-key:
+    description: Marker key of the unit tests.
+    required: true
   scripts-key:
     description: Marker key of the script tests.
     required: true
@@ -17,6 +20,9 @@ outputs:
   app:
     description: Whether the app tests passed.
     value: ${{ steps.lookup.outputs.cache-hit == 'true' || steps.lookup-main.outputs.app-found == 'true' }}
+  unit:
+    description: Whether the unit tests passed.
+    value: ${{ steps.lookup-unit.outputs.cache-hit == 'true' || steps.lookup-main.outputs.unit-found == 'true' }}
   scripts:
     description: Whether the script tests passed.
     value: ${{ steps.lookup-scripts.outputs.cache-hit == 'true' || steps.lookup-main.outputs.scripts-found == 'true' }}
@@ -38,6 +44,15 @@ runs:
       with:
         path: .ci-passed
         key: ${{ inputs.app-key }}
+        lookup-only: true
+
+    - name: Look for the marker of passed unit tests
+      id: lookup-unit
+      if: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
+      uses: actions/cache/restore@v6
+      with:
+        path: .unit-passed
+        key: ${{ inputs.unit-key }}
         lookup-only: true
 
     - name: Look for the marker of passed script tests
@@ -89,6 +104,7 @@ runs:
       if: ${{ github.event_name != 'pull_request' && github.run_attempt == 1 }}
       env:
         GH_TOKEN: ${{ github.token }}
+        UNIT_KEY: ${{ inputs.unit-key }}
         APP_KEY: ${{ inputs.app-key }}
         SCRIPTS_KEY: ${{ inputs.scripts-key }}
         BROWSER_KEY: ${{ inputs.browser-key }}
