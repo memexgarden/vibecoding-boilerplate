@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { CDPSession, Locator, Page } from "@playwright/test";
 
 export type ScreenLocator = (
   | { role: Parameters<Page["getByRole"]>[0]; name: string }
@@ -14,6 +14,13 @@ export type ScreenStep = (
       action: "drag";
       from: ScreenLocator;
       to: ScreenLocator;
+      hold?: boolean;
+    }
+  | {
+      action: "pull";
+      from: ScreenLocator;
+      /** How far the finger moves down, in pixels. */
+      distance: number;
       hold?: boolean;
     }
 ) & { width?: "desktop" | "phone" };
@@ -34,6 +41,59 @@ export function screenLocator(page: Page, locator: ScreenLocator): Locator {
   return root.getByText(locator.name, { exact: true });
 }
 
+// Only the session that started a touch can end it.
+const heldTouches = new WeakMap<Page, CDPSession>();
+
+/** Moves one finger down. Playwright has a tap, but no touch that moves. */
+async function pullDown(
+  page: Page,
+  step: Extract<ScreenStep, { action: "pull" }>,
+): Promise<void> {
+  const box = await screenLocator(page, step.from).boundingBox();
+  const viewport = page.viewportSize();
+  // A tall source can have its center below the viewport, where a touch misses.
+  const top = Math.max(0, box?.y ?? 0);
+  const bottom = Math.min(viewport?.height ?? 0, box ? box.y + box.height : 0);
+  if (!box || bottom <= top) {
+    throw new Error("A pull source is not in the viewport.");
+  }
+  const x = box.x + box.width / 2;
+  const startY = (top + bottom) / 2;
+  const session = await page.context().newCDPSession(page);
+  heldTouches.set(page, session);
+  await session.send("Input.dispatchTouchEvent", {
+    type: "touchStart",
+    touchPoints: [{ x, y: startY }],
+  });
+  for (let move = 1; move <= 10; move++) {
+    await session.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      touchPoints: [{ x, y: startY + (step.distance * move) / 10 }],
+    });
+  }
+  if (!step.hold) {
+    await endTouch(page, "touchEnd");
+  }
+}
+
+async function endTouch(
+  page: Page,
+  type: "touchEnd" | "touchCancel",
+): Promise<void> {
+  const session = heldTouches.get(page);
+  if (session) {
+    heldTouches.delete(page);
+    await session.send("Input.dispatchTouchEvent", { type, touchPoints: [] });
+    await session.detach();
+  }
+}
+
+/** Ends a held drag or pull. A cancelled pull starts no action of the page. */
+export async function releaseHeldGesture(page: Page): Promise<void> {
+  await page.mouse.up();
+  await endTouch(page, "touchCancel");
+}
+
 export async function runScreenSteps(
   page: Page,
   steps: readonly ScreenStep[],
@@ -49,6 +109,10 @@ export async function runScreenSteps(
     }
     if (step.action === "fill") {
       await screenLocator(page, step).fill(step.value);
+      continue;
+    }
+    if (step.action === "pull") {
+      await pullDown(page, step);
       continue;
     }
     if (step.action === "drag") {

@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import { BACKEND_ORIGIN } from "./origins.js";
 import { CROSS_ORIGIN_HEADERS } from "./built-app-visit.js";
 import {
+  releaseHeldGesture,
   runScreenSteps,
   screenLocator,
   type ScreenLocator,
@@ -107,8 +108,8 @@ function fileStem(screen: Screen): string {
 /**
  * Takes a screenshot of each screen at each width in each theme, and writes
  * what the browser measured next to it. The screenshot is full-page, except
- * for a held drag: a full-page capture scrolls the page and moves the drag. Only the routes that the
- * request names are taken. The data must be fake: the test backend has only
+ * for a held drag or pull: a full-page capture scrolls the page and moves the
+ * gesture. Only the routes that the request names are taken. The data must be fake: the test backend has only
  * the rows that the calling test seeded.
  */
 export async function captureScreens(
@@ -183,9 +184,9 @@ export async function captureScreens(
           await runScreenSteps(page, screen.steps ?? [], size.name);
           await Promise.all(reached);
           const file = `${stem}.${size.name}.${theme}.png`;
-          const heldDrag = screen.steps?.some(
+          const heldGesture = screen.steps?.some(
             (step) =>
-              step.action === "drag" &&
+              (step.action === "drag" || step.action === "pull") &&
               step.hold &&
               (!step.width || step.width === size.name),
           );
@@ -200,7 +201,7 @@ export async function captureScreens(
             : undefined;
           const picture = element
             ? await element.screenshot(options)
-            : await page.screenshot({ ...options, fullPage: !heldDrag });
+            : await page.screenshot({ ...options, fullPage: !heldGesture });
           results.push({
             file,
             theme,
@@ -226,7 +227,7 @@ export async function captureScreens(
           for (const response of screen.responses ?? []) {
             await page.unroute(response.url);
           }
-          await page.mouse.up();
+          await releaseHeldGesture(page);
           if (screen.offlineBeforeSteps) {
             await page.context().setOffline(false);
           }
