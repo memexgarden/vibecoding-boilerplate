@@ -78,9 +78,12 @@ export function suiteKeys(
         names.add(name);
       }
     }
+    // A literal file name can contain "?" or "#". Keep it as well as
+    // the path Vite loads through imports such as "./file.ts?raw".
     for (const specifier of names) {
-      // Vite loads the same source through imports such as "./file.ts?raw".
-      const name = specifier.replace(/[?#].*$/, "");
+      names.add(specifier.replace(/[?#].*$/, ""));
+    }
+    for (const name of names) {
       const target = resolveSpecifier(file, name, tracked);
       if (target) {
         found.add(target);

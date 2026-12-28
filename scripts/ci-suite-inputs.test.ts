@@ -83,6 +83,18 @@ test("shared imports, literal paths, unclaimed helpers and explicit includes kee
   );
 });
 
+test("literal filenames with query or fragment characters still affect their readers", () => {
+  for (const name of ["issue#123.test.ts", "case?raw.test.ts"]) {
+    const file = directory + name;
+    const source = {
+      ...files,
+      [unit]: `readFileSync("${file.slice("client/".length)}");`,
+      [file]: "",
+    };
+    assert.deepEqual(changed(source, file), [true, true], name);
+  }
+});
+
 test("every tracked Vitest entry changes its own key", () => {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const tests = readGitEntries(root).filter(({ file }) =>
