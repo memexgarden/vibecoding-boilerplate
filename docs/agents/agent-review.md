@@ -117,6 +117,13 @@ context. A new change can make earlier text wrong, so a finding on text that
 the new commits do not change still blocks under a new ID when it matches no
 earlier issue. After a failure, each model resumes from the last commit it read.
 
+"Reading scope" in `prompt.md` limits what models read: the changed lines and
+code around them, the callers, tests and documents they affect, and the files
+of open findings. Every rule still applies, and models read more when a rule or
+finding needs it. A full review covers every change. A project with its own
+reading section in `project-rules.md` can keep it or remove it after sync.
+Removing it or changing "Reading scope" requires one full CI review.
+
 Rebases and force pushes require full review. So does a base merge when the
 new base does not follow the earlier one or git cannot list the conflicts,
 and a change to `docs/agents/project/review-exceptions.md` or to
