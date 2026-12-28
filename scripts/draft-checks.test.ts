@@ -24,7 +24,7 @@ test("a draft gets the quick checks or the full CI, never both", () => {
     "contains(github.event.pull_request.labels.*.name, 'remote-babysit')";
   assert.ok(
     quick.includes(
-      `\n    if: \${{ github.event.pull_request.draft && !${label} }}\n`,
+      `\n    if: \${{ github.event.action != 'labeled' && github.event.pull_request.draft && !${label} }}\n`,
     ),
   );
   assert.ok(
@@ -36,6 +36,17 @@ test("a draft gets the quick checks or the full CI, never both", () => {
     quick,
     /check:effect[\s\S]*check:migrations[\s\S]*scripts\/draft-checks\.ts[\s\S]*check:format/,
   );
+});
+
+test("switching to full CI cancels draft checks and unrelated labels leave them alone", () => {
+  const quick = workflow("draft-checks");
+  assert.match(quick, /types:[^\]]*labeled[^\]]*ready_for_review/);
+  assert.ok(
+    quick.includes(
+      "github.event.action == 'labeled' && github.event.label.name != 'remote-babysit' && github.run_id || github.event.pull_request.number",
+    ),
+  );
+  assert.match(quick, /cancel-in-progress: true/);
 });
 
 test("the quick checks cannot count as full CI and have no write access", () => {

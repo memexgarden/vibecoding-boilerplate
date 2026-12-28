@@ -35,7 +35,6 @@ const headings = (text: string) =>
   [...text.matchAll(/^### +(.+?) *$/gm)].map(([, name]) => name);
 const flat = (text: string) => text.replace(/\s+/g, " ");
 
-/** A pull request that adds `src/app.ts`, in a project with `rules`. */
 async function pullRequest(
   context: TestContext,
   rules = PROJECT_RULES,
