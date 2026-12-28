@@ -81,7 +81,12 @@ export default {
   paths: { include: ["client/"], exclude: ["*.test.ts"] },
   environment: ["APP_THEME"],
   probe: { rows: "li", rowKey: "id" },
-  chromium: () => ({ launch: async () => browser }),
+  chromium: () => ({ launch: async () => {
+    if (process.env.TEST_LAUNCH_FAIL) {
+      throw new Error("could not launch browser");
+    }
+    return browser;
+  } }),
   async start() {
     appendFileSync(".cache/runs", "x");
     if (process.env.TEST_FAIL) {
@@ -148,7 +153,6 @@ function checkout(context: TestContext) {
     return { status: result.status, output: result.stdout + result.stderr };
   };
   const runs = () => read(".cache/runs").length;
-  /** Asserts that a check passes, and whether it measured or reused a pass. */
   const passes = (
     expected: "measured" | "reused",
     { args = [], env = {}, reason = "" }: PassOptions = {},
@@ -231,6 +235,15 @@ test("each input outside the registered paths starts a new run", (context) => {
     passes("measured", { env, reason: JSON.stringify(env) });
     passes("reused", { env, reason: JSON.stringify(env) });
   }
+});
+
+test("a failed browser launch during verification invalidates the cached pass", (context) => {
+  const { run, passes } = checkout(context);
+  passes("measured");
+  const failed = run([], { TEST_LAUNCH_FAIL: "1" });
+  assert.equal(failed.status, 1, failed.output);
+  assert.match(failed.output, /could not launch browser/);
+  passes("measured");
 });
 
 test("a failed run removes the pass of its inputs", (context) => {

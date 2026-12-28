@@ -144,7 +144,13 @@ async function reused({ project, baseline, key }) {
   if (!pass) {
     return false;
   }
-  const browser = await browserVersion(project);
+  let browser;
+  try {
+    browser = await browserVersion(project);
+  } catch (error) {
+    forgetPass(key);
+    throw error;
+  }
   const fields = incompatible(pass, compatibility(project, browser));
   if (fields.length) {
     log("The earlier pass has another " + fields.join(", ") + ".");
