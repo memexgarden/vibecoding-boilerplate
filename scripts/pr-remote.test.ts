@@ -119,6 +119,24 @@ test("open findings stop the command before it starts draft CI", (t) => {
   }
 });
 
+test("a replacement pull request never receives the original request's push or label", (t) => {
+  const x = setup(t);
+  const old = pullRequest(true, "old");
+  const next = JSON.stringify([{ ...JSON.parse(old)[0], number: 8 }]);
+  const result = x.run("ship-all --remote", {
+    ...withPull,
+    ...firstPulls(x.root, old),
+    PULLS: next,
+  });
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /pull request changed during review/);
+  assert.doesNotMatch(
+    x.calls(),
+    /--undo|labels\[\]=remote-babysit|ci.yml\/runs/,
+  );
+  assert.equal(git(x.origin, "branch", "--list", "feature/trial"), "");
+});
+
 test("a failed project check stops before the draft CI lookup and keeps the review pass", (t) => {
   const x = setup(t);
   addProjectCheck(x.root);

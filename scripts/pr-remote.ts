@@ -224,13 +224,16 @@ export async function remoteShip({
     }
     return found;
   };
-  preparablePull();
+  const original = preparablePull();
   // The label and a labeled push start the full CI on GitHub, so open findings
   // or a conflict must stop the command before them.
   await reviewIfNeeded(head);
   requireNoConflict();
   // The review takes minutes, so the pull request can have a new state.
   let pull = preparablePull();
+  if (pull.number !== original.number) {
+    fail("The pull request changed during review. Run the command again.");
+  }
   if (!pull.draft) {
     execute("gh", "pr", "ready", String(pull.number), "--undo", "--repo", repo);
     const draft = publishedPull();
