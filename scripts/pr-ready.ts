@@ -511,7 +511,7 @@ if (step === "mode") {
   if (!flag) {
     console.log(
       selected === "remote"
-        ? "The checks run in draft CI on GitHub. Use --local to run them on this computer."
+        ? "The local review runs first. Then the checks run in draft CI on GitHub. Use --local to run them on this computer."
         : "The checks run on this computer.",
     );
   }

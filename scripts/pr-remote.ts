@@ -215,13 +215,23 @@ export async function remoteShip({
   const repo = `${owner}/${name}`;
   const branch = command("branch", "--show-current").stdout;
   const head = command("rev-parse", "HEAD").stdout;
-  let pull = publishedPull();
-  if (!pull.draft) {
-    if (!update || pull.head.sha === head) {
+  const preparablePull = () => {
+    const found = publishedPull();
+    if (!found.draft && (!update || found.head.sha === head)) {
       fail(
         "Remote preparation requires a draft or a new commit for pr:push. Use --local to publish this commit with local checks.",
       );
     }
+    return found;
+  };
+  preparablePull();
+  // The label and a labeled push start the full CI on GitHub, so open findings
+  // or a conflict must stop the command before them.
+  await reviewIfNeeded(head);
+  requireNoConflict();
+  // The review takes minutes, so the pull request can have a new state.
+  let pull = preparablePull();
+  if (!pull.draft) {
     execute("gh", "pr", "ready", String(pull.number), "--undo", "--repo", repo);
     const draft = publishedPull();
     if (!draft.draft || draft.number !== pull.number) {
@@ -261,12 +271,12 @@ export async function remoteShip({
     execute("git", "push", "origin", `${head}:refs/heads/${branch}`);
   }
   requireUnchanged(head);
-  await Promise.all([projectCheck(head), reviewIfNeeded(head)]);
+  await projectCheck(head);
   requireUnchanged(head);
   // The pull read before the push can still name the previous commit.
   const run = requireCI(pull.number, head);
   warnings();
-  // Main can move to a conflict during the wait for CI or the review.
+  // Main can move to a conflict during the project check.
   requireNoConflict();
   const current = publishedPull();
   const passed = review();

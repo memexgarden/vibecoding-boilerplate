@@ -310,11 +310,10 @@ prints the choice.
 
 `--local` or `--remote` on either command overrides the choice.
 
-In remote mode `pr:push` first returns a ready request to draft. Both commands
-label the draft and push the commit as needed. While Draft CI runs, they run
-`ci:local:project` (if defined) and `review:local` together. A local failure
-stops the command with code 1. Each completed pass is saved for that commit.
-Review reuse also requires the same request number, title and description.
+In remote mode both commands review locally and check for conflicts before
+`pr:push` returns a ready request to draft or either command labels or pushes.
+`ci:local:project` runs alongside Draft CI. A local failure exits 1. Passes
+belong to the commit. Review reuse also needs the same request, title and body.
 
 If Draft CI is pending, exit code 2 means wait and repeat the same command.
 Once "CI passed" succeeds for this commit, the command signs off and marks

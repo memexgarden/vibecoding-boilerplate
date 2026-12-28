@@ -327,7 +327,7 @@ registration without installed dependencies.
 
 - `pnpm run ci:local:project` is the automatic local check. With local checks,
   `pr:ready`, `pr:ship` and `pr:push` run it last. With remote checks, `pr:ship`
-  and `pr:push` run it alongside draft CI and the local review. It needs
+  and `pr:push` run it alongside draft CI after local review. It needs
   `automatic.local` and a rendering input that changed since the merge base with
   the default branch. It can [reuse a pass](#reuse-of-local-passes).
 - The `Rendering benchmark` job of `ci.yml` is the automatic hosted check. It
