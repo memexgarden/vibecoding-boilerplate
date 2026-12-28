@@ -17,9 +17,9 @@ export const registrations = [
 ];
 const runner = "testing/performance/";
 
-const git = (...args) =>
+export const git = (...args) =>
   execFileSync("git", args, { maxBuffer: 256 * 1024 * 1024 });
-const lines = (buffer) => buffer.toString().split("\0").filter(Boolean);
+export const lines = (buffer) => buffer.toString().split("\0").filter(Boolean);
 const strings = (value) =>
   Array.isArray(value) &&
   value.every((entry) => typeof entry === "string" && entry !== "");
@@ -48,6 +48,9 @@ export function validate(project) {
     !strings(project.paths?.exclude ?? [])
   ) {
     problems.push("paths.include and paths.exclude must list paths");
+  }
+  if (!strings(project.environment ?? [])) {
+    problems.push("environment must list names of variables");
   }
   if (
     !strings(project.metrics) ||
@@ -97,7 +100,7 @@ export async function loadProject() {
 }
 
 // The registration, its baseline and the runner always count as inputs.
-const pathspecs = (project) => [
+export const pathspecs = (project) => [
   ...project.paths.include,
   project.files.registration,
   project.files.baseline,
@@ -153,8 +156,8 @@ export function changedInputs(project, base) {
   ].toSorted();
 }
 
-// Identifies the state of every input, so a pass stays valid across commits
-// that change no input.
+// Identifies the registered inputs, so a run fails when one changes under it.
+// inputs.mjs decides whether a later run can reuse a pass.
 export function inputKey(project) {
   const specs = pathspecs(project);
   const digest = createHash("sha256")
