@@ -148,8 +148,10 @@ const activities = {
     }
   `,
   "starts processes": `
+    // Not a part of the second between two looks of the watcher. In step with it,
+    // each look could fall between two processes.
     for (const end = Date.now() + 8000; Date.now() < end; ) {
-      spawnSync("sleep", ["0.5"]);
+      spawnSync("sleep", ["0.7"]);
     }
   `,
   "waits for another job": `
