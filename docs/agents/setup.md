@@ -258,7 +258,8 @@ command, so keep secrets out of its arguments. Change the budget with
 
 Give a job that must not run twice at a time a name and a limit:
 `scheduleScript("task", { maxJobs: 1 })`. Jobs over that limit wait in Ripsaw
-and take no place there.
+and take no place there. Start such a script outside other Ripsaw jobs. Inside
+one it stops with an error, because a job inside a job does not wait.
 
 Without Ripsaw, on Windows and in CI, a job starts at once. Each tool keeps its
 local worker limit, except in CI.

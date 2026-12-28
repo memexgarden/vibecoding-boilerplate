@@ -17,7 +17,12 @@ import os from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { ripsawPath, submitScript, type JobLimits } from "./dev-slot-ripsaw.ts";
+import {
+  LIMITED_TASK,
+  ripsawPath,
+  submitScript,
+  type JobLimits,
+} from "./dev-slot-ripsaw.ts";
 import { pauseFile, startWatch, stopFile } from "./dev-slot-watch.ts";
 
 const GIB = 1024 ** 3;
@@ -111,13 +116,26 @@ export function resolveMaxMinutes(env: NodeJS.ProcessEnv = process.env) {
 /**
  * Continues this script as a job of Ripsaw. Call it from CLI entry points
  * before any side effects, because the script starts again from its first line.
- * A script inside a job is part of that job.
+ * A script inside a job is part of that job. There it cannot wait for its turn,
+ * so a script with `maxJobs` stops with an error inside another job.
  */
 export function scheduleScript(
   task: string,
   { maxMinutes = resolveMaxMinutes(), maxJobs }: Partial<JobLimits> = {},
 ): void {
   if (process.env.RIPSAW_ACTIVE === "1") {
+    // A job inside a job does not wait, so Ripsaw cannot apply the limit there.
+    if (
+      maxJobs !== undefined &&
+      process.env[LIMITED_TASK] !== task &&
+      !isSlotBypassed()
+    ) {
+      throw new Error(
+        `Start "${task}" outside other Ripsaw jobs. It waits for its turn by itself.`,
+      );
+    }
+    // Only this script was admitted, and not the scripts that it starts.
+    delete process.env[LIMITED_TASK];
     return;
   }
   const binary = ripsawPath(process.env);
