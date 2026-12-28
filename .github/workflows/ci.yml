@@ -4,12 +4,12 @@ run-name: ${{ github.event.action == 'labeled' && (!github.event.pull_request.dr
 # A branch gets CI through its pull request. With a push trigger for each
 # branch, a pull request runs every check two times.
 #
-# Only drafts with remote-babysit run CI. Ready pull requests, groups of the
+# Only drafts with remote-babysit run full CI. Ready pull requests, groups of the
 # merge queue and pushes to `main` run fast checks, plus three script-test
 # shards, up to three app-test shards, browser build checks, and live-start
 # verification whenever their input hash has no passed marker.
-# `scripts/ci-inputs.ts` defines the input file set of each of these jobs so
-# CI and local `pr:ready` share one source of truth.
+# `scripts/ci-suite-inputs.ts` splits the combined app tests key of
+# `scripts/ci-inputs.ts` into one key per Vitest project.
 # On `ready_for_review`, `scripts/passed-draft.ts` reuses `Checks` and
 # `Rendering benchmark` when Draft CI already passed on the exact merge commit.
 # The full E2E black box suite is in black-box-suite.yml, and the project's
@@ -77,7 +77,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # `scripts/ci-inputs.ts` and `scripts/passed-draft.ts` use only Node
+      # `scripts/ci-suite-inputs.ts` and `scripts/passed-draft.ts` use only Node
       # built-ins, so this job installs nothing and uses the pinned Node.
       - name: Set up the pinned Node
         uses: actions/setup-node@v7
@@ -166,7 +166,8 @@ jobs:
       - name: Run script tests
         run: pnpm run node-version:check && pnpm --filter server... run build && pnpm run check:scripts -- --shard=${{ matrix.shard }}/3
 
-  # The tests run in three shards, balanced by test count and application setup.
+  # Unit tests alone use one runner. Otherwise three shards balance test
+  # count and application setup.
   # GitHub's runner has one core with two threads, and one Vitest worker
   # already uses most of both, so a second worker in one job adds little. A
   # Railway runner has 4 vCPU, and it sets VITEST_MAX_WORKERS to 3.

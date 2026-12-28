@@ -1,6 +1,5 @@
-// Single source of truth for CI and local `pr:ready` input hashes. Uses only
-// built-in Node modules so the `plan` job in `.github/workflows/ci.yml` can run
-// it without installing workspace dependencies.
+// Shared input rules for CI and local `pr:ready`. The hosted plan splits
+// appTests in ci-suite-inputs.ts and runs without workspace dependencies.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {

@@ -71,9 +71,10 @@ protects `BACKEND_PORT` across processes. Cache one database template per
 worker. Override projects and workers in `client/playwright.screens.config.ts`
 for serial screen captures.
 
-[CI](../ci.md#job-selection) shares `scripts/ci-inputs.ts` hashes for
-`appTests`, `scriptTests`, `browser` and `liveStart` with local checks. Only
-drafts labeled `remote-babysit` run normal CI. Ready pull requests need Checks
+[CI](../ci.md#job-selection) shares the `scriptTests`, `browser` and `liveStart`
+hashes with local checks. Local `appTests` runs both Vitest projects together.
+Hosted CI splits that key by project to reuse a pass of either suite.
+Drafts without `remote-babysit` get only quick checks. Ready pull requests need Checks
 and all uncached jobs before merge, except `ready_for_review` reuses Checks and
 the rendering benchmark when Draft CI already passed on the exact merge commit.
 `Script tests` runs in three weight-balanced shards. Pending evidence cannot pass.

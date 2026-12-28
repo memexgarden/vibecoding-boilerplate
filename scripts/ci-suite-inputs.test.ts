@@ -65,6 +65,8 @@ test("a test edit or a private helper edit invalidates only its Vitest suite", (
 test("shared imports, literal paths, unclaimed helpers and explicit includes keep both keys sensitive", () => {
   for (const [from, code] of [
     [app, 'import "@/features/example/tests/child";'],
+    [app, 'import text from "./child.ts?raw";'],
+    [app, 'import("@/features/example/tests/child.js?url#asset");'],
     [app, `readFileSync("${child}");`],
     [other, 'import "./child.js";'],
     [app, 'import "./sort.unit.test";'],

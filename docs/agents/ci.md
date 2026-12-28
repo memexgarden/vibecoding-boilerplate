@@ -62,7 +62,7 @@ skips, failures and cancellations. Reruns ignore markers and draft evidence.
 Successful `main` pushes save all five markers.
 
 `scripts/ci-inputs.ts` hashes Git entries with SHA-256. Extend `include` and
-`exclude` in `scripts/ci-inputs.project.json`. Workflows and lockfiles always count.
+`exclude` in `scripts/ci-inputs.project.json`. `ci.yml` and `pnpm-lock.yaml` always count.
 
 - Local `appTests` covers both Vitest projects. It omits tools, docs and
   UI the tests cannot load. `check:app-test-inputs` checks imports.

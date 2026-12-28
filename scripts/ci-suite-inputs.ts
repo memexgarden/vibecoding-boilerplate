@@ -78,7 +78,9 @@ export function suiteKeys(
         names.add(name);
       }
     }
-    for (const name of names) {
+    for (const specifier of names) {
+      // Vite loads the same source through imports such as "./file.ts?raw".
+      const name = specifier.replace(/[?#].*$/, "");
       const target = resolveSpecifier(file, name, tracked);
       if (target) {
         found.add(target);
