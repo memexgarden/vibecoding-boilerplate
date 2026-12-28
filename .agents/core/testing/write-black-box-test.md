@@ -29,6 +29,10 @@ to lower-level tests.
 
 ## Write the scenarios and update the manifest
 
+- Follow only the path a real user regularly takes. Never use alternative
+  internal routes, legacy entry points, or shortcuts to complete a test or work
+  around a failure or environment limitation. If the real path is blocked by
+  test setup, fix the setup or report it as blocked.
 - In `scenarios/<workflow>.e2e.ts` use only fixtures and page object methods
   and locators with `expect`. Never import `server/`, `client/`, `common/`
   or `server/testing`, call `fetch()` or query raw elements.
