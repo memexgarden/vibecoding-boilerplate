@@ -1,6 +1,6 @@
 import { pullTextHash } from "./agent-review-local-pass.ts";
 import assert from "node:assert/strict";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import {
@@ -335,4 +335,66 @@ test("after a pass, the finding of a --full run with a failed model stays open i
   assert.deepEqual(called(rerun), ["claude", "codex"], rerun.output);
   assert.match(rerun.output, /F1 override \(fix-required\)/);
   assert.doesNotMatch(rerun.output, SAME_REVIEW);
+});
+
+const RULES_FILE = ".agents/review/project-rules.md";
+/** Gives the project a rules file, in a way that `git status` does not show. */
+async function withBlockingRules(repo: Setup, rule: string): Promise<void> {
+  const file = path.join(repo.directory, RULES_FILE);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(
+    file,
+    `# Project rules\n\n## Blocking rules\n\n- \`${rule}\`\n\n### project-rule\n\nReport nothing.\n`,
+  );
+  await writeFile(
+    path.join(repo.directory, ".git/info/exclude"),
+    `${RULES_FILE}\n.beads\n`,
+  );
+}
+
+test("a finding of a rule that does not block passes with a suggested issue", async (context) => {
+  const repo = await localRepository(context);
+  await mkdir(path.join(repo.directory, ".beads"), { recursive: true });
+  await withBlockingRules(repo, "access-control");
+  const result = path.join(repo.directory, ".git/result.json");
+  const explanation = "The plan's text names a removed step.";
+  const review = {
+    repo,
+    claude: { findings: [{ ...overrideFinding, explanation }] },
+    env: { AGENT_REVIEW_RESULT: result },
+  };
+  const first = await localReview(review);
+  const again = await localReview(review);
+
+  assert.deepEqual(called(first), ["claude", "codex"]);
+  assert.deepEqual(called(again), []);
+  for (const { status, output } of [first, again]) {
+    assert.equal(status, 0, output);
+    assert.match(output, /F1 override \(nonblocking\)/);
+    assert.ok(
+      output.includes(
+        "F1: pnpm exec bd create --title='The plan'\\''s text names a removed step.'",
+      ),
+      output,
+    );
+  }
+  assert.ok(JSON.parse(await readFile(result, "utf8")).head);
+});
+
+test("a listed rule and a sensitive rule still block, and a wrong name stops the review", async (context) => {
+  const repo = await localRepository(context);
+  await withBlockingRules(repo, "override");
+  const listed = await localReview({
+    repo,
+    claude: { findings: [overrideFinding, decisionFinding] },
+  });
+  assert.equal(listed.status, 1, listed.output);
+  assert.match(listed.output, /F1 override \(fix-required\)/);
+  assert.match(listed.output, /F2 decision-change \(nonblocking\)/);
+
+  await withBlockingRules(repo, "acess-control");
+  const wrong = await localReview({ repo });
+  assert.notEqual(wrong.status, 0, wrong.output);
+  assert.match(wrong.output, /lists acess-control, which the review does not/);
+  assert.deepEqual(called(wrong), []);
 });

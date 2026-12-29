@@ -11,6 +11,7 @@ import { lineComments, markLines } from "./agent-review-lines.ts";
 import { masterBody } from "./agent-review-master.ts";
 import { reviewComment } from "./agent-review-plan.ts";
 import {
+  isBlocking,
   permitsApproval,
   reviewIssues,
   rulePermitsApproval,
@@ -21,7 +22,6 @@ import {
   count,
   errorMessage,
   flatten,
-  kindOf,
   rangeOf,
   readEvent,
   readOne,
@@ -388,7 +388,7 @@ function labelResult({
     master: comment.body.startsWith(MASTER_MARKER) ? comment : undefined,
   });
   const open = reviewIssues(state.issues).filter((issue) => {
-    if (kindOf(issue) !== "F") {
+    if (!isBlocking(issue)) {
       return false;
     }
     if (issue.status === "open") {

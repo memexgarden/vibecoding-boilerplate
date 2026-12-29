@@ -39,7 +39,13 @@ and `decision-change` allow approval among general rules. Rule files determine
 policy. Required fixes have no checkbox. Revoking permission reopens prior
 acceptances.
 
-- Open findings (`F3`) and failed configured models block the check. Notes
+To let only some rules block, list them above the first `###` heading, as in
+"- `access-control`" under `## Blocking rules`. Without the list each rule
+blocks. `secret` and `private-data` always block. An unknown name stops the
+review. The local review prints a `bd create` command for each nonblocking item.
+Suggest these issues to the person. Create only the ones that the person wants.
+
+- Open findings (`F3`) of blocking rules and failed configured models block the check. Notes
   (`N2`, up to three per model) are optional. Unknown rules and quotes absent
   from the named file are discarded.
 - IDs persist. A finding keeps the ID of an earlier issue with the same kind,

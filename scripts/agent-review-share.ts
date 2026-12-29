@@ -4,11 +4,10 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { LocalState } from "./agent-review-local-state.ts";
 import type { PullInfo } from "./agent-review-pull.ts";
-import { permitsApproval } from "./agent-review-rules.ts";
+import { isBlocking, permitsApproval } from "./agent-review-rules.ts";
 import {
   escapeOutsideCode,
   flatten,
-  kindOf,
   quoteBlock,
 } from "./agent-review-shared.ts";
 import type { Issue } from "./agent-review-types.ts";
@@ -47,7 +46,7 @@ export function shareBody({
           ]),
         ];
   const open = state.issues.filter(isOpen);
-  const findings = open.filter((issue) => kindOf(issue) === "F");
+  const findings = open.filter(isBlocking);
   const required = findings.filter((issue) => !permitsApproval(issue));
   const decisions = findings.filter(permitsApproval);
   return [
@@ -57,7 +56,7 @@ export function shareBody({
     ...section("A maintainer decides", decisions),
     ...section(
       "Optional",
-      open.filter((issue) => kindOf(issue) === "N"),
+      open.filter((issue) => !isBlocking(issue)),
     ),
     ...(findings.length === 0
       ? []

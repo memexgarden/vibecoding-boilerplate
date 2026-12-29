@@ -4,15 +4,20 @@ import {
   PROJECT_RULES_FILE,
   PROMPT_FILE,
   RULE_HEADING,
+  SENSITIVE_RULES,
   root,
 } from "./agent-review-constants.ts";
 import { kindOf } from "./agent-review-shared.ts";
 import type { Issue } from "./agent-review-types.ts";
 
+const projectText = (): string => {
+  const file = path.join(root, PROJECT_RULES_FILE);
+  return existsSync(file) ? readFileSync(file, "utf8") : "";
+};
+
 /** Returns the project file from its first rule heading to its end. */
 export function projectRules(): string {
-  const file = path.join(root, PROJECT_RULES_FILE);
-  const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+  const text = projectText();
   const start = text.search(/^### /m);
   return start === -1 ? "" : text.slice(start).trim();
 }
@@ -49,11 +54,54 @@ export function ruleNames(): Set<string | undefined> {
   return new Set<string | undefined>(policies.keys());
 }
 
+/**
+ * The rules that the project file lists under "## Blocking rules", before its
+ * first rule. Without the section, each rule blocks. A name that is not a rule
+ * is an error, because a typing error would turn off a blocking rule.
+ */
+function blockingRules(): Set<string> | undefined {
+  const section = projectText()
+    .split(/^### /m)[0]
+    ?.split(/^## Blocking rules[ \t]*$/m)[1]
+    ?.split(/^## /m)[0];
+  if (section === undefined) {
+    return undefined;
+  }
+  const listed = [...section.matchAll(/^- `([^`]+)`/gm)].map(
+    ([, name]) => name ?? "",
+  );
+  const unknown = listed.filter((name) => !policies.has(name));
+  if (listed.length === 0 || unknown.length > 0) {
+    throw new Error(
+      `${PROJECT_RULES_FILE}: "Blocking rules" ${unknown.length > 0 ? `lists ${unknown.join(", ")}, which the review does not have` : "lists no rule"}. Give one \`rule-name\` in each list item.`,
+    );
+  }
+  return new Set(
+    [...listed, ...SENSITIVE_RULES].filter((name) => name !== undefined),
+  );
+}
+
+const blocking = blockingRules();
+
+/** False when the project reports the findings of the rule but lets them pass. */
+export const ruleBlocks = (rule: string | undefined): boolean =>
+  rule === undefined || blocking === undefined || blocking.has(rule);
+
+/** False for a note, and for a finding of a rule that does not block. */
+export const isBlocking = (issue: Issue): boolean =>
+  kindOf(issue) === "F" && ruleBlocks(issue.rule);
+
+/** What the models must know about the rules that do not block. */
+export const blockingText = (): string =>
+  blocking === undefined
+    ? ""
+    : `Only findings of these rules fail the check in this project: ${[...blocking].map((rule) => `\`${rule}\``).join(", ")}. Report the findings of each other rule in the same way. The project files them as follow-up work.\n\n`;
+
 export const rulePermitsApproval = (rule: string | undefined): boolean =>
   rule !== undefined && policies.get(rule) === "maintainer-approval";
 
 export const permitsApproval = (issue: Issue): boolean =>
-  kindOf(issue) === "N" || rulePermitsApproval(issue.rule);
+  !isBlocking(issue) || rulePermitsApproval(issue.rule);
 
 // The fields of an issue that stay the same while its status changes.
 export const factsOf = ({

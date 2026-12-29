@@ -17,11 +17,14 @@ import {
   pullTextHash,
 } from "./agent-review-local-pass.ts";
 import { sameFinding } from "./agent-review-findings.ts";
-import { permitsApproval, reviewIssues } from "./agent-review-rules.ts";
+import {
+  isBlocking,
+  permitsApproval,
+  reviewIssues,
+} from "./agent-review-rules.ts";
 import {
   count,
   isMaintainer,
-  kindOf,
   pack,
   readEvent,
   readPages,
@@ -161,7 +164,7 @@ function localSignOff(
   const open = (unpack<EarlierReview>(earlier)?.issues ?? []).filter(
     (issue) =>
       issue.status === "open" &&
-      kindOf(issue) === "F" &&
+      isBlocking(issue) &&
       !issue.models.includes("script") &&
       !(
         permitsApproval(issue) &&

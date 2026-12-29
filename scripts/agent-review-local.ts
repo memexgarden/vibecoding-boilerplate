@@ -34,6 +34,7 @@ import {
   writeLocalState,
   type LocalState,
 } from "./agent-review-local-state.ts";
+import { printFollowUps, printIssue } from "./agent-review-local-output.ts";
 import { Refusal } from "./agent-review-maintainer.ts";
 import {
   changeOf,
@@ -44,7 +45,7 @@ import {
 } from "./agent-review-pull.ts";
 import {
   permitsApproval,
-  policies,
+  ruleBlocks,
   rulePermitsApproval,
 } from "./agent-review-rules.ts";
 import { scriptFindings } from "./agent-review-script-findings.ts";
@@ -52,7 +53,6 @@ import { shareBody, writeShareFile } from "./agent-review-share.ts";
 import {
   count,
   git,
-  kindOf,
   pack,
   rangeOf,
   readPages,
@@ -68,7 +68,7 @@ import type {
   ReviewRecord,
   ReviewState,
 } from "./agent-review-types.ts";
-import { isOpen, isOpenFinding } from "./agent-review-view.ts";
+import { isOpen, isOpenFinding, isOpenFollowUp } from "./agent-review-view.ts";
 
 interface BranchPull {
   number: number;
@@ -76,22 +76,6 @@ interface BranchPull {
   body: string | null;
   base: { ref: string };
   user: { login: string };
-}
-
-function printIssue(issue: Issue): void {
-  const resolution =
-    kindOf(issue) === "N"
-      ? "nonblocking"
-      : (policies.get(issue.rule ?? "") ?? "fix-required");
-  console.log(
-    [
-      "",
-      `${issue.id} ${issue.rule ?? "note"} (${resolution}) at ${issue.file}:${issue.line}`,
-      `  Quote: ${issue.quote.replace(/\s+/g, " ").trim()}`,
-      `  ${issue.explanation}`,
-      `  Found by: ${issue.models.join(", ")}`,
-    ].join("\n"),
-  );
 }
 
 function writePassResult({
@@ -192,11 +176,12 @@ function reusableIssues({
   );
   const uncoveredScript = activeScripts.some(
     (finding) =>
-      !rulePermitsApproval(finding.rule) ||
-      !approvedFindings.some(
-        (approval) =>
-          approval.rule === finding.rule && sameFinding(finding, approval),
-      ),
+      ruleBlocks(finding.rule) &&
+      (!rulePermitsApproval(finding.rule) ||
+        !approvedFindings.some(
+          (approval) =>
+            approval.rule === finding.rule && sameFinding(finding, approval),
+        )),
   );
   return uncoveredScript ? undefined : { issues: updated, open: false };
 }
@@ -435,7 +420,7 @@ async function review({
     const open = reused.issues.filter(isOpen);
     console.log("\nResult of the local review");
     open.filter(isOpenFinding).forEach(printIssue);
-    open.filter((issue) => kindOf(issue) === "N").forEach(printIssue);
+    printFollowUps(open, currentPull);
     console.log(
       `\nThe local review already checked ${head.slice(0, 7)} with the same merge base, title and description, so the models did not run again. ${count(open.filter(isOpenFinding).length, "open finding")}. Approve them with \`pnpm run review:approve${contribution ? ` --local --pr ${contribution.pull.number}` : ""} <IDs>\`, or start a new review with a new commit, another title or description, or \`--full\`.`,
     );
@@ -453,8 +438,9 @@ async function review({
       });
     }
     const approved = approvedOf(reused.issues);
+    printFollowUps(reused.issues, currentPull);
     console.log(
-      `The local review already checked ${head.slice(0, 7)}, and no finding is open${approved.length > 0 ? ` (${count(approved.length, "accepted finding")})` : ""}.`,
+      `The local review already checked ${head.slice(0, 7)}, and no ${reused.issues.some((issue) => isOpenFollowUp(issue) && issue.rule) ? "blocking " : ""}finding is open${approved.length > 0 ? ` (${count(approved.length, "accepted finding")})` : ""}.`,
     );
     writePassResult({
       head,
@@ -597,15 +583,14 @@ async function review({
   });
 
   const openFindings = issues.filter(isOpenFinding);
-  const openNotes = issues.filter(
-    (issue) => isOpen(issue) && kindOf(issue) === "N",
-  );
+  const followUps = issues.filter(isOpenFollowUp);
+  const advisory = followUps.filter((issue) => issue.rule).length;
   console.log("\nResult of the local review");
   for (const model of failed) {
     console.log(`\n${model.name} failed: ${model.message}`);
   }
   openFindings.forEach(printIssue);
-  openNotes.forEach(printIssue);
+  printFollowUps(issues, currentPull);
   for (const issue of changes.fixed) {
     console.log(`\n${issue.id} is fixed: ${issue.reason}`);
   }
@@ -613,7 +598,7 @@ async function review({
     console.log(`\n${issue.id} is accepted by ${issue.acceptedBy}.`);
   }
   console.log(
-    `\n${openFindings.length} open findings, ${openNotes.length} open notes, ${changes.fixed.length} fixed issues. ${scope.textOnly ? "The models checked only the rules that read the title and the description." : `The models looked for new problems in ${scope.from === scope.base ? "each change" : `the changes after ${scope.from}`}.`}`,
+    `\n${openFindings.length} open findings, ${followUps.length - advisory} open notes, ${advisory > 0 ? `${count(advisory, "nonblocking finding")}, ` : ""}${changes.fixed.length} fixed issues. ${scope.textOnly ? "The models checked only the rules that read the title and the description." : `The models looked for new problems in ${scope.from === scope.base ? "each change" : `the changes after ${scope.from}`}.`}`,
   );
   // A failed model did not read the changes, so a result with no finding
   // is not a pass.
