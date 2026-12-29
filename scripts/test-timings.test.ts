@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, readdirSync, readFileSync } from "node:fs";
+import {
+  writeFileSync,
+  mkdtempSync,
+  rmSync,
+  readdirSync,
+  readFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -67,7 +73,32 @@ test("compare successful runs with the same selection and preserve the exit code
     readdirSync(dir).filter((name) => name.startsWith("baseline-")).length,
     3,
   );
+  const baseline = path.join(
+    dir,
+    readdirSync(dir).find(
+      (name) =>
+        name.startsWith("baseline-") &&
+        JSON.parse(readFileSync(path.join(dir, name), "utf8"))[0].duration ===
+          130,
+    )!,
+  );
+  writeFileSync(baseline, "private baseline content");
+  const warnings: string[] = [];
+  t.mock.method(process.stderr, "write", (message: string) => {
+    warnings.push(message);
+    return true;
+  });
   process.env.GITHUB_STEP_SUMMARY = root;
   run(2000, true);
+  assert.equal(JSON.parse(readFileSync(baseline, "utf8"))[0].duration, 2000);
+  observeTimings(() => {
+    throw new Error("private failure");
+  }, root);
+  assert.equal(warnings.length, 3);
+  assert.ok(
+    warnings.every(
+      (message) => !message.includes(root) && !message.includes("private"),
+    ),
+  );
   assert.equal(process.exitCode, exitCode);
 });

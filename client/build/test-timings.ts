@@ -15,6 +15,7 @@ export type Timing = {
   group: keyof typeof limits;
   duration: number;
   collect?: number;
+  collectionOnly?: boolean;
 };
 
 export function flags(row: Timing, previous?: number) {
@@ -31,6 +32,30 @@ export function flags(row: Timing, previous?: number) {
     );
   }
   return messages;
+}
+
+function readBaseline(file: string): Record<string, number> {
+  if (!existsSync(file)) {
+    return {};
+  }
+  try {
+    const rows: Timing[] = JSON.parse(readFileSync(file, "utf8"));
+    return Object.fromEntries(
+      rows
+        .filter(
+          (row) =>
+            !row.collectionOnly &&
+            typeof row.file === "string" &&
+            Number.isFinite(row.duration),
+        )
+        .map((row) => [row.file, row.duration]),
+    );
+  } catch {
+    process.stderr.write(
+      "Test timing baseline unreadable. Reporting absolute timings only.\n",
+    );
+    return {};
+  }
 }
 
 export const repoRoot = path.resolve(import.meta.dirname, "../..");
@@ -64,12 +89,7 @@ export function observeTimings(
       .digest("hex")
       .slice(0, 16);
     const last = path.join(dir, "baseline-" + key + ".json");
-    const previous: Record<string, number> = reference ?? {};
-    if (!reference && existsSync(last)) {
-      for (const row of JSON.parse(readFileSync(last, "utf8")) as Timing[]) {
-        previous[row.file] = row.duration;
-      }
-    }
+    const previous = reference ?? readBaseline(last);
     const results = rows.map((row) => ({
       ...row,
       flags: flags(row, previous[row.file]),
@@ -84,15 +104,20 @@ export function observeTimings(
       ...warnings
         .slice(0, 10)
         .map(
-          (row) => `${row.file} — ${row.duration}ms, ${row.flags.join(", ")}`,
+          (row) =>
+            `${row.file} — ${row.collectionOnly ? "collection only" : row.duration + "ms"}, ${row.flags.join(", ")}`,
         ),
     ].join("\n");
     process.stdout.write(summary + "\n");
     if (process.env.GITHUB_STEP_SUMMARY) {
-      appendFileSync(
-        process.env.GITHUB_STEP_SUMMARY,
-        "\n\n```text\n" + summary + "\n```\n",
-      );
+      try {
+        appendFileSync(
+          process.env.GITHUB_STEP_SUMMARY,
+          "\n\n```text\n" + summary + "\n```\n",
+        );
+      } catch {
+        process.stderr.write("Could not write the test timing job summary.\n");
+      }
     }
     mkdirSync(dir, { recursive: true });
     const data = JSON.stringify(results, null, 2) + "\n";
@@ -101,8 +126,10 @@ export function observeTimings(
     if (passed && !reference) {
       writeFileSync(last, data);
     }
-    process.stdout.write(`Test timings saved in ${file}\n`);
-  } catch (error) {
-    process.stderr.write(`Test timing report unavailable: ${String(error)}\n`);
+    process.stdout.write(
+      `Test timings saved in ${path.relative(root, file)}\n`,
+    );
+  } catch {
+    process.stderr.write("Test timing report unavailable.\n");
   }
 }

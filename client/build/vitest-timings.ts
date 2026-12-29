@@ -13,9 +13,7 @@ export default class VitestTimings implements Reporter {
       const rows: Timing[] = [];
       const ids: string[] = [];
       for (const module of modules) {
-        if (module.state() === "skipped") {
-          continue;
-        }
+        const collectionOnly = module.state() === "skipped";
         for (const test of module.children.allTests()) {
           if (test.result().state !== "skipped") {
             ids.push(test.id);
@@ -28,7 +26,8 @@ export default class VitestTimings implements Reporter {
             .split(path.sep)
             .join("/"),
           group: module.project.name === "unit" ? "unit" : "application",
-          duration: Math.round(duration),
+          collectionOnly,
+          duration: collectionOnly ? 0 : Math.round(duration),
           collect: Math.round(collectDuration),
         });
       }
