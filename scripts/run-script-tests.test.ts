@@ -139,10 +139,10 @@ test("local selection follows changed scripts through fixtures and skips unrelat
   put("consumer.test.ts", 'import "./removed.ts";');
   put("data.json", "1");
   put("child.ts");
-  put("paths.ts", 'export const DATA_FILE = "scripts/data.json";');
+  put("paths.ts", 'export const dataFile2 = "scripts/data.json";');
   put(
     "runner.ts",
-    'import { DATA_FILE } from "./paths.ts"; run("scripts/child.ts", DATA_FILE);',
+    'import { dataFile2 } from "./paths.ts"; run("scripts/child.ts", dataFile2);',
   );
   put("via-runner.test.ts", 'run("runner.ts");');
   put(

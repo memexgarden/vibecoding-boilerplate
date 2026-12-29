@@ -114,14 +114,14 @@ function affectedTests(root: string, tests: readonly string[]): string[] {
     // Top-level lists name files as data, but fixtures copy what they list.
     const text = /(?:\.test|fixtures?)\.ts$/.test(file)
       ? source
-      : source.replace(/^ {2}(?:"[^"]*"|[A-Z_]+),$/gm, "");
+      : source.replace(/^ {2}(?:"[^"]*"|\w+),$/gm, "");
     // Scripts also read or copy files and start other scripts by path.
     for (const [, ref] of text.matchAll(/["'` ]([\w./-]+\.\w+)["'`]/g)) {
       if (ref) {
         refs.add(ref.startsWith("scripts/") ? ref : "./" + ref);
       }
     }
-    for (const [word] of text.matchAll(/\b[A-Z_]+\b/g)) {
+    for (const [word] of text.matchAll(/\b\w+\b/g)) {
       const ref = constants.get(word);
       if (ref) {
         refs.add(ref);
