@@ -3,12 +3,13 @@ import { execFileSync, spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 
 const request = (id: number, method: string, params = {}) =>
@@ -163,4 +164,56 @@ test("agents can checkpoint and inspect before a repository's first commit", (t)
   );
   assert.doesNotMatch(result, /isError/);
   assert.match(result, /Choose a test runner/);
+});
+
+test("an interrupted checkpoint leaves prior and future updates readable", (t) => {
+  const { repo, configure, launch } = sandbox(t);
+  const root = repo("a");
+  const { memory } = configure(root, "first");
+  const task = "release";
+  // Hold time fixed across two independent agents to force a publication tie.
+  const agent = {
+    ...memory,
+    args: [
+      "--import",
+      "data:text/javascript,globalThis.Date=class extends Date{constructor(){super(1750000000000)}}",
+      ...memory.args,
+    ],
+  };
+  const run = (messages: string) => {
+    const lines = launch(agent, root, input + messages)
+      .split("\n")
+      .slice(1);
+    return lines.map((line) => {
+      const { result } = JSON.parse(line);
+      assert.ok(!result.isError);
+      return JSON.parse(result.content[0].text);
+    });
+  };
+  run(call("context_handoff", { task, summary: "prior handoff" }));
+  const base = join(dirname(dirname(memory.args[0]!)), "memory");
+  const folder = join(base, readdirSync(base)[0]!);
+  writeFileSync(join(folder, "interrupted.tmp"), '{"summary":"partial');
+  const resume = call("context_resume", { task });
+  const health = call("context_health", { task });
+  const [before, search, status] = run(
+    resume + call("context_search", { task, query: "prior" }) + health,
+  );
+  assert.equal(before.updates[0].summary, "prior handoff");
+  assert.deepEqual(search.updates, before.updates);
+  assert.equal(status.updates, 1);
+  assert.equal(status.milestone, "handoff");
+  run(
+    call("context_checkpoint", {
+      task,
+      milestone: "verification",
+      summary: "tests passed",
+    }),
+  );
+  const [after, latest] = run(resume + health);
+  assert.equal(after.updates.length, 2);
+  assert.equal(after.updates[0].summary, "prior handoff");
+  assert.equal(after.updates[1].summary, "tests passed");
+  assert.equal(latest.updates, 2);
+  assert.equal(latest.milestone, "verification");
 });

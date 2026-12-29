@@ -4,7 +4,8 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
-  renameSync,
+  linkSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -177,12 +178,29 @@ export function startMemory(
         milestone: args.milestone ?? "handoff",
         summary: args.summary!,
       };
-      const file = join(folder, Date.now() + "-" + randomUUID());
-      writeFileSync(file + ".tmp", JSON.stringify(update), {
+      const temp = join(folder, randomUUID() + ".tmp");
+      writeFileSync(temp, JSON.stringify(update), {
         flag: "wx",
         mode: 0o600,
       });
-      renameSync(file + ".tmp", file + ".json");
+      // An exclusive link publishes the complete record and breaks ties
+      // between agents writing to the same task in one millisecond.
+      try {
+        const timestamp = Date.parse(update.at);
+        for (let sequence = 0; ; sequence++) {
+          const suffix = String(sequence).padStart(8, "0");
+          try {
+            linkSync(temp, join(folder, timestamp + "-" + suffix + ".json"));
+            break;
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+              throw error;
+            }
+          }
+        }
+      } finally {
+        unlinkSync(temp);
+      }
       return { saved: update.milestone, head };
     }
     const files = readdirSync(folder)
