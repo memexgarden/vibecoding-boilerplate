@@ -217,3 +217,31 @@ test("an interrupted checkpoint leaves prior and future updates readable", (t) =
   assert.equal(latest.updates, 2);
   assert.equal(latest.milestone, "verification");
 });
+
+test("failed temporary file cleanup does not invite a duplicate handoff", (t) => {
+  const { repo, configure, launch, home } = sandbox(t);
+  const root = repo("a");
+  const { memory } = configure(root, "first");
+  const fixture = join(home, "cleanup.mjs");
+  writeFileSync(
+    fixture,
+    `
+    import fs from "node:fs";
+    import { syncBuiltinESMExports } from "node:module";
+    fs.unlinkSync = () => { throw new Error("Cannot remove temporary file"); };
+    syncBuiltinESMExports();
+  `,
+  );
+  const task = "cleanup";
+  const result = launch(
+    { ...memory, args: ["--import", fixture, ...memory.args] },
+    root,
+    input + call("context_handoff", { task, summary: "ready for review" }),
+  );
+  assert.match(
+    launch(memory, root, input + call("context_resume", { task })),
+    /ready for review/,
+  );
+  assert.doesNotMatch(result, /isError/);
+  assert.match(result, /saved/);
+});

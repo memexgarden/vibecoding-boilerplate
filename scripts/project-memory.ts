@@ -199,7 +199,11 @@ export function startMemory(
           }
         }
       } finally {
-        unlinkSync(temp);
+        try {
+          unlinkSync(temp);
+        } catch {
+          process.stderr.write("Unable to clean up temporary checkpoint.\n");
+        }
       }
       return { saved: update.milestone, head };
     }
