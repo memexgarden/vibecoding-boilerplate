@@ -124,6 +124,13 @@ function readBlockingRules(): Set<string | undefined> | undefined {
   // The list of the branch does not count yet, but an error in it shows here.
   blockingListOf(workingText, "of this branch");
   const merged = blockingListOf(mergedText, "on main");
+  // The models read the rules of the branch, so they would miss this rule.
+  const missing = merged?.filter((name) => !policies.has(name)) ?? [];
+  if (missing.length > 0) {
+    throw new Error(
+      `The blocking rules on main need ${missing.join(", ")}, which this branch does not have. Merge main first.`,
+    );
+  }
   return merged && new Set([...merged, ...SENSITIVE_RULES]);
 }
 

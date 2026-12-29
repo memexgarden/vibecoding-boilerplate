@@ -22,6 +22,7 @@ import {
   count,
   errorMessage,
   flatten,
+  kindOf,
   rangeOf,
   readEvent,
   readOne,
@@ -40,7 +41,7 @@ import type {
   ReviewRecord,
   ReviewState,
 } from "./agent-review-types.ts";
-import { isOpen, isOpenFinding, viewOf } from "./agent-review-view.ts";
+import { isOpen, viewOf } from "./agent-review-view.ts";
 
 /**
  * Hides the summary of the earlier review as outdated, so that the pull
@@ -407,11 +408,14 @@ function labelResult({
   for (const issue of open) {
     console.log(`${issue.id} stays open.`);
   }
-  // An older review did not store the failed models. The difference is right
-  // for it while the blocking rules stay the same.
+  // An older review did not store the failed models, and each of its open
+  // findings blocked.
   const failures =
     state.reviews.at(-1)?.failed ??
-    Number(marker[2]) - state.issues.filter(isOpenFinding).length;
+    Number(marker[2]) -
+      state.issues.filter(
+        (issue) => issue.status === "open" && kindOf(issue) === "F",
+      ).length;
   if (open.length === 0 && failures === 0) {
     console.log("The boxes accept each open finding of the review.");
     return true;

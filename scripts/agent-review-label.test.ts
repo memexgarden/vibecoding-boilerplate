@@ -149,6 +149,17 @@ test("the label reads the boxes of the reviewed head and accepts only checked fi
   assert.equal(stillFailed.status, 1, stillFailed.output);
   assert.match(stillFailed.output, /failed review jobs/);
 
+  // A finding of an older review blocked, and its rule does not block now.
+  await writeFile(
+    path.join(repo.directory, ".agents/review/project-rules.md"),
+    "## Blocking rules\n\n- `access-control`\n\n### access-control\n",
+  );
+  const plain = [issue("F1", { rule: "code-architecture" })];
+  const advisory = await read({ issues: plain });
+  assert.equal(advisory.status, 0, advisory.output);
+  const legacyFailure = await read({ issues: plain, blockers: 2 });
+  assert.equal(legacyFailure.status, 1, legacyFailure.output);
+
   const olderHead = await read({
     issues: both,
     head: "0ld",

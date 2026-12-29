@@ -130,8 +130,6 @@ function reusableIssues({
   text: string | null;
   approvedFindings: ApprovedFinding[];
 }): { issues: Issue[]; open: boolean } | undefined {
-  // The rules on `main` can block a finding that a maintainer accepted before.
-  const current = reviewIssues(saved?.issues ?? []);
   if (
     full ||
     !saved ||
@@ -139,12 +137,15 @@ function reusableIssues({
     saved.base !== range.base ||
     saved.pull !== pull ||
     (saved.text !== text &&
-      (!saved.complete || !saved.text || !text || current.some(isOpenFinding)))
+      (!saved.complete ||
+        !saved.text ||
+        !text ||
+        saved.issues.some(isOpenFinding)))
   ) {
     return undefined;
   }
   const latestReview = saved.reviews.at(-1)?.number ?? 1;
-  const updated = current.map((issue): Issue => {
+  const updated = saved.issues.map((issue): Issue => {
     if (issue.status !== "open" || !permitsApproval(issue)) {
       return issue;
     }
@@ -370,9 +371,10 @@ async function review({
     ciCleared.some(
       (cleared) => cleared.rule === issue.rule && sameFinding(issue, cleared),
     );
+  // The rules on `main` can block a finding that a maintainer accepted before.
   const effectiveSaved = saved && {
     ...saved,
-    issues: saved.issues.map((issue): Issue =>
+    issues: reviewIssues(saved.issues).map((issue): Issue =>
       issue.status === "accepted" && isClearedInCi(issue)
         ? {
             ...issue,

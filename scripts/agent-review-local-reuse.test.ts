@@ -427,7 +427,12 @@ test("an accepted finding opens again when its rule starts to block", async (con
     saved.replace(/"status":\s*"open"/, '"status":"accepted"'),
   );
   await mergeBlockingRules(repo, "override");
-  const again = await localReview(review);
+  // Another description starts the models, because a finding is open again.
+  const edited = await localReview({ ...review, body: "Another description." });
+  assert.deepEqual(called(edited), ["claude", "codex"]);
+  assert.equal(edited.status, 1, edited.output);
+  const again = await localReview({ ...review, body: "Another description." });
+  assert.deepEqual(called(again), []);
   assert.equal(again.status, 1, again.output);
   assert.match(again.output, /F1 override \(fix-required\)/);
 });
