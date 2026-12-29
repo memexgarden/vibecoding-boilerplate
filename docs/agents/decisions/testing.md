@@ -92,3 +92,15 @@ GitHub runner maintains one failure issue with a repair prompt and closes it on
 recovery. A separate GitHub job writes a summary of each full run on `main`,
 compares it with the previous one and sends scheduled runs to one Slack channel
 for all projects.
+
+## Test separation
+
+Use `.unit.test.ts(x)` for isolated tests, `.test.ts(x)` for application
+fixtures and `.spec.ts` for Playwright. Keep user workflows in the E2E suite.
+Assert pixels only for visual requirements. Put constants in lightweight
+modules and use type-only imports for types. Keep browser contexts and
+database state isolated when sharing workers. Use the local worker limits.
+
+Run `pnpm run check:test-structure`. It follows imports through helpers.
+Wait for the result. If the test checks elapsed time, explain why on the
+line before the wait with `// test-clock: <reason>`.
