@@ -184,8 +184,8 @@ review exceptions and a change to `.agents/review/` outside its rules do not
 force a full local review. CI keeps its scope. Local review also reads CI
 maintainer approvals. A complete pass for the same pull request, head and
 merge base survives edits to the title and description. For a branch in
-this repository, the local command checks the title and the `## Intent`
-section and refreshes the text hash without running models. Use `--full`
+this repository, the local command checks for a nonempty title and refreshes
+the text hash without running models. GitHub checks `## Intent` when enabled. Use `--full`
 if the edit changes the requested outcome and needs a new review. When a review with a result of
 each model left findings open that no approval covers, the same head, merge
 base, request and text do not run the models again. The run prints the open

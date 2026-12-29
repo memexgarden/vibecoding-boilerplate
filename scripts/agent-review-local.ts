@@ -11,7 +11,6 @@ import os from "node:os";
 import path from "node:path";
 import { SENSITIVE_RULES } from "./agent-review-constants.ts";
 import { modelResult, sameFinding } from "./agent-review-findings.ts";
-import { pullRequestIntent } from "./pr-intent.ts";
 import { generatedFiles } from "./agent-review-generated.ts";
 import { judgeReview } from "./agent-review-judge.ts";
 import { ciApprovalState } from "./agent-review-local-approvals.ts";
@@ -441,11 +440,8 @@ async function review({
     return 1;
   }
   if (reused) {
-    if (edited && (!title.trim() || !pullRequestIntent(body))) {
-      console.error(
-        "Supply a title and a nonempty ## Intent section in the description.",
-      );
-      return 1;
+    if (edited && !title.trim()) {
+      throw new Error("Supply a nonempty pull request title.");
     }
     if (edited || reused.issues !== saved?.issues) {
       writeLocalState(file, {

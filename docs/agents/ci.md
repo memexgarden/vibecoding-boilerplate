@@ -314,7 +314,7 @@ prints the choice.
 In remote mode both commands review locally and check for conflicts before
 `pr:push` returns a ready request to draft or either command labels or pushes.
 `ci:local:project` runs alongside Draft CI. A local failure exits 1. Passes
-belong to the commit. Review reuse also needs the same request, title and body.
+belong to the commit. Review reuse also needs the same request and merge base.
 
 If Draft CI is pending, exit code 2 means wait and repeat the same command.
 Once "CI passed" succeeds for this commit, the command signs off and marks

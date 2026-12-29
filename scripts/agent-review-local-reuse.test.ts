@@ -246,7 +246,7 @@ test("an identical rerun passes without the models after the approval of each op
   assert.equal(JSON.parse(await readFile(result, "utf8")).head, repo.head);
 });
 
-test("text edits on a passed PR check intent and refresh the sign-off without models", async (context) => {
+test("text edits on a passed PR refresh the sign-off without models", async (context) => {
   const repo = await localRepository(context);
   const body = "## Intent\nExplain the plan.";
   const title = "Explain the plan";
@@ -257,6 +257,7 @@ test("text edits on a passed PR check intent and refresh the sign-off without mo
   for (const edit of [
     { title, body },
     { title, body: body + " More." },
+    { title, body: "A project with the intent check turned off." },
   ]) {
     const next = await localReview({ repo, env, ...edit });
     assert.equal(next.status, 0, next.output);
@@ -266,15 +267,10 @@ test("text edits on a passed PR check intent and refresh the sign-off without mo
       pullTextHash(edit),
     );
   }
-  for (const edit of [
-    { title: " ", body },
-    { title, body: "## Intent\n<!-- empty -->" },
-  ]) {
-    const failed = await localReview({ repo, ...edit });
-    assert.equal(failed.status, 1, failed.output);
-    assert.match(failed.output, /## Intent/);
-    assert.deepEqual(called(failed), []);
-  }
+  const failed = await localReview({ repo, title: " ", body });
+  assert.equal(failed.status, 2, failed.output);
+  assert.match(failed.output, /nonempty pull request title/);
+  assert.deepEqual(called(failed), []);
 });
 
 const rerunChanges: [string, { body?: string; args?: string[] }, RegExp][] = [
