@@ -137,6 +137,20 @@ test(
   },
 );
 
+test(
+  "a real job can pause its watcher through the pause file",
+  { skip: !hasProcessTable },
+  async (t) => {
+    const { run } = createRunner(t);
+    const { code, output } = await run(`
+    import { writeFileSync } from "node:fs";
+    writeFileSync(process.env.DEV_SLOT_PAUSE_FILE, "");
+    setTimeout(() => {}, 4000);
+  `);
+    assert.equal(code, 0, output);
+  },
+);
+
 test("a job gives back its exit code and leaves no files", async (t) => {
   const { dir, run } = createRunner(t);
   const { code, output } = await run("process.exit(7)");
