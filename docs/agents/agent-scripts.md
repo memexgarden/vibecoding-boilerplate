@@ -94,7 +94,8 @@ copying all example tests.
 - Verify local findings against source. Fix real findings that block and merge or check
   failures, commit and repeat the selected command. Stop and ask the person when a
   blocking finding is wrong, or when its rule permits approval and the text
-  seems correct. CI fails on the same finding. Other findings stop neither the
+  seems correct, unless their [explicit request](../../.agents/core/review/AGENTS.md)
+  already approves it. CI fails on the same finding. Other findings stop neither the
   command nor CI. After the owner approves, run
   `pnpm run review:approve <IDs>` and retry.
 - Retry an incomplete review once. On another failure report output and
