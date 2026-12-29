@@ -1,13 +1,10 @@
+import { inspectTestSource } from "../client/build/test-source.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import {
-  checkStructure,
-  fixedWaits,
-  templateGroups,
-} from "./check-test-structure.ts";
+import { checkStructure, templateGroups } from "./check-test-structure.ts";
 
 test("follow runtime fixtures through aliases, cycles and type-only imports", (t) => {
   const root = mkdtempSync(path.join(os.tmpdir(), "test-groups-"));
@@ -43,7 +40,8 @@ test("follow runtime fixtures through aliases, cycles and type-only imports", (t
 
 test("fixed waits require a clock-specific reason", () => {
   assert.deepEqual(
-    fixedWaits(
+    inspectTestSource(
+      "test.ts",
       [
         "await page.waitForTimeout(100);",
         "await new Promise<void>(resolve => setTimeout(resolve, 1_000));",
@@ -53,8 +51,20 @@ test("fixed waits require a clock-specific reason", () => {
         'await page.waitForSelector("button");',
         'const example = "await sleep(50)";',
         "// await delay(50);",
+        "await setTimeout(100);",
+        "await new Promise((resolve) => { setTimeout(resolve, 5); });",
       ].join("\n"),
-    ),
-    [1, 2],
+      true,
+    ).waits,
+    [1, 2, 9, 10],
+  );
+});
+
+test("ignore type queries and follow literal dynamic imports", () => {
+  const source =
+    'type Fixture=import("server/testing").T; import(`playwright`); require("./foo");';
+  assert.deepEqual(
+    [...inspectTestSource("x.ts", source, false).imports],
+    ["playwright", "./foo"],
   );
 });

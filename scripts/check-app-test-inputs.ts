@@ -22,14 +22,12 @@ const EXTRA_VITEST_ENTRIES = [
 interface Token {
   kind: "word" | "string" | "punct";
   value: string;
-  start: number;
 }
 
-export function tokenize(source: string): Token[] {
+function tokenize(source: string): Token[] {
   const tokens: Token[] = [];
   let i = 0;
   while (i < source.length) {
-    const start = i;
     const ch = source[i]!;
     const next = source[i + 1];
     if (ch <= " ") {
@@ -70,7 +68,7 @@ export function tokenize(source: string): Token[] {
         }
         value += current;
       }
-      tokens.push({ start, kind: "string", value });
+      tokens.push({ kind: "string", value });
       continue;
     }
     if (ch === "`") {
@@ -98,7 +96,7 @@ export function tokenize(source: string): Token[] {
         }
         i++;
       }
-      tokens.push({ start, kind: "punct", value: "`" });
+      tokens.push({ kind: "punct", value: "`" });
       continue;
     }
     if (/[A-Za-z_$]/.test(ch)) {
@@ -106,11 +104,11 @@ export function tokenize(source: string): Token[] {
       while (end < source.length && /[\w$]/.test(source[end]!)) {
         end++;
       }
-      tokens.push({ start, kind: "word", value: source.slice(i, end) });
+      tokens.push({ kind: "word", value: source.slice(i, end) });
       i = end;
       continue;
     }
-    tokens.push({ start, kind: "punct", value: ch });
+    tokens.push({ kind: "punct", value: ch });
     i++;
   }
   return tokens;
@@ -167,16 +165,6 @@ export function extractRuntimeSpecifiers(source: string): string[] {
     const token = tokens[i]!;
     const prev = tokens[i - 1];
     if (token.kind !== "word" || prev?.value === ".") {
-      continue;
-    }
-    if (
-      token.value === "require" &&
-      tokens[i + 1]?.value === "(" &&
-      tokens[i + 2]?.kind === "string" &&
-      tokens[i + 3]?.value === ")"
-    ) {
-      specifiers.push(tokens[i + 2]!.value);
-      i += 3;
       continue;
     }
     if (token.value === "import") {

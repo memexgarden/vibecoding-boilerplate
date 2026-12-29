@@ -3,11 +3,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  tokenize,
-  extractRuntimeSpecifiers,
-  resolveSpecifier,
-} from "./check-app-test-inputs.ts";
+import { resolveSpecifier } from "./check-app-test-inputs.ts";
+import { inspectTestSource } from "../client/build/test-source.ts";
 
 type Group = "unit" | "database" | "browser";
 
@@ -20,13 +17,19 @@ function requiredGroups(
   const parents = new Map<string, string[]>();
   const browser = new Set<string>();
   const database = new Set<string>();
+  const waits = new Map<string, number[]>();
+  const entries = new Set(files);
   const modules = new Set(files);
   for (const file of modules) {
     if (!/\.[cm]?[jt]sx?$/.test(file)) {
       continue;
     }
     const source = readFileSync(path.join(root, file), "utf8");
-    for (const spec of extractRuntimeSpecifiers(source)) {
+    const inspected = inspectTestSource(file, source, entries.has(file));
+    if (inspected.waits.length) {
+      waits.set(file, inspected.waits);
+    }
+    for (const spec of inspected.imports) {
       if (
         /^(?:@playwright\/test|playwright(?:-core)?|puppeteer)(?:\/|$)/.test(
           spec,
@@ -74,32 +77,7 @@ function requiredGroups(
       browser.has(file) ? "browser" : database.has(file) ? "database" : "unit",
     );
   }
-  return groups;
-}
-
-const fixedDelay =
-  /^await\s+(?:(?:[\w$.]+\.)?(?:waitForTimeout|sleep|delay)\s*\(\s*|new\s+Promise(?:<void>)?\s*\(\s*\(?\s*\w+\s*\)?\s*=>\s*setTimeout\s*\(\s*\w+\s*,\s*)(\d[\d_]*)\s*\)/;
-
-export function fixedWaits(source: string) {
-  const lines: number[] = [];
-  if (!/waitForTimeout|sleep|delay|setTimeout/.test(source)) {
-    return lines;
-  }
-  const sourceLines = source.split("\n");
-  for (const token of tokenize(source)) {
-    if (token.kind !== "word" || token.value !== "await") {
-      continue;
-    }
-    const match = fixedDelay.exec(source.slice(token.start));
-    if (!match || !Number(match[1]!.replaceAll("_", ""))) {
-      continue;
-    }
-    const line = source.slice(0, token.start).split("\n").length;
-    if (!/^\s*\/\/ test-clock: \S/.test(sourceLines[line - 2] ?? "")) {
-      lines.push(line);
-    }
-  }
-  return lines;
+  return { groups, waits };
 }
 
 export function checkStructure(
@@ -117,7 +95,7 @@ export function checkStructure(
     databaseFixture,
   );
   for (const [file, group] of scheduled) {
-    const required = resources.get(file);
+    const required = resources.groups.get(file);
     if (group === "unit" && required === "database") {
       errors.push(
         file +
@@ -129,7 +107,7 @@ export function checkStructure(
         file + " loads a browser. Use a browser test or separate the helper.",
       );
     }
-    const lines = fixedWaits(readFileSync(path.join(root, file), "utf8"));
+    const lines = resources.waits.get(file) ?? [];
     if (lines.length > (waits[file] ?? 0)) {
       errors.push(
         file +
