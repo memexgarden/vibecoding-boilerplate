@@ -18,5 +18,5 @@ supports several versions can add release branches in its own
 
 For example, merge a statistics page in four pieces: a table that nothing
 uses yet, the backend that fills it, the page behind a flag, and a change
-that turns the flag on. If the backend causes a problem, revert only that
-piece.
+that turns the flag on. If the live page causes a problem, turn the flag off
+and keep the other pieces.
