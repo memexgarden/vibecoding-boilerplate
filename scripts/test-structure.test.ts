@@ -53,6 +53,7 @@ test("fixed waits require a clock-specific reason", () => {
         "// await delay(50);",
         "await setTimeout(100);",
         "await new Promise((resolve) => { setTimeout(resolve, 5); });",
+        "await test.setTimeout(30_000);",
       ].join("\n"),
       true,
     ).waits,
@@ -66,5 +67,14 @@ test("ignore type queries and follow literal dynamic imports", () => {
   assert.deepEqual(
     [...inspectTestSource("x.ts", source, false).imports],
     ["playwright", "./foo"],
+  );
+});
+
+test("empty value clauses load the module and empty type clauses do not", () => {
+  const source =
+    'import type {} from "types"; export type {} from "other-types"; import {} from "helper"; export {} from "playwright";';
+  assert.deepEqual(
+    [...inspectTestSource("x.ts", source, false).imports],
+    ["helper", "playwright"],
   );
 });
