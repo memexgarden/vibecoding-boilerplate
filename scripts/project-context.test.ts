@@ -70,11 +70,11 @@ function sandbox(t: TestContext) {
       index: config["context-mode"] as Server,
     };
   }
-  function launch(server: Server, cwd: string, input = "") {
+  function launch(server: Server, cwd: string, messages = "") {
     return execFileSync(server.command, server.args, {
       cwd,
       env,
-      input,
+      input: messages,
       encoding: "utf8",
     }).trim();
   }
