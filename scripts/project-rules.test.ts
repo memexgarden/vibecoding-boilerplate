@@ -75,7 +75,7 @@ test("a project owns its contribution guide and its review rules", async () => {
   }
 });
 
-test("the review of this repository requires one purpose in each pull request", async () => {
+test("the project requires fixes for changes outside the stated PR scope", async () => {
   assert.match(projectRules(), /^### single-purpose$/m);
   assert.equal(policies.get("single-purpose"), "fix-required");
   // A general rule of the same name would hide the project rule, and each

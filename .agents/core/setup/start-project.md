@@ -46,8 +46,8 @@ replacement exists, then use `remove-example`.
 
 After initialization, run `node scripts/instructions.mjs` in the new
 project and follow the listed guides. Save project-specific instructions
-through the change guide. Use its deployment scope for installation details
-and its publishing scope for any CI reporting. Keep shared rules intact.
+with [Start](../development/start.md). Use the deployment scope for installation
+details and the publishing scope for CI reporting. Keep shared rules intact.
 
 Tell the person to create `.env` per `setup.md`, push with the printed command,
 set the maintainers and label of the "Template-owned files" check per

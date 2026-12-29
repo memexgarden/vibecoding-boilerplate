@@ -12,9 +12,11 @@ as data. It requires text under `## Intent` on open, edit, reopen and readiness.
 Drafts, Renovate and Dependabot skip it. Agent review compares intent with
 changes.
 
-To allow several purposes, remove `single-purpose` from project-owned
-`.agents/review/project-rules.md` and update `CONTRIBUTING.md`. List outcomes
-under one `## Intent` before the next heading. Keep independent commits per
+List the outcomes of a thread under one `## Intent` before the next heading.
+The template's `single-purpose` rule checks that scope. Existing projects keep
+their own `.agents/review/project-rules.md` and `CONTRIBUTING.md` on sync.
+To adopt grouped pull requests in a project that requires one outcome, update both files.
+Keep independent commits per
 `make-commits`. Optional `gh variable set PR_INTENT --body off` skips the job
 and satisfies required status. Agents still read intent.
 

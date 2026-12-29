@@ -24,11 +24,10 @@ Skip upstream checks when maintaining the template itself.
 
 - For a new clone use `.agents/core/setup/start-project.md`. For updates
   follow [template sync](.agents/core/development/sync-source.md).
-- To add a feature, follow [the change guide](.agents/core/development/change.md)
-  and [Add a feature](.agents/core/development/add-feature.md).
-- Use [the change guide](.agents/core/development/change.md) for changes,
-  standing instructions and publication. Start every new change or sync
-  in a dedicated linked worktree. Resume that worktree for revisions.
+- Read only the guide for the current stage. [Start](.agents/core/development/start.md)
+  a new change or sync in a dedicated linked worktree. For revisions, resume
+  that worktree and go straight to [Work](.agents/core/development/work.md).
+  Use [Ship](.agents/core/publishing/ship.md) when asked to publish.
   Preserve unrelated work. Questions alone permit read-only diagnosis.
 - For pull requests load review and publishing. Use [PR monitoring](.agents/core/publishing/babysit-pr.md) to monitor a pull request.
 - Read [instruction layers](.agents/core/AGENTS.md#instruction-layers) for project and personal settings.

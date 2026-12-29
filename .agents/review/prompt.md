@@ -100,7 +100,8 @@ several outcomes in one pull request. Report only:
 - A large change with pieces that can each merge, work and ship safely on
   their own. Quote a line from one piece and state how to split it. Do not
   report a change for its age or line count alone. Do not report a small
-  change, a single piece with its code and tests, or a template sync.
+  change, a single piece with its code and tests, a group of outcomes that
+  the project rules allow together, or a template sync.
 
 ### testing-policy
 

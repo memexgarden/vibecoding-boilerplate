@@ -4,7 +4,7 @@ Read the root instructions for testing, review and publishing. Follow
 [monitoring and review](../../../docs/agents/agent-scripts.md#monitor-a-pull-request).
 Handle existing events first. Watch a ready request without changes.
 
-Use the [publication steps](../development/change.md#publish-this-change)
+Use the [publication steps](ship.md)
 through review and readiness. The shipping commands select
 [draft CI or local checks](../../../docs/agents/ci.md#draft-ci-or-local-checks).
 Add `--local` or `--remote` only when the person or the project guide chooses.
