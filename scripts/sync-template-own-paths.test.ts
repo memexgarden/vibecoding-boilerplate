@@ -4,6 +4,7 @@ import { cp, rm, symlink } from "node:fs/promises";
 import path from "node:path";
 import { once } from "node:events";
 import { commandLimit } from "./test-command.ts";
+import { checkOwnPaths } from "./template-files.ts";
 import { isAlive, stopTree } from "./dev-slot-watch.ts";
 import test from "node:test";
 import {
@@ -458,34 +459,40 @@ test("a terminal timeout stops the command and reports its arguments", async (co
   assert.equal(isAlive(pid), false);
 });
 
-test("refuses to take over a gate, a path with no file, or a path that the project keeps", async (context) => {
-  const { project } = await createProject(context);
-  await keepPaths({ project, paths: ["src/app.txt"] });
-  sync(project, "plan");
-  const own = (entry: string) =>
-    syncInTerminal({ project, args: ["own", entry, "A reason"] });
-
+test("rejects protected, absent, repeated and already kept paths", () => {
+  const kept = [{ path: "src/app.txt", reason: "Local changes" }];
+  const check = (...entries: string[]) =>
+    checkOwnPaths(entries, kept, ["src/app.txt", "src/other.txt"]);
   for (const entry of [
     "scripts/sync-template.ts",
     "scripts/",
     ".agents/hooks/",
   ]) {
-    const result = await own(entry);
-    assert.equal(result.status, 1, result.output);
-    assert.match(result.output, /each project must get the template's fixes/);
+    assert.match(
+      String(check(entry)),
+      /each project must get the template's fixes/,
+    );
   }
-  assert.match(
-    (await own("src")).output,
-    /No file of the project or the template/,
-  );
-  assert.match(
-    (await own("../src/")).output,
-    /No file of the project or the template/,
-  );
-  assert.match(
-    (await own("src/app.txt")).output,
-    /already keeps src\/app\.txt/,
-  );
+  for (const entry of ["src", "../src/"]) {
+    assert.match(
+      String(check(entry)),
+      /No file of the project or the template/,
+    );
+  }
+  assert.match(String(check("src/app.txt")), /already keeps src/);
+  assert.match(String(check("src/", "src/")), /list has it twice/);
+  assert.deepEqual(check("src/"), [{ entry: "src/", count: 2 }]);
+});
+
+test("refuses a protected path before asking for confirmation", async (context) => {
+  const { project } = await createProject(context);
+  sync(project, "plan");
+  const result = await syncInTerminal({
+    project,
+    args: ["own", "scripts/", "A reason"],
+  });
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /each project must get the template's fixes/);
   assert.equal(git(project, "status", "--porcelain"), "");
 });
 

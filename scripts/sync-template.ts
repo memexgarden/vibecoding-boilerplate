@@ -28,8 +28,7 @@ import {
   VERSION_FILE,
   fail,
   git,
-  isGate,
-  matchesPath,
+  checkOwnPaths,
   writeVersionFile,
 } from "./template-files.ts";
 import {
@@ -122,31 +121,14 @@ async function own({ entries, reason }: { entries: string[]; reason: string }) {
   }
   const plan = loadPlan({ fetch: false });
   const ownPaths = plan.version.ownPaths ?? [];
-  // Each path is checked before the prompt, so one bad path changes nothing.
-  const counts: { entry: string; count: number }[] = [];
-  for (const entry of entries) {
-    if (isGate(entry)) {
-      fail(
-        `A project cannot take over ${entry}, because each project must get the template's fixes to its checks.`,
-      );
-    }
-    if (
-      ownPaths.some(({ path: kept }) => kept === entry) ||
-      counts.some((seen) => seen.entry === entry)
-    ) {
-      fail(`The project already keeps ${entry}, or the list has it twice.`);
-    }
-    const matching = new Set(
-      [plan.tip, "HEAD"]
-        .flatMap((commit) => list("ls-tree", "-r", "--name-only", commit))
-        .filter((file) => matchesPath({ entry, file })),
-    );
-    if (matching.size === 0) {
-      fail(
-        `No file of the project or the template matches ${entry}. A directory ends with "/".`,
-      );
-    }
-    counts.push({ entry, count: matching.size });
+  const files = new Set(
+    [plan.tip, "HEAD"].flatMap((commit) =>
+      list("ls-tree", "-r", "--name-only", commit),
+    ),
+  );
+  const counts = checkOwnPaths(entries, ownPaths, [...files]);
+  if (typeof counts === "string") {
+    fail(counts);
   }
 
   for (const { entry, count } of counts) {
