@@ -12,7 +12,7 @@ merging a fix or a revert into `main`. See
 ## Pull requests
 
 Use one pull request for the work agreed in a thread by default. Follow
-[the shipping instructions](.agents/core/development/change.md#publish-this-change)
+[the shipping instructions](.agents/core/publishing/ship.md)
 if the thread includes clearly unrelated features. List each outcome under
 one `## Intent` heading. The [review rules](.agents/review/project-rules.md)
 check the change against that scope.
@@ -36,7 +36,8 @@ Sync preserves this guide and the project review rules. See
 
 Say "make a change" to start a worktree and preview. Say "publish this
 change" to verify, merge and deploy to your configured target. See
-[the change guide](.agents/core/development/change.md).
+[Start](.agents/core/development/start.md), [Work](.agents/core/development/work.md)
+and [Ship](.agents/core/publishing/ship.md).
 
 See [instruction layers](.agents/core/AGENTS.md#instruction-layers) to add
 project rules or personal preferences.

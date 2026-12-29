@@ -1,6 +1,6 @@
 # Publishing
 
-Follow [the change guide](../../core/development/change.md#publish-this-change).
+When asked to publish, follow [Ship](ship.md).
 Run the review locally. The bundled shipping commands run the checks in
 [draft CI or locally](../../../docs/agents/ci.md#draft-ci-or-local-checks).
 Other projects run them locally. Open a draft only when authorized.
