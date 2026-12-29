@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { existsSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
-import { setTimeout as delay } from "node:timers/promises";
+import timers from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { createJobMeter, processTree } from "./dev-slot-load.ts";
 
@@ -57,7 +57,7 @@ async function stopTree(root: number): Promise<void> {
     for (const pid of [...stopping].flatMap((parent) => processTree(parent))) {
       stopping.add(pid);
     }
-    await delay(200);
+    await timers.setTimeout(200);
   }
   send(stopping, "SIGKILL");
 }
@@ -70,34 +70,51 @@ interface WatchOptions {
   stallMessage: string;
 }
 
+export async function waitForStall(
+  stallMs: number,
+  sample: () =>
+    { cores: number; startedProcess: boolean; paused: boolean } | undefined,
+): Promise<boolean> {
+  let quietMs = 0;
+  let lastTick = Date.now();
+  while (quietMs < stallMs) {
+    await timers.setTimeout(TICK_MS);
+    const now = Date.now();
+    const tickMs = Math.min(Math.max(1, now - lastTick), LONGEST_TICK_MS);
+    lastTick = now;
+    const activity = sample();
+    if (!activity) {
+      return false;
+    }
+    const { cores, startedProcess, paused } = activity;
+    quietMs =
+      cores < STALLED_CORES && !startedProcess && !paused
+        ? quietMs + tickMs
+        : 0;
+  }
+  return true;
+}
+
 async function watch(
   pid: number,
   { jobDir, stallMs, stallMessage }: WatchOptions,
 ): Promise<void> {
   const measureJob = createJobMeter(pid);
-  let quietMs = 0;
-  let lastTick = Date.now();
-  while (quietMs < stallMs) {
-    await delay(TICK_MS);
-    if (!isAlive(pid) || !existsSync(jobDir)) {
+  try {
+    const stalled = await waitForStall(stallMs, () => {
+      if (!isAlive(pid) || !existsSync(jobDir)) {
+        return;
+      }
+      return { ...measureJob(), paused: existsSync(pauseFile(jobDir)) };
+    });
+    if (!stalled) {
       return;
     }
-    const now = Date.now();
-    const tickMs = Math.min(Math.max(1, now - lastTick), LONGEST_TICK_MS);
-    lastTick = now;
-    try {
-      const { cores, startedProcess } = measureJob();
-      const isQuiet =
-        cores < STALLED_CORES &&
-        !startedProcess &&
-        !existsSync(pauseFile(jobDir));
-      quietMs = isQuiet ? quietMs + tickMs : 0;
-    } catch (error) {
-      process.stderr.write(
-        `[dev-slot] nothing stops this run when it stalls: ${(error as NodeJS.ErrnoException).code ?? "unknown error"}\n`,
-      );
-      return;
-    }
+  } catch (error) {
+    process.stderr.write(
+      `[dev-slot] nothing stops this run when it stalls: ${(error as NodeJS.ErrnoException).code ?? "unknown error"}\n`,
+    );
+    return;
   }
   writeFileSync(stopFile(jobDir), "");
   process.stderr.write(`${stallMessage}\n`);

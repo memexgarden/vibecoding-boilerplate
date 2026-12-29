@@ -85,13 +85,13 @@ export function processTree(
  * Measures one job: its processor use in the last 20 s, and if it started a
  * process since the last measurement.
  */
-export function createJobMeter(root: number) {
+export function createJobMeter(root: number, sample = readProcesses) {
   let previous = new Map<number, ProcessRow>();
   let cpuSeconds = 0;
   let history = [{ at: Date.now(), cpuSeconds: 0 }];
   return () => {
     const now = Date.now();
-    const processes = readProcesses();
+    const processes = sample();
     const tree = processTree(root, processes);
     for (const pid of tree) {
       const row = processes.get(pid);

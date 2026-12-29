@@ -412,6 +412,7 @@
     "scripts/dev-slot-ripsaw.ts",
     "scripts/dev-slot-ripsaw.test.ts",
     "scripts/dev-slot-watch.ts",
+    "scripts/simulated-time.ts",
     "scripts/dev-slot.test.ts",
     "scripts/dev-slot.ts",
     "scripts/run-ci-checks.test.ts",
