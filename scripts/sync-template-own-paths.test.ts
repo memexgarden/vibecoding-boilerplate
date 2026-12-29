@@ -3,6 +3,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { cp, rm, symlink } from "node:fs/promises";
 import path from "node:path";
 import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
 import { commandLimit } from "./test-command.ts";
 import { checkOwnPaths } from "./template-files.ts";
 import { isAlive, stopTree } from "./dev-slot-watch.ts";
@@ -67,6 +68,7 @@ mkfifo "$done" || exit 1
     {
       cwd: project,
       env: GIT_ENVIRONMENT,
+      detached: true,
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
@@ -82,7 +84,26 @@ mkfifo "$done" || exit 1
       throw error;
     }
     if (child.pid && child.exitCode === null && child.signalCode === null) {
-      await stopTree(child.pid);
+      try {
+        await stopTree(child.pid);
+      } catch (cleanupError) {
+        // A sandbox can deny ps. Kill only the private terminal group.
+        try {
+          process.kill(-child.pid, "SIGKILL");
+        } catch (failure) {
+          if ((failure as NodeJS.ErrnoException).code !== "ESRCH") {
+            throw failure;
+          }
+        } finally {
+          child.stdout.destroy();
+          child.stderr.destroy();
+          child.unref();
+        }
+        throw new Error(
+          `Timed out running sync-template ${args.join(" ")}. Process tree cleanup failed: ${cleanupError}`,
+          { cause: cleanupError },
+        );
+      }
     }
     throw new Error(
       `Timed out running sync-template ${args.join(" ")}: ${output}`,
@@ -445,17 +466,27 @@ test("says what it read when the answer is not own", async (context) => {
   assert.equal((await readVersion(project)).ownPaths, undefined);
 });
 
-test("a terminal timeout stops the command and reports its arguments", async (context) => {
+test("a terminal timeout stops the command even without ps", async (context) => {
   const { project } = await createProject(context);
   await write(project, {
-    "scripts/sync-template.ts": `require("node:fs").writeFileSync("pid", String(process.pid)); setInterval(() => {}, 1000);`,
+    "scripts/sync-template.ts": `require("node:fs").writeFileSync("pid", String(process.pid)); setTimeout(() => {}, 6000);`,
   });
+  // Only the parent loses ps. The terminal has its own environment.
+  const pathBefore = process.env.PATH;
+  context.after(() => {
+    process.env.PATH = pathBefore;
+  });
+  process.env.PATH = project;
   await assert.rejects(
     syncInTerminal({ project, args: ["own", "stuck"], timeout: 1500 }),
     /Timed out running sync-template own stuck/,
   );
   const pid = Number(await readProjectFile(project, "pid"));
   assert.ok(pid > 0);
+  const deadline = Date.now() + 2000;
+  while (isAlive(pid) && Date.now() < deadline) {
+    await delay(20);
+  }
   assert.equal(isAlive(pid), false);
 });
 
