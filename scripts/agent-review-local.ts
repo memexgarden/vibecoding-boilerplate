@@ -45,6 +45,7 @@ import {
 } from "./agent-review-pull.ts";
 import {
   permitsApproval,
+  reviewIssues,
   ruleBlocks,
   rulePermitsApproval,
 } from "./agent-review-rules.ts";
@@ -144,7 +145,8 @@ function reusableIssues({
     return undefined;
   }
   const latestReview = saved.reviews.at(-1)?.number ?? 1;
-  const updated = saved.issues.map((issue): Issue => {
+  // The rules on `main` can block a finding that a maintainer accepted before.
+  const updated = reviewIssues(saved.issues).map((issue): Issue => {
     if (issue.status !== "open" || !permitsApproval(issue)) {
       return issue;
     }

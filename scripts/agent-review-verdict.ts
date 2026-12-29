@@ -407,10 +407,13 @@ function labelResult({
     console.log(`${issue.id} stays open.`);
   }
   // The project can change its blocking rules after the review, so the
-  // difference of the two counts is not exact.
-  const failures = marker[5]
-    ? Number(marker[5])
-    : Number(marker[2]) - state.issues.filter(isOpenFinding).length;
+  // difference of the two counts is not exact. Each model read the head when
+  // it is the reviewed commit, so none failed.
+  const counted =
+    marker[1] === marker[3]
+      ? 0
+      : Number(marker[2]) - state.issues.filter(isOpenFinding).length;
+  const failures = marker[5] ? Number(marker[5]) : counted;
   if (open.length === 0 && failures === 0) {
     console.log("The boxes accept each open finding of the review.");
     return true;

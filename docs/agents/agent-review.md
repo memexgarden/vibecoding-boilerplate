@@ -34,19 +34,19 @@ that starts with "Release note:". Quote the changed text.
 ```
 
 `Resolution: maintainer-approval` allows exceptions. Invalid or missing policies
-require fixes. Project rules cannot override general rules. Only `new-document`
-and `decision-change` allow approval among general rules. Rule files determine
+require fixes. Project rules cannot override general rules. Of the general rules
+that block, only `new-document` and `decision-change` allow approval. Rule files determine
 policy. Required fixes of blocking rules
 have no checkbox. Revoking permission reopens acceptances.
 
 To let only some rules block, list them above the first `###` heading, as
-"- `access-control`" under `## Blocking rules`. Without it each rule
-blocks. `secret` and `private-data` always block. The list on `main` counts. Unknown
+"- `access-control`" under `## Blocking rules`. Without it each
+rule blocks. `secret` and `private-data` always block. The list on `main` counts. Unknown
 names stop the review. With [beads](beads.md) the local review prints a
 `bd create` command per nonblocking item. Create only those a person wants.
 
 - Open findings (`F3`) of blocking rules and failed configured models block the check. Notes
-  (`N2`, up to three per model) are optional. Unknown rules and quotes absent
+  (`N2`, at most three each) are optional. Unknown rules and quotes absent
   from the named file are discarded.
 - IDs persist. A finding keeps the ID of an earlier issue with the same kind,
   file and rule when one quote contains the other, also on another line. It
@@ -189,7 +189,7 @@ base that does not follow the earlier one, conflicts that git cannot list, a cha
 review exceptions and a change to `.agents/review/` outside its rules do not
 force a full local review. CI keeps its scope. Local review also reads CI
 maintainer approvals. A complete pass for the same pull request, head and
-merge base survives edits to the title and description. For a branch in
+merge base survives edits to the title or text. For a branch in
 this repository, the local command checks for a nonempty title and refreshes
 the text hash without running models. GitHub checks `## Intent` when enabled. Use `--full`
 if the edit changes the requested outcome and needs a new review. When a review with a result of
@@ -198,7 +198,7 @@ base, request and text do not run the models again. The run prints the open
 findings and notes and exits 1. A new commit, title, description or
 `--full` starts a new review. When `pnpm run review:approve`
 accepts each open blocking finding, the run passes without the models.
-Text edits rerun the rules of open findings.
+Text edits rerun the rules of open blocking findings.
 
 When one model fails, the review keeps the output of each model that succeeded
 in `agent-review-local/model-outputs/<branch>.json`, with a hash of its input.

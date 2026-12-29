@@ -11,10 +11,11 @@
 //   node scripts/agent-review.ts save-codex-login  keep Codex's new login
 //   node scripts/agent-review.ts verdict           the comments and the result
 //
-// The models report two kinds of issue. A finding breaks a rule, and the
-// comments call it a rule violation. Its ID is such as F3, and it fails the
-// check while it is open, unless the project lists its blocking rules and the
-// rule is not one of them. A note is about a problem that no rule covers, and
+// The models report two kinds of issue. A finding breaks a rule. Its ID is
+// such as F3, and it fails the check while it is open. The comments call it a
+// rule violation. When the project lists its blocking rules, a finding of
+// another rule does not fail the check, and the comments call it an other
+// issue. The rules `secret` and `private-data` always block. A note is about a problem that no rule covers, and
 // the comments call it an other issue. Its ID is such as N2, and it does not
 // fail the check. The ID of an issue does not change in later reviews.
 //

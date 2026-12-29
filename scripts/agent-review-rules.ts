@@ -66,7 +66,9 @@ const sectionOf = (text: string): string | undefined =>
  * form is an error, because a skipped one would turn off a blocking rule.
  */
 function listedRules(section: string): string[] {
-  const items = section.split("\n").filter((line) => /^\s*[-*+]/.test(line));
+  const items = section
+    .split("\n")
+    .filter((line) => /^\s*(?:[-*+`|]|\d+[.)])/.test(line));
   const names = items.map((item) => /^- `([^`]+)`$/.exec(item.trimEnd())?.[1]);
   const wrong = items.filter((_, index) => !names[index]);
   if (items.length === 0 || wrong.length > 0) {
@@ -94,20 +96,29 @@ function mergedProjectText(): string {
   return file.status === 0 ? file.stdout : "";
 }
 
-function readBlockingRules(): Set<string | undefined> | undefined {
-  const proposed = sectionOf(projectText());
-  const unknown = (proposed === undefined ? [] : listedRules(proposed)).filter(
-    (name) => !policies.has(name),
+function blockingListOf(text: string): string[] | undefined {
+  const section = sectionOf(text);
+  if (section === undefined) {
+    return undefined;
+  }
+  const names = listedRules(section);
+  const own = new Set(
+    [...text.matchAll(RULE_HEADING)].map((heading) => heading[1]),
   );
+  const unknown = names.filter((name) => !policies.has(name) && !own.has(name));
   if (unknown.length > 0) {
     throw new Error(
       `${PROJECT_RULES_FILE}: "Blocking rules" lists ${unknown.join(", ")}, which the review does not have.`,
     );
   }
-  const merged = sectionOf(mergedProjectText());
-  return merged === undefined
-    ? undefined
-    : new Set([...listedRules(merged), ...SENSITIVE_RULES]);
+  return names;
+}
+
+function readBlockingRules(): Set<string | undefined> | undefined {
+  // The list of the branch does not count yet, but an error in it shows here.
+  blockingListOf(projectText());
+  const merged = blockingListOf(mergedProjectText());
+  return merged && new Set([...merged, ...SENSITIVE_RULES]);
 }
 
 // Read on first use, after the local review fetched `main`.

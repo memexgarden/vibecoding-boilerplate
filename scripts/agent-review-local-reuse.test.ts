@@ -345,12 +345,11 @@ const rulesText = (item: string) =>
 async function mergeBlockingRules(repo: Setup, rule: string): Promise<void> {
   const { directory } = repo;
   const file = path.join(directory, RULES_FILE);
-  git(directory, "switch", "--quiet", "-c", "rules", repo.base);
+  git(directory, "switch", "--quiet", "-C", "rules", repo.base);
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, rulesText(`- \`${rule}\``));
-  git(directory, "add", "--force", RULES_FILE);
-  git(directory, "commit", "--quiet", "-m", "List the blocking rules");
-  git(directory, "push", "--quiet", "origin", "HEAD:main");
+  commitAll(directory, "List the blocking rules");
+  git(directory, "push", "--quiet", "--force", "origin", "HEAD:main");
   git(directory, "switch", "--quiet", "feature-test");
 }
 
@@ -411,6 +410,36 @@ test("a secret blocks without a place in the list", async (context) => {
   assert.match(review.output, /F1 secret \(fix-required\)/);
 });
 
+test("an accepted finding opens again when its rule starts to block", async (context) => {
+  const repo = await localRepository(context);
+  await mergeBlockingRules(repo, "access-control");
+  const review = { repo, claude: { findings: [overrideFinding] } };
+  const first = await localReview(review);
+  assert.equal(first.status, 0, first.output);
+  const state = path.join(
+    repo.directory,
+    ".git/agent-review-local/feature-test.json",
+  );
+  const saved = await readFile(state, "utf8");
+  assert.match(saved, /"status":\s*"open"/);
+  await writeFile(
+    state,
+    saved.replace(/"status":\s*"open"/, '"status":"accepted"'),
+  );
+  await mergeBlockingRules(repo, "override");
+  const again = await localReview(review);
+  assert.equal(again.status, 1, again.output);
+  assert.match(again.output, /F1 override \(fix-required\)/);
+});
+
+test("an unknown name in the merged list stops the review", async (context) => {
+  const repo = await localRepository(context);
+  await mergeBlockingRules(repo, "acess-control");
+  const review = await localReview({ repo });
+  assert.equal(review.status, 2, review.output);
+  assert.match(review.output, /lists acess-control/);
+});
+
 test("a branch cannot loosen its own review", async (context) => {
   const repo = await localRepository(context);
   const file = path.join(repo.directory, RULES_FILE);
@@ -428,6 +457,7 @@ test("a branch cannot loosen its own review", async (context) => {
 for (const [item, message] of [
   ["- `acess-control`", /lists acess-control, which the review does not have/],
   ["- `override`\n- access-control", /not as "- access-control"/],
+  ["- `override`\n2. `access-control`", /not as "2\. `access-control`"/],
 ] as const) {
   test(`the list "${item.replace("\n", " ")}" stops the review`, async (context) => {
     const repo = await localRepository(context);
