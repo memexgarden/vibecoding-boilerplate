@@ -3,7 +3,7 @@ import { commandLimit, runTestCommand } from "./test-command.ts";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { TestContext } from "node:test";
+import { after, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { VersionFile } from "./template-files.ts";
 
@@ -143,21 +143,18 @@ export const SYNC_SCRIPTS = [
   "template-files.ts",
 ];
 
-/**
- * A template, and a project in the state that `start-project` leaves. The
- * project is without the files that only the template needs, and it has a
- * version file.
- */
-export async function createProject(
-  context: TestContext,
-  { scripts }: { scripts?: Record<string, string> } = {},
-) {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "sync-template-"));
-  context.after(() => rm(directory, { recursive: true, force: true }));
-  const template = path.join(directory, "template");
-  const project = path.join(directory, "project");
+let seed: Promise<{ template: string; start: string }> | undefined;
+after(async () => {
+  if (seed) {
+    await rm((await seed).template, { recursive: true, force: true });
+  }
+});
 
-  await mkdir(template);
+async function createTemplate(
+  template: string,
+  scripts?: Record<string, string>,
+) {
+  await mkdir(template, { recursive: true });
   git(template, "init", "--quiet", "--initial-branch=main");
   await write(template, {
     ".gitignore": "node_modules\n",
@@ -192,8 +189,36 @@ export async function createProject(
   }
   const start = commit(template, "Start the template", TEMPLATE_AUTHOR);
 
-  git(directory, "clone", "--quiet", template, project);
-  git(project, "remote", "rename", "origin", "template");
+  return { template, start };
+}
+
+/**
+ * A template, and a project in the state that `start-project` leaves. The
+ * project is without the files that only the template needs, and it has a
+ * version file.
+ */
+export async function createProject(
+  context: TestContext,
+  { scripts }: { scripts?: Record<string, string> } = {},
+) {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "sync-template-"));
+  context.after(() => rm(directory, { recursive: true, force: true }));
+  const template = path.join(directory, "template");
+  const project = path.join(directory, "project");
+
+  // Each project records its own absolute template path in its first commit.
+  let start: string;
+  if (scripts) {
+    start = (await createTemplate(template, scripts)).start;
+  } else {
+    seed ??= mkdtemp(path.join(os.tmpdir(), "sync-seed-")).then((dir) =>
+      createTemplate(dir),
+    );
+    const base = await seed;
+    await cp(base.template, template, { recursive: true });
+    start = base.start;
+  }
+  git(directory, "clone", "--quiet", "--origin", "template", template, project);
   await rm(path.join(project, "renovate.json"));
   await rm(path.join(project, "docs/agents/template.md"));
   await write(project, {

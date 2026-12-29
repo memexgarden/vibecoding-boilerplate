@@ -340,3 +340,16 @@ test("a skipped browser job with an unresolved name uses the pass of an earlier 
   writeFileSync(`${x.jobs}.12`, skipped("f".repeat(40)));
   assert.equal(x.run("evidence").status, 1);
 });
+
+test("a push in one fixture cannot change another fixture's remote", (t) => {
+  const a = setup(t);
+  const b = setup(t);
+  const before = b.git(b.root, "rev-parse", "origin/main");
+  a.commit(a.upstream, "new", "only in a");
+  a.git(a.upstream, "push", "origin", "main");
+  for (const x of [a, b]) {
+    x.git(x.root, "fetch", "origin");
+  }
+  assert.notEqual(a.git(a.root, "rev-parse", "origin/main"), before);
+  assert.equal(b.git(b.root, "rev-parse", "origin/main"), before);
+});
