@@ -78,3 +78,17 @@ test("empty value clauses load the module and empty type clauses do not", () => 
     ["helper", "playwright"],
   );
 });
+
+test("check timer imports without treating ambient declarations as runtime", () => {
+  const source = [
+    'declare module "virtual:browser" { export * from "@playwright/test"; }',
+    'import * as timers from "node:timers/promises";',
+    'import {setTimeout as pause} from "timers/promises";',
+    "await timers.setTimeout(300);",
+    "await pause(300);",
+    "await test.setTimeout(300);",
+  ].join("\n");
+  const { imports, waits } = inspectTestSource("timer.ts", source, true);
+  assert.deepEqual([...imports], ["node:timers/promises", "timers/promises"]);
+  assert.deepEqual(waits, [4, 5]);
+});
