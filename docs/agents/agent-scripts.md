@@ -52,9 +52,8 @@ uses its specified base.
 
 The selection includes changed tests, tests with the same base name, and tests
 that reach a changed script through imports, literal file names or exported path
-constants. It reads the source as text, so it can include extra tests. It skips
-comment lines, and top-level lists with one name on each line outside tests and
-fixtures. For paths built at runtime, run any extra affected tests by name,
+constants. The selector reads the source as text, so it can add unrelated tests.
+It cannot see a path that a script builds at runtime. Name those tests yourself,
 for example `pnpm run test:scripts scripts/pr-ship.test.ts`.
 `pnpm run test:scripts` without arguments runs the full suite on request.
 
