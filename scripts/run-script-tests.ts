@@ -86,7 +86,8 @@ function affectedTests(root: string, tests: readonly string[]): string[] {
   }
   const sources = scriptPaths(root, "ls-files", "--cached");
   const paths = new Set([...sources, ...changed]);
-  const consumers = new Map<string, Set<string>>();
+  const texts = new Map<string, string>();
+  const constants = new Map<string, string>();
   for (const file of sources) {
     if (!/\.[cm]?[jt]s$/.test(file) || changed.has(file)) {
       continue;
@@ -95,14 +96,35 @@ function affectedTests(root: string, tests: readonly string[]): string[] {
     if (!lstatSync(fullPath, { throwIfNoEntry: false })?.isFile()) {
       continue;
     }
-    const source = readFileSync(fullPath, "utf8");
+    const source = readFileSync(fullPath, "utf8")
+      .replace(/^\s*(?:\/\/|\/?\*).*$/gm, "")
+      // Only the users of a shared path constant depend on its file.
+      .replace(
+        /export const (\w+)\s*=\s*"(scripts\/[^"]+)"/g,
+        (_, name: string, ref: string) => {
+          constants.set(name, ref);
+          return "";
+        },
+      );
+    texts.set(file, source);
+  }
+  const consumers = new Map<string, Set<string>>();
+  for (const [file, source] of texts) {
     const refs = new Set(extractRuntimeSpecifiers(source));
-    // Tests and fixtures also copy files or start scripts as subprocesses.
-    if (/(?:\.test|fixtures?)\.ts$/.test(file)) {
-      for (const [, ref] of source.matchAll(/["'` ]([\w./-]+\.\w+)["'`]/g)) {
-        if (ref) {
-          refs.add(ref.startsWith("scripts/") ? ref : "./" + ref);
-        }
+    // Top-level lists name files as data, but fixtures copy what they list.
+    const text = /(?:\.test|fixtures?)\.ts$/.test(file)
+      ? source
+      : source.replace(/^ {2}(?:"[^"]*"|[A-Z_]+),$/gm, "");
+    // Scripts also read or copy files and start other scripts by path.
+    for (const [, ref] of text.matchAll(/["'` ]([\w./-]+\.\w+)["'`]/g)) {
+      if (ref) {
+        refs.add(ref.startsWith("scripts/") ? ref : "./" + ref);
+      }
+    }
+    for (const [word] of text.matchAll(/\b[A-Z_]+\b/g)) {
+      const ref = constants.get(word);
+      if (ref) {
+        refs.add(ref);
       }
     }
     for (const ref of refs) {

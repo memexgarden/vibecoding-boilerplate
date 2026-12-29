@@ -51,8 +51,9 @@ Without either branch it warns and checks uncommitted changes. Local publication
 uses its specified base.
 
 The selection includes changed tests, tests with the same base name, and tests
-that use a changed script through imports or literal file names in tests and
-fixtures. For paths built at runtime, run any extra affected tests by name,
+that reach a changed script through imports, literal file names or exported path
+constants. It can include extra tests. It ignores names in comments and in
+top-level lists outside tests and fixtures. For paths built at runtime, run any extra affected tests by name,
 for example `pnpm run test:scripts scripts/pr-ship.test.ts`.
 `pnpm run test:scripts` without arguments runs the full suite on request.
 
