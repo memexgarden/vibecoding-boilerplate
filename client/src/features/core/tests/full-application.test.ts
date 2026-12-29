@@ -91,6 +91,7 @@ describe("full application fixture", () => {
         .executeTakeFirstOrThrow();
 
     const first = await insertError("error-1");
+    // test-clock: the two database statements must run in different milliseconds.
     await new Promise((resolve) => setTimeout(resolve, 10));
     const second = await insertError("error-2");
 

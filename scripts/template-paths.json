@@ -256,6 +256,8 @@
     "scripts/ci-suite-inputs.ts",
     "scripts/ci-suite-inputs.test.ts",
     "scripts/check-app-test-inputs.ts",
+    "scripts/check-test-structure.ts",
+    "scripts/test-structure.test.ts",
     "workflows/workflow-pr-ready.yaml",
     "scripts/pr-ship.test.ts",
     "scripts/pr-ship-concurrent.test.ts",
