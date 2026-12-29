@@ -53,6 +53,8 @@ jobs:
         run: pnpm run check:migrations
 
       - name: Lint the changed sources
+        env:
+          NODE_OPTIONS: --max-old-space-size=12288
         run: pnpm exec node scripts/draft-checks.ts
 
       - name: Check the format
