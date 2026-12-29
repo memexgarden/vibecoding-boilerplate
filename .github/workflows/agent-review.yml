@@ -14,9 +14,9 @@ name: Agent review
 # the secrets of a project.
 #
 # `pnpm run pr:ship` posts a sign-off comment when `review:local` passed at
-# the head. When a maintainer posted it for this head, merge base, title, and
-# description, the plan skips the models, and the verdict runs only the checks
-# of the scripts. docs/agents/agent-review.md has the conditions.
+# the head. A maintainer sign-off for this head and merge base can skip the
+# models. Forks must also match the reviewed title and description.
+# docs/agents/agent-review.md has the conditions.
 #
 # The trigger is `pull_request_target`, so GitHub runs this file as it is on
 # the default branch, and a pull request cannot change the review that it

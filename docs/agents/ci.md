@@ -254,8 +254,9 @@ When authorized, open a draft. `pnpm run pr:ship` fetches `origin/main` and
 merges it only if the branch conflicts with it. With
 [local checks](#draft-ci-or-local-checks), it runs the checks and
 `pnpm run review:local` at the same time. Swamp `pr-ship` always uses local
-checks and runs them first. Both reuse same-head passes. Review also requires
-matching request number, title and description.
+checks and runs them first. Both reuse same-head passes. For the same PR and merge
+base, edits to the title or description after a pass run automated text
+checks only. Forks still require the reviewed text.
 Report coverage and failure warnings without blocking. Shipping posts
 [sign-off](agent-review.md#sign-off-of-a-local-review), pushes the checked
 commit, waits for GitHub to reflect it and marks ready. Waiting for the draft

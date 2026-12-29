@@ -164,7 +164,7 @@ export async function scriptFiles(): Promise<string[]> {
   return (await readdir(path.join(repoRoot, "scripts")))
     .filter(
       (name) =>
-        name.startsWith("agent-review") &&
+        (name.startsWith("agent-review") || name === "pr-intent.ts") &&
         name.endsWith(".ts") &&
         !name.endsWith(".test.ts") &&
         !/-fixtures?\.ts$/.test(name),

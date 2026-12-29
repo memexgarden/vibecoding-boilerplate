@@ -110,8 +110,7 @@ a login. Its check fails until a maintainer reviews it
 
 ## Review scope
 
-Models read the title, description and commit messages. Text edits reach CI
-review on the next push. The master comment tracks the latest commit each model
+Models read the title, description and commit messages. After a local pass on the same repository, text edits run automated checks only. The master comment tracks the latest commit each model
 read. Review searches subsequent commits for new issues, retaining earlier
 context. A new change can make earlier text wrong, so a finding on text that
 the new commits do not change still blocks under a new ID when it matches no
@@ -183,15 +182,17 @@ reviewed commit, after a rebase or a force push, reads each change again. A new
 base that does not follow the earlier one, conflicts that git cannot list, a change to the
 review exceptions and a change to `.agents/review/` outside its rules do not
 force a full local review. CI keeps its scope. Local review also reads CI
-maintainer approvals. Identical head, merge
-base and text reuse a pass without open findings. When a review with a result of
+maintainer approvals. A complete pass for the same pull request, head and
+merge base survives edits to the title and description. For a branch in
+this repository, the local command checks the title and the `## Intent`
+section and refreshes the text hash without running models. Use `--full`
+if the edit changes the requested outcome and needs a new review. When a review with a result of
 each model left findings open that no approval covers, the same head, merge
 base, request and text do not run the models again. The run prints the open
 findings and notes with their IDs and exits 1. A new commit, another title or
 description or `--full` starts a new review. When `pnpm run review:approve`
 accepts each open finding, the run passes without the models.
-Text-only edits rerun affected rules. Use `pnpm run review:local --full` for all
-changes.
+For open findings, text edits rerun the affected rules.
 
 When one model fails, the review keeps the output of each model that succeeded
 in `agent-review-local/model-outputs/<branch>.json`, with a hash of its input.
@@ -244,13 +245,14 @@ must review all of its changes before the merge, as for the original.
 Only `pnpm run pr:ship`, `pnpm run pr:push` and Swamp `pr-ship` may post
 `agent-review-local-pass` before a ready push or before marking a draft ready.
 `pnpm run review:sign-off` posts it for a pull request from outside. Never post
-it manually. The commands use your `gh` login. Review must pass with the request open and text unchanged.
+it manually. The commands use your `gh` login. Review must pass with the request open.
 The marker records `head`, `base`, the `text` hash and optional packed
 `approved` IDs.
 
 CI skips models only if the newest unedited sign-off comes from a maintainer,
-matches head, merge base and title/description hash, and covers every open model
-finding. The verdict still runs `new-document`, `decision-change` and
+matches head and merge base, and covers every open model finding. Forks
+also require the same title and description. The separate PR intent workflow
+checks edits when enabled. The verdict still runs `new-document`, `decision-change` and
 `plan-in-docs`. It records eligible packed approvals under that login and stores
 the reviewed head as "Local review". Open findings still fail.
 
