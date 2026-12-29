@@ -45,7 +45,7 @@ function send(pids: Iterable<number>, signal: NodeJS.Signals): void {
   }
 }
 
-async function stopTree(root: number): Promise<void> {
+export async function stopTree(root: number): Promise<void> {
   const stopping = new Set(processTree(root));
   send(stopping, "SIGTERM");
   const deadline = Date.now() + STOP_GRACE_MS;

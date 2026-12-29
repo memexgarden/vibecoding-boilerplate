@@ -1,3 +1,4 @@
+import { runTestCommand } from "./test-command.ts";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -65,5 +66,17 @@ test("selectScriptTests orders heaviest files first and partitions every file ac
     Math.max(...weights) - Math.min(...weights) <=
       estimateScriptTestWeight(path.join(dir, "scripts/heavy.test.ts")),
     `Expected balanced shard weights, got ${weights.join(", ")}`,
+  );
+});
+
+test("a timed out command cannot count as an expected failure", () => {
+  assert.throws(
+    () =>
+      runTestCommand(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
+        cwd: process.cwd(),
+        env: process.env,
+        timeout: 100,
+      }),
+    /ETIMEDOUT/,
   );
 });

@@ -182,6 +182,7 @@
     "scripts/ci-main-markers.sh",
     "scripts/passed-draft.ts",
     "scripts/passed-draft.test.ts",
+    "scripts/test-command.ts",
     "scripts/run-script-tests.ts",
     "scripts/run-script-tests.test.ts",
     "scripts/*file-size*",

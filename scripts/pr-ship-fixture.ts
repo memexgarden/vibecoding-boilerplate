@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
+import { commandLimit, runTestCommand } from "./test-command.ts";
 import {
   chmodSync,
   cpSync,
@@ -27,6 +28,7 @@ const env: NodeJS.ProcessEnv = {
 };
 export const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", args, {
+    ...commandLimit,
     cwd,
     env,
     encoding: "utf8",
@@ -180,12 +182,11 @@ exit 0
   );
   const run = (step: string, extra: NodeJS.ProcessEnv = {}) => {
     const sourceHead = git(root, "rev-parse", "HEAD");
-    const result = spawnSync(
+    const result = runTestCommand(
       process.execPath,
       ["scripts/pr-ready.ts", ...step.split(" ")],
       {
         cwd: root,
-        encoding: "utf8",
         env: {
           ...env,
           PATH: `${bin}${path.delimiter}${env.PATH}`,

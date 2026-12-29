@@ -1,6 +1,7 @@
 // The project that the pr-ready tests run in: a Git origin, a clone of it
 // for main, and a feature branch with the scripts, plus fake pnpm and gh.
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
+import { commandLimit, runTestCommand } from "./test-command.ts";
 import {
   mkdtempSync,
   mkdirSync,
@@ -24,6 +25,7 @@ const env: NodeJS.ProcessEnv = {
 };
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", args, {
+    ...commandLimit,
     cwd,
     env,
     encoding: "utf8",
@@ -133,20 +135,23 @@ export function setup(t: TestContext) {
     );
   };
   const run = (step: string, extra: Record<string, string> = {}) => {
-    const result = spawnSync(process.execPath, ["scripts/pr-ready.ts", step], {
-      cwd: root,
-      encoding: "utf8",
-      env: {
-        ...env,
-        PATH: `${bin}${path.delimiter}${env.PATH}`,
-        CALLS: calls,
-        GH_CALLS: ghCalls,
-        PULL: pull,
-        RUNS: runs,
-        JOBS: jobs,
-        ...extra,
+    const result = runTestCommand(
+      process.execPath,
+      ["scripts/pr-ready.ts", step],
+      {
+        cwd: root,
+        env: {
+          ...env,
+          PATH: `${bin}${path.delimiter}${env.PATH}`,
+          CALLS: calls,
+          GH_CALLS: ghCalls,
+          PULL: pull,
+          RUNS: runs,
+          JOBS: jobs,
+          ...extra,
+        },
       },
-    });
+    );
     return { status: result.status, output: result.stdout + result.stderr };
   };
   return {

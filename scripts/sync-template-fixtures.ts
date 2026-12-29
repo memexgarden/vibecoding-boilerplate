@@ -1,4 +1,5 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
+import { commandLimit, runTestCommand } from "./test-command.ts";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -56,6 +57,7 @@ export const TEMPLATE_PATHS = {
 
 export function git(directory: string, ...args: string[]): string {
   return execFileSync("git", args, {
+    ...commandLimit,
     cwd: directory,
     env: GIT_ENVIRONMENT,
     encoding: "utf8",
@@ -78,6 +80,7 @@ export function commit(
 ): string {
   git(directory, "add", "--all");
   execFileSync("git", ["commit", "--quiet", "--message", message], {
+    ...commandLimit,
     cwd: directory,
     env: { ...GIT_ENVIRONMENT, ...environment },
   });
@@ -103,10 +106,10 @@ export function syncScript(
   script: string,
   ...args: string[]
 ): { status: number | null; output: string } {
-  const result = spawnSync(
+  const result = runTestCommand(
     process.execPath,
     [path.join(project, "scripts", script), ...args],
-    { cwd: project, env: GIT_ENVIRONMENT, encoding: "utf8" },
+    { cwd: project, env: GIT_ENVIRONMENT },
   );
   return {
     status: result.status,
