@@ -37,10 +37,6 @@ export interface LocalPass {
   approved?: LocalApproval[] | undefined;
 }
 
-/**
- * A hash of the title and the description, so that a sign-off is void after
- * an edit of either. A missing text counts as an empty one.
- */
 export const pullTextHash = ({
   title,
   body,

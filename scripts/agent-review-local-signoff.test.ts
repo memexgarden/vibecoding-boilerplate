@@ -59,17 +59,21 @@ const signOff = (
   body: localPassBody({ head, base, text, approved }),
 });
 
-test("plan trusts only an unedited sign-off of a maintainer for this head, merge base, and text", async (context) => {
+test("plan trusts only an unedited sign-off of a maintainer for this head and merge base", async (context) => {
   const repo = await repository(context);
   git(repo.directory, "sparse-checkout", "set", "scripts", ".agents/review");
-  const plan = async (comments: unknown[], mergeBase = repo.base) =>
+  const plan = async (
+    comments: unknown[],
+    mergeBase = repo.base,
+    body = BODY,
+  ) =>
     (
       await run({
         repo,
         command: "plan",
         action: "ready_for_review",
         title: TITLE,
-        body: BODY,
+        body,
         answers: {
           [`GET ${COMMENTS}`]: comments,
           [`GET ${LINE_COMMENTS}`]: [],
@@ -81,6 +85,12 @@ test("plan trusts only an unedited sign-off of a maintainer for this head, merge
 
   const signed = await plan([signOff(repo)]);
   assert.equal(signed.mode, "local");
+  const edited = await plan(
+    [signOff(repo)],
+    repo.base,
+    "## Intent\nDescribe the plan.",
+  );
+  assert.equal(edited.mode, "local");
   assert.deepEqual(unpack(signed.local), { login: "Owner", url: URL });
 
   // The runs share the files of the repository, so they run one at a time.
@@ -88,7 +98,6 @@ test("plan trusts only an unedited sign-off of a maintainer for this head, merge
     [[signOff(repo, { login: "contributor" })]],
     [[signOff(repo, { updated: "2026-12-01T11:00:00Z" })]],
     [[signOff(repo, { head: "a".repeat(40) })]],
-    [[signOff(repo, { text: "b".repeat(64) })]],
     [[signOff(repo)], "c".repeat(40)],
   ];
   for (const [comments, mergeBase] of refused) {
@@ -143,6 +152,8 @@ test("plan starts no model for a pull request from a fork, and accepts the sign-
 
   assert.equal(await plan([]), "review");
   assert.equal(await plan([], "contributor/project"), "fork");
+  const edited = signOff(repo, { text: "b".repeat(64) });
+  assert.equal(await plan([edited], "contributor/project"), "fork");
   const stale = signOff(repo, { head: repo.base });
   assert.equal(await plan([stale], "contributor/project"), "fork");
   assert.equal(await plan([signOff(repo)], "contributor/project"), "local");

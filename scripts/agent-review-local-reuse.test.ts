@@ -1,3 +1,4 @@
+import { pullTextHash } from "./agent-review-local-pass.ts";
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -243,6 +244,33 @@ test("an identical rerun passes without the models after the approval of each op
   assert.deepEqual(called(passed), []);
   assert.match(passed.output, /no finding is open \(1 accepted finding\)/);
   assert.equal(JSON.parse(await readFile(result, "utf8")).head, repo.head);
+});
+
+test("text edits on a passed PR refresh the sign-off without models", async (context) => {
+  const repo = await localRepository(context);
+  const body = "## Intent\nExplain the plan.";
+  const title = "Explain the plan";
+  const first = await localReview({ repo, body });
+  assert.equal(first.status, 0, first.output);
+  const result = path.join(repo.directory, ".git/result.json");
+  const env = { AGENT_REVIEW_RESULT: result };
+  for (const edit of [
+    { title, body },
+    { title, body: body + " More." },
+    { title, body: "A project with the intent check turned off." },
+  ]) {
+    const next = await localReview({ repo, env, ...edit });
+    assert.equal(next.status, 0, next.output);
+    assert.deepEqual(called(next), []);
+    assert.equal(
+      JSON.parse(await readFile(result, "utf8")).text,
+      pullTextHash(edit),
+    );
+  }
+  const failed = await localReview({ repo, title: " ", body });
+  assert.equal(failed.status, 2, failed.output);
+  assert.match(failed.output, /nonempty pull request title/);
+  assert.deepEqual(called(failed), []);
 });
 
 const rerunChanges: [string, { body?: string; args?: string[] }, RegExp][] = [

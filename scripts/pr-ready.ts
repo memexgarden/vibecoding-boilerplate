@@ -415,7 +415,7 @@ function push() {
     !signOff({ pull, passed: saved.checks.review, checkedHead: saved.head })
   ) {
     fail(
-      "Run the review step again, so that it checks the current title and description. A push with no sign-off starts the full agent review.",
+      "Run the review step again to refresh the sign-off for the current PR text. A push without a sign-off starts the full agent review.",
     );
   }
   pushCommit({ branch, commit: saved.head });
