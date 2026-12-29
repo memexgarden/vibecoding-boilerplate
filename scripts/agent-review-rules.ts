@@ -128,7 +128,7 @@ function readBlockingRules(): Set<string | undefined> | undefined {
   const missing = merged?.filter((name) => !policies.has(name)) ?? [];
   if (missing.length > 0) {
     throw new Error(
-      `The blocking rules on main need ${missing.join(", ")}, which this branch does not have. Merge main first.`,
+      `The blocking rules on main need ${missing.join(", ")}, which this branch does not have. Merge main. To remove or rename a rule, first take it off the list on main in its own pull request.`,
     );
   }
   return merged && new Set([...merged, ...SENSITIVE_RULES]);
@@ -136,7 +136,8 @@ function readBlockingRules(): Set<string | undefined> | undefined {
 
 // Read on first use, after the local review fetched `main`.
 let blocking: { rules: Set<string | undefined> | undefined } | undefined;
-const blockingRules = () => (blocking ??= { rules: readBlockingRules() }).rules;
+export const blockingRules = () =>
+  (blocking ??= { rules: readBlockingRules() }).rules;
 
 export const ruleBlocks = (rule: string | undefined): boolean =>
   rule === undefined || (blockingRules()?.has(rule) ?? true);

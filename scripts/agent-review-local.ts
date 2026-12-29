@@ -44,6 +44,7 @@ import {
   type PullCheckout,
 } from "./agent-review-pull.ts";
 import {
+  blockingRules,
   permitsApproval,
   reviewIssues,
   ruleBlocks,
@@ -371,6 +372,8 @@ async function review({
     ciCleared.some(
       (cleared) => cleared.rule === issue.rule && sameFinding(issue, cleared),
     );
+  // A saved pass must not skip an error in the list of blocking rules.
+  blockingRules();
   // The rules on `main` can block a finding that a maintainer accepted before.
   const effectiveSaved = saved && {
     ...saved,

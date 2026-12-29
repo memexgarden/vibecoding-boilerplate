@@ -428,13 +428,32 @@ test("an accepted finding opens again when its rule starts to block", async (con
   );
   await mergeBlockingRules(repo, "override");
   // Another description starts the models, because a finding is open again.
-  const edited = await localReview({ ...review, body: "Another description." });
+  const body = "Another description.";
+  const edited = await localReview({ ...review, body });
   assert.deepEqual(called(edited), ["claude", "codex"]);
   assert.equal(edited.status, 1, edited.output);
-  const again = await localReview({ ...review, body: "Another description." });
+  const earlier = await readFile(
+    path.join(repo.directory, ".agent-review/earlier-issues.md"),
+    "utf8",
+  );
+  assert.match(earlier, /## F1: override in/);
+  const again = await localReview({ ...review, body });
   assert.deepEqual(called(again), []);
   assert.equal(again.status, 1, again.output);
   assert.match(again.output, /F1 override \(fix-required\)/);
+
+  const answer = {
+    findings: [],
+    earlier: [{ id: "F1", status: "addressed" as const }],
+  };
+  const fixed = await localReview({
+    repo,
+    body: "The description that fixes it.",
+    claude: answer,
+    codex: answer,
+  });
+  assert.equal(fixed.status, 0, fixed.output);
+  assert.match(fixed.output, /F1 is fixed/);
 });
 
 test("an unknown name in the merged list stops the review", async (context) => {
@@ -443,6 +462,17 @@ test("an unknown name in the merged list stops the review", async (context) => {
   const review = await localReview({ repo });
   assert.equal(review.status, 2, review.output);
   assert.match(review.output, /lists acess-control/);
+});
+
+test("a branch without a blocking rule of main must merge main", async (context) => {
+  const repo = await localRepository(context);
+  const passed = await localReview({ repo });
+  assert.equal(passed.status, 0, passed.output);
+  await mergeBlockingRules(repo, "project-rule");
+  const review = await localReview({ repo });
+  assert.equal(review.status, 2, review.output);
+  assert.match(review.output, /need project-rule, which this branch does not/);
+  assert.deepEqual(called(review), []);
 });
 
 test("a branch cannot loosen its own review", async (context) => {
