@@ -1,7 +1,16 @@
 // Runs `scripts/*.test.ts` heaviest-first and supports deterministic
 // weight-balanced sharding (`--shard=<index>/<count>`) for CI.
-import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync, realpathSync, lstatSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import os from "node:os";
+import {
+  lstatSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -194,6 +203,27 @@ export function selectScriptTests({
   return bins[shard.index - 1]!.files;
 }
 
+// On macOS /usr/bin/git starts the Xcode tool selector on every call.
+// Resolve it once. Keep custom Git installations and all other tools intact.
+function testEnvironment() {
+  const env = process.env;
+  if (
+    process.platform !== "darwin" ||
+    execFileSync("/bin/sh", ["-c", "command -v git"], {
+      encoding: "utf8",
+    }).trim() !== "/usr/bin/git"
+  ) {
+    return env;
+  }
+  const gitPath = execFileSync("/usr/bin/xcrun", ["--find", "git"], {
+    encoding: "utf8",
+  }).trim();
+  const bin = mkdtempSync(path.join(os.tmpdir(), "script-git-"));
+  process.on("exit", () => rmSync(bin, { recursive: true, force: true }));
+  symlinkSync(gitPath, path.join(bin, "git"));
+  return { ...env, PATH: `${bin}${path.delimiter}${env.PATH}` };
+}
+
 function parseCli(argv: readonly string[]): {
   affected: boolean;
   shard: ShardSpec | undefined;
@@ -287,7 +317,7 @@ if (
     const result = spawnSync(
       process.execPath,
       ["--test", ...concurrencyArgs, ...parsed.extraArgs, ...selected],
-      { cwd: root, stdio: "inherit" },
+      { cwd: root, stdio: "inherit", env: testEnvironment() },
     );
     if (result.error) {
       console.error(result.error.message);

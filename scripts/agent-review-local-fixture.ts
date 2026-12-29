@@ -1,7 +1,7 @@
 // Helpers for the tests of `pnpm run review:local`. They run the script in a
 // repository with an origin, with fake models and a fake `gh`.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { runTestCommand } from "./test-command.ts";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -117,11 +117,14 @@ export async function localReview({
     ...env,
   };
   await writeFakeSettings(directory, environment);
-  const result = spawnSync(process.execPath, [`scripts/${script}`, ...args], {
-    cwd: directory,
-    encoding: "utf8",
-    env: environment,
-  });
+  const result = runTestCommand(
+    process.execPath,
+    [`scripts/${script}`, ...args],
+    {
+      cwd: directory,
+      env: environment,
+    },
+  );
   const calls = (await readFile(path.join(directory, "calls.txt"), "utf8"))
     .split("\n")
     .filter(Boolean)

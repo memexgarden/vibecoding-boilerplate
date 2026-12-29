@@ -7,8 +7,13 @@ import test, { type TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { isSlotBypassed, resolveLocalWorkers } from "./dev-slot.ts";
-import { parseCpuTime, readProcesses } from "./dev-slot-load.ts";
-import { isAlive } from "./dev-slot-watch.ts";
+import {
+  createJobMeter,
+  parseCpuTime,
+  readProcesses,
+} from "./dev-slot-load.ts";
+import { withSimulatedTime } from "./simulated-time.ts";
+import { isAlive, waitForStall } from "./dev-slot-watch.ts";
 
 const GIB = 1024 ** 3;
 // Windows has no `ps`.
@@ -132,6 +137,20 @@ test(
   },
 );
 
+test(
+  "a real job can pause its watcher through the pause file",
+  { skip: !hasProcessTable },
+  async (t) => {
+    const { run } = createRunner(t);
+    const { code, output } = await run(`
+    import { writeFileSync } from "node:fs";
+    writeFileSync(process.env.DEV_SLOT_PAUSE_FILE, "");
+    setTimeout(() => {}, 4000);
+  `);
+    assert.equal(code, 0, output);
+  },
+);
+
 test("a job gives back its exit code and leaves no files", async (t) => {
   const { dir, run } = createRunner(t);
   const { code, output } = await run("process.exit(7)");
@@ -139,48 +158,79 @@ test("a job gives back its exit code and leaves no files", async (t) => {
   assert.deepEqual(readdirSync(dir), []);
 });
 
-const activities = {
-  "uses the processor": `
-    for (const end = Date.now() + 8000; Date.now() < end; ) {
-      const before = process.cpuUsage();
-      while (process.cpuUsage(before).user < 200_000);
-      await delay(500);
-    }
-  `,
-  "starts processes": `
-    // Not a part of the second between two looks of the watcher. In step with it,
-    // each look could fall between two processes.
-    for (const end = Date.now() + 8000; Date.now() < end; ) {
-      spawnSync("sleep", ["0.7"]);
-    }
-  `,
-  "waits for another job": `
-    writeFileSync(process.env.DEV_SLOT_PAUSE_FILE, "");
-    await delay(8000);
-  `,
-};
+for (const activity of [
+  "uses the processor",
+  "starts processes",
+  "waits for another job",
+]) {
+  test(`a job does not stall while it ${activity}`, async (t) => {
+    await withSimulatedTime(t, async ({ advanceBy }) => {
+      const rows = new Map([[1, { parent: 0, cpuSeconds: 0 }]]);
+      const measure = createJobMeter(1, () => new Map(rows));
+      let samples = 0;
+      const result = waitForStall(2_000, () => {
+        if (++samples > 8) {
+          return;
+        }
+        if (activity === "uses the processor") {
+          rows.set(1, { parent: 0, cpuSeconds: samples * 0.2 });
+        }
+        if (activity === "starts processes") {
+          rows.set(100 + samples, { parent: 1, cpuSeconds: 0 });
+        }
+        return { ...measure(), paused: activity === "waits for another job" };
+      });
+      for (let second = 0; second < 9; second++) {
+        await advanceBy(1000);
+      }
+      assert.equal(await result, false);
+      assert.equal(samples, 9);
+    });
+  });
+}
 
-test(
-  "a job that still does something does not stall",
-  { skip: !hasProcessTable, concurrency: true },
-  async (t) => {
-    await Promise.all(
-      Object.entries(activities).map(([activity, script]) =>
-        t.test(`it ${activity}`, async (activityTest) => {
-          const { run } = createRunner(activityTest);
-          const { code, output } = await run(`
-            import { spawnSync } from "node:child_process";
-            import { writeFileSync } from "node:fs";
-            import { setTimeout as delay } from "node:timers/promises";
-            ${script}
-          `);
+test("a pause resets the idle time and sleep counts for at most five seconds", async (t) => {
+  await withSimulatedTime(t, async ({ advanceBy }) => {
+    let paused = false;
+    let stopped = false;
+    const result = waitForStall(6000, () => ({
+      cores: 0,
+      startedProcess: false,
+      paused,
+    })).then((value) => (stopped = value));
+    await advanceBy(4000);
+    paused = true;
+    await advanceBy(1000);
+    paused = false;
+    await advanceBy(60000);
+    assert.equal(stopped, false);
+    await advanceBy(1000);
+    assert.equal(await result, true);
+  });
+});
 
-          assert.equal(code, 0, output);
-        }),
-      ),
-    );
-  },
-);
+test("simulated time restores real timers after a failed test step", async (t) => {
+  const realDate = Date;
+  const realTimer = setTimeout;
+  await assert.rejects(
+    withSimulatedTime(
+      t,
+      async ({ advanceBy }) => {
+        let calls = 0;
+        const id = setInterval(() => calls++, 100);
+        await advanceBy(200);
+        clearInterval(id);
+        assert.equal(calls, 2);
+        assert.equal(Date.now(), 1200);
+        throw new Error("failed step");
+      },
+      1000,
+    ),
+    /failed step/,
+  );
+  assert.equal(Date, realDate);
+  assert.equal(setTimeout, realTimer);
+});
 
 test("the processor time of ps is read on each system", () => {
   assert.equal(parseCpuTime("18:42.50"), 1122.5);

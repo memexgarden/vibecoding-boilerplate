@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { cp, rm, symlink } from "node:fs/promises";
 import path from "node:path";
+import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
+import { commandLimit } from "./test-command.ts";
+import { checkOwnPaths } from "./template-files.ts";
+import { isAlive, stopTree } from "./dev-slot-watch.ts";
 import test from "node:test";
 import {
   scriptsDirectory,
@@ -24,13 +29,15 @@ import {
  * Run the script in a real terminal, and type one line. `own` refuses a process
  * that has no terminal, and Node cannot make one without `script`.
  */
-function syncInTerminal({
+async function syncInTerminal({
   project,
   typed,
+  timeout = commandLimit.timeout,
   args,
 }: {
   project: string;
   typed?: string | undefined;
+  timeout?: number;
   args: string[];
 }) {
   const command = [
@@ -51,18 +58,58 @@ function syncInTerminal({
   // open until the command ends.
   const typeOneLine = `typed=$1
 shift
-done=$(mktemp -u) && mkfifo "$done" || exit 1
+done=../terminal-done
+mkfifo "$done" || exit 1
 { printf '%s\\n' "$typed"; read -r _ < "$done"; } |
   { script "$@"; status=$?; : > "$done"; rm -f "$done"; exit "$status"; }`;
-  const result = spawnSync(
+  const child = spawn(
     "sh",
     ["-c", typeOneLine, "sh", typed ?? "", ...scriptArgs],
-    { cwd: project, env: GIT_ENVIRONMENT, encoding: "utf8", input: "" },
+    {
+      cwd: project,
+      env: GIT_ENVIRONMENT,
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    },
   );
-  return {
-    status: result.status,
-    output: `${result.stdout}${result.stderr}`,
-  };
+  let output = "";
+  child.stdout.on("data", (chunk) => (output += chunk));
+  child.stderr.on("data", (chunk) => (output += chunk));
+  const signal = AbortSignal.timeout(timeout);
+  try {
+    const [status] = await once(child, "close", { signal });
+    return { status, output };
+  } catch (error) {
+    if (!signal.aborted) {
+      throw error;
+    }
+    if (child.pid && child.exitCode === null && child.signalCode === null) {
+      try {
+        await stopTree(child.pid);
+      } catch (cleanupError) {
+        // A sandbox can deny ps. Kill only the private terminal group.
+        try {
+          process.kill(-child.pid, "SIGKILL");
+        } catch (failure) {
+          if ((failure as NodeJS.ErrnoException).code !== "ESRCH") {
+            throw failure;
+          }
+        } finally {
+          child.stdout.destroy();
+          child.stderr.destroy();
+          child.unref();
+        }
+        throw new Error(
+          `Timed out running sync-template ${args.join(" ")}. Process tree cleanup failed: ${cleanupError}`,
+          { cause: cleanupError },
+        );
+      }
+    }
+    throw new Error(
+      `Timed out running sync-template ${args.join(" ")}: ${output}`,
+      { cause: error },
+    );
+  }
 }
 
 /** Give the project a list of paths that it took over, in one commit. */
@@ -175,7 +222,7 @@ test("does not write a list of migrations that the project keeps", async (contex
     execFileSync(
       process.execPath,
       [path.join(template, "scripts/create-migration.ts"), "--sync"],
-      { cwd: template },
+      { cwd: template, ...commandLimit },
     );
   for (const script of ["create-migration.ts", "migration-files.ts"]) {
     await cp(
@@ -295,7 +342,7 @@ test("takes a path over when the person at a terminal confirms it", async (conte
   const { template, project } = await createProject(context);
   sync(project, "plan");
 
-  const result = syncInTerminal({
+  const result = await syncInTerminal({
     project,
     typed: "own",
     args: ["own", "src/", "The", "project", "has", "its", "own", "code."],
@@ -328,7 +375,7 @@ test("changes nothing when the person at a terminal does not confirm", async (co
   sync(project, "plan");
   const head = git(project, "rev-parse", "HEAD");
 
-  const result = syncInTerminal({
+  const result = await syncInTerminal({
     project,
     typed: "no",
     args: ["own", "src/app.txt", "A reason"],
@@ -348,7 +395,7 @@ test("takes several paths over with one prompt and one commit", async (context) 
   sync(project, "plan");
   const before = git(project, "rev-list", "--count", "HEAD");
 
-  const result = syncInTerminal({
+  const result = await syncInTerminal({
     project,
     typed: "own",
     args: [
@@ -382,7 +429,7 @@ test("changes nothing when one path of a list is not valid", async (context) => 
   sync(project, "plan");
   const head = git(project, "rev-parse", "HEAD");
 
-  const result = syncInTerminal({
+  const result = await syncInTerminal({
     project,
     typed: "own",
     args: ["own", "src/", "nothing/here/", "--", "A reason"],
@@ -402,7 +449,7 @@ test("says what it read when the answer is not own", async (context) => {
   sync(project, "plan");
   const head = git(project, "rev-parse", "HEAD");
 
-  const result = syncInTerminal({
+  const result = await syncInTerminal({
     project,
     typed: `pnpm run template:sync own ${"x".repeat(100)}`,
     args: ["own", "src/", "--", "A reason"],
@@ -419,25 +466,64 @@ test("says what it read when the answer is not own", async (context) => {
   assert.equal((await readVersion(project)).ownPaths, undefined);
 });
 
-test("refuses to take over a gate, a path with no file, or a path that the project keeps", async (context) => {
+test("a terminal timeout stops the command even without ps", async (context) => {
   const { project } = await createProject(context);
-  await keepPaths({ project, paths: ["src/app.txt"] });
-  sync(project, "plan");
-  const own = (entry: string) =>
-    syncInTerminal({ project, args: ["own", entry, "A reason"] });
+  await write(project, {
+    "scripts/sync-template.ts": `require("node:fs").writeFileSync("pid", String(process.pid)); setTimeout(() => {}, 6000);`,
+  });
+  // Only the parent loses ps. The terminal has its own environment.
+  const pathBefore = process.env.PATH;
+  context.after(() => {
+    process.env.PATH = pathBefore;
+  });
+  process.env.PATH = project;
+  await assert.rejects(
+    syncInTerminal({ project, args: ["own", "stuck"], timeout: 1500 }),
+    /Timed out running sync-template own stuck/,
+  );
+  const pid = Number(await readProjectFile(project, "pid"));
+  assert.ok(pid > 0);
+  const deadline = Date.now() + 2000;
+  while (isAlive(pid) && Date.now() < deadline) {
+    await delay(20);
+  }
+  assert.equal(isAlive(pid), false);
+});
 
+test("rejects protected, absent, repeated and already kept paths", () => {
+  const kept = [{ path: "src/app.txt", reason: "Local changes" }];
+  const check = (...entries: string[]) =>
+    checkOwnPaths(entries, kept, ["src/app.txt", "src/other.txt"]);
   for (const entry of [
     "scripts/sync-template.ts",
     "scripts/",
     ".agents/hooks/",
   ]) {
-    const result = own(entry);
-    assert.equal(result.status, 1, result.output);
-    assert.match(result.output, /each project must get the template's fixes/);
+    assert.match(
+      String(check(entry)),
+      /each project must get the template's fixes/,
+    );
   }
-  assert.match(own("src").output, /No file of the project or the template/);
-  assert.match(own("../src/").output, /No file of the project or the template/);
-  assert.match(own("src/app.txt").output, /already keeps src\/app\.txt/);
+  for (const entry of ["src", "../src/"]) {
+    assert.match(
+      String(check(entry)),
+      /No file of the project or the template/,
+    );
+  }
+  assert.match(String(check("src/app.txt")), /already keeps src/);
+  assert.match(String(check("src/", "src/")), /list has it twice/);
+  assert.deepEqual(check("src/"), [{ entry: "src/", count: 2 }]);
+});
+
+test("refuses a protected path before asking for confirmation", async (context) => {
+  const { project } = await createProject(context);
+  sync(project, "plan");
+  const result = await syncInTerminal({
+    project,
+    args: ["own", "scripts/", "A reason"],
+  });
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /each project must get the template's fixes/);
   assert.equal(git(project, "status", "--porcelain"), "");
 });
 
@@ -453,7 +539,7 @@ test("lets a person take over the file that stopped apply", async (context) => {
   sync(project, "plan");
   assert.equal(sync(project, "apply").status, 1);
 
-  const taken = syncInTerminal({
+  const taken = await syncInTerminal({
     project,
     typed: "own",
     args: ["own", "src/app.txt", "The project has its own file."],

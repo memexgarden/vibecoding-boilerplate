@@ -135,6 +135,33 @@ export const isGate = (entry: string): boolean =>
       matchesPath({ entry, file: gate }),
   );
 
+export function checkOwnPaths(
+  entries: string[],
+  ownPaths: OwnPath[],
+  files: string[],
+) {
+  // Each path is checked before the prompt, so one bad path changes nothing.
+  const counts: { entry: string; count: number }[] = [];
+  for (const entry of entries) {
+    if (isGate(entry)) {
+      return `A project cannot take over ${entry}, because each project must get the template's fixes to its checks.`;
+    }
+    if (
+      ownPaths.some(({ path: kept }) => kept === entry) ||
+      counts.some((seen) => seen.entry === entry)
+    ) {
+      return `The project already keeps ${entry}, or the list has it twice.`;
+    }
+    const matching = files.filter((file) => matchesPath({ entry, file }));
+    if (matching.length === 0) {
+      return `No file of the project or the template matches ${entry}. A directory ends with "/".`;
+    }
+    counts.push({ entry, count: matching.length });
+  }
+
+  return counts;
+}
+
 /**
  * True for a file that the project took over from the template, and for the
  * issues, which each repository has for itself. A sync never takes a template

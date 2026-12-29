@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { runTestCommand } from "./test-command.ts";
 import {
   chmod,
   cp,
@@ -132,7 +132,10 @@ console.log(JSON.stringify({ type: "turn.completed", usage: { input_tokens: 1000
 `;
 
 export const git = (directory: string, ...args: string[]): string =>
-  spawnSync("git", args, { cwd: directory, encoding: "utf8" }).stdout.trim();
+  runTestCommand("git", args, {
+    cwd: directory,
+    env: process.env,
+  }).stdout.trim();
 export const commitAll = (directory: string, message: string): string => {
   git(directory, "add", "--all");
   git(
@@ -336,12 +339,11 @@ export async function run({
     ...env,
   };
   await writeFakeSettings(directory, environment);
-  const result = spawnSync(
+  const result = runTestCommand(
     process.execPath,
     ["scripts/agent-review.ts", command],
     {
       cwd: directory,
-      encoding: "utf8",
       env: environment,
     },
   );

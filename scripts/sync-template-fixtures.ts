@@ -1,8 +1,9 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
+import { commandLimit, runTestCommand } from "./test-command.ts";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { TestContext } from "node:test";
+import { after, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { VersionFile } from "./template-files.ts";
 
@@ -56,6 +57,7 @@ export const TEMPLATE_PATHS = {
 
 export function git(directory: string, ...args: string[]): string {
   return execFileSync("git", args, {
+    ...commandLimit,
     cwd: directory,
     env: GIT_ENVIRONMENT,
     encoding: "utf8",
@@ -78,6 +80,7 @@ export function commit(
 ): string {
   git(directory, "add", "--all");
   execFileSync("git", ["commit", "--quiet", "--message", message], {
+    ...commandLimit,
     cwd: directory,
     env: { ...GIT_ENVIRONMENT, ...environment },
   });
@@ -103,10 +106,10 @@ export function syncScript(
   script: string,
   ...args: string[]
 ): { status: number | null; output: string } {
-  const result = spawnSync(
+  const result = runTestCommand(
     process.execPath,
     [path.join(project, "scripts", script), ...args],
-    { cwd: project, env: GIT_ENVIRONMENT, encoding: "utf8" },
+    { cwd: project, env: GIT_ENVIRONMENT },
   );
   return {
     status: result.status,
@@ -140,21 +143,30 @@ export const SYNC_SCRIPTS = [
   "template-files.ts",
 ];
 
-/**
- * A template, and a project in the state that `start-project` leaves. The
- * project is without the files that only the template needs, and it has a
- * version file.
- */
-export async function createProject(
-  context: TestContext,
-  { scripts }: { scripts?: Record<string, string> } = {},
-) {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "sync-template-"));
-  context.after(() => rm(directory, { recursive: true, force: true }));
-  const template = path.join(directory, "template");
-  const project = path.join(directory, "project");
+let seed: Promise<{ template: string; start: string }> | undefined;
+const seeds = new Set<string>();
+after(async () => {
+  for (const dir of seeds) {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
 
-  await mkdir(template);
+async function prepareSeed() {
+  try {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "sync-seed-"));
+    seeds.add(dir);
+    return await createTemplate(dir);
+  } catch (error) {
+    seed = undefined;
+    throw error;
+  }
+}
+
+async function createTemplate(
+  template: string,
+  scripts?: Record<string, string>,
+) {
+  await mkdir(template, { recursive: true });
   git(template, "init", "--quiet", "--initial-branch=main");
   await write(template, {
     ".gitignore": "node_modules\n",
@@ -189,8 +201,34 @@ export async function createProject(
   }
   const start = commit(template, "Start the template", TEMPLATE_AUTHOR);
 
-  git(directory, "clone", "--quiet", template, project);
-  git(project, "remote", "rename", "origin", "template");
+  return { template, start };
+}
+
+/**
+ * A template, and a project in the state that `start-project` leaves. The
+ * project is without the files that only the template needs, and it has a
+ * version file.
+ */
+export async function createProject(
+  context: TestContext,
+  { scripts }: { scripts?: Record<string, string> } = {},
+) {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "sync-template-"));
+  context.after(() => rm(directory, { recursive: true, force: true }));
+  const template = path.join(directory, "template");
+  const project = path.join(directory, "project");
+
+  // Each project records its own absolute template path in its first commit.
+  let start: string;
+  if (scripts) {
+    start = (await createTemplate(template, scripts)).start;
+  } else {
+    seed ??= prepareSeed();
+    const base = await seed;
+    await cp(base.template, template, { recursive: true });
+    start = base.start;
+  }
+  git(directory, "clone", "--quiet", "--origin", "template", template, project);
   await rm(path.join(project, "renovate.json"));
   await rm(path.join(project, "docs/agents/template.md"));
   await write(project, {

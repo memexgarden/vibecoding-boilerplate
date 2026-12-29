@@ -1,37 +1,20 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { runTestCommand } from "./test-command.ts";
 import {
   chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 
 import type { TestContext } from "node:test";
 import { pullTextHash } from "./agent-review-local-pass.ts";
 
-const env: NodeJS.ProcessEnv = {
-  ...process.env,
-  GIT_CONFIG_GLOBAL: os.devNull,
-  GIT_CONFIG_NOSYSTEM: "1",
-  GIT_AUTHOR_NAME: "Person",
-  GIT_AUTHOR_EMAIL: "person@example.test",
-  GIT_COMMITTER_NAME: "Person",
-  GIT_COMMITTER_EMAIL: "person@example.test",
-};
-export const git = (cwd: string, ...args: string[]) =>
-  execFileSync("git", args, {
-    cwd,
-    env,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
+import { copyPullRepository, env, git } from "./pr-repository-fixture.ts";
+export { git };
 export const TITLE = "Add a file";
 export const BODY = "The reason.";
 export const pullRequest = (draft: boolean, head: string, body = BODY) =>
@@ -53,40 +36,12 @@ export const withPull = {
 };
 
 export function setup(t: TestContext) {
-  const dir = mkdtempSync(path.join(os.tmpdir(), "pr-ship-"));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const origin = path.join(dir, "origin.git"),
-    upstream = path.join(dir, "upstream"),
-    root = path.join(dir, "project"),
-    bin = path.join(dir, "bin"),
-    calls = path.join(dir, "calls");
-  git(dir, "init", "--bare", "--initial-branch=main", origin);
-  git(dir, "clone", origin, upstream);
-  writeFileSync(path.join(upstream, "file.txt"), "start\n");
-  git(upstream, "add", ".");
-  git(upstream, "commit", "-m", "Start");
-  git(upstream, "push", "origin", "main");
-  git(dir, "clone", origin, root);
-  git(root, "switch", "-c", "feature/trial");
-  mkdirSync(path.join(root, "scripts"));
-  for (const file of [
-    "pr-ready.ts",
-    "pr-remote.ts",
-    "pr-ready-checks.ts",
-    "pr-ready-evidence.ts",
-    "pr-ready-state.ts",
-    "ci-inputs.ts",
-    "agent-review-local-pass.ts",
-    "template-files.ts",
-    "github-repository.ts",
-    "check-black-box-coverage.ts",
-  ]) {
-    cpSync(new URL(file, import.meta.url), path.join(root, "scripts", file));
-  }
-  git(root, "add", ".");
-  git(root, "commit", "-m", "Add script");
-  git(root, "remote", "set-url", "origin", "git@github.com:acme/app.git");
-  git(root, "config", `url.${origin}.insteadOf`, "git@github.com:acme/app.git");
+  const { dir, origin, upstream, root } = copyPullRepository(
+    t,
+    "git@github.com:acme/app.git",
+  );
+  const bin = path.join(dir, "bin");
+  const calls = path.join(dir, "calls");
   mkdirSync(bin);
   const fake = (name: string, body: string) => {
     writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}`);
@@ -180,12 +135,11 @@ exit 0
   );
   const run = (step: string, extra: NodeJS.ProcessEnv = {}) => {
     const sourceHead = git(root, "rev-parse", "HEAD");
-    const result = spawnSync(
+    const result = runTestCommand(
       process.execPath,
       ["scripts/pr-ready.ts", ...step.split(" ")],
       {
         cwd: root,
-        encoding: "utf8",
         env: {
           ...env,
           PATH: `${bin}${path.delimiter}${env.PATH}`,
