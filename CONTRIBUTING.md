@@ -11,9 +11,11 @@ merging a fix or a revert into `main`. See
 
 ## Pull requests
 
-Give each pull request one purpose, including its tests and documentation. Open
-separate pull requests for unrelated changes. The
-[review rules](.agents/review/project-rules.md) enforce `single-purpose`.
+Use one pull request for the work agreed in a thread by default. Follow
+[the shipping instructions](.agents/core/development/change.md#publish-this-change)
+if the thread includes clearly unrelated features. List each outcome under
+one `## Intent` heading. The [review rules](.agents/review/project-rules.md)
+check the change against that scope.
 
 Describe the change in the title. Under `## Intent`, give the agreed outcome and
 reason, if known. Include corrections to the request. Omit process instructions
@@ -27,8 +29,8 @@ private details out of commits and pull requests.
 
 ## This guide in a project
 
-Sync preserves this guide and the project review rules. To allow multiple
-outcomes, see [Pull request intent](docs/agents/ci.md#pull-request-intent).
+Sync preserves this guide and the project review rules. See
+[Pull request intent](docs/agents/ci.md#pull-request-intent).
 
 ## Instruction layers
 

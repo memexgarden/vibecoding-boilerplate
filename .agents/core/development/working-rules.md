@@ -40,9 +40,9 @@ These rules apply to every task and every delegated brief.
   Run long commands as reactive background tasks and watch pull requests through
   the forge/PR watch tool. Ripsaw decides when heavy local checks start. Without
   it they start at once, so run only one at a time.
-- Keep one pull request or closely coupled change per thread and worktree.
-  Start a separate thread and worktree for unrelated follow-ups so review cycles
-  and context compactions do not compound.
+- Keep the work requested in a thread in one worktree by default. Follow
+  [the shipping instructions](change.md#publish-this-change) before you
+  split it across pull requests.
 
 ## Decisions and handoff
 

@@ -8,12 +8,12 @@ Delete a rule the project does not want.
 
 Resolution: fix-required
 
-[Contributing](../../CONTRIBUTING.md) gives each pull request one purpose.
-Compare the changes with `## Intent`. Report changes for a second purpose
-that does not depend on the first, even if `## Intent` states it. Quote the
-changed lines and explain why they belong in another pull request. Allow
-prerequisites, fixes, tests and documentation that the change needs. Do not
-report template syncs that change `template-version.json`.
+[Contributing](../../CONTRIBUTING.md) treats all outcomes listed under
+`## Intent` as one agreed scope. Allow independent changes within that scope,
+including their prerequisites, fixes, tests and documentation. Report only
+work outside all listed outcomes. Quote the changed lines and explain why
+they do not support any outcome. Skip template syncs that change
+`template-version.json`.
 
-Example: the intent is "Let people search saved pages offline", and the pull
-request also changes the colors of the sign-in page.
+Example: If the intent lists only offline search, report a change to sign-in
+colors. If the intent lists both, allow both.

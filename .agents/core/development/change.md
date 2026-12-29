@@ -38,7 +38,17 @@ Wait for a request to publish. Approval of a design alone does not publish.
 
 ## Publish this change
 
-One request covers the following steps unless the owner limits the scope.
+When the owner says "ship", use one pull request for all work requested in
+this thread unless the owner specifies another scope. Reuse the thread's open
+pull request. Keep small changes to the same area together, even when each
+has its own commit. List each outcome under one `## Intent` heading.
+
+If the thread includes clearly unrelated features and the owner has not
+chosen a grouping, propose a split. Give one short line per proposed pull
+request. Ask whether to keep them together or split them. Wait for the
+answer before you split the work or open a pull request. In all other
+cases, proceed without asking.
+
 Before step 1, run `pnpm exec bd search "Harden" --desc-contains "<branch>"`. If
 it finds an issue that is not closed, [harden the feature](fast-mode.md#harden-the-feature) first.
 
