@@ -44,7 +44,7 @@ across all generated parts, including unbundled parts.
 ## Local checks and shipping
 
 `pnpm run check` runs `ci:checks`, including CSS checks. Run application,
-browser and live-start tests separately. Only drafts with `remote-babysit` run CI. Follow [CI](ci.md) for
+browser and live-start tests separately. Drafts without `remote-babysit` get quick checks. Follow [CI](ci.md) for
 `pr:ship`, `pr:push` and `pr:ready evidence`. Enforce all configured CI gates for merges, including
 syncs. A local repository without a forge uses local verification. Keep evidence outside the source tree. New source commits invalidate it.
 Never commit just to record evidence.

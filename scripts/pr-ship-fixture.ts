@@ -111,6 +111,7 @@ if [ "$*" = "$COMMIT_DURING" ]; then
   git commit --allow-empty -q -m During || exit 5
 fi
 [ "$*" = "$EDIT_DURING" ] && : > during.txt
+[ "$*" = "$FAIL_RUN" ] && echo "Failure in $*" && exit 1
 [ "$*" = "run ci:local:project" ] && [ -n "$BENCHMARK_FLAG" ] && echo "[render-benchmark] REVIEW $BENCHMARK_FLAG"
 # Another worktree fetches a newer main during a step.
 if [ -n "$MOVE_FILE" ] && [ "$*" = "\${MOVE_DURING:-run ci:checks}" ]; then

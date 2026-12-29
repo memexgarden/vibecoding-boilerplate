@@ -52,25 +52,25 @@ Compiler.
 
 ### Job selection
 
-Only drafts labeled `remote-babysit` run `ci.yml`. File protection has its own policy. Ready requests,
-merge queue groups and `main` pushes run `Checks` (`ci:checks:fast`), plus uncached `Script tests`
-(three weight-balanced shards), three application shards and `Browser tests and live start`. Pull requests also
-run the [`Rendering benchmark`](testing.md#rendering-benchmark). On `ready_for_review`, `scripts/passed-draft.ts`
-reuses `Checks` and `Rendering benchmark` when a passing `Draft CI` already verified the exact merge commit.
-"CI passed" rejects unintended skips, failures and cancellations. Require only "CI passed" from
-`ci.yml`. Other jobs can skip. Second attempts ignore all markers and draft reuse. Successful
-`main` pushes save all four.
+Drafts without `remote-babysit` get lint on changed sources, formatting,
+Effect and migration checks. These give feedback only. Labeled drafts, ready
+requests, queue groups and pushes to `main` run `ci.yml`. It runs `Checks`,
+uncached tests and, on PRs, the [rendering benchmark](testing.md#rendering-benchmark).
+On `ready_for_review`, a passing `Draft CI` for the exact merge commit covers
+Checks and the benchmark. Require only "CI passed". It rejects unintended
+skips, failures and cancellations. Reruns ignore markers and draft evidence.
+Successful `main` pushes save all five markers.
 
-The dependency-free `scripts/ci-inputs.ts` hashes Git entries with SHA-256 for
-CI and local checks. `plan` needs only pinned Node. Extend per-job `include` and
-`exclude` lists in `scripts/ci-inputs.project.json`. Required workflows and
-lockfiles always count.
+`scripts/ci-inputs.ts` hashes Git entries with SHA-256. Extend `include` and
+`exclude` in `scripts/ci-inputs.project.json`. `ci.yml` and `pnpm-lock.yaml` always count.
 
-- `appTests` (`ci-passed-<hash>`) excludes non-workspace Markdown, tool
-  directories, Playwright specs, screens and client source TSX/CSS except test
-  TSX and six runtime UI files. `check:app-test-inputs` rejects excluded
-  transitive Vitest imports. Three shards balance test count and setup cost,
-  heaviest first. No coverage quota applies.
+- Local `appTests` covers both Vitest projects. It omits tools, docs and
+  UI the tests cannot load. `check:app-test-inputs` checks imports.
+  In CI, `scripts/ci-suite-inputs.ts` splits `unit-passed-<hash>` from
+  `ci-passed-<hash>`. Each covers its tests, referenced client test helpers
+  and all shared or unclaimed inputs. List dynamically loaded files in
+  `include.appTests` to keep them in both. Unit alone uses one runner.
+  Other runs balance the selected tests across three shards.
 - `scriptTests` (`scripts-passed-<hash>`) excludes feature source, E2E scenarios
   and page objects. It retains server core and AI, client core tests and coss
   CSS.
@@ -310,11 +310,10 @@ prints the choice.
 
 `--local` or `--remote` on either command overrides the choice.
 
-In remote mode `pr:push` first returns a ready request to draft. Both commands
-label the draft and push the commit as needed. While Draft CI runs, they run
-`ci:local:project` (if defined) and `review:local` together. A local failure
-stops the command with code 1. Each completed pass is saved for that commit.
-Review reuse also requires the same request number, title and description.
+In remote mode both commands review locally and check for conflicts before
+`pr:push` returns a ready request to draft or either command labels or pushes.
+`ci:local:project` runs alongside Draft CI. A local failure exits 1. Passes
+belong to the commit. Review reuse also needs the same request, title and body.
 
 If Draft CI is pending, exit code 2 means wait and repeat the same command.
 Once "CI passed" succeeds for this commit, the command signs off and marks

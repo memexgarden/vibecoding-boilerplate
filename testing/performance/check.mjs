@@ -1,5 +1,6 @@
 // Modes:
-// - no flag: the automatic local check (`ci:local:project`).
+// - no flag: the automatic local check (`ci:local:project`). Only this mode
+//   reuses a pass.
 // - --plan-hosted: tells the hosted job whether to install and run.
 // - --hosted: the automatic hosted check.
 // - --fresh: a manual run (`benchmark`).
@@ -16,6 +17,8 @@ import {
 import { join, resolve } from "node:path";
 import process from "node:process";
 import { execFileSync } from "node:child_process";
+import { measurementKey } from "./inputs.mjs";
+import { findPass, forgetPass, keepPass, passesFile } from "./passes.mjs";
 import {
   baseRef,
   changedInputs,
@@ -30,7 +33,7 @@ import {
   regressions,
   summarize,
 } from "./report.mjs";
-import { measure } from "./run.mjs";
+import { browserVersion, measure } from "./run.mjs";
 
 const cache = resolve(".cache/render-benchmark");
 const evidence = join(cache, "passed.json");
@@ -38,6 +41,8 @@ const read = (file) => JSON.parse(readFileSync(file, "utf8"));
 const write = (file, value) =>
   writeFileSync(file, JSON.stringify(value, null, 2) + "\n");
 const log = (text) => process.stdout.write("[render-benchmark] " + text + "\n");
+const headCommit = () =>
+  execFileSync("git", ["rev-parse", "HEAD"]).toString().trim();
 const flagsOf = (args) =>
   ["--plan-hosted", "--hosted", "--fresh", "--update"].filter((flag) =>
     args.includes(flag),
@@ -133,6 +138,40 @@ function readBaseline({ project }) {
   return baseline;
 }
 
+// Prints a pass of the same inputs in place of a run, with its review flags.
+async function reused({ project, baseline, key }) {
+  const pass = findPass({ key, project, baseline });
+  if (!pass) {
+    return false;
+  }
+  let browser;
+  try {
+    browser = await browserVersion(project);
+  } catch (error) {
+    forgetPass(key);
+    throw error;
+  }
+  const fields = incompatible(pass, compatibility(project, browser));
+  if (fields.length) {
+    log("The earlier pass has another " + fields.join(", ") + ".");
+    return false;
+  }
+  print({ summary: pass.summary, flags: pass.flags, project });
+  log(
+    "PASS " +
+      pass.flags.length +
+      " review flags. Reusing run " +
+      pass.runId +
+      ", measured at " +
+      pass.head +
+      ". " +
+      headCommit() +
+      " has the same inputs. Evidence: " +
+      passesFile,
+  );
+  return true;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const modes = flagsOf(args);
@@ -156,19 +195,28 @@ async function main() {
   }
   const baseline = mode === "--update" ? null : readBaseline({ project });
   const key = inputKey(project);
-  if (mode === "--local" && existsSync(evidence)) {
-    const prior = read(evidence);
-    if (prior.key === key && prior.passed === true) {
-      print({ summary: prior.summary, flags: prior.flags, project });
-      log("Reusing the pass of run " + prior.runId + " from " + evidence);
+  const inputs = mode === "--hosted" ? null : measurementKey(project);
+  if (inputs?.unknown.length) {
+    log(
+      "This run cannot use or give a reusable pass. No hash for: " +
+        inputs.unknown.join(", "),
+    );
+  }
+  if (inputs?.key) {
+    if (
+      mode === "--local" &&
+      (await reused({ project, baseline, key: inputs.key }))
+    ) {
       return;
     }
+    // A run that fails or stops must not leave an earlier pass behind.
+    forgetPass(inputs.key);
   }
   mkdirSync(cache, { recursive: true });
   rmSync(evidence, { force: true });
 
   const runId = randomUUID();
-  const head = execFileSync("git", ["rev-parse", "HEAD"]).toString().trim();
+  const head = headCommit();
   log("Measuring " + head + " (run " + runId + ")");
   const samples = [];
   const browser = await measure(project, (sample) => samples.push(sample));
@@ -177,6 +225,7 @@ async function main() {
       "Missing browser version or benchmark inputs changed during run",
     );
   }
+  const steady = inputs?.key && measurementKey(project).key === inputs.key;
   const summary = summarize(samples);
   const current = compatibility(project, browser);
   const baselineFile = project.files.baseline;
@@ -211,6 +260,21 @@ async function main() {
     samples,
     passed: true,
   });
+  if (steady) {
+    keepPass({
+      // An update wrote the baseline, which is an input.
+      key: baseline ? inputs.key : measurementKey(project).key,
+      runId,
+      head,
+      runner: "local",
+      compatibility: current,
+      summary,
+      flags,
+      passed: true,
+    });
+  } else if (inputs?.key) {
+    log("Other files changed during the run, so no later run reuses it.");
+  }
   print({ summary, flags, project });
   log(
     "PASS " +

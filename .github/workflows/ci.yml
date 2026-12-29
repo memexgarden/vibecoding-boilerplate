@@ -4,12 +4,12 @@ run-name: ${{ github.event.action == 'labeled' && (!github.event.pull_request.dr
 # A branch gets CI through its pull request. With a push trigger for each
 # branch, a pull request runs every check two times.
 #
-# Only drafts with remote-babysit run CI. Ready pull requests, groups of the
+# Only drafts with remote-babysit run full CI. Ready pull requests, groups of the
 # merge queue and pushes to `main` run fast checks, plus three script-test
-# shards, three app-test shards, browser build checks, and live-start
+# shards, up to three app-test shards, browser build checks, and live-start
 # verification whenever their input hash has no passed marker.
-# `scripts/ci-inputs.ts` defines the input file set of each of these jobs so
-# CI and local `pr:ready` share one source of truth.
+# `scripts/ci-suite-inputs.ts` splits the combined app tests key of
+# `scripts/ci-inputs.ts` into one key per Vitest project.
 # On `ready_for_review`, `scripts/passed-draft.ts` reuses `Checks` and
 # `Rendering benchmark` when Draft CI already passed on the exact merge commit.
 # The full E2E black box suite is in black-box-suite.yml, and the project's
@@ -62,6 +62,8 @@ jobs:
     outputs:
       key: ${{ steps.key.outputs.key }}
       passed: ${{ steps.markers.outputs.app }}
+      unit-key: ${{ steps.key.outputs.unit-key }}
+      unit-passed: ${{ steps.markers.outputs.unit }}
       scripts-key: ${{ steps.key.outputs.scripts-key }}
       scripts-passed: ${{ steps.markers.outputs.scripts }}
       browser-key: ${{ steps.key.outputs.browser-key }}
@@ -75,7 +77,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # `scripts/ci-inputs.ts` and `scripts/passed-draft.ts` use only Node
+      # `scripts/ci-suite-inputs.ts` and `scripts/passed-draft.ts` use only Node
       # built-ins, so this job installs nothing and uses the pinned Node.
       - name: Set up the pinned Node
         uses: actions/setup-node@v7
@@ -86,12 +88,13 @@ jobs:
       # change on the base branch also changes any affected key.
       - name: Make keys from the files
         id: key
-        run: node scripts/ci-inputs.ts --github-output
+        run: node scripts/ci-suite-inputs.ts
 
       - name: Look for markers of earlier passed jobs
         id: markers
         uses: ./.github/actions/find-markers
         with:
+          unit-key: ${{ steps.key.outputs.unit-key }}
           app-key: ${{ steps.key.outputs.key }}
           scripts-key: ${{ steps.key.outputs.scripts-key }}
           browser-key: ${{ steps.key.outputs.browser-key }}
@@ -163,21 +166,23 @@ jobs:
       - name: Run script tests
         run: pnpm run node-version:check && pnpm --filter server... run build && pnpm run check:scripts -- --shard=${{ matrix.shard }}/3
 
-  # The tests run in three shards, balanced by test count and application setup.
+  # Unit tests alone use one runner. Otherwise three shards balance test
+  # count and application setup.
   # GitHub's runner has one core with two threads, and one Vitest worker
   # already uses most of both, so a second worker in one job adds little. A
   # Railway runner has 4 vCPU, and it sets VITEST_MAX_WORKERS to 3.
   tests:
-    name: Tests ${{ matrix.shard }} of 3
+    name: Tests ${{ matrix.shard }} of ${{ strategy.job-total }}
     needs: plan
-    if: ${{ needs.plan.outputs.passed != 'true' }}
+    if: ${{ needs.plan.outputs.passed != 'true' || needs.plan.outputs.unit-passed != 'true' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     strategy:
       # Report the failures of each shard, not only of the first one.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        # The unit project needs only one runner on its own.
+        shard: ${{ fromJSON(needs.plan.outputs.passed == 'true' && '[1]' || '[1,2,3]') }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -191,7 +196,17 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run tests
-        run: pnpm --filter client run test:shard --shard=${{ matrix.shard }}/3
+        env:
+          APP_PASSED: ${{ needs.plan.outputs.passed }}
+          UNIT_PASSED: ${{ needs.plan.outputs.unit-passed }}
+        run: |
+          if [[ "$APP_PASSED" == true ]]; then
+            pnpm --filter client run test:shard --project=unit
+          elif [[ "$UNIT_PASSED" == true ]]; then
+            pnpm --filter client run test:shard --project='!unit' --shard=${{ matrix.shard }}/3
+          else
+            pnpm --filter client run test:shard --shard=${{ matrix.shard }}/3
+          fi
 
   browser:
     name: Browser tests and live start (${{ github.event.pull_request.head.sha || github.sha }})
@@ -319,7 +334,7 @@ jobs:
             needs.plan.result != 'success' ||
             !(needs.checks.result == 'success' || (needs.checks.result == 'skipped' && needs.plan.outputs.draft-passed == 'true')) ||
             !(needs.scripts.result == 'success' || (needs.scripts.result == 'skipped' && needs.plan.outputs.scripts-passed == 'true')) ||
-            !(needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.plan.outputs.passed == 'true')) ||
+            !(needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.plan.outputs.passed == 'true' && needs.plan.outputs.unit-passed == 'true')) ||
             !(needs.browser.result == 'success' || (needs.browser.result == 'skipped' && needs.plan.outputs.browser-passed == 'true' && needs.plan.outputs.live-start-passed == 'true')) ||
             !(needs.performance.result == 'success' || (needs.performance.result == 'skipped' && (github.event_name != 'pull_request' || needs.plan.outputs.draft-passed == 'true')))
           }}
@@ -340,6 +355,18 @@ jobs:
         with:
           path: .ci-passed
           key: ${{ needs.plan.outputs.key }}
+
+      - name: Make the marker of passed unit tests
+        if: ${{ needs.plan.outputs.unit-passed != 'true' || github.event_name == 'push' }}
+        run: mkdir -p .unit-passed && touch .unit-passed/marker
+
+      - name: Save the unit tests marker
+        if: ${{ needs.plan.outputs.unit-passed != 'true' || github.event_name == 'push' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          path: .unit-passed
+          key: ${{ needs.plan.outputs.unit-key }}
 
       - name: Make the marker of passed script tests
         if: ${{ needs.plan.outputs.scripts-passed != 'true' || github.event_name == 'push' }}

@@ -14,6 +14,7 @@ lookup() {
   echo "$name=$found" >> "$GITHUB_OUTPUT"
 }
 lookup app-found "$APP_KEY"
+lookup unit-found "$UNIT_KEY"
 lookup scripts-found "$SCRIPTS_KEY"
 lookup browser-found "$BROWSER_KEY"
 lookup live-start-found "$LIVE_START_KEY"
