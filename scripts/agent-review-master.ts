@@ -230,10 +230,9 @@ export function masterBody({
     })),
   }));
   const openFindings = open.filter(isOpenFinding).length;
-  const failed = models.filter((model) => model.state === "failed").length;
   const render = (limits: CommentLimits) => {
     const lines: string[] = [
-      `${MASTER_MARKER}head=${head} blockers=${blockers}${read.reviewed ? ` reviewed=${read.reviewed} base=${read.base}` : ""}${failed > 0 ? ` failed=${failed}` : ""} -->`,
+      `${MASTER_MARKER}head=${head} blockers=${blockers}${read.reviewed ? ` reviewed=${read.reviewed} base=${read.base}` : ""} -->`,
       `<!-- agent-review-state ${pack({ issues: stored, reviews })} -->`,
       "### Agent review",
       "",

@@ -130,6 +130,8 @@ function reusableIssues({
   text: string | null;
   approvedFindings: ApprovedFinding[];
 }): { issues: Issue[]; open: boolean } | undefined {
+  // The rules on `main` can block a finding that a maintainer accepted before.
+  const current = reviewIssues(saved?.issues ?? []);
   if (
     full ||
     !saved ||
@@ -137,16 +139,12 @@ function reusableIssues({
     saved.base !== range.base ||
     saved.pull !== pull ||
     (saved.text !== text &&
-      (!saved.complete ||
-        !saved.text ||
-        !text ||
-        saved.issues.some(isOpenFinding)))
+      (!saved.complete || !saved.text || !text || current.some(isOpenFinding)))
   ) {
     return undefined;
   }
   const latestReview = saved.reviews.at(-1)?.number ?? 1;
-  // The rules on `main` can block a finding that a maintainer accepted before.
-  const updated = reviewIssues(saved.issues).map((issue): Issue => {
+  const updated = current.map((issue): Issue => {
     if (issue.status !== "open" || !permitsApproval(issue)) {
       return issue;
     }
@@ -562,6 +560,7 @@ async function review({
     added: changes.added.length,
     addressed: changes.fixed.length + changes.accepted.length,
     open: issues.filter(isOpen).length,
+    failed: models.filter((model) => model.state === "failed").length,
   };
   const failed = models.filter((model) => model.state === "failed");
   const next: LocalState = {

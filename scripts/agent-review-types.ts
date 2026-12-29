@@ -100,6 +100,8 @@ export interface ReviewRecord {
   added: number;
   addressed: number;
   open: number;
+  // The models that failed. A review from before it was stored has none.
+  failed?: number | undefined;
   url?: string | undefined;
   node?: string | undefined;
 }

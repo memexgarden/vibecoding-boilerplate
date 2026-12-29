@@ -44,12 +44,14 @@ test("the label reads the boxes of the reviewed head and accepts only checked fi
   const read = ({
     issues,
     blockers = issues.length,
+    failed,
     edits = [],
     head = repo.head,
     labels = ["agent-review-accepted"],
   }: {
     issues: ReturnType<typeof issue>[];
     blockers?: number;
+    failed?: number;
     edits?: [string, string][];
     head?: string;
     labels?: string[];
@@ -63,7 +65,7 @@ test("the label reads the boxes of the reviewed head and accepts only checked fi
       answers: {
         [`GET ${COMMENTS}`]: [
           bot(
-            `<!-- agent-review-master head=${head} blockers=${blockers} -->\n<!-- agent-review-state ${pack({ issues, reviews: [] })} -->`,
+            `<!-- agent-review-master head=${head} blockers=${blockers} -->\n<!-- agent-review-state ${pack({ issues, reviews: failed === undefined ? [] : [{ number: 1, head, added: 0, addressed: 0, open: 0, failed }] })} -->`,
           ),
         ],
         "POST graphql": editsAnswer({
@@ -134,6 +136,18 @@ test("the label reads the boxes of the reviewed head and accepts only checked fi
   });
   assert.equal(failedJob.status, 1, failedJob.output);
   assert.match(failedJob.output, /failed review jobs/);
+
+  // The blocking rules changed after the review, so its count is out of date.
+  const changedRules = {
+    issues: both,
+    blockers: 1,
+    edits: [checked("F1", "F2")],
+  };
+  const passes = await read({ ...changedRules, failed: 0 });
+  assert.equal(passes.status, 0, passes.output);
+  const stillFailed = await read({ ...changedRules, blockers: 2, failed: 1 });
+  assert.equal(stillFailed.status, 1, stillFailed.output);
+  assert.match(stillFailed.output, /failed review jobs/);
 
   const olderHead = await read({
     issues: both,

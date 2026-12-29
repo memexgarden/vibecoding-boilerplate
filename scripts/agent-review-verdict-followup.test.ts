@@ -240,6 +240,7 @@ test("verdict follows up the issues of the master comment, posts a summary, and 
     added: 2,
     addressed: 2,
     open: 6,
+    failed: 0,
     url: SUMMARY_URL,
     node: "IC_124",
   });
@@ -325,7 +326,7 @@ test("verdict stores the commit that each model read, keeps the earlier one when
   assert.match(
     failed.master ?? "",
     new RegExp(
-      `^<!-- agent-review-master head=${newer} blockers=2 reviewed=${repo.head} base=${repo.base} failed=1 -->`,
+      `^<!-- agent-review-master head=${newer} blockers=2 reviewed=${repo.head} base=${repo.base} -->`,
     ),
   );
   assert.match(
@@ -337,9 +338,7 @@ test("verdict stores the commit that each model read, keeps the earlier one when
   assert.equal(first.master, undefined);
   assert.match(
     firstFailed.posted,
-    new RegExp(
-      `^<!-- agent-review-master head=${newer} blockers=2 failed=1 -->`,
-    ),
+    new RegExp(`^<!-- agent-review-master head=${newer} blockers=2 -->`),
   );
 });
 

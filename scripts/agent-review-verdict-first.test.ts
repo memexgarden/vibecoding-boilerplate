@@ -314,7 +314,7 @@ test("verdict counts a failed or cancelled model as an open item", async (contex
 
   assert.equal(result.status, 1, result.output);
   const { body } = inputOf(result, SUMMARY_POST);
-  assert.match(body, /blockers=1 failed=1 -->/);
+  assert.match(body, /blockers=1 -->/);
   assert.match(
     body,
     /- Codex \(gpt-test, high\): failed\. The job ended with "cancelled"\./,

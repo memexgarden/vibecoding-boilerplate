@@ -11,14 +11,14 @@ import {
 import { kindOf } from "./agent-review-shared.ts";
 import type { Issue } from "./agent-review-types.ts";
 
-const projectText = (): string => {
-  const file = path.join(root, PROJECT_RULES_FILE);
+const workingText = (name: string): string => {
+  const file = path.join(root, name);
   return existsSync(file) ? readFileSync(file, "utf8") : "";
 };
 
 /** Returns the project file from its first rule heading to its end. */
 export function projectRules(): string {
-  const text = projectText();
+  const text = workingText(PROJECT_RULES_FILE);
   const start = text.search(/^### /m);
   return start === -1 ? "" : text.slice(start).trim();
 }
@@ -83,32 +83,38 @@ const runGit = (...args: string[]) =>
   spawnSync("git", args, { cwd: root, encoding: "utf8" });
 
 /**
- * The text of the project file on `main`. A branch must not choose the rules
- * that block its own review. In CI the checkout is `main` and can have no
- * remote branch.
+ * The text of a file on `main`. A branch must not choose the rules that block
+ * its own review. In CI the checkout is `main` and can have no remote branch.
  */
-function mergedProjectText(): string {
+function mergedText(name: string): string {
   const main = "refs/remotes/origin/main";
   if (runGit("rev-parse", "--verify", "--quiet", main).status !== 0) {
-    return projectText();
+    return workingText(name);
   }
-  const file = runGit("show", `${main}:${PROJECT_RULES_FILE}`);
+  const file = runGit("show", `${main}:${name}`);
   return file.status === 0 ? file.stdout : "";
 }
 
-function blockingListOf(text: string): string[] | undefined {
+/** The listed rules, which must all be rules of the same version. */
+function blockingListOf(
+  read: (name: string) => string,
+  version: string,
+): string[] | undefined {
+  const text = read(PROJECT_RULES_FILE);
   const section = sectionOf(text);
   if (section === undefined) {
     return undefined;
   }
   const names = listedRules(section);
-  const own = new Set(
-    [...text.matchAll(RULE_HEADING)].map((heading) => heading[1]),
+  const known = new Set(
+    [...`${read(PROMPT_FILE)}\n${text}`.matchAll(RULE_HEADING)].map(
+      (heading) => heading[1],
+    ),
   );
-  const unknown = names.filter((name) => !policies.has(name) && !own.has(name));
+  const unknown = names.filter((name) => !known.has(name));
   if (unknown.length > 0) {
     throw new Error(
-      `${PROJECT_RULES_FILE}: "Blocking rules" lists ${unknown.join(", ")}, which the review does not have.`,
+      `${PROJECT_RULES_FILE} ${version}: "Blocking rules" lists ${unknown.join(", ")}, which the review does not have.`,
     );
   }
   return names;
@@ -116,8 +122,8 @@ function blockingListOf(text: string): string[] | undefined {
 
 function readBlockingRules(): Set<string | undefined> | undefined {
   // The list of the branch does not count yet, but an error in it shows here.
-  blockingListOf(projectText());
-  const merged = blockingListOf(mergedProjectText());
+  blockingListOf(workingText, "of this branch");
+  const merged = blockingListOf(mergedText, "on main");
   return merged && new Set([...merged, ...SENSITIVE_RULES]);
 }
 
