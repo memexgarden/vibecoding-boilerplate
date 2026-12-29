@@ -32,3 +32,16 @@ read [UI design](ui-design.md) and [performance](../review/ui-performance-checkl
 For optional modules read [optional features](optional-feature.md).
 To remove the example use `.agents/core/example/remove-example.md` while
 the example exists. For upstream updates read [template sync](sync-source.md).
+
+## Optional project memory
+
+When the project provides Context Mode, use `ctx_batch` for related read-only
+checks with large output. Search the index with `ctx_search` before repeating
+a command. Verify current facts in the checkout. Keep credentials, private
+data and commands that need approval out of the index.
+
+When Smart Compaction is available, use the task's unique key across agents.
+Use `context_checkpoint` after a substantial milestone, `context_handoff`
+before a transfer and `context_resume` after a context reset. Use a separate
+key for unrelated work. Keep checkpoints small. Follow
+[project memory](project-context.md) for setup and limits.

@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+
+const request = (id: number, method: string, params = {}) =>
+  JSON.stringify({ id, method, jsonrpc: "2.0", params }) + "\n";
+const input =
+  request(1, "initialize", { protocolVersion: "2025-06-18" }) +
+  '{"jsonrpc":"2.0","method":"notifications/initialized"}\n';
+const call = (name: string, args = {}) =>
+  request(2, "tools/call", { name, arguments: args });
+
+type Server = { command: string; args: string[] };
+function sandbox(t: TestContext) {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "project-context-")));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const env = {
+    ...process.env,
+    HOME: home,
+    USERPROFILE: home,
+    CONTEXT_MODE_DATA_DIR: home,
+  };
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync("git", args, { cwd, env });
+  const repo = (name: string) => {
+    const cwd = join(home, name, "demo");
+    mkdirSync(cwd, { recursive: true });
+    git(cwd, "init", "-q");
+    git(
+      cwd,
+      "-c",
+      "user.name=Tester",
+      "-c",
+      "user.email=t@example.org",
+      "commit",
+      "-qm",
+      "start",
+      "--allow-empty",
+    );
+    return cwd;
+  };
+  const entry = join(home, "server.mjs");
+  writeFileSync(
+    join(home, "package.json"),
+    JSON.stringify({ name: "context-mode", version: "2.2.25" }),
+  );
+  writeFileSync(
+    entry,
+    "process.stdout.write(JSON.stringify({cwd:process.cwd(),index:process.env.CONTEXT_MODE_DATA_DIR}));",
+  );
+  function configure(cwd: string, id: string) {
+    const config = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [join(import.meta.dirname, "project-context.ts"), "config", id, entry],
+        { cwd, env, encoding: "utf8" },
+      ),
+    );
+    return {
+      memory: config["smart-compaction"] as Server,
+      index: config["context-mode"] as Server,
+    };
+  }
+  function launch(server: Server, cwd: string, input = "") {
+    return execFileSync(server.command, server.args, {
+      cwd,
+      env,
+      input,
+      encoding: "utf8",
+    }).trim();
+  }
+  return { repo, configure, launch, home, git, env };
+}
+
+test("project identity and repository identity both separate indexes", (t) => {
+  const { repo, configure, launch, home, env } = sandbox(t);
+  const a = repo("a"),
+    b = repo("b");
+  const first = configure(a, "one").index;
+  const indexes = [
+    first,
+    configure(a, "two").index,
+    configure(b, "one").index,
+  ].map((s) => JSON.parse(launch(s, home)).index);
+  assert.equal(new Set(indexes).size, 3);
+  assert.ok(!indexes.includes(home));
+  assert.equal(JSON.parse(launch(first, home)).cwd, a);
+  assert.notEqual(
+    spawnSync(first.command, first.args, { cwd: b, env }).status,
+    0,
+  );
+  const changed = first.args.map((arg) => (arg === "one" ? "two" : arg));
+  assert.notEqual(spawnSync(first.command, changed, { cwd: a, env }).status, 0);
+});
+
+test("agents can resume a shared task without exposing other tasks or projects", (t) => {
+  const { repo, configure, launch, home, git } = sandbox(t);
+  const root = repo("a");
+  const linked = join(home, "linked");
+  git(root, "worktree", "add", "-q", "--detach", linked, "HEAD");
+  const first = configure(root, "one");
+  const second = configure(linked, "one");
+  assert.deepEqual(first, second);
+  assert.equal(JSON.parse(launch(second.index, linked)).cwd, linked);
+  const task = "../example";
+  const resume = call("context_resume", { task });
+  const text = "inspect the browser regression";
+  const saved = launch(
+    first.memory,
+    root,
+    input + call("context_handoff", { task, summary: text }),
+  );
+  assert.match(saved, /handoff/);
+  assert.ok(launch(second.memory, linked, input + resume).includes(text));
+  for (const server of [configure(root, "two"), configure(repo("b"), "one")]) {
+    assert.ok(!launch(server.memory, home, input + resume).includes(text));
+  }
+  const result = launch(
+    second.memory,
+    linked,
+    input +
+      call("context_resume", { task: "other" }) +
+      call("context_checkpoint", { task, summary: "missing milestone" }) +
+      call("context_inspect") +
+      call("context_inspect") +
+      call("context_usage"),
+  );
+  assert.ok(!result.includes(text));
+  assert.match(result, /Invalid milestone|Unexpected arguments/);
+  assert.match(result, /Git summary unchanged/);
+  assert.match(result, /omittedBytes/);
+});
