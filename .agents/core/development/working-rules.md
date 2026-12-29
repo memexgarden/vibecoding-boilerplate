@@ -49,8 +49,7 @@ These rules apply to every task and every delegated brief.
 - When you ask for a decision, an approval or feedback on a change, start the
   message with that request. Give each decision its own section: the rule or
   behavior today, the new one, what changes in practice, the alternative and
-  your recommendation. Include decisions that you think an earlier plan
-  approved. Never ask only by ID, by a label or by a short bullet, and never
+  your recommendation. Never ask only by ID, by a label or by a short bullet, and never
   point to an earlier message for the content. For a decision about UI, show an
   image of each option.
 - Report what you verified, the assumptions, the gaps and the risks. Name each

@@ -9,7 +9,12 @@
 - Report each failed Agent review finding. Fix only valid findings.
   Never rerun to seek a different result. After pushing a fix, reply with
   its commit and passed checks. Resolving line conversations is optional.
-- Only configured maintainers can approve eligible findings. Explain each
+- An explicit request approves the change that it names. When the person asked
+  in the task for exactly what a `decision-change` finding reports, approve that
+  finding yourself, also when the change replaces a recorded decision. Report
+  the finding with the words of the request. This does not cover a side effect,
+  a detail that you chose, or a finding of another rule. Ask about those.
+- Only configured maintainers can approve other eligible findings. Explain each
   rule, quoted text and effect of approval first. The owner can approve
   by ID or kind in the task thread. For the GitHub integration run `pnpm run review:approve <IDs>`
   with the owner's GitHub login only for approved findings. This updates
