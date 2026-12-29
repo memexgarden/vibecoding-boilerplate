@@ -91,7 +91,6 @@
     "scripts/pr-ready-ci.test.ts",
     "scripts/sync-template-target.test.ts",
     "server/src/features/core/tests/external-http-replay.ts",
-    "client/src/features/core/tests/external-http-replay.unit.test.ts",
     "docs/agents/decisions/",
     "docs/agents/sync.md",
     "docs/agents/optimistic-ui.md",
