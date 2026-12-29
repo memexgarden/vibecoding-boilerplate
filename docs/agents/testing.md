@@ -31,19 +31,18 @@ access decisions can still warrant tests.
 [Fast mode](../../.agents/core/development/fast-mode.md) postpones new tests,
 black box runs and `pnpm run check` for a prototype until hardening.
 
-- During development run only the tests that the change adds or affects, for
-  example `pnpm run test:feature src/features/<feature>/<file>.test.ts`. It
-  builds common and server first.
+- During development run affected tests, for example
+  `pnpm run test:feature src/features/<feature>/<file>.test.ts`.
 - After TypeScript changes run `pnpm run typecheck` and `pnpm run lint`. Run
   `pnpm run build` after changes to compiled code or package exports.
-- Run `pnpm run check` before a push and before you report completion. It runs
-  `ci:checks`, not the application tests.
-- The full suite is part of the pull request flow, not of feature work. The
-  shipping commands [select](ci.md#draft-ci-or-local-checks) draft CI or a local
-  run, unless the person or the project chooses.
-  Outside that flow run it only when the person asks.
-- The full suite does not include the black box scenarios. Run the affected
-  ones yourself. [Scheduled runs](ci.md#black-box-workflows) cover them all.
+- Run `pnpm run check` before a push and before reporting completion. It
+  includes [affected script tests](agent-scripts.md#local-checks-and-shipping).
+  Run the full script suite locally only on request with `pnpm run test:scripts`.
+- [Shipping](ci.md#draft-ci-or-local-checks) selects draft CI or local checks.
+  Hosted CI runs all script tests when their inputs change. Outside shipping,
+  run the full application suite only on request.
+- Run affected black box scenarios yourself. [Scheduled runs](ci.md#black-box-workflows)
+  cover them all.
 
 ## External APIs
 

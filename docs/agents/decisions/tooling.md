@@ -136,7 +136,8 @@ pull request diffs before and after pushes to ignore unrelated updates from
 main. Retain approval when those diffs match.
 
 `pnpm run check` builds common and server once, finishes independent checks in
-parallel and lists failures. Each step has a `check:<name>` script. Run
+parallel and lists failures. It replaces `check:scripts` with
+`test:scripts:affected` for local work. Run
 application tests separately or through [CI](../ci.md) and local pull request
 checks.
 
