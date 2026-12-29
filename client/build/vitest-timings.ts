@@ -3,6 +3,8 @@ import type { Reporter } from "vitest/node";
 import { observeTimings, repoRoot, type Timing } from "./test-timings.ts";
 
 export default class VitestTimings implements Reporter {
+  reportRoot = repoRoot;
+
   onTestRunEnd: NonNullable<Reporter["onTestRunEnd"]> = (
     modules,
     errors,
@@ -37,6 +39,6 @@ export default class VitestTimings implements Reporter {
         filter: ids.toSorted().join(","),
         passed: reason === "passed" && !errors.length,
       };
-    });
+    }, this.reportRoot);
   };
 }

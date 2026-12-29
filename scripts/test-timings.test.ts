@@ -1,3 +1,4 @@
+import VitestTimings from "../client/build/vitest-timings.ts";
 import assert from "node:assert/strict";
 import {
   writeFileSync,
@@ -101,4 +102,46 @@ test("compare successful runs with the same selection and preserve the exit code
     ),
   );
   assert.equal(process.exitCode, exitCode);
+});
+
+test("the Vitest reporter keeps slow collection when a filter skips every test", async (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "filtered-timings-"));
+  const previous = process.env.GITHUB_STEP_SUMMARY;
+  t.after(() => {
+    rmSync(root, { recursive: true, force: true });
+    if (previous === undefined) {
+      delete process.env.GITHUB_STEP_SUMMARY;
+    } else {
+      process.env.GITHUB_STEP_SUMMARY = previous;
+    }
+  });
+  const summary = path.join(root, "summary");
+  process.env.GITHUB_STEP_SUMMARY = summary;
+  const reporter = new VitestTimings();
+  reporter.reportRoot = root;
+  const file = {
+    moduleId: path.resolve(
+      import.meta.dirname,
+      "../client/src/filtered.unit.test.ts",
+    ),
+    project: { name: "unit", vitest: { config: { maxWorkers: 2 } } },
+    state: () => "skipped",
+    children: {
+      allTests: () => [
+        { id: "filtered", result: () => ({ state: "skipped" }) },
+      ],
+    },
+    diagnostic: () => ({ duration: 1234, collectDuration: 750 }),
+  };
+  await reporter.onTestRunEnd(
+    [file] as unknown as Parameters<typeof reporter.onTestRunEnd>[0],
+    [],
+    "passed",
+  );
+  const output = readFileSync(summary, "utf8");
+  assert.match(
+    output,
+    /filtered\.unit\.test\.ts — collection only, collection 750ms > 500ms/,
+  );
+  assert.doesNotMatch(output, /1234ms|unit > 1000ms/);
 });
