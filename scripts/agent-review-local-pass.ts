@@ -18,8 +18,8 @@ export interface LocalApproval {
 }
 
 /**
- * What `review:local` writes when each model gave a result and no finding is
- * open. `pull` is null when the branch had no open pull request, so the
+ * What `review:local` writes when each model gave a result and no blocking
+ * finding is open. `pull` is null when the branch had no open pull request, so the
  * review could not check the rules about the description.
  */
 export interface LocalReviewResult {

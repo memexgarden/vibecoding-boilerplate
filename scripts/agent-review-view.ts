@@ -7,8 +7,8 @@ import {
   SENSITIVE_RULES,
   root,
 } from "./agent-review-constants.ts";
-import { permitsApproval } from "./agent-review-rules.ts";
-import { escapeOutsideCode, flatten, kindOf } from "./agent-review-shared.ts";
+import { isBlocking, permitsApproval } from "./agent-review-rules.ts";
+import { escapeOutsideCode, flatten } from "./agent-review-shared.ts";
 import type {
   Issue,
   LinkInput,
@@ -22,8 +22,12 @@ import { VERSION_FILE, type VersionFile } from "./template-files.ts";
 export const anchorOf = (id: string): string =>
   `agent-review-${id.toLowerCase()}`;
 export const isOpen = (issue: Issue): boolean => issue.status === "open";
+/** An open finding that fails the check. */
 export const isOpenFinding = (issue: Issue): boolean =>
-  isOpen(issue) && kindOf(issue) === "F";
+  isOpen(issue) && isBlocking(issue);
+/** An open note, or an open finding of a rule that does not block. */
+export const isOpenFollowUp = (issue: Issue): boolean =>
+  isOpen(issue) && !isBlocking(issue);
 export const issuePrefix = (issue: Issue): string =>
   permitsApproval(issue) && issue.status !== "fixed"
     ? `- [${issue.status === "accepted" ? "x" : " "}]`

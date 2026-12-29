@@ -240,6 +240,7 @@ test("verdict follows up the issues of the master comment, posts a summary, and 
     added: 2,
     addressed: 2,
     open: 6,
+    failed: 0,
     url: SUMMARY_URL,
     node: "IC_124",
   });

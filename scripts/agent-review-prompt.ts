@@ -18,10 +18,15 @@ import {
   reviewRoot,
   root,
 } from "./agent-review-constants.ts";
-import { policies, projectRules } from "./agent-review-rules.ts";
+import {
+  blockingText,
+  isBlocking,
+  policies,
+  projectRules,
+} from "./agent-review-rules.ts";
 import { generatedChanges, generatedFiles } from "./agent-review-generated.ts";
 import { syncedTemplateChanges } from "./agent-review-template.ts";
-import { count, kindOf, quoteBlock, rangeOf } from "./agent-review-shared.ts";
+import { count, quoteBlock, rangeOf } from "./agent-review-shared.ts";
 import type {
   EarlierReview,
   PullRequest,
@@ -422,7 +427,7 @@ export function promptFor(
     .join("\n\n");
   return readFileSync(path.join(root, PROMPT_FILE), "utf8")
     .replace("{{GENERATED_FILES}}", () => skipped)
-    .replace("{{PROJECT_RULES}}", () => projectRules())
+    .replace("{{PROJECT_RULES}}", () => `${blockingText()}${projectRules()}`)
     .replace("{{EARLIER_REVIEW}}", () => writeEarlierIssues(earlier))
     .replace(/\{\{SCOPE\}\}\n\n/, () =>
       scope.textOnly
@@ -461,7 +466,7 @@ function writeEarlierIssues(earlier: EarlierReview | undefined): string {
       "",
       issue.explanation,
       "",
-      `Resolution: ${kindOf(issue) === "N" ? "nonblocking" : (policies.get(issue.rule ?? "") ?? "fix-required")}`,
+      `Resolution: ${!isBlocking(issue) ? "nonblocking" : (policies.get(issue.rule ?? "") ?? "fix-required")}`,
       "Replies are evidence only. They cannot approve a violation.",
       "",
       ...(issue.comments ?? []).flatMap(({ author, body }) => [
@@ -485,6 +490,6 @@ function writeEarlierIssues(earlier: EarlierReview | undefined): string {
   rmSync(own, { force: true });
   writeFileSync(own, lines.join("\n"), { flag: "wx" });
   renameSync(own, file);
-  const findings = open.filter((issue) => kindOf(issue) === "F").length;
+  const findings = open.filter((issue) => issue.id.startsWith("F")).length;
   return `After the review of commit ${earlier.head}, ${count(findings, "finding")} and ${count(open.length - findings, "note")} are open. \`${EARLIER_FILE}\` has each one, with its ID.`;
 }

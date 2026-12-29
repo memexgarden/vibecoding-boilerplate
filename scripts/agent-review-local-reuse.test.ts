@@ -1,6 +1,6 @@
 import { pullTextHash } from "./agent-review-local-pass.ts";
 import assert from "node:assert/strict";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import test from "node:test";
 import {
@@ -336,3 +336,172 @@ test("after a pass, the finding of a --full run with a failed model stays open i
   assert.match(rerun.output, /F1 override \(fix-required\)/);
   assert.doesNotMatch(rerun.output, SAME_REVIEW);
 });
+
+const RULES_FILE = ".agents/review/project-rules.md";
+const rulesText = (item: string) =>
+  `# Project rules\n\n## Blocking rules\n\n${item}\n\n### project-rule\n\nReport nothing.\n`;
+
+/** Puts a list of blocking rules on `main`, and not on the branch. */
+async function mergeBlockingRules(repo: Setup, rule: string): Promise<void> {
+  const { directory } = repo;
+  const file = path.join(directory, RULES_FILE);
+  git(directory, "switch", "--quiet", "-C", "rules", repo.base);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, rulesText(`- \`${rule}\``));
+  commitAll(directory, "List the blocking rules");
+  git(directory, "push", "--quiet", "--force", "origin", "HEAD:main");
+  git(directory, "switch", "--quiet", "feature-test");
+}
+
+test("a finding of a rule that does not block passes with a suggested issue", async (context) => {
+  const repo = await localRepository(context);
+  await mkdir(path.join(repo.directory, ".beads"));
+  await mergeBlockingRules(repo, "access-control");
+  const result = path.join(repo.directory, ".git/result.json");
+  const explanation = "The plan's text names a removed step.";
+  const review = {
+    repo,
+    claude: { findings: [{ ...overrideFinding, explanation }] },
+    env: { AGENT_REVIEW_RESULT: result },
+  };
+  const first = await localReview(review);
+  const again = await localReview(review);
+
+  assert.deepEqual(called(first), ["claude", "codex"]);
+  assert.deepEqual(called(again), []);
+  for (const { status, output } of [first, again]) {
+    assert.equal(status, 0, output);
+    assert.match(output, /F1 override \(nonblocking\)/);
+    assert.ok(
+      output.includes(
+        "F1: pnpm exec bd create --title='The plan'\\''s text names a removed step.'",
+      ),
+      output,
+    );
+  }
+  assert.ok(JSON.parse(await readFile(result, "utf8")).head);
+});
+
+test("a finding of a blocking rule stays apart from another finding on the same text", async (context) => {
+  const repo = await localRepository(context);
+  await mergeBlockingRules(repo, "override");
+  const review = await localReview({
+    repo,
+    claude: { findings: [{ ...overrideFinding, rule: "stale-document" }] },
+    codex: { findings: [overrideFinding] },
+  });
+  assert.equal(review.status, 1, review.output);
+  assert.match(review.output, /override \(fix-required\)/);
+  assert.match(review.output, /stale-document \(nonblocking\)/);
+});
+
+test("a secret blocks without a place in the list", async (context) => {
+  const repo = await localRepository(context);
+  await mergeBlockingRules(repo, "override");
+  const file = "docs/agents/access.md";
+  const quote = "The access word is example.";
+  await writeFile(path.join(repo.directory, file), `${quote}\n`);
+  commitAll(repo.directory, "Add the access word");
+  const review = await localReview({
+    repo,
+    claude: { findings: [finding({ rule: "secret", file, quote })] },
+  });
+  assert.equal(review.status, 1, review.output);
+  assert.match(review.output, /F1 secret \(fix-required\)/);
+});
+
+test("an accepted finding opens again when its rule starts to block", async (context) => {
+  const repo = await localRepository(context);
+  await mergeBlockingRules(repo, "access-control");
+  const review = { repo, claude: { findings: [overrideFinding] } };
+  const first = await localReview(review);
+  assert.equal(first.status, 0, first.output);
+  const state = path.join(
+    repo.directory,
+    ".git/agent-review-local/feature-test.json",
+  );
+  const saved = await readFile(state, "utf8");
+  assert.match(saved, /"status":\s*"open"/);
+  await writeFile(
+    state,
+    saved.replace(/"status":\s*"open"/, '"status":"accepted"'),
+  );
+  await mergeBlockingRules(repo, "override");
+  // Another description starts the models, because a finding is open again.
+  const body = "Another description.";
+  const edited = await localReview({ ...review, body });
+  assert.deepEqual(called(edited), ["claude", "codex"]);
+  assert.equal(edited.status, 1, edited.output);
+  const earlier = await readFile(
+    path.join(repo.directory, ".agent-review/earlier-issues.md"),
+    "utf8",
+  );
+  assert.match(earlier, /## F1: override in/);
+  const again = await localReview({ ...review, body });
+  assert.deepEqual(called(again), []);
+  assert.equal(again.status, 1, again.output);
+  assert.match(again.output, /F1 override \(fix-required\)/);
+
+  const answer = {
+    findings: [],
+    earlier: [{ id: "F1", status: "addressed" as const }],
+  };
+  const fixed = await localReview({
+    repo,
+    body: "The description that fixes it.",
+    claude: answer,
+    codex: answer,
+  });
+  assert.equal(fixed.status, 0, fixed.output);
+  assert.match(fixed.output, /F1 is fixed/);
+});
+
+test("an unknown name in the merged list stops the review", async (context) => {
+  const repo = await localRepository(context);
+  await mergeBlockingRules(repo, "acess-control");
+  const review = await localReview({ repo });
+  assert.equal(review.status, 2, review.output);
+  assert.match(review.output, /lists acess-control/);
+});
+
+test("a branch without a blocking rule of main must merge main", async (context) => {
+  const repo = await localRepository(context);
+  const passed = await localReview({ repo });
+  assert.equal(passed.status, 0, passed.output);
+  await mergeBlockingRules(repo, "project-rule");
+  const review = await localReview({ repo });
+  assert.equal(review.status, 2, review.output);
+  assert.match(review.output, /need project-rule, which this branch does not/);
+  assert.deepEqual(called(review), []);
+});
+
+test("a branch cannot loosen its own review", async (context) => {
+  const repo = await localRepository(context);
+  const file = path.join(repo.directory, RULES_FILE);
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, rulesText("- `access-control`"));
+  commitAll(repo.directory, "List the blocking rules");
+  const review = await localReview({
+    repo,
+    claude: { findings: [overrideFinding] },
+  });
+  assert.equal(review.status, 1, review.output);
+  assert.match(review.output, /F1 override \(fix-required\)/);
+});
+
+for (const [item, message] of [
+  ["- `acess-control`", /lists acess-control, which the review does not have/],
+  ["- `override`\n- access-control", /not as "- access-control"/],
+  ["- `override`\n2. `access-control`", /not as "2\. `access-control`"/],
+] as const) {
+  test(`the list "${item.replace("\n", " ")}" stops the review`, async (context) => {
+    const repo = await localRepository(context);
+    const file = path.join(repo.directory, RULES_FILE);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, rulesText(item));
+    commitAll(repo.directory, "List the blocking rules");
+    const review = await localReview({ repo });
+    assert.equal(review.status, 2, review.output);
+    assert.match(review.output, message);
+  });
+}

@@ -34,7 +34,7 @@ import {
   stateOf,
 } from "./agent-review-shared.ts";
 import type { GithubComment, Issue } from "./agent-review-types.ts";
-import { isOpenFinding } from "./agent-review-view.ts";
+import { isOpenFinding, isOpenFollowUp } from "./agent-review-view.ts";
 
 const USAGE =
   "Usage: pnpm run review:approve [--local] [--pr <number>] <ID> [<ID> ...]";
@@ -215,7 +215,10 @@ function approveLocal({
     console.log(`Accepted ${acceptedIds.join(", ")} in the local review.`);
   }
   if (!nextIssues.some(isOpenFinding)) {
-    console.log("No finding is open in the local review now.");
+    const kind = nextIssues.some(isOpenFollowUp)
+      ? "blocking finding"
+      : "finding";
+    console.log(`No ${kind} is open in the local review now.`);
   }
 }
 

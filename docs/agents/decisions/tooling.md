@@ -157,7 +157,8 @@ model. Separate runs per rule almost doubled cost without improving totals. Each
 and project rules against changes, title, description and commits. After a
 pass on the same repository, text edits alone get automated checks. Keep
 change-specific reasons there to avoid filling guides with history. Findings
-fail CI because comments alone can go unread. Up to three notes per model can
+fail CI because comments alone can go unread. A project can list the rules that
+block when many small findings delay changes. The others become issues. Up to three notes per model can
 suggest future rules without blocking CI. `pull_request_target` runs the
 trusted workflow and scripts of the default branch. They read proposed files as
 data, because a pull request must not change its review or read its secrets.

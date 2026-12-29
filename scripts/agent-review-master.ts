@@ -15,11 +15,10 @@ import {
   escapeHtml,
   escapeOutsideCode,
   flatten,
-  kindOf,
   pack,
   quoteBlock,
 } from "./agent-review-shared.ts";
-import { permitsApproval } from "./agent-review-rules.ts";
+import { isBlocking, permitsApproval } from "./agent-review-rules.ts";
 import type {
   CommentLimits,
   Deleted,
@@ -34,6 +33,7 @@ import {
   generalRules,
   isOpen,
   isOpenFinding,
+  isOpenFollowUp,
   issuePrefix,
   outcomeLines,
   voteLines,
@@ -140,7 +140,7 @@ function openEntry({
     ...(issue.lineComment ? [`[on its line](${issue.lineComment})`] : []),
   ];
   return [
-    `${issuePrefix(issue)} <a id="${anchorOf(issue.id)}"></a>**${view.title(issue)}** in ${view.link({ ...issue, commit: issue.commit ?? issue.head })} (${issue.models.join(", ")}) · ${kindOf(issue) === "N" ? "Nonblocking note" : permitsApproval(issue) ? "Maintainer approval permitted" : "Fix required"} · ${marks.join(" · ")}`,
+    `${issuePrefix(issue)} <a id="${anchorOf(issue.id)}"></a>**${view.title(issue)}** in ${view.link({ ...issue, commit: issue.commit ?? issue.head })} (${issue.models.join(", ")}) · ${!issue.rule ? "Nonblocking note" : !isBlocking(issue) ? "Nonblocking" : permitsApproval(issue) ? "Maintainer approval permitted" : "Fix required"} · ${marks.join(" · ")}`,
     "",
     ...(view.showsQuote(issue) ? [quoteBlock(issue.quote), ""] : []),
     escapeOutsideCode(flatten(issue.explanation).slice(0, 1000)),
@@ -208,7 +208,7 @@ export function masterBody({
   }
   const open = [
     ...issues.filter((issue) => isOpenFinding(issue)),
-    ...issues.filter((issue) => isOpen(issue) && kindOf(issue) === "N"),
+    ...issues.filter((issue) => isOpenFollowUp(issue)),
   ];
   const addressed = issues
     .filter((issue) => !isOpen(issue))
@@ -229,7 +229,7 @@ export function masterBody({
       explanation: flatten(vote.explanation ?? "").slice(0, 300),
     })),
   }));
-  const openFindings = open.filter((issue) => kindOf(issue) === "F").length;
+  const openFindings = open.filter(isOpenFinding).length;
   const render = (limits: CommentLimits) => {
     const lines: string[] = [
       `${MASTER_MARKER}head=${head} blockers=${blockers}${read.reviewed ? ` reviewed=${read.reviewed} base=${read.base}` : ""} -->`,
@@ -241,15 +241,15 @@ export function masterBody({
       `#### Open issues: ${open.length}`,
       "",
       open.length > 0
-        ? "Findings marked Fix required cannot be accepted. Only findings that permit maintainer approval and nonblocking notes have acceptance checkboxes. Replies are evidence, not approval. An open rule violation fails the check. An other issue does not."
+        ? "Findings marked Fix required cannot be accepted. Nonblocking issues and findings that permit maintainer approval have acceptance checkboxes. Replies are evidence, not approval. An open rule violation fails the check. An other issue does not."
         : "No issue is open.",
       "",
     ];
     open.slice(0, limits.open).forEach((issue, index) => {
       const previous = open[index - 1];
-      if (!previous || kindOf(issue) !== kindOf(previous)) {
+      if (!previous || isBlocking(issue) !== isBlocking(previous)) {
         lines.push(
-          `**${kindOf(issue) === "F" ? "Rule violations" : "Other issues"}**`,
+          `**${isBlocking(issue) ? "Rule violations" : "Other issues"}**`,
           "",
         );
       }

@@ -17,11 +17,14 @@ import {
   pullTextHash,
 } from "./agent-review-local-pass.ts";
 import { sameFinding } from "./agent-review-findings.ts";
-import { permitsApproval, reviewIssues } from "./agent-review-rules.ts";
+import {
+  isBlocking,
+  permitsApproval,
+  reviewIssues,
+} from "./agent-review-rules.ts";
 import {
   count,
   isMaintainer,
-  kindOf,
   pack,
   readEvent,
   readPages,
@@ -119,8 +122,8 @@ const refuse = (reason: string): undefined => {
  * run, and the verdict runs only the checks of the scripts (and records any
  * permitted approvals carried in the sign-off). An edited comment does not
  * count, because a person with write access can edit the comment of another
- * person. An open finding of a model in the master comment that the sign-off
- * does not approve still needs the models.
+ * person. An open blocking finding of a model in the master comment that the
+ * sign-off does not approve still needs the models.
  */
 function localSignOff(
   event: ReviewEvent,
@@ -161,7 +164,7 @@ function localSignOff(
   const open = (unpack<EarlierReview>(earlier)?.issues ?? []).filter(
     (issue) =>
       issue.status === "open" &&
-      kindOf(issue) === "F" &&
+      isBlocking(issue) &&
       !issue.models.includes("script") &&
       !(
         permitsApproval(issue) &&

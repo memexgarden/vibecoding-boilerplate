@@ -5,9 +5,9 @@ name: Agent review
 # `.agents/review/prompt.md`, and a project adds its own in
 # `.agents/review/project-rules.md`. The first review posts a master comment
 # with each issue, and each later review edits it and posts a summary. The
-# "Agent review" job fails while a rule violation is open. A maintainer
+# "Agent review" job fails while a finding of a blocking rule is open. A maintainer
 # accepts a finding with its checkbox, but only when its rule permits
-# approval. The label `agent-review-accepted` makes the verdict read the boxes
+# approval or does not block. The label `agent-review-accepted` makes the verdict read the boxes
 # again, with no model run. Fix-required findings and failed review jobs
 # cannot be accepted.
 # `scripts/agent-review.ts` has the logic, and `docs/agents/agent-review.md`

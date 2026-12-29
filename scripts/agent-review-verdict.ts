@@ -11,6 +11,7 @@ import { lineComments, markLines } from "./agent-review-lines.ts";
 import { masterBody } from "./agent-review-master.ts";
 import { reviewComment } from "./agent-review-plan.ts";
 import {
+  isBlocking,
   permitsApproval,
   reviewIssues,
   rulePermitsApproval,
@@ -40,7 +41,7 @@ import type {
   ReviewRecord,
   ReviewState,
 } from "./agent-review-types.ts";
-import { isOpen, isOpenFinding, viewOf } from "./agent-review-view.ts";
+import { isOpen, viewOf } from "./agent-review-view.ts";
 
 /**
  * Hides the summary of the earlier review as outdated, so that the pull
@@ -74,7 +75,7 @@ const lineFailed = (error: unknown) =>
  * After a maintainer's sign-off of `review:local`, the local models stand in
  * for the models of CI. They report only the permitted findings that the
  * maintainer approved locally, so only unapproved findings of the scripts can
- * stay open.
+ * block. Nonblocking findings of an earlier CI review can stay open.
  */
 const signedOff = ({
   login,
@@ -187,6 +188,7 @@ function reviewVerdict(
     added: changes.added.length,
     addressed: changes.fixed.length + changes.accepted.length,
     open: issues.filter(isOpen).length,
+    failed: models.filter((model) => model.state === "failed").length,
   };
   const reviews: ReviewRecord[] = [...state.reviews, thisReview];
   const view = viewOf({
@@ -388,7 +390,7 @@ function labelResult({
     master: comment.body.startsWith(MASTER_MARKER) ? comment : undefined,
   });
   const open = reviewIssues(state.issues).filter((issue) => {
-    if (kindOf(issue) !== "F") {
+    if (!isBlocking(issue)) {
       return false;
     }
     if (issue.status === "open") {
@@ -406,8 +408,14 @@ function labelResult({
   for (const issue of open) {
     console.log(`${issue.id} stays open.`);
   }
+  // An older review did not store the failed models, and each of its open
+  // findings blocked.
   const failures =
-    Number(marker[2]) - state.issues.filter(isOpenFinding).length;
+    state.reviews.at(-1)?.failed ??
+    Number(marker[2]) -
+      state.issues.filter(
+        (issue) => issue.status === "open" && kindOf(issue) === "F",
+      ).length;
   if (open.length === 0 && failures === 0) {
     console.log("The boxes accept each open finding of the review.");
     return true;
