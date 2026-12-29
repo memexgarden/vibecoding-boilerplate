@@ -4,6 +4,14 @@
 checks by failure risk. File quotas reward execution without assertions. Keep
 useful tests and use coverage reports for diagnosis.
 
+Review advisory timings in the log, GitHub job summary or local
+`.cache/test-timings/`. A file gets a flag above 1 s for units, 15 s for
+application tests, 30 s for browsers or 500 ms for Vitest collection.
+Browser time sums test attempts, including retries. Compare runs with
+similar load. A rise above 20% gets a flag when a matching successful
+run is available. Fresh CI runners might have no prior run. Investigate
+imports, fixture setup and waits. Timing flags never block a change.
+
 - Stateless invariants need no application. UI paths use `setupLogicTest`. It
   costs about as much as `createTestBackend` and exercises plugins, client, HTTP
   handlers, authentication and storage without a listening server. Reserve
