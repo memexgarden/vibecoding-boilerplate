@@ -19,9 +19,9 @@ required template pull requests into `main` first.
    `pnpm run template:sync skip <commit> "<reason>"` with its individual ID.
    Repeat `pnpm run template:sync plan`. Test isolated fixes separately.
    Template-owned files must still match.
-4. If sync adds `CONTRIBUTING.md` or `.agents/review/project-rules.md`, ask
-   whether to keep `single-purpose`. If declined, remove it after application
-   per [Pull request intent](../../../docs/agents/ci.md#pull-request-intent).
+4. If sync adds `CONTRIBUTING.md` or `.agents/review/project-rules.md`, check
+   that both files agree on which outcomes can share a pull request. Preserve
+   the project's policy. See [Pull request intent](../../../docs/agents/ci.md#pull-request-intent).
 5. If the plan removes `client/src/features/*/black-box-tests/`, follow
    [Old black box tests](#old-black-box-tests) before Swamp or `apply`
    reaches that commit.
