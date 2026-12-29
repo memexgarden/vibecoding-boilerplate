@@ -41,7 +41,7 @@ export default defineConfig<BrowserTestOptions>({
   testDir: "src/features",
   testMatch: "**/*.spec.ts",
   outputDir: ".browser-test/results",
-  reporter: "list",
+  reporter: [["list"], ["./build/playwright-timings.ts"]],
   use: {
     baseURL: FRONTEND_ORIGIN,
     // A failed test leaves a trace in the output directory, to open with
