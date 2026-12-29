@@ -1,5 +1,14 @@
 # Contributing
 
+## Branches
+
+`main` is the only long-lived branch, and every merge must be safe to ship.
+Keep branches small and merge them as soon as they are complete. Split large
+changes into pieces that each work on their own. Keep unfinished features
+unreachable or behind a flag that is off by default. Fix production by
+merging a fix or a revert into `main`. See
+[branching](.agents/core/publishing/branching.md).
+
 ## Pull requests
 
 Give each pull request one purpose, including its tests and documentation. Open

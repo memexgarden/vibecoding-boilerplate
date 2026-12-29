@@ -87,6 +87,21 @@ Quote and explain direct conflicts with any stated `## Intent` outcome.
 Leave extra purposes to project rules. Do not infer motives or require the
 original prompt.
 
+### trunk-based-development
+
+Resolution: fix-required
+
+Apply `.agents/core/publishing/branching.md` and any project rule that allows
+several outcomes in one pull request. Report only:
+
+- An unfinished feature that users can reach without a flag, or a flag that is
+  on by default for an unfinished feature. Quote the line that exposes the
+  feature or sets the flag on by default.
+- A large change with pieces that can each merge, work and ship safely on
+  their own. Quote a line from one piece and state how to split it. Do not
+  report a change for its age or line count alone. Do not report a small
+  change, a single piece with its code and tests, or a template sync.
+
 ### testing-policy
 
 Resolution: fix-required

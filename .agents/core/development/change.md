@@ -27,6 +27,7 @@ language. Keep repository mechanics internal unless requested.
 
 ## Develop and verify
 
+Plan a large change as [small pieces](../publishing/branching.md) before coding.
 For a new feature follow [Add a feature](add-feature.md). Follow ui-design, ui-performance-checklist
 and ui-review for UI work. Apply the testing guide and write-black-box-test
 for stable changed workflows. Run affected scenarios locally before handoff.

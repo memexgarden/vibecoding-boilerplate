@@ -17,5 +17,7 @@ merge process. Do not request CI setup, post a CI sign-off or wait for
 jobs that are not configured. If a required check is missing, disabled
 or inaccessible, stop and report it.
 
+For branches, large changes and production fixes, follow
+[branching](branching.md).
 For commits follow [atomic commits](make-commits.md). For ongoing pull
 requests follow [PR monitoring](babysit-pr.md).
