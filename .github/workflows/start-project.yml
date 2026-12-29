@@ -83,6 +83,10 @@ jobs:
       - name: Run checks
         run: pnpm run check
 
+      # `check` selects only the affected script tests.
+      - name: Run all script tests
+        run: pnpm run test:scripts
+
       - name: Install the browser for the browser tests
         run: pnpm run test:browser:install
 

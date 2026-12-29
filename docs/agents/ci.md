@@ -232,9 +232,9 @@ files of the merge that it changes too, such as a resolved conflict. A file
 that only `main` changed does not count. An explicit rerun on a passing head
 rechecks against the merge base.
 
-- Run `pnpm run ci:checks` for changed script inputs, otherwise
-  `pnpm run ci:checks:fast` (includes `check:server-imports` and
-  `check:app-test-inputs`).
+- For changed script inputs, `ci:checks` includes
+  [affected script tests](agent-scripts.md#local-checks-and-shipping).
+  Otherwise `ci:checks:fast` skips script tests.
 - Run `pnpm run test:app`, `pnpm run test:browser --forbid-only` and
   `pnpm run test:live-start` for their respective changed inputs. Install
   browsers with `test:browser:install` for Playwright or `test:e2e:install` for
@@ -245,17 +245,19 @@ To leave jobs to hosted CI, add `"hostedOnly": ["appTests", "browser",
 "liveStart"]` (or some of them) to `scripts/ci-inputs.project.json`. Then
 `pr:ready check`, `pr:ship` and `pr:push` never run those jobs. They report each
 one as skipped (hosted only) and record no pass for it. Only hosted passes make
-markers, so CI runs them on the ready pull request. `scriptTests` cannot be
-hosted only, because `check:scripts` tests the shipping commands. The checks,
-`ci:local:project` and commands that a person runs, such as
-`pnpm run test:app`, do not change.
+markers, so CI runs them on the ready pull request.
+
+Local shipping checks affected scripts even when other jobs run only on GitHub.
+Hosted CI runs the full script suite in three shards on a cache miss. Local
+results never set a hosted marker.
 
 When authorized, open a draft. `pnpm run pr:ship` fetches `origin/main` and
 merges it only if the branch conflicts with it. With
 [local checks](#draft-ci-or-local-checks), it runs the checks and
 `pnpm run review:local` at the same time. Swamp `pr-ship` always uses local
-checks and runs them first. Both reuse same-head passes. Review also requires
-matching request number, title and description.
+checks and runs them first. Both reuse same-head passes. For the same PR and merge
+base, edits to the title or description after a pass run automated text
+checks only. Forks still require the reviewed text.
 Report coverage and failure warnings without blocking. Shipping posts
 [sign-off](agent-review.md#sign-off-of-a-local-review), pushes the checked
 commit, waits for GitHub to reflect it and marks ready. Waiting for the draft
@@ -313,7 +315,7 @@ prints the choice.
 In remote mode both commands review locally and check for conflicts before
 `pr:push` returns a ready request to draft or either command labels or pushes.
 `ci:local:project` runs alongside Draft CI. A local failure exits 1. Passes
-belong to the commit. Review reuse also needs the same request, title and body.
+belong to the commit. Review reuse also needs the same request and merge base.
 
 If Draft CI is pending, exit code 2 means wait and repeat the same command.
 Once "CI passed" succeeds for this commit, the command signs off and marks

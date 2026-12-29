@@ -43,8 +43,22 @@ across all generated parts, including unbundled parts.
 
 ## Local checks and shipping
 
-`pnpm run check` runs `ci:checks`, including CSS checks. Run application,
-browser and live-start tests separately. Drafts without `remote-babysit` get quick checks. Follow [CI](ci.md) for
+`pnpm run check` keeps the fast checks, including the server import check.
+It also runs `pnpm run test:scripts:affected`, which selects no tests when
+nothing changed under `scripts/`. It compares the working tree with
+the merge base of `origin/main` or `main` and includes untracked files.
+Without either branch it warns and checks uncommitted changes. Local publication
+uses its specified base.
+
+The selection includes changed tests, tests with the same base name, and tests
+that reach a changed script through imports, literal file names or exported path
+constants. The selector reads the source as text, so it can add unrelated tests.
+It cannot see a path that a script builds at runtime. Name those tests yourself,
+for example `pnpm run test:scripts scripts/pr-ship.test.ts`.
+`pnpm run test:scripts` without arguments runs the full suite on request.
+
+Run application, browser and live-start tests separately.
+Drafts without `remote-babysit` get quick checks. Follow [CI](ci.md) for
 `pr:ship`, `pr:push` and `pr:ready evidence`. Enforce all configured CI gates for merges, including
 syncs. A local repository without a forge uses local verification. Keep evidence outside the source tree. New source commits invalidate it.
 Never commit just to record evidence.

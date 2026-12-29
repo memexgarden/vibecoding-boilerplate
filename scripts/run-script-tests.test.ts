@@ -1,9 +1,17 @@
 import { runTestCommand } from "./test-command.ts";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+  readFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { selectCheckScripts } from "./run-ci-checks.ts";
 import {
   estimateScriptTestWeight,
   parseShard,
@@ -79,4 +87,107 @@ test("a timed out command cannot count as an expected failure", () => {
       }),
     /ETIMEDOUT/,
   );
+});
+
+test("local checks replace only the full script suite and keep the fast checks", () => {
+  const { scripts } = JSON.parse(
+    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+  );
+  const checks = (name: string) =>
+    selectCheckScripts(scripts, scripts[name].split('"')[1]);
+  const fast = Object.keys(scripts).filter(
+    (name) => name.startsWith("check:") && name !== "check:scripts",
+  );
+  assert.deepEqual(checks("ci:checks:fast"), fast);
+  assert.deepEqual(
+    checks("ci:checks").toSorted(),
+    [...fast, "test:scripts:affected"].toSorted(),
+  );
+  assert.match(scripts["test:scripts:affected"], /--affected/);
+  assert.doesNotMatch(
+    scripts["test:scripts"] + scripts["check:scripts"],
+    /affected/,
+  );
+});
+
+test("local selection follows changed scripts through fixtures and skips unrelated tests", (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "affected-scripts-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args: string[]) =>
+    execFileSync("git", args, {
+      cwd: root,
+      env: {
+        ...process.env,
+        GIT_CONFIG_GLOBAL: os.devNull,
+        GIT_CONFIG_NOSYSTEM: "1",
+      },
+    });
+  const put = (file: string, text = "") =>
+    writeFileSync(path.join(root, "scripts", file), text);
+  const commit = () => {
+    git("add", ".");
+    git(
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.com",
+      "commit",
+      "-qm",
+      "test",
+    );
+  };
+  const selected = () => selectScriptTests({ root, affected: true }).toSorted();
+
+  git("init", "-q", "-b", "main");
+  mkdirSync(path.join(root, "scripts"));
+  put("other.test.ts", 'import "./unrelated.ts";');
+  put("unrelated.ts", '// See "scripts/cli.ts" for an example.');
+  put("cli.ts", 'import "./shared.ts";');
+  put("shared.ts", 'import "./cli.ts";');
+  put("fixture.ts", 'spawnSync(process.execPath, ["scripts/cli.ts"]);');
+  put("via-fixture.test.ts", 'import "./fixture.ts";');
+  put("paired.mjs");
+  put("paired.test.ts");
+  put("removed.ts");
+  put("consumer.test.ts", 'import "./removed.ts";');
+  put("data.json", "1");
+  put("child.ts");
+  put("paths.ts", 'export const dataFile2 = "scripts/data.json";');
+  put(
+    "runner.ts",
+    'import { dataFile2 } from "./paths.ts"; run("scripts/child.ts", dataFile2);',
+  );
+  put("via-runner.test.ts", 'run("runner.ts");');
+  put(
+    "paths-only.test.ts",
+    'import { other } from "./paths.ts"; import "./list.ts";',
+  );
+  put("list.ts", 'export const FILES = [\n  "scripts/child.ts",\n];\n');
+  commit();
+  git("switch", "-qc", "feature");
+  writeFileSync(path.join(root, "guide.md"), "docs");
+  commit();
+  assert.deepEqual(selected(), []);
+  assert.equal(selectScriptTests({ root }).length, 6);
+
+  put("shared.ts", 'import "./cli.ts"; export const change = 1;');
+  commit();
+  assert.deepEqual(selected(), ["scripts/via-fixture.test.ts"]);
+  put("paired.mjs", "export {};");
+  git("add", "scripts/paired.mjs");
+  rmSync(path.join(root, "scripts/removed.ts"));
+  put("new.test.ts");
+  assert.deepEqual(selected(), [
+    "scripts/consumer.test.ts",
+    "scripts/new.test.ts",
+    "scripts/paired.test.ts",
+    "scripts/via-fixture.test.ts",
+  ]);
+
+  for (const file of ["data.json", "child.ts"]) {
+    commit();
+    git("branch", "-f", "main");
+    put(file, "2");
+    assert.deepEqual(selected(), ["scripts/via-runner.test.ts"], file);
+  }
 });

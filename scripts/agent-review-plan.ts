@@ -115,7 +115,7 @@ const refuse = (reason: string): undefined => {
 /**
  * The sign-off of `pnpm run pr:ship` or `pnpm run pr:push` for this head: a
  * comment of a maintainer that `review:local` passed at the head, on the same
- * merge base, and with the same title and description. Then the models do not
+ * merge base, and for forks the same text. Then the models do not
  * run, and the verdict runs only the checks of the scripts (and records any
  * permitted approvals carried in the sign-off). An edited comment does not
  * count, because a person with write access can edit the comment of another
@@ -143,7 +143,7 @@ function localSignOff(
   if (!comment || !pass) {
     return undefined;
   }
-  if (pass.text !== pullTextHash(pull)) {
+  if (isFork(event) && pass.text !== pullTextHash(pull)) {
     return refuse(
       "the title or the description changed after the local review",
     );

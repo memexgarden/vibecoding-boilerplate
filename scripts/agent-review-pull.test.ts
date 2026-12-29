@@ -277,6 +277,27 @@ test("the summary has all feedback of one round, hides sensitive quotes, and a r
   assert.equal(await readFile(summaryFile(fork, 2), "utf8"), summary);
 });
 
+test("--pr reuses a pass after a text edit only for the same repository", async (context) => {
+  const fork = await forkPull(context);
+  const local = pullOf(fork, {
+    head: { sha: fork.head, repo: { full_name: REPOSITORY } },
+  });
+  const first = await reviewFork({ fork, pull: local });
+  assert.equal(first.status, 0, first.output);
+  const edited = await reviewFork({
+    fork,
+    pull: { ...local, body: BODY + " More." },
+  });
+  assert.equal(edited.status, 0, edited.output);
+  assert.equal(modelCalls(edited).length, 0);
+  const outside = await reviewFork({
+    fork,
+    pull: pullOf(fork, { body: BODY + " A fork." }),
+  });
+  assert.equal(outside.status, 0, outside.output);
+  assert.equal(modelCalls(outside).length, 2);
+});
+
 test("the next review of a fork reads only its new commits, keeps the IDs, and gives a new summary", async (context) => {
   const fork = await forkPull(context);
   const first = await reviewFork({ fork, claude: { findings: [FINDING] } });

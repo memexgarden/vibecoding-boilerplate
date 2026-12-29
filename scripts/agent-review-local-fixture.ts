@@ -68,10 +68,10 @@ export interface Review {
   calls: Call[];
 }
 
-const pullAnswer = (body = "The plan of the work.") => [
+const pullAnswer = (body = "The plan of the work.", title = "Add the plan") => [
   {
     number: 7,
-    title: "Add the plan",
+    title,
     body,
     base: { ref: "main" },
     user: { login: "contributor" },
@@ -81,6 +81,7 @@ const pullAnswer = (body = "The plan of the work.") => [
 export async function localReview({
   repo,
   body,
+  title,
   claude = { findings: [] },
   codex = { findings: [] },
   env = {},
@@ -92,6 +93,7 @@ export async function localReview({
   script?: string;
   args?: string[];
   body?: string;
+  title?: string;
   claude?: Record<string, unknown>;
   codex?: Record<string, unknown>;
   env?: Record<string, string>;
@@ -100,7 +102,7 @@ export async function localReview({
   const { directory } = repo;
   await writeFile(
     path.join(directory, "answers.json"),
-    JSON.stringify({ [PULLS]: pullAnswer(body), ...answers }),
+    JSON.stringify({ [PULLS]: pullAnswer(body, title), ...answers }),
   );
   await writeFile(path.join(directory, "calls.txt"), "");
   const environment = {

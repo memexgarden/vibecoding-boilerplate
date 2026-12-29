@@ -124,7 +124,7 @@ function writePassResult({
 
 /**
  * The saved issues, with the current approvals, when the saved review read
- * this head, merge base and text. A pass has no open finding. A review with
+ * this head and merge base. A pass has no open finding. A review with
  * a result of each model gives open findings, because the models would read
  * the same input again.
  */
@@ -151,7 +151,11 @@ function reusableIssues({
     saved.reviewed !== head ||
     saved.base !== range.base ||
     saved.pull !== pull ||
-    saved.text !== text
+    (saved.text !== text &&
+      (!saved.complete ||
+        !saved.text ||
+        !text ||
+        saved.issues.some(isOpenFinding)))
   ) {
     return undefined;
   }
@@ -411,17 +415,21 @@ async function review({
 
   // Saved outputs mean that the last run had a failed model and that the
   // state is the one before it, so that state cannot stand for this head.
-  const reused = savedOutputs
-    ? undefined
-    : reusableIssues({
-        full,
-        saved: effectiveSaved,
-        head,
-        range,
-        pull: currentPull,
-        text: currentText,
-        approvedFindings,
-      });
+  const edited = effectiveSaved?.text !== currentText;
+  const external =
+    contribution && contribution.pull.head.repo?.full_name !== repository;
+  const reused =
+    savedOutputs || (external && edited)
+      ? undefined
+      : reusableIssues({
+          full,
+          saved: effectiveSaved,
+          head,
+          range,
+          pull: currentPull,
+          text: currentText,
+          approvedFindings,
+        });
   if (reused?.open) {
     writeLocalState(file, { ...effectiveSaved!, issues: reused.issues });
     const open = reused.issues.filter(isOpen);
@@ -434,8 +442,15 @@ async function review({
     return 1;
   }
   if (reused) {
-    if (reused.issues !== saved?.issues) {
-      writeLocalState(file, { ...effectiveSaved!, issues: reused.issues });
+    if (edited && !title.trim()) {
+      throw new Error("Supply a nonempty pull request title.");
+    }
+    if (edited || reused.issues !== saved?.issues) {
+      writeLocalState(file, {
+        ...effectiveSaved!,
+        text: currentText,
+        issues: reused.issues,
+      });
     }
     const approved = approvedOf(reused.issues);
     console.log(

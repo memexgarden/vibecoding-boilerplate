@@ -3,6 +3,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import os from "node:os";
 import {
+  lstatSync,
   mkdtempSync,
   rmSync,
   symlinkSync,
@@ -12,6 +13,11 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  extractRuntimeSpecifiers,
+  resolveSpecifier,
+} from "./check-app-test-inputs.ts";
+import { git } from "./template-files.ts";
 import {
   resolveLocalWorkers,
   scheduleScript,
@@ -50,13 +56,118 @@ export function estimateScriptTestWeight(filePath: string): number {
   return tests * 2 + Math.ceil(Buffer.byteLength(source, "utf8") / 2000);
 }
 
+function changedScripts(root: string): Set<string> {
+  const target =
+    process.env.PROJECT_PUBLISH_ROOT === path.resolve(root) &&
+    process.env.PROJECT_PUBLISH_BASE;
+  const refs = target ? [target] : ["origin/main", "main"];
+  const base = refs
+    .map((ref) =>
+      git({ root, args: ["merge-base", "HEAD", ref], allowFailure: true }),
+    )
+    .find((result) => result.status === 0)?.stdout;
+  if (!base) {
+    if (target) {
+      throw new Error(
+        `Cannot compare scripts with publication base ${target}.`,
+      );
+    }
+    console.warn(
+      "No main branch found. Checking uncommitted script changes against HEAD.",
+    );
+  }
+  return new Set([
+    ...scriptPaths(root, "diff", "--name-only", "--no-renames", base ?? "HEAD"),
+    ...scriptPaths(root, "ls-files", "--others", "--exclude-standard"),
+  ]);
+}
+
+function scriptPaths(root: string, ...args: string[]) {
+  return git({ root, args: [...args, "-z", "--", "scripts/"] })
+    .stdout.split("\0")
+    .filter(Boolean);
+}
+
+function affectedTests(root: string, tests: readonly string[]): string[] {
+  const changed = changedScripts(root);
+  if (!changed.size) {
+    return [];
+  }
+  const sources = scriptPaths(root, "ls-files", "--cached");
+  const paths = new Set([...sources, ...changed]);
+  const texts = new Map<string, string>();
+  const constants = new Map<string, string>();
+  for (const file of sources) {
+    if (!/\.[cm]?[jt]s$/.test(file) || changed.has(file)) {
+      continue;
+    }
+    const fullPath = path.join(root, file);
+    if (!lstatSync(fullPath, { throwIfNoEntry: false })?.isFile()) {
+      continue;
+    }
+    const source = readFileSync(fullPath, "utf8")
+      .replace(/^\s*(?:\/\/|\/?\*).*$/gm, "")
+      // Only the users of a shared path constant depend on its file.
+      .replace(
+        /export const (\w+)\s*=\s*"(scripts\/[^"]+)"/g,
+        (_, name: string, ref: string) => {
+          constants.set(name, ref);
+          return "";
+        },
+      );
+    texts.set(file, source);
+  }
+  const consumers = new Map<string, Set<string>>();
+  for (const [file, source] of texts) {
+    const refs = new Set(extractRuntimeSpecifiers(source));
+    // Top-level lists name files as data, but fixtures copy what they list.
+    const text = /(?:\.test|fixtures?)\.ts$/.test(file)
+      ? source
+      : source.replace(/^ {2}(?:"[^"]*"|\w+),$/gm, "");
+    // Scripts also read or copy files and start other scripts by path.
+    for (const [, ref] of text.matchAll(/["'` ]([\w./-]+\.\w+)["'`]/g)) {
+      if (ref) {
+        refs.add(ref.startsWith("scripts/") ? ref : "./" + ref);
+      }
+    }
+    for (const [word] of text.matchAll(/\b\w+\b/g)) {
+      const ref = constants.get(word);
+      if (ref) {
+        refs.add(ref);
+      }
+    }
+    for (const ref of refs) {
+      const dependency = paths.has(ref)
+        ? ref
+        : resolveSpecifier(file, ref, paths);
+      if (dependency) {
+        const users = consumers.get(dependency) ?? new Set<string>();
+        users.add(file);
+        consumers.set(dependency, users);
+      }
+    }
+  }
+  // Set iteration visits new entries once, including through cyclic imports.
+  for (const file of changed) {
+    for (const user of consumers.get(file) ?? []) {
+      changed.add(user);
+    }
+    if (!file.endsWith(".test.ts")) {
+      changed.add(file.replace(/\.[cm]?[jt]s$/, ".test.ts"));
+    }
+  }
+  return tests.filter((test) => changed.has(test));
+}
+
 export function selectScriptTests({
   root,
   files,
+  affected = false,
   shard,
 }: {
   root: string;
   files?: readonly string[];
+  affected?: boolean;
   shard?: ShardSpec;
 }): string[] {
   const discovered =
@@ -66,7 +177,8 @@ export function selectScriptTests({
       .toSorted()
       .map((entry) => `scripts/${entry}`);
 
-  const ranked = discovered
+  const selected = affected ? affectedTests(root, discovered) : discovered;
+  const ranked = selected
     .map((file) => ({
       file,
       weight: estimateScriptTestWeight(path.join(root, file)),
@@ -103,27 +215,33 @@ function testEnvironment() {
   ) {
     return env;
   }
-  const git = execFileSync("/usr/bin/xcrun", ["--find", "git"], {
+  const gitPath = execFileSync("/usr/bin/xcrun", ["--find", "git"], {
     encoding: "utf8",
   }).trim();
   const bin = mkdtempSync(path.join(os.tmpdir(), "script-git-"));
   process.on("exit", () => rmSync(bin, { recursive: true, force: true }));
-  symlinkSync(git, path.join(bin, "git"));
+  symlinkSync(gitPath, path.join(bin, "git"));
   return { ...env, PATH: `${bin}${path.delimiter}${env.PATH}` };
 }
 
 function parseCli(argv: readonly string[]): {
+  affected: boolean;
   shard: ShardSpec | undefined;
   extraArgs: string[];
   explicitFiles: string[];
 } {
   let shard: ShardSpec | undefined;
+  let affected = false;
   const extraArgs: string[] = [];
   const explicitFiles: string[] = [];
   const args = argv[0] === "--" ? argv.slice(1) : argv;
 
   for (let index = 0; index < args.length; index++) {
     const arg = args[index]!;
+    if (arg === "--affected") {
+      affected = true;
+      continue;
+    }
     if (arg === "--shard") {
       const next = args[index + 1];
       if (!next) {
@@ -143,7 +261,12 @@ function parseCli(argv: readonly string[]): {
     }
     explicitFiles.push(arg);
   }
-  return { shard, extraArgs, explicitFiles };
+  if (affected && (shard || explicitFiles.length)) {
+    throw new Error(
+      "--affected cannot be combined with a shard or explicit files.",
+    );
+  }
+  return { affected, shard, extraArgs, explicitFiles };
 }
 
 if (
@@ -171,9 +294,13 @@ if (
   }
   const selected = selectScriptTests({
     root,
+    affected: parsed.affected,
     ...(parsed.explicitFiles.length > 0 ? { files: parsed.explicitFiles } : {}),
     ...(parsed.shard ? { shard: parsed.shard } : {}),
   });
+  if (parsed.affected) {
+    console.log("Affected script tests:", selected.join(", ") || "none");
+  }
   if (selected.length === 0) {
     process.exit(0);
   }

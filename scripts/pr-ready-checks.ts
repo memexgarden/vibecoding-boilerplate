@@ -32,7 +32,7 @@ interface EvidenceResult {
 }
 
 // `pull` and `text` are the pull request and the hash of its title and
-// description that the local review checked. They are null when the branch
+// description at the time of the pass. They are null when the branch
 // had no open pull request.
 export interface ReviewResult {
   status: "passed";
@@ -403,7 +403,10 @@ function planLocalCi({
 
   if (skippedJob("scriptTests")) {
     commands.push({ args: ["run", "ci:checks:fast"] });
-    skipped.push({ job: "scriptTests", command: "pnpm run check:scripts" });
+    skipped.push({
+      job: "scriptTests",
+      command: "pnpm run test:scripts:affected",
+    });
   } else {
     commands.push({ args: ["run", "ci:checks"], job: "scriptTests" });
   }
