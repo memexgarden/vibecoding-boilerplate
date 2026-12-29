@@ -89,9 +89,10 @@ See [sync decisions](decisions/tooling.md).
 [Swamp](https://github.com/swamp-club/swamp) runs the scripts in order, records
 runs and retries failed steps. Each clone has `.swamp.yaml`. `start-project.ts`
 replaces its repository ID. Without a Swamp account, run the Node commands in
-the order in the [setup](../../.agents/core/setup/start-project.md) or [sync](../../.agents/core/sources/template.md) guide. `pnpm run check` tests scripts. `scripts/workflows.test.ts`
-validates command references without executing Swamp. After workflow edits run
-`swamp workflow validate`. See [setup](setup.md#swamp).
+the order in the [setup](../../.agents/core/setup/start-project.md) or [sync](../../.agents/core/sources/template.md) guide.
+After workflow edits run `pnpm run test:scripts scripts/workflows.test.ts`
+to check command references. Run `swamp workflow validate` to check the workflow.
+See [setup](setup.md#swamp).
 
 Resolve unmatched conflicts manually. Removing notes also requires judgment.
 

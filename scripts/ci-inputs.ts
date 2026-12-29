@@ -27,9 +27,8 @@ export interface StageEntry {
   file: string;
 }
 
-// Local shipping never runs these jobs, and hosted CI runs them on the ready
-// pull request. `scriptTests` is not here: it runs `check:scripts`, which
-// tests the shipping commands and their sign-off, so it stays a local gate.
+// Local shipping still checks affected scripts because they can change
+// the shipping commands and their sign-off. Hosted CI checks the full suite.
 export const HOSTED_ONLY_JOBS = ["appTests", "browser", "liveStart"] as const;
 
 export type HostedOnlyJobName = (typeof HOSTED_ONLY_JOBS)[number];
