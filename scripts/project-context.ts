@@ -12,9 +12,20 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { startMemory } from "./project-memory.ts";
 
+const childEnvironment: NodeJS.ProcessEnv = {
+  PATH: process.env.PATH,
+  HOME: homedir(),
+  USERPROFILE: process.env.USERPROFILE,
+  SystemRoot: process.env.SystemRoot,
+  LANG: process.env.LANG,
+  TMPDIR: process.env.TMPDIR,
+  TEMP: process.env.TEMP,
+  TMP: process.env.TMP,
+};
 function git(cwd: string, ...args: string[]) {
   return execFileSync("git", ["-C", cwd, ...args], {
     encoding: "utf8",
+    env: childEnvironment,
   }).trimEnd();
 }
 
@@ -103,7 +114,7 @@ function launch(root: string, project: string, mode: string, entry?: string) {
   }
   process.chdir(tree);
   if (mode === "memory") {
-    startMemory(join(directory, "memory"), tree);
+    startMemory(join(directory, "memory"), tree, childEnvironment);
     return;
   }
   if (mode !== "index" || !entry) {
@@ -116,7 +127,7 @@ function launch(root: string, project: string, mode: string, entry?: string) {
   const child = spawn(process.execPath, [entry, ...args], {
     stdio: "inherit",
     env: {
-      ...process.env,
+      ...childEnvironment,
       CLAUDE_PROJECT_DIR: tree,
       CONTEXT_MODE_DATA_DIR: join(directory, "index"),
     },
@@ -129,15 +140,6 @@ function launch(root: string, project: string, mode: string, entry?: string) {
   });
 }
 
-process.umask(0o077);
-for (const key of [
-  "GIT_DIR",
-  "GIT_WORK_TREE",
-  "GIT_COMMON_DIR",
-  "GIT_INDEX_FILE",
-]) {
-  delete process.env[key];
-}
 const [action, project, mode, entry] = process.argv.slice(2);
 if (!action || !project?.trim() || !mode) {
   throw new Error("Use config <project-id> <path-to-server.mjs>");

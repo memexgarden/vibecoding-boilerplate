@@ -1,6 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import {
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
@@ -110,14 +116,20 @@ function validate(name: string, args: Record<string, unknown>) {
   return args as Record<string, string>;
 }
 
-const git = (...args: string[]) =>
-  execFileSync("git", ["--no-optional-locks", ...args], {
-    encoding: "utf8",
-    maxBuffer: 16 << 20,
-  }).trimEnd();
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 
-export function startMemory(directory: string, tree: string) {
+export function startMemory(
+  directory: string,
+  tree: string,
+  env: NodeJS.ProcessEnv,
+) {
+  const git = (...args: string[]) =>
+    execFileSync("git", ["--no-optional-locks", ...args], {
+      encoding: "utf8",
+      env,
+      maxBuffer: 16 << 20,
+    }).trimEnd();
+
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   let previous = "",
     calls = 0,
@@ -129,11 +141,11 @@ export function startMemory(directory: string, tree: string) {
     if (name === "context_usage") {
       return { calls, repeats, omittedBytes };
     }
-    const head = git("rev-parse", "HEAD");
+    const head = git("rev-parse", "--revs-only", "HEAD");
     if (name === "context_inspect") {
       const branch = git("branch", "--show-current");
       const status = git("status", "--short");
-      const diff = git("diff", "--no-ext-diff", "--stat", "HEAD");
+      const diff = git("diff", "--no-ext-diff", "--stat", head || "--cached");
       const report = JSON.stringify({
         tree,
         head,
@@ -155,7 +167,8 @@ export function startMemory(directory: string, tree: string) {
       previous = key;
       return report;
     }
-    const file = join(directory, hash(args.task!) + ".jsonl");
+    const folder = join(directory, hash(args.task!));
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
     if (name === "context_checkpoint" || name === "context_handoff") {
       const update: Update = {
         tree,
@@ -164,20 +177,25 @@ export function startMemory(directory: string, tree: string) {
         milestone: args.milestone ?? "handoff",
         summary: args.summary!,
       };
-      appendFileSync(file, JSON.stringify(update) + "\n", { mode: 0o600 });
+      const file = join(folder, Date.now() + "-" + randomUUID());
+      writeFileSync(file + ".tmp", JSON.stringify(update), {
+        flag: "wx",
+        mode: 0o600,
+      });
+      renameSync(file + ".tmp", file + ".json");
       return { saved: update.milestone, head };
     }
-    const events: Update[] = existsSync(file)
-      ? readFileSync(file, "utf8")
-          .trimEnd()
-          .split("\n")
-          .map((line) => JSON.parse(line))
-      : [];
-    const last = events.at(-1);
+    const files = readdirSync(folder)
+      .filter((fileName) => fileName.endsWith(".json"))
+      .toSorted()
+      .toReversed();
+    const read = (fileName: string): Update =>
+      JSON.parse(readFileSync(join(folder, fileName), "utf8"));
+    const last = files[0] ? read(files[0]) : undefined;
     if (name === "context_health") {
       return {
         head,
-        updates: events.length,
+        updates: files.length,
         last: last?.at ?? null,
         milestone: last?.milestone ?? null,
         checkpointNeeded:
@@ -187,13 +205,20 @@ export function startMemory(directory: string, tree: string) {
           Boolean(git("status", "--porcelain")),
       };
     }
-    const matches =
-      name === "context_search"
-        ? events.filter((e) =>
-            e.summary.toLowerCase().includes(args.query!.toLowerCase()),
-          )
-        : events;
-    return { tree, head, updates: matches.slice(-3) };
+    const updates: Update[] = [];
+    for (const file of files) {
+      const row = read(file);
+      if (
+        name === "context_resume" ||
+        row.summary.toLowerCase().includes(args.query!.toLowerCase())
+      ) {
+        updates.unshift(row);
+        if (updates.length === 3) {
+          break;
+        }
+      }
+    }
+    return { tree, head, updates };
   }
 
   function respond(line: string) {

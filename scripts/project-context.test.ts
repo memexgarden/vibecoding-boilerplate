@@ -24,7 +24,10 @@ function sandbox(t: TestContext) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), "project-context-")));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const env = {
-    ...process.env,
+    PATH: process.env.PATH,
+    SystemRoot: process.env.SystemRoot,
+    GIT_CONFIG_NOSYSTEM: "1",
+    UNRELATED_VALUE: "should stay private",
     HOME: home,
     USERPROFILE: home,
     CONTEXT_MODE_DATA_DIR: home,
@@ -55,7 +58,7 @@ function sandbox(t: TestContext) {
   );
   writeFileSync(
     entry,
-    "process.stdout.write(JSON.stringify({cwd:process.cwd(),index:process.env.CONTEXT_MODE_DATA_DIR}));",
+    "process.stdout.write(JSON.stringify({cwd:process.cwd(),index:process.env.CONTEXT_MODE_DATA_DIR,unrelated:process.env.UNRELATED_VALUE}));",
   );
   function configure(cwd: string, id: string) {
     const config = JSON.parse(
@@ -94,6 +97,7 @@ test("project identity and repository identity both separate indexes", (t) => {
   assert.equal(new Set(indexes).size, 3);
   assert.ok(!indexes.includes(home));
   assert.equal(JSON.parse(launch(first, home)).cwd, a);
+  assert.equal(JSON.parse(launch(first, home)).unrelated, undefined);
   assert.notEqual(
     spawnSync(first.command, first.args, { cwd: b, env }).status,
     0,
@@ -138,4 +142,25 @@ test("agents can resume a shared task without exposing other tasks or projects",
   assert.match(result, /Invalid milestone|Unexpected arguments/);
   assert.match(result, /Git summary unchanged/);
   assert.match(result, /omittedBytes/);
+});
+
+test("agents can checkpoint and inspect before a repository's first commit", (t) => {
+  const { home, git, configure, launch } = sandbox(t);
+  git(home, "init", "-q");
+  const { memory } = configure(home, "new");
+  const task = "setup";
+  const result = launch(
+    memory,
+    home,
+    input +
+      call("context_checkpoint", {
+        task,
+        milestone: "investigation",
+        summary: "Choose a test runner",
+      }) +
+      call("context_inspect") +
+      call("context_search", { task, query: "test runner" }),
+  );
+  assert.doesNotMatch(result, /isError/);
+  assert.match(result, /Choose a test runner/);
 });
