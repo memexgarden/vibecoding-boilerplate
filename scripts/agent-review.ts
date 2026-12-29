@@ -13,7 +13,8 @@
 //
 // The models report two kinds of issue. A finding breaks a rule, and the
 // comments call it a rule violation. Its ID is such as F3, and it fails the
-// check while it is open. A note is about a problem that no rule covers, and
+// check while it is open, unless the project lists its blocking rules and the
+// rule is not one of them. A note is about a problem that no rule covers, and
 // the comments call it an other issue. Its ID is such as N2, and it does not
 // fail the check. The ID of an issue does not change in later reviews.
 //
@@ -25,7 +26,7 @@
 // each issue to its entry in the master comment.
 //
 // A maintainer accepts a finding with its checkbox, and only when its rule
-// permits approval. The `agent-review-accepted` label makes the verdict read
+// permits approval or does not block. The `agent-review-accepted` label makes the verdict read
 // the boxes again, with no model run, and the run removes the label. Findings
 // that require a fix and failed review jobs still block it. A draft gets its
 // review when it is ready, and a dependency update gets none.

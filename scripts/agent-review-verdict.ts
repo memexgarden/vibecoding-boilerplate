@@ -74,7 +74,7 @@ const lineFailed = (error: unknown) =>
  * After a maintainer's sign-off of `review:local`, the local models stand in
  * for the models of CI. They report only the permitted findings that the
  * maintainer approved locally, so only unapproved findings of the scripts can
- * stay open.
+ * block. Nonblocking findings of an earlier CI review can stay open.
  */
 const signedOff = ({
   login,
@@ -406,8 +406,11 @@ function labelResult({
   for (const issue of open) {
     console.log(`${issue.id} stays open.`);
   }
-  const failures =
-    Number(marker[2]) - state.issues.filter(isOpenFinding).length;
+  // The project can change its blocking rules after the review, so the
+  // difference of the two counts is not exact.
+  const failures = marker[5]
+    ? Number(marker[5])
+    : Number(marker[2]) - state.issues.filter(isOpenFinding).length;
   if (open.length === 0 && failures === 0) {
     console.log("The boxes accept each open finding of the review.");
     return true;

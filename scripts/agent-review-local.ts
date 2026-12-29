@@ -108,8 +108,8 @@ function writePassResult({
 
 /**
  * The saved issues, with the current approvals, when the saved review read
- * this head and merge base. A pass has no open finding. A review with
- * a result of each model gives open findings, because the models would read
+ * this head and merge base. A pass has no open blocking finding. A review
+ * with a result of each model gives open findings, because the models would read
  * the same input again.
  */
 function reusableIssues({

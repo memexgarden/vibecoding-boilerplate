@@ -7,6 +7,7 @@ import {
   TOKEN_PATTERN,
   reviewRoot,
 } from "./agent-review-constants.ts";
+import { ruleBlocks } from "./agent-review-rules.ts";
 import { decode, flatten } from "./agent-review-shared.ts";
 import type {
   Finding,
@@ -171,7 +172,9 @@ export function commitWithQuote(
 /**
  * Merges the findings that quote the same text, and keeps each model. The
  * comment shows no quote of a sensitive rule, and two models quote different
- * lines of one file, so it merges those findings by file.
+ * lines of one file, so it merges those findings by file. A finding that blocks
+ * stays apart from one that does not, because the result has the rule of the
+ * first one.
  */
 export function mergeFindings(findings: Finding[]): Finding[] {
   const merged: Finding[] = [];
@@ -180,6 +183,7 @@ export function mergeFindings(findings: Finding[]): Finding[] {
     const same = merged.find(
       (other) =>
         other.file === finding.file &&
+        ruleBlocks(other.rule) === ruleBlocks(finding.rule) &&
         (SENSITIVE_RULES.has(finding.rule) || SENSITIVE_RULES.has(other.rule)
           ? other.rule === finding.rule
           : flatten(other.quote).includes(quote) ||

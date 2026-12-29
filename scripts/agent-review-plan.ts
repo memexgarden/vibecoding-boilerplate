@@ -122,8 +122,8 @@ const refuse = (reason: string): undefined => {
  * run, and the verdict runs only the checks of the scripts (and records any
  * permitted approvals carried in the sign-off). An edited comment does not
  * count, because a person with write access can edit the comment of another
- * person. An open finding of a model in the master comment that the sign-off
- * does not approve still needs the models.
+ * person. An open blocking finding of a model in the master comment that the
+ * sign-off does not approve still needs the models.
  */
 function localSignOff(
   event: ReviewEvent,

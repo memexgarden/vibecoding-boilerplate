@@ -36,14 +36,14 @@ that starts with "Release note:". Quote the changed text.
 `Resolution: maintainer-approval` allows exceptions. Invalid or missing policies
 require fixes. Project rules cannot override general rules. Only `new-document`
 and `decision-change` allow approval among general rules. Rule files determine
-policy. Required fixes have no checkbox. Revoking permission reopens prior
-acceptances.
+policy. Required fixes of blocking rules
+have no checkbox. Revoking permission reopens acceptances.
 
-To let only some rules block, list them above the first `###` heading, as in
-"- `access-control`" under `## Blocking rules`. Without the list each rule
-blocks. `secret` and `private-data` always block. An unknown name stops the
-review. The local review prints a `bd create` command for each nonblocking item.
-Suggest these issues to the person. Create only the ones that the person wants.
+To let only some rules block, list them above the first `###` heading, as
+"- `access-control`" under `## Blocking rules`. Without it each rule
+blocks. `secret` and `private-data` always block. The list on `main` counts. Unknown
+names stop the review. With [beads](beads.md) the local review prints a
+`bd create` command per nonblocking item. Create only those a person wants.
 
 - Open findings (`F3`) of blocking rules and failed configured models block the check. Notes
   (`N2`, up to three per model) are optional. Unknown rules and quotes absent
@@ -193,12 +193,12 @@ merge base survives edits to the title and description. For a branch in
 this repository, the local command checks for a nonempty title and refreshes
 the text hash without running models. GitHub checks `## Intent` when enabled. Use `--full`
 if the edit changes the requested outcome and needs a new review. When a review with a result of
-each model left findings open that no approval covers, the same head, merge
+each model left blocking findings open without approval, the same head, merge
 base, request and text do not run the models again. The run prints the open
-findings and notes with their IDs and exits 1. A new commit, another title or
-description or `--full` starts a new review. When `pnpm run review:approve`
-accepts each open finding, the run passes without the models.
-For open findings, text edits rerun the affected rules.
+findings and notes and exits 1. A new commit, title, description or
+`--full` starts a new review. When `pnpm run review:approve`
+accepts each open blocking finding, the run passes without the models.
+Text edits rerun the rules of open findings.
 
 When one model fails, the review keeps the output of each model that succeeded
 in `agent-review-local/model-outputs/<branch>.json`, with a hash of its input.
@@ -212,7 +212,7 @@ prints a line such as `Claude: reused the result for the same review input (from
 different input runs the model again. A run in which each model succeeds
 deletes the file. A failed model still gives exit 2 and never a pass.
 
-Exit 0 means success, 1 means open findings and 2 indicates a dirty tree, model
+Exit 0 means success, 1 means open blocking findings and 2 indicates a dirty tree, model
 failure, invalid arguments, missing settings or a request that changed during
 the review.
 
@@ -256,11 +256,11 @@ The marker records `head`, `base`, the `text` hash and optional packed
 `approved` IDs.
 
 CI skips models only if the newest unedited sign-off comes from a maintainer,
-matches head and merge base, and covers every open model finding. Forks
+matches head and merge base, and covers every open blocking model finding. Forks
 also require the same title and description. The separate PR intent workflow
 checks edits when enabled. The verdict still runs `new-document`, `decision-change` and
 `plan-in-docs`. It records eligible packed approvals under that login and stores
-the reviewed head as "Local review". Open findings still fail.
+the reviewed head as "Local review". Open blocking findings still fail.
 
 `scripts/check-ready-push.ts` blocks pushes to ready requests unless `pr:push`
 or `pr:ship` makes the push or GitHub is unreachable.

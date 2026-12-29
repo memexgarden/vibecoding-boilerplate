@@ -13,7 +13,7 @@ export const OLD_MARKER = "<!-- agent-review head=";
 // merge base of that review. A comment from before they were stored has
 // neither.
 export const MARKER_FIELDS =
-  /^<!-- agent-review(?:-master)? head=(\w+) blockers=(\d+)(?: reviewed=(\w+) base=(\w+))? -->/;
+  /^<!-- agent-review(?:-master)? head=(\w+) blockers=(\d+)(?: reviewed=(\w+) base=(\w+))?(?: failed=(\d+))? -->/;
 export const STATE_PATTERN = /^<!-- agent-review-state (\S+) -->$/m;
 export const OLD_FINDINGS_PATTERN = /^<!-- agent-review-findings (\S+) -->$/m;
 // The models read the open issues of the earlier review from this file. The

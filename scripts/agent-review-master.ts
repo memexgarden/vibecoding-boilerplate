@@ -230,9 +230,10 @@ export function masterBody({
     })),
   }));
   const openFindings = open.filter(isOpenFinding).length;
+  const failed = models.filter((model) => model.state === "failed").length;
   const render = (limits: CommentLimits) => {
     const lines: string[] = [
-      `${MASTER_MARKER}head=${head} blockers=${blockers}${read.reviewed ? ` reviewed=${read.reviewed} base=${read.base}` : ""} -->`,
+      `${MASTER_MARKER}head=${head} blockers=${blockers}${read.reviewed ? ` reviewed=${read.reviewed} base=${read.base}` : ""}${failed > 0 ? ` failed=${failed}` : ""} -->`,
       `<!-- agent-review-state ${pack({ issues: stored, reviews })} -->`,
       "### Agent review",
       "",
@@ -241,7 +242,7 @@ export function masterBody({
       `#### Open issues: ${open.length}`,
       "",
       open.length > 0
-        ? "Findings marked Fix required cannot be accepted. Only findings that permit maintainer approval and nonblocking notes have acceptance checkboxes. Replies are evidence, not approval. An open rule violation fails the check. An other issue does not."
+        ? "Findings marked Fix required cannot be accepted. Nonblocking issues and findings that permit maintainer approval have acceptance checkboxes. Replies are evidence, not approval. An open rule violation fails the check. An other issue does not."
         : "No issue is open.",
       "",
     ];

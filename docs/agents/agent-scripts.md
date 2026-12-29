@@ -91,10 +91,10 @@ copying all example tests.
 
 ## Monitor a pull request
 
-- Verify local findings against source. Fix real findings and merge or check
+- Verify local findings against source. Fix real findings that block and merge or check
   failures, commit and repeat the selected command. Stop and ask the person when a
   finding is wrong, or when its rule permits approval and the text seems
-  correct. CI fails on the same finding. After the owner approves, run
+  correct. CI fails on the same finding. Nonblocking findings do not stop the command. After the owner approves, run
   `pnpm run review:approve <IDs>` and retry.
 - Retry an incomplete review once. On another failure report output and
   stop. Never push to get a review from CI.

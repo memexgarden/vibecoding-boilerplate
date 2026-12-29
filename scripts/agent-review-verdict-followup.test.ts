@@ -325,7 +325,7 @@ test("verdict stores the commit that each model read, keeps the earlier one when
   assert.match(
     failed.master ?? "",
     new RegExp(
-      `^<!-- agent-review-master head=${newer} blockers=2 reviewed=${repo.head} base=${repo.base} -->`,
+      `^<!-- agent-review-master head=${newer} blockers=2 reviewed=${repo.head} base=${repo.base} failed=1 -->`,
     ),
   );
   assert.match(
@@ -337,7 +337,9 @@ test("verdict stores the commit that each model read, keeps the earlier one when
   assert.equal(first.master, undefined);
   assert.match(
     firstFailed.posted,
-    new RegExp(`^<!-- agent-review-master head=${newer} blockers=2 -->`),
+    new RegExp(
+      `^<!-- agent-review-master head=${newer} blockers=2 failed=1 -->`,
+    ),
   );
 });
 

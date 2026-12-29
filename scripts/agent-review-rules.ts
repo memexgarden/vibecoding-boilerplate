@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import {
@@ -54,48 +55,78 @@ export function ruleNames(): Set<string | undefined> {
   return new Set<string | undefined>(policies.keys());
 }
 
-/**
- * The rules that the project file lists under "## Blocking rules", before its
- * first rule. Without the section, each rule blocks. A name that is not a rule
- * is an error, because a typing error would turn off a blocking rule.
- */
-function blockingRules(): Set<string> | undefined {
-  const section = projectText()
+const sectionOf = (text: string): string | undefined =>
+  text
     .split(/^### /m)[0]
     ?.split(/^## Blocking rules[ \t]*$/m)[1]
     ?.split(/^## /m)[0];
-  if (section === undefined) {
-    return undefined;
-  }
-  const listed = [...section.matchAll(/^- `([^`]+)`/gm)].map(
-    ([, name]) => name ?? "",
-  );
-  const unknown = listed.filter((name) => !policies.has(name));
-  if (listed.length === 0 || unknown.length > 0) {
+
+/**
+ * The rules under "## Blocking rules" of the project file. An item in another
+ * form is an error, because a skipped one would turn off a blocking rule.
+ */
+function listedRules(section: string): string[] {
+  const items = section.split("\n").filter((line) => /^\s*[-*+]/.test(line));
+  const names = items.map((item) => /^- `([^`]+)`$/.exec(item.trimEnd())?.[1]);
+  const wrong = items.filter((_, index) => !names[index]);
+  if (items.length === 0 || wrong.length > 0) {
     throw new Error(
-      `${PROJECT_RULES_FILE}: "Blocking rules" ${unknown.length > 0 ? `lists ${unknown.join(", ")}, which the review does not have` : "lists no rule"}. Give one \`rule-name\` in each list item.`,
+      `${PROJECT_RULES_FILE}: write each blocking rule as "- \`rule-name\`"${wrong.length > 0 ? `, not as "${wrong.join('", "')}"` : ". The list is empty"}.`,
     );
   }
-  return new Set(
-    [...listed, ...SENSITIVE_RULES].filter((name) => name !== undefined),
-  );
+  return names.filter((name) => name !== undefined);
 }
 
-const blocking = blockingRules();
+const runGit = (...args: string[]) =>
+  spawnSync("git", args, { cwd: root, encoding: "utf8" });
 
-/** False when the project reports the findings of the rule but lets them pass. */
+/**
+ * The text of the project file on `main`. A branch must not choose the rules
+ * that block its own review. In CI the checkout is `main` and can have no
+ * remote branch.
+ */
+function mergedProjectText(): string {
+  const main = "refs/remotes/origin/main";
+  if (runGit("rev-parse", "--verify", "--quiet", main).status !== 0) {
+    return projectText();
+  }
+  const file = runGit("show", `${main}:${PROJECT_RULES_FILE}`);
+  return file.status === 0 ? file.stdout : "";
+}
+
+function readBlockingRules(): Set<string | undefined> | undefined {
+  const proposed = sectionOf(projectText());
+  const unknown = (proposed === undefined ? [] : listedRules(proposed)).filter(
+    (name) => !policies.has(name),
+  );
+  if (unknown.length > 0) {
+    throw new Error(
+      `${PROJECT_RULES_FILE}: "Blocking rules" lists ${unknown.join(", ")}, which the review does not have.`,
+    );
+  }
+  const merged = sectionOf(mergedProjectText());
+  return merged === undefined
+    ? undefined
+    : new Set([...listedRules(merged), ...SENSITIVE_RULES]);
+}
+
+// Read on first use, after the local review fetched `main`.
+let blocking: { rules: Set<string | undefined> | undefined } | undefined;
+const blockingRules = () => (blocking ??= { rules: readBlockingRules() }).rules;
+
 export const ruleBlocks = (rule: string | undefined): boolean =>
-  rule === undefined || blocking === undefined || blocking.has(rule);
+  rule === undefined || (blockingRules()?.has(rule) ?? true);
 
-/** False for a note, and for a finding of a rule that does not block. */
 export const isBlocking = (issue: Issue): boolean =>
   kindOf(issue) === "F" && ruleBlocks(issue.rule);
 
 /** What the models must know about the rules that do not block. */
-export const blockingText = (): string =>
-  blocking === undefined
-    ? ""
-    : `Only findings of these rules fail the check in this project: ${[...blocking].map((rule) => `\`${rule}\``).join(", ")}. Report the findings of each other rule in the same way. The project files them as follow-up work.\n\n`;
+export function blockingText(): string {
+  const rules = blockingRules();
+  return rules
+    ? `Only findings of these rules fail the check in this project: ${[...rules].map((rule) => `\`${rule}\``).join(", ")}. Report the findings of each other rule in the same way. The project files them as follow-up work.\n\n`
+    : "";
+}
 
 export const rulePermitsApproval = (rule: string | undefined): boolean =>
   rule !== undefined && policies.get(rule) === "maintainer-approval";
