@@ -416,8 +416,10 @@ async function review({
   // Saved outputs mean that the last run had a failed model and that the
   // state is the one before it, so that state cannot stand for this head.
   const edited = effectiveSaved?.text !== currentText;
+  const external =
+    contribution && contribution.pull.head.repo?.full_name !== repository;
   const reused =
-    savedOutputs || (contribution && edited)
+    savedOutputs || (external && edited)
       ? undefined
       : reusableIssues({
           full,

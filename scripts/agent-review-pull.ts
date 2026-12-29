@@ -22,7 +22,7 @@ export interface PullInfo {
   user: { login: string };
   labels: { name: string }[];
   base: { ref: string; sha: string };
-  head: { sha: string };
+  head: { sha: string; repo?: { full_name: string } | null };
 }
 
 export interface PullCheckout {
