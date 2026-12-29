@@ -9,7 +9,6 @@ import { loadEnv, type Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import { BaseSequencer, type TestSpecification } from "vitest/node";
 import { chunkUtilities } from "./build/chunk-utilities.ts";
-import VitestTimings from "./build/vitest-timings.ts";
 import { resolveLocalWorkers } from "./build/local-workers.ts";
 
 const TEST_CASE_PATTERN = /\b(?:it|test)\s*\(/g;
@@ -165,11 +164,6 @@ export default defineConfig(({ command, mode }) => {
     test: {
       // Logic tests need no browser. The rendered tests of `useLogic` opt into jsdom.
       environment: "node",
-      reporters: [
-        "default",
-        ...(process.env.GITHUB_ACTIONS === "true" ? ["github-actions"] : []),
-        new VitestTimings(),
-      ],
       // Reuse Vitest workers across files to skip per-file process start, module
       // re-import, and WASM re-compilation. Each test owns its app and database.
       isolate: false,
