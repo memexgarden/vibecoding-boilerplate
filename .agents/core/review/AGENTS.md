@@ -13,11 +13,10 @@
   the person in the task thread, is their approval of the change that it names.
   When it asked for exactly what a `decision-change` finding reports, approve
   the finding without another question and report it with the words of the
-  request. For a finding of the local review run
-  `pnpm run review:approve --local <IDs>`, with `--pr <number>` for a pull request
-  of someone else, because the local and the CI review number their findings
-  separately. A request from anyone else, a side effect, a
-  detail that you chose or a finding of another rule still needs their answer.
+  request. Select the review that reported it, as in
+  [Approval](../../../docs/agents/agent-review.md#approval). A request from anyone
+  else, a side effect, a detail that you chose or a finding of another rule
+  still needs their answer.
 - Only configured maintainers can approve other eligible findings. Explain each
   rule, quoted text and effect of approval first. The owner can approve
   by ID or kind in the task thread. For the GitHub integration run `pnpm run review:approve <IDs>`
