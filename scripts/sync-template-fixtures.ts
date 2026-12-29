@@ -144,11 +144,23 @@ export const SYNC_SCRIPTS = [
 ];
 
 let seed: Promise<{ template: string; start: string }> | undefined;
+const seeds = new Set<string>();
 after(async () => {
-  if (seed) {
-    await rm((await seed).template, { recursive: true, force: true });
+  for (const dir of seeds) {
+    await rm(dir, { recursive: true, force: true });
   }
 });
+
+async function prepareSeed() {
+  try {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "sync-seed-"));
+    seeds.add(dir);
+    return await createTemplate(dir);
+  } catch (error) {
+    seed = undefined;
+    throw error;
+  }
+}
 
 async function createTemplate(
   template: string,
@@ -211,9 +223,7 @@ export async function createProject(
   if (scripts) {
     start = (await createTemplate(template, scripts)).start;
   } else {
-    seed ??= mkdtemp(path.join(os.tmpdir(), "sync-seed-")).then((dir) =>
-      createTemplate(dir),
-    );
+    seed ??= prepareSeed();
     const base = await seed;
     await cp(base.template, template, { recursive: true });
     start = base.start;
