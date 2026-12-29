@@ -92,3 +92,23 @@ GitHub runner maintains one failure issue with a repair prompt and closes it on
 recovery. A separate GitHub job writes a summary of each full run on `main`,
 compares it with the previous one and sends scheduled runs to one Slack channel
 for all projects.
+
+## Test separation and timing
+
+Use `.unit.test.ts(x)` for isolated tests, `.test.ts(x)` for application
+fixtures and `.spec.ts` for Playwright. Keep user workflows in the E2E suite.
+Assert pixels only for visual requirements. Put constants in lightweight
+modules and use type-only imports for types. Keep browser contexts and
+database state isolated when sharing workers. Use the local worker limits.
+
+Run `pnpm run check:test-structure`. It follows imports through helpers.
+Wait for the result. If the test checks elapsed time, explain why on the
+line before the wait with `// test-clock: <reason>`.
+
+Review advisory timings in the log, GitHub job summary or local
+`.cache/test-timings/`. A file gets a flag above 1 s for units, 15 s for
+application tests, 30 s for browsers or 500 ms for Vitest collection.
+Browser time sums test attempts, including retries. Compare runs with
+similar load. A rise above 20% gets a flag when a matching successful
+run is available. Fresh CI runners might have no prior run. Investigate
+imports, fixture setup and waits. Timing flags never block a change.

@@ -258,6 +258,7 @@
     "scripts/check-app-test-inputs.ts",
     "scripts/check-test-structure.ts",
     "scripts/test-structure.test.ts",
+    "scripts/test-timings.test.ts",
     "workflows/workflow-pr-ready.yaml",
     "scripts/pr-ship.test.ts",
     "scripts/pr-ship-concurrent.test.ts",

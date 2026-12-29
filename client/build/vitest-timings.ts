@@ -1,0 +1,37 @@
+import path from "node:path";
+import type { Reporter } from "vitest/node";
+import { observeTimings, repoRoot, type Timing } from "./test-timings.ts";
+
+export default class VitestTimings implements Reporter {
+  onTestRunEnd: NonNullable<Reporter["onTestRunEnd"]> = (
+    modules,
+    errors,
+    reason,
+  ) => {
+    observeTimings(() => {
+      const config = modules[0]?.project.vitest.config;
+      const rows: Timing[] = [];
+      for (const module of modules) {
+        if (module.state() === "skipped") {
+          continue;
+        }
+        const { duration, collectDuration } = module.diagnostic();
+        rows.push({
+          file: path
+            .relative(repoRoot, module.moduleId)
+            .split(path.sep)
+            .join("/"),
+          group: module.project.name === "unit" ? "unit" : "application",
+          duration: Math.round(duration),
+          collect: Math.round(collectDuration),
+        });
+      }
+      return {
+        rows,
+        workers: config?.maxWorkers ?? 1,
+        filter: String(config?.testNamePattern ?? ""),
+        passed: reason === "passed" && !errors.length,
+      };
+    });
+  };
+}

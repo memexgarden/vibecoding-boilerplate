@@ -6,10 +6,9 @@ reasons and performance settings.
 
 ## Choose the test by risk
 
-Identify the likely defect, observable harm and gap in existing checks. Keep
-useful tests beside the code or in shared fixtures. Avoid tests of constants,
-types, implementation steps or forwarding already covered by callers. Small
-access decisions can still warrant tests.
+Choose the cheapest check that covers a plausible failure and a gap in
+coverage. Small access decisions can warrant tests. Avoid testing constants,
+types or forwarding that callers cover. Follow [test separation and timing](decisions/testing.md#test-separation-and-timing).
 
 - Use Vitest `unit` (`*.unit.test.ts` or `*.unit.test.tsx`) for stateless
   functions without an app or database.
