@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { closeSync, existsSync, openSync, readFileSync } from "node:fs";
-import path from "node:path";
+import { closeSync, openSync } from "node:fs";
+import { hasDraftCiWorkflow } from "./ci-inputs.ts";
 import {
   githubRepository,
   type GithubRepository,
@@ -94,13 +94,7 @@ const read = (args: string) => {
  * GitHub, so its state counts too. Each failed read gives "local".
  */
 export function mode(): "remote" | "local" {
-  const workflow = path.join(root, ".github/workflows/ci.yml");
-  if (
-    !existsSync(workflow) ||
-    !/^run-name:[^#\n]*'remote-babysit'[^#\n]*'Draft CI'/m.test(
-      readFileSync(workflow, "utf8"),
-    )
-  ) {
+  if (!hasDraftCiWorkflow(root)) {
     return "local";
   }
   cachedRepository ??= githubRepository(root);

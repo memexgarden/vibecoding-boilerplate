@@ -47,6 +47,7 @@ export interface CheckRecord {
   checks: {
     check?: {
       status: "passed";
+      base?: string;
       commands?: string[];
       skipped?: string[];
       hostedOnly?: string[];

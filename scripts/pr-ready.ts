@@ -128,9 +128,16 @@ function check() {
     },
   });
   requireUnchanged(sourceHead);
+  const base =
+    git({
+      root,
+      args: ["merge-base", sourceHead, "origin/main"],
+      allowFailure: true,
+    }).stdout || undefined;
   save(
     {
       status: "passed",
+      ...(base && { base }),
       commands: result.commands,
       ...(result.skipped.length > 0 && { skipped: result.skipped }),
       ...(result.hostedOnly.length > 0 && { hostedOnly: result.hostedOnly }),

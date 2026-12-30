@@ -37,6 +37,17 @@ export interface ProjectCiInputs {
   exclude?: Partial<Record<CiJobName, string[]>>;
   include?: Partial<Record<CiJobName, string[]>>;
   hostedOnly?: HostedOnlyJobName[];
+  pushGuard?: boolean;
+}
+
+export function hasDraftCiWorkflow(root: string): boolean {
+  const workflow = path.join(root, ".github/workflows/ci.yml");
+  return (
+    existsSync(workflow) &&
+    /^run-name:[^#\n]*'remote-babysit'[^#\n]*'Draft CI'/m.test(
+      readFileSync(workflow, "utf8"),
+    )
+  );
 }
 
 export const PROJECT_INPUTS_FILE = "scripts/ci-inputs.project.json";
@@ -212,7 +223,12 @@ export function loadProjectCiInputs(root: string): ProjectCiInputs {
     throw new Error(`Invalid ${PROJECT_INPUTS_FILE}: root must be an object.`);
   }
   for (const key of Object.keys(parsed as Record<string, unknown>)) {
-    if (key !== "exclude" && key !== "include" && key !== "hostedOnly") {
+    if (
+      key !== "exclude" &&
+      key !== "include" &&
+      key !== "hostedOnly" &&
+      key !== "pushGuard"
+    ) {
       throw new Error(
         `Invalid ${PROJECT_INPUTS_FILE}: unknown field "${key}".`,
       );
@@ -222,10 +238,17 @@ export function loadProjectCiInputs(root: string): ProjectCiInputs {
   const exclude = parseRuleSection(record.exclude, "exclude");
   const include = parseRuleSection(record.include, "include");
   const hostedOnly = parseHostedOnly(record.hostedOnly);
+  if (record.pushGuard !== undefined && typeof record.pushGuard !== "boolean") {
+    throw new Error(
+      `Invalid ${PROJECT_INPUTS_FILE}: pushGuard must be a boolean.`,
+    );
+  }
+  const pushGuard = record.pushGuard as boolean | undefined;
   return {
     ...(exclude ? { exclude } : {}),
     ...(include ? { include } : {}),
     ...(hostedOnly ? { hostedOnly } : {}),
+    ...(pushGuard !== undefined ? { pushGuard } : {}),
   };
 }
 

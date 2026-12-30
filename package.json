@@ -129,7 +129,7 @@
   },
   "simple-git-hooks": {
     "pre-commit": "( [ ! -f scripts/instructions.mjs ] || node scripts/instructions.mjs --check-index ) && pnpm exec lint-staged",
-    "pre-push": "[ ! -f scripts/check-ready-push.ts ] || pnpm exec node scripts/check-ready-push.ts \"$@\""
+    "pre-push": "refs=$(cat); [ ! -f scripts/check-ready-push.ts ] || printf '%s\\n' \"$refs\" | pnpm exec node scripts/check-ready-push.ts \"$@\" || exit 1; [ ! -f scripts/check-affected-push.ts ] || printf '%s\\n' \"$refs\" | pnpm exec node scripts/check-affected-push.ts \"$@\""
   },
   "lint-staged": {
     "**/*": [

@@ -34,21 +34,16 @@ tests can use `vars.CI_RUNNER`.
 
 ## Decisions
 
-In November 2026 the organization used its 2,000 free minutes in seven days. The
-team estimated $15 per month on Railway and $50 to $80 on GitHub. Ubicloud and
-Blacksmith required repository admin access and could see secrets. A similarly
-priced VPS needed maintenance.
+In November 2026 the organization used its 2,000 free minutes in seven days.
+Railway cost about $15 per month compared to $50 to $80 on GitHub. Ubicloud and
+Blacksmith required repository admin access, and a VPS needed maintenance.
 
-pnpm installs pinned Node with project dependencies, saving about 10 seconds,
-and CI install steps set `SKIP_INSTALL_SIMPLE_GIT_HOOKS=1` to skip hook setup.
-Jobs without project installation (review and file protection) use
-`actions/setup-node` because the default runner version can be too old for
-TypeScript. Dependency and browser caches saved no time. Install only the
-required browser, without `--with-deps`. That option spent 21 seconds installing
-unused fonts. Downloading the browser took four seconds, about as long as cache
-restore. `check:coss-css` uses `@tailwindcss/node` and `@tailwindcss/oxide` in
-`client/build/utility-css.ts` without bundling JavaScript or running React
-Compiler.
+pnpm installs pinned Node with dependencies (about 10s saved), and CI sets
+`SKIP_INSTALL_SIMPLE_GIT_HOOKS=1`. Jobs without install use `actions/setup-node`
+because runner Node can be too old for TypeScript. Caches saved no time. Install
+only the needed browser without `--with-deps` (4s instead of 21s of unused
+fonts). `check:coss-css` uses `@tailwindcss/node` and `@tailwindcss/oxide` in
+`client/build/utility-css.ts` without bundling JS or React Compiler.
 
 ### Job selection
 
@@ -317,6 +312,13 @@ same time and check for conflicts before `pr:push` returns a ready request to
 draft or either command labels or pushes. When one fails, the other still
 finishes so its pass is saved for the next run. A local failure exits 1. Passes
 belong to the commit. Review reuse also needs the same request and merge base.
+
+`scripts/check-affected-push.ts` runs in the `pre-push` hook when the Draft CI
+workflow is present or `scripts/ci-inputs.project.json` sets `"pushGuard": true`
+(`false` disables it). It refuses branch pushes to the repository's own GitHub
+remote unless that exact commit has a saved `pr:ready check` pass on a base on
+`origin/main`. Forks, tags, deletions, commits on `origin/main` and
+`PR_READY_PUSH=1` are allowed. Failed lookups warn and allow.
 
 If Draft CI is pending, exit code 2 means wait and repeat the same command.
 Once "CI passed" succeeds for this commit, the command signs off and marks
