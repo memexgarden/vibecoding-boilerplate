@@ -205,9 +205,21 @@ closure was authorized.
 Stop on successful `pr-wait` completion or a passing latest-head merge gate
 in T3. Report readiness unless explicitly asked to merge. Never merge BEHIND or
 DIRTY. After an update repeat the selected publication command and wait for
-green again. With a [merge queue](ci.md#merge-queue), `pnpm run pr:queue`
-verifies the maintainer sign-off, requests the merge with your `gh` login, and
-adds the pull request to the queue once checks pass (projects can enable this
-after `pr:ship` and `pr:push` in `scripts/pr-ship.project.json`). Wait until it
-is merged. When the queue removes it, read the failed run of the queue, fix the
-branch and add it again.
+green again.
+
+With a [merge queue](ci.md#merge-queue), `pnpm run pr:queue` adds the pull
+request to it. Wait until it is merged. When the queue removes it, read the
+failed run of the queue, fix the branch and add it again.
+
+### Enter the merge queue
+
+By default `pr:ship` and `pr:push` do not request a merge. To queue shipped PRs
+automatically, set `{"mergeQueue": true}` in project-owned
+`scripts/pr-ship.project.json`. After sign-off and readiness, both commands
+request the merge with the person's `gh` login (replacing workflow requests),
+enqueue when checks pass, and look 60 times, five seconds apart. Exit codes: `0`
+queued, merged, no queue or no merge permission; `3` merge requested, but a
+check or approval is missing or failed; `1` not queued, with the cause. Nothing
+merges without a queue. `pnpm run pr:queue` runs only this step, after it
+verifies the maintainer sign-off. It needs "Allow auto-merge" in the GitHub
+settings.
