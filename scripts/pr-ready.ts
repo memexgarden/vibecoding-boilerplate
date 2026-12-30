@@ -21,6 +21,7 @@ import {
   type PassedInputs,
   type ReviewResult,
 } from "./pr-ready-checks.ts";
+import { queueShippedPull, shouldQueueOnShip } from "./merge-queue.ts";
 import { evidence } from "./pr-ready-evidence.ts";
 import {
   clean,
@@ -507,6 +508,7 @@ if (step === "mode") {
 } else if (publishes) {
   // The merge can change the workflow, so the choice comes after it.
   merge();
+  const queueAfterShip = shouldQueueOnShip(root);
   const selected = flag?.slice(2) ?? mode();
   if (!flag) {
     console.log(
@@ -525,6 +527,9 @@ if (step === "mode") {
     });
   } else {
     await others[step]?.();
+  }
+  if (queueAfterShip) {
+    await queueShippedPull();
   }
 } else if (step === "all") {
   Object.values(steps).forEach((runStep) => runStep());

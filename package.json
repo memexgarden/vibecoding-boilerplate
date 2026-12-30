@@ -86,6 +86,7 @@
     "pr:ready": "node scripts/pr-ready.ts",
     "pr:ship": "node scripts/change.mjs require && node scripts/pr-ready.ts ship-all",
     "pr:push": "node scripts/change.mjs require && node scripts/pr-ready.ts push-all",
+    "pr:queue": "node scripts/merge-queue.ts",
     "issues:join": "node scripts/issues-join.ts",
     "release:check": "node scripts/release-check.ts"
   },
