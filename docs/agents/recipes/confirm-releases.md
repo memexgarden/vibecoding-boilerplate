@@ -76,6 +76,5 @@ answer changes. The response is `{ "answer": "pending" }`, or `approved`,
 - Show who started which release with a link to the run, in its own words.
 - Let an unanswered request expire after less than 10 minutes.
 
-A service in a private network needs a step in `confirm-release.yml` that joins
-the network before the last step. The template owns this file, so a person first
-takes it over with `template:sync own`, as [Sync](../sync.md) describes.
+GitHub's runners must reach the address. For a service in a private network,
+publish only this one path, for example through a tunnel.

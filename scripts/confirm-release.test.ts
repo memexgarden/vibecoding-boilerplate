@@ -20,8 +20,10 @@ function jobsOf(workflow: string): Map<string, string> {
   const [, jobs = ""] = workflow.split(/^jobs:\n/m);
   return new Map(
     jobs
-      .split(/^(?= {2}[\w-]+:\n)/m)
-      .map((text) => [/^ {2}([\w-]+):\n/.exec(text)?.[1], text] as const)
+      .split(/^(?= {2}[\w-]+:(?: +#.*)?\n)/m)
+      .map(
+        (text) => [/^ {2}([\w-]+):(?: +#.*)?\n/.exec(text)?.[1], text] as const,
+      )
       .filter((entry): entry is [string, string] => entry[0] !== undefined),
   );
 }
@@ -64,8 +66,10 @@ function problems(workflow: string, read = readWorkflow): string[] {
     if (!waits(id)) {
       found.push(`${id} does not wait for ${confirm}`);
     }
+    const condition = conditionOf(text);
     if (
-      /^ {4}if:[^]*?(?:always|cancelled|failure)\(/m.test(conditionOf(text))
+      /(?:always|cancelled|failure)\(/.test(condition) &&
+      !condition.includes(`needs.${confirm}.result == 'success'`)
     ) {
       found.push(`${id} can run after a denied release`);
     }
@@ -147,6 +151,10 @@ ${REFUSE}
     if: >-
       !cancelled() && inputs.notes
 ${REFUSE}
+  summary:
+    needs: confirm
+    if: \${{ always() && needs.confirm.result == 'success' }}
+${REFUSE}
   store:
     needs: confirm
     uses: ./.github/workflows/store.yml
@@ -157,7 +165,7 @@ ${REFUSE}
 jobs:
   safe:
 ${REFUSE}
-  upload:
+  upload: # to the store
     steps:
       - run: upload
 `,
