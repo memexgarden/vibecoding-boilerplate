@@ -98,6 +98,22 @@ test("a review failure keeps the check pass, and the next run runs only the revi
   assert.equal(count(x.calls(), "run ci:checks"), 1, x.calls());
 });
 
+test("a check pass of another environment does not count after a review failure", (t) => {
+  const x = setup(t);
+  const failed = x.run("ship-all", {
+    ...withPull,
+    ...meeting(t),
+    REVIEW_STATUS: "1",
+    TZ: "UTC",
+  });
+  assert.equal(failed.status, 1);
+  assert.equal(x.record().checks.check.status, "passed");
+
+  const retried = x.run("ship-all", { ...withPull, TZ: "Asia/Tokyo" });
+  assert.equal(retried.status, 0, retried.output);
+  assert.equal(count(x.calls(), "run ci:checks"), 2, x.calls());
+});
+
 test("both failures are reported together", (t) => {
   const x = setup(t);
   const failed = x.run("ship-all", {

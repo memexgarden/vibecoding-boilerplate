@@ -297,7 +297,11 @@ async function reviewIfNeeded(sourceHead?: string) {
   }
 }
 function checkPassed() {
-  if (recordOfHead()?.checks.check) {
+  const saved = recordOfHead();
+  if (
+    saved?.checks.check &&
+    saved.passedEnvironment === testEnvironmentKey(root)
+  ) {
     console.log("Local CI checks passed at HEAD. They do not run again.");
     return true;
   }

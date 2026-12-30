@@ -231,7 +231,8 @@ Fix failures locally to avoid repeated paid runs on ready pushes.
 After a merge of `origin/main`, a job that passed runs again only when the
 branch's own changes since that pass reach its inputs: its new commits and the
 files of the merge that it changes too, such as a resolved conflict. A file
-that only `main` changed does not count. An explicit rerun on a passing head
+that only `main` changed does not count. Another
+[environment](agent-scripts.md#passes-of-test-files) reruns all. An explicit rerun on a passing head
 rechecks against the merge base.
 
 - For changed script inputs, `ci:checks` includes
