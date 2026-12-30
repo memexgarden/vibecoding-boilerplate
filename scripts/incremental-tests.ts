@@ -29,6 +29,7 @@ import {
   parseVitestJsonReport,
   readTestPasses,
   recordTestPasses,
+  testEnvironmentKey,
   testPassesPath,
 } from "./incremental-test-store.ts";
 import { fail, git } from "./template-files.ts";
@@ -39,6 +40,7 @@ export {
   parseVitestJsonReport,
   readTestPasses,
   recordTestPasses,
+  testEnvironmentKey,
   testPassesPath,
 } from "./incremental-test-store.ts";
 
@@ -116,6 +118,18 @@ export function isCleanWorkingTree(root: string): boolean {
     allowFailure: true,
   });
   return status.status === 0 && status.stdout.length === 0;
+}
+
+/** Whether the files are still those of `head`, also after a commit during a run. */
+export function isStillAt(root: string, head: string): boolean {
+  const current = git({
+    root,
+    args: ["rev-parse", "HEAD"],
+    allowFailure: true,
+  });
+  return (
+    current.status === 0 && current.stdout === head && isCleanWorkingTree(root)
+  );
 }
 
 export function isAncestorCommit(
@@ -287,6 +301,11 @@ export function selectAffectedAppTestsForChanges({
     reason,
     tests: allTests,
   });
+  // Before the filter below, because it leaves out most files in `scripts/`.
+  const configuration = changed.find((file) => APP_FULL_FILES.has(file));
+  if (configuration) {
+    return full(`${configuration} configures all app tests`);
+  }
   const changedInputs = changed.filter((file) =>
     matchesJobInput("appTests", file, project),
   );
@@ -305,7 +324,7 @@ export function selectAffectedAppTestsForChanges({
   }
 
   for (const file of changedInputs) {
-    if (APP_FULL_FILES.has(file) || CONFIG_OR_DOTFILE.test(file)) {
+    if (CONFIG_OR_DOTFILE.test(file)) {
       return full(`${file} configures all app tests`);
     }
     if (file.startsWith("client/build/")) {
@@ -492,6 +511,7 @@ export function planIncrementalSuite({
     }
   }
   const byCommit = new Map<string, TestSelection>();
+  const editedSince = new Map<string, Set<string>>();
   for (const commit of commits) {
     if (commit === head) {
       byCommit.set(commit, { full: false, tests: [] });
@@ -503,6 +523,10 @@ export function planIncrementalSuite({
       });
     } else {
       byCommit.set(commit, selectSince(commit));
+      editedSince.set(
+        commit,
+        new Set(listChangedFiles(root, commit, head) ?? branchTests),
+      );
     }
   }
 
@@ -515,7 +539,13 @@ export function planIncrementalSuite({
       continue;
     }
     const since = byCommit.get(commit);
-    if (!since || since.full || since.tests.includes(file)) {
+    if (
+      !since ||
+      since.full ||
+      since.tests.includes(file) ||
+      // A project can leave a test file out of the CI inputs that select tests.
+      editedSince.get(commit)?.has(file)
+    ) {
       toRun.push(file);
     } else {
       skipped.push({ file, commit });
@@ -557,7 +587,8 @@ export function runIncrementalAppTests({
   const project = loadProjectCiInputs(root);
   const cleanTree = isCleanWorkingTree(root);
   const passesFile = testPassesPath(root);
-  const savedPasses = readTestPasses(passesFile).suites.appTests;
+  const environment = testEnvironmentKey(root);
+  const savedPasses = readTestPasses(passesFile, environment).suites.appTests;
   const plan = planIncrementalSuite({
     root,
     head,
@@ -588,7 +619,7 @@ export function runIncrementalAppTests({
     `App tests: running ${plan.toRun.length} of ${plan.branchTests.length} affected file(s)${skipNote}${reasonNote}.`,
   );
   if (cleanTree) {
-    dropTestPasses(passesFile, "appTests", plan.toRun);
+    dropTestPasses(passesFile, "appTests", plan.toRun, environment);
   }
   const reportDir = mkdtempSync(path.join(os.tmpdir(), "app-test-results-"));
   const reportFile = path.join(reportDir, "vitest-results.json");
@@ -605,14 +636,14 @@ export function runIncrementalAppTests({
       : []),
     ...clientFiles,
   ];
+  let status = 0;
   try {
-    let status = 0;
     if (runPnpmStatus) {
       status = runPnpmStatus(args);
     } else {
       runPnpm(args);
     }
-    if (cleanTree && isCleanWorkingTree(root)) {
+    if (cleanTree && isStillAt(root, head)) {
       if (existsSync(reportFile)) {
         const outcomes = parseVitestJsonReport(reportFile, {
           root,
@@ -624,6 +655,7 @@ export function runIncrementalAppTests({
             passed: outcomes.passed,
             failed: outcomes.failed,
             head,
+            environment,
           });
         }
       } else if (status === 0) {
@@ -631,14 +663,16 @@ export function runIncrementalAppTests({
           passed: plan.toRun,
           failed: [],
           head,
+          environment,
         });
       }
     }
-    if (status !== 0) {
-      onFailure(`pnpm ${args.join(" ")} failed.`);
-    }
   } finally {
     rmSync(reportDir, { recursive: true, force: true });
+  }
+  // It can end the process, which would leave the folder behind.
+  if (status !== 0) {
+    onFailure(`pnpm ${args.join(" ")} failed.`);
   }
   return { skipped: false, command: "pnpm run test:app" };
 }

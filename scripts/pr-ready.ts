@@ -194,7 +194,7 @@ function reportLocal() {
     ? [
         ...saved.checks.check.commands.map((cmd) => `- \`${cmd}\`: passed`),
         ...(saved.checks.check.skipped ?? []).map(
-          (cmd) => `- \`${cmd}\`: skipped (unchanged inputs)`,
+          (cmd) => `- \`${cmd}\`: skipped (no change that still needs it)`,
         ),
         ...(saved.checks.check.hostedOnly ?? []).map(
           (cmd) => `- \`${cmd}\`: skipped (${HOSTED_ONLY_REASON})`,
@@ -315,7 +315,7 @@ async function reviewAndCheck({
   } else {
     requireUnchanged(expectedHead);
   }
-  if (reuse && checkPassed()) {
+  if (reuse && process.env.PR_READY_FRESH !== "1" && checkPassed()) {
     await reviewIfNeeded(expectedHead);
     return false;
   }

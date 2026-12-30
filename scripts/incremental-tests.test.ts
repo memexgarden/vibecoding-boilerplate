@@ -16,6 +16,7 @@ import {
   recordTestPasses,
   selectAffectedAppTests,
   selectAffectedAppTestsForChanges,
+  testEnvironmentKey,
   testPassesPath,
 } from "./incremental-tests.ts";
 import { runLocalCiCheck } from "./pr-ready-checks.ts";
@@ -199,7 +200,6 @@ test("incremental app tests reuse untouched passes across fix commits, drop fail
   const { root, write, commit, main } = makeAppRepo(t);
   const passesFile = testPassesPath(root);
 
-  // Commit 1 touches both feature A and feature B.
   write(
     "client/src/features/a/logic.ts",
     'import { add } from "@app/common/math.js";\nexport const a = () => add(1, 3);\n',
@@ -270,9 +270,12 @@ test("incremental app tests reuse untouched passes across fix commits, drop fail
     failed = true;
   }
   assert.equal(failed, true);
-  assert.deepEqual(readTestPasses(passesFile).suites.appTests, {
-    "client/src/features/a/a.unit.test.ts": c1,
-  });
+  assert.deepEqual(
+    readTestPasses(passesFile, testEnvironmentKey(root)).suites.appTests,
+    {
+      "client/src/features/a/a.unit.test.ts": c1,
+    },
+  );
 
   // Commit 2 fixes only B -> only B runs; A is skipped as already passed at c1.
   write("client/src/features/b/logic.ts", "export const b = () => 4;\n");
@@ -287,10 +290,13 @@ test("incremental app tests reuse untouched passes across fix commits, drop fail
     appCall.filter((a) => a.startsWith("src/")),
     ["src/features/b/b.test.ts"],
   );
-  assert.deepEqual(readTestPasses(passesFile).suites.appTests, {
-    "client/src/features/a/a.unit.test.ts": c1,
-    "client/src/features/b/b.test.ts": c2,
-  });
+  assert.deepEqual(
+    readTestPasses(passesFile, testEnvironmentKey(root)).suites.appTests,
+    {
+      "client/src/features/a/a.unit.test.ts": c1,
+      "client/src/features/b/b.test.ts": c2,
+    },
+  );
 
   // Commit 3 edits only A and fails -> A's old pass at c1 is DROPPED before running; B stays at c2.
   write(
@@ -306,9 +312,12 @@ test("incremental app tests reuse untouched passes across fix commits, drop fail
   } catch {
     // expected
   }
-  assert.deepEqual(readTestPasses(passesFile).suites.appTests, {
-    "client/src/features/b/b.test.ts": c2,
-  });
+  assert.deepEqual(
+    readTestPasses(passesFile, testEnvironmentKey(root)).suites.appTests,
+    {
+      "client/src/features/b/b.test.ts": c2,
+    },
+  );
 
   // Non-ancestor pass commit (simulated amend/rebase) must NOT be skipped.
   const planNonAncestor = planIncrementalSuite({
@@ -325,6 +334,21 @@ test("incremental app tests reuse untouched passes across fix commits, drop fail
   });
   assert.ok(planNonAncestor.toRun.includes("client/src/features/b/b.test.ts"));
   assert.equal(planNonAncestor.skipped.length, 0);
+
+  // An edited test file runs, also when the selector leaves it out.
+  const planEdited = planIncrementalSuite({
+    root,
+    head: c3,
+    mergeBase: main,
+    fresh: false,
+    cleanTree: true,
+    savedPasses: { "client/src/features/a/logic.ts": c2 },
+    selectSince: (fromRef) => ({
+      full: false,
+      tests: fromRef === main ? ["client/src/features/a/logic.ts"] : [],
+    }),
+  });
+  assert.deepEqual(planEdited.toRun, ["client/src/features/a/logic.ts"]);
 
   // Dirty working tree must NOT skip any test.
   const planDirty = planIncrementalSuite({
@@ -412,26 +436,18 @@ test("corrupt or mismatched test pass records and unreliable reports never skip 
   const passesFile = path.join(dir, "passes.json");
 
   writeFileSync(passesFile, "{not json");
-  assert.deepEqual(readTestPasses(passesFile).suites.appTests, {});
+  assert.deepEqual(readTestPasses(passesFile, "any").suites.appTests, {});
 
   recordTestPasses(passesFile, "appTests", {
     passed: ["client/src/a.test.ts"],
     failed: [],
     head: "a".repeat(40),
-    nodeVersion: "v99.0.0",
+    environment: "saved",
   });
-  assert.deepEqual(
-    readTestPasses(passesFile, { nodeVersion: "v24.0.0" }).suites.appTests,
-    {},
-  );
+  assert.deepEqual(readTestPasses(passesFile, "other").suites.appTests, {});
 
-  dropTestPasses(passesFile, "appTests", ["client/src/a.test.ts"], {
-    nodeVersion: "v99.0.0",
-  });
-  assert.deepEqual(
-    readTestPasses(passesFile, { nodeVersion: "v99.0.0" }).suites.appTests,
-    {},
-  );
+  dropTestPasses(passesFile, "appTests", ["client/src/a.test.ts"], "saved");
+  assert.deepEqual(readTestPasses(passesFile, "saved").suites.appTests, {});
 
   // Non-zero exit with zero reported failed files (e.g. crash/unhandled error) is unreliable.
   const vitestFile = path.join(dir, "vitest.json");
@@ -457,7 +473,8 @@ test("corrupt or mismatched test pass records and unreliable reports never skip 
   writeFileSync(
     nodeEvents,
     JSON.stringify({
-      type: "pass",
+      type: "summary",
+      success: true,
       file: path.join(dir, "scripts/a.test.ts"),
     }) + "\n",
   );
@@ -469,4 +486,17 @@ test("corrupt or mismatched test pass records and unreliable reports never skip 
     }).reliable,
     false,
   );
+});
+
+test("the environment key follows Node, the installed packages and the variables of tests", (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "inc-env-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const key = (variables: NodeJS.ProcessEnv = {}) =>
+    testEnvironmentKey(root, variables);
+  const before = key({ NODE_ENV: "test", TERM: "xterm" });
+  assert.equal(key({ NODE_ENV: "test", TERM: "dumb" }), before);
+  assert.notEqual(key({ NODE_ENV: "production" }), before);
+  mkdirSync(path.join(root, "node_modules/.pnpm"), { recursive: true });
+  writeFileSync(path.join(root, "node_modules/.pnpm/lock.yaml"), "a: 1\n");
+  assert.notEqual(key({ NODE_ENV: "test" }), before);
 });

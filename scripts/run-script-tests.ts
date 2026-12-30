@@ -21,11 +21,13 @@ import { loadProjectCiInputs, matchesJobInput } from "./ci-inputs.ts";
 import {
   dropTestPasses,
   isCleanWorkingTree,
+  isStillAt,
   parseNodeTestEvents,
   planIncrementalSuite,
   readTestPasses,
   recordTestPasses,
   selectAffectedScriptTests,
+  testEnvironmentKey,
   testPassesPath,
 } from "./incremental-tests.ts";
 import { git } from "./template-files.ts";
@@ -460,6 +462,7 @@ if (
   let selected: string[];
   let incrementalHead: string | undefined;
   let passesFile: string | undefined;
+  const environment = testEnvironmentKey(root);
   const useIncremental =
     parsed.affected &&
     process.env.CI !== "true" &&
@@ -485,7 +488,8 @@ if (
       .map((entry) => `scripts/${entry}`);
     if (mergeBase && head) {
       passesFile = testPassesPath(root);
-      const savedPasses = readTestPasses(passesFile).suites.scriptTests;
+      const savedPasses = readTestPasses(passesFile, environment).suites
+        .scriptTests;
       const plan = planIncrementalSuite({
         root,
         head,
@@ -554,8 +558,11 @@ if (
   let eventsDir: string | undefined;
   let eventsFile: string | undefined;
   const reporterArgs: string[] = [];
-  if (recordResults && passesFile) {
-    dropTestPasses(passesFile, "scriptTests", selected);
+  // Also when another reporter hides the results: a failure must not keep a pass.
+  if (incrementalHead && passesFile) {
+    dropTestPasses(passesFile, "scriptTests", selected, environment);
+  }
+  if (recordResults) {
     eventsDir = mkdtempSync(path.join(os.tmpdir(), "script-test-events-"));
     eventsFile = path.join(eventsDir, "events.jsonl");
     const reporter = fileURLToPath(
@@ -593,11 +600,12 @@ if (
         expectedFiles: selected,
         exitCode,
       });
-      if (outcomes.reliable && isCleanWorkingTree(root)) {
+      if (outcomes.reliable && isStillAt(root, incrementalHead)) {
         recordTestPasses(passesFile, "scriptTests", {
           passed: outcomes.passed,
           failed: outcomes.failed,
           head: incrementalHead,
+          environment,
         });
       }
     } finally {

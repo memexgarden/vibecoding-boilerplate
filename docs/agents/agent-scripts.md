@@ -73,9 +73,10 @@ passed, with its commit, in `.git/pr-ready-test-passes.json`. The next run skips
 a file when the changes since that commit do not reach it, so a fix of one test
 does not run the others again. A file loses its saved pass before it runs.
 
-A changed configuration file, lockfile or shared setup, or a commit that is not
-an ancestor, runs all tests. So does a changed file of the application tests that
-no test names. For the script tests, add `// @reads` as above. A dirty tree or an
+A changed configuration file or lockfile runs all tests. So does a changed file
+of the application tests that no test names. A pass does not count when its
+commit is not an ancestor, or after a change of Node, the installed dependencies
+or a variable such as `NODE_ENV`. For the script tests, add `// @reads` as above. A dirty tree or an
 option such as `--test-name-pattern` neither uses nor saves a pass, and
 `--fresh` ignores the saved passes. Hosted CI does not use them.
 

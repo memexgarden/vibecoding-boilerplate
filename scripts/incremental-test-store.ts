@@ -1,5 +1,6 @@
 // Persistent per-file test pass store and structured report parsers for
 // incremental local app tests (Vitest) and script tests (node --test).
+import { createHash } from "node:crypto";
 import {
   existsSync,
   readFileSync,
@@ -11,13 +12,13 @@ import path from "node:path";
 import { git } from "./template-files.ts";
 
 export const TEST_PASSES_FILE = "pr-ready-test-passes.json";
-export const TEST_PASSES_VERSION = 1;
+export const TEST_PASSES_VERSION = 2;
 
 export type IncrementalSuite = "appTests" | "scriptTests";
 
 export interface TestPassesRecord {
   version: number;
-  nodeVersion: string;
+  environment: string;
   suites: Record<IncrementalSuite, Record<string, string>>;
 }
 
@@ -28,11 +29,36 @@ export interface ParsedTestOutcomes {
 }
 
 const COMMIT_SHA = /^[0-9a-f]{40}$/;
+const ENVIRONMENT_NAME =
+  /^(?:NODE_ENV|NODE_OPTIONS|TZ|LANG|LC_ALL|DATABASE_URL|VITE_.+)$/;
 
-function emptyRecord(nodeVersion = process.version): TestPassesRecord {
+/**
+ * What can change a test result without a change in Git: Node, the installed
+ * dependencies and the variables that tests read. It is a hash, so the file
+ * never holds a value of a variable.
+ */
+export function testEnvironmentKey(
+  root: string,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  // pnpm writes the lockfile of what it installed here.
+  const installed = path.join(root, "node_modules/.pnpm/lock.yaml");
+  const inputs = [
+    process.version,
+    process.platform,
+    process.arch,
+    existsSync(installed) ? readFileSync(installed, "utf8") : "",
+    Object.entries(env)
+      .filter(([name]) => ENVIRONMENT_NAME.test(name))
+      .toSorted(([a], [b]) => (a < b ? -1 : 1)),
+  ];
+  return createHash("sha256").update(JSON.stringify(inputs)).digest("hex");
+}
+
+function emptyRecord(environment: string): TestPassesRecord {
   return {
     version: TEST_PASSES_VERSION,
-    nodeVersion,
+    environment,
     suites: { appTests: {}, scriptTests: {} },
   };
 }
@@ -51,38 +77,38 @@ export function testPassesPath(root: string): string {
 
 export function readTestPasses(
   file: string,
-  { nodeVersion = process.version }: { nodeVersion?: string } = {},
+  environment: string,
 ): TestPassesRecord {
   if (!existsSync(file)) {
-    return emptyRecord(nodeVersion);
+    return emptyRecord(environment);
   }
   try {
     const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
     if (
       !isPlainObject(parsed) ||
       parsed.version !== TEST_PASSES_VERSION ||
-      parsed.nodeVersion !== nodeVersion ||
+      parsed.environment !== environment ||
       !isPlainObject(parsed.suites)
     ) {
-      return emptyRecord(nodeVersion);
+      return emptyRecord(environment);
     }
-    const result = emptyRecord(nodeVersion);
+    const result = emptyRecord(environment);
     for (const suite of ["appTests", "scriptTests"] as const) {
       const entries = parsed.suites[suite];
       if (!isPlainObject(entries)) {
-        return emptyRecord(nodeVersion);
+        return emptyRecord(environment);
       }
       for (const [testFile, sha] of Object.entries(entries)) {
         if (typeof sha === "string" && COMMIT_SHA.test(sha)) {
           result.suites[suite][testFile] = sha;
         } else {
-          return emptyRecord(nodeVersion);
+          return emptyRecord(environment);
         }
       }
     }
     return result;
   } catch {
-    return emptyRecord(nodeVersion);
+    return emptyRecord(environment);
   }
 }
 
@@ -97,12 +123,12 @@ export function dropTestPasses(
   file: string,
   suite: IncrementalSuite,
   files: readonly string[],
-  options?: { nodeVersion?: string },
+  environment: string,
 ): void {
   if (files.length === 0) {
     return;
   }
-  const record = readTestPasses(file, options);
+  const record = readTestPasses(file, environment);
   let changed = false;
   for (const entry of files) {
     if (entry in record.suites[suite]) {
@@ -122,15 +148,15 @@ export function recordTestPasses(
     passed,
     failed,
     head,
-    nodeVersion = process.version,
+    environment,
   }: {
     passed: readonly string[];
     failed: readonly string[];
     head: string;
-    nodeVersion?: string;
+    environment: string;
   },
 ): void {
-  const record = readTestPasses(file, { nodeVersion });
+  const record = readTestPasses(file, environment);
   for (const entry of passed) {
     record.suites[suite][entry] = head;
   }
@@ -240,7 +266,11 @@ export function parseNodeTestEvents(
       .split("\n")
       .filter((line) => line.trim().length > 0);
     for (const line of lines) {
-      const event = JSON.parse(line) as { type?: unknown; file?: unknown };
+      const event = JSON.parse(line) as {
+        type?: unknown;
+        file?: unknown;
+        success?: unknown;
+      };
       const rel =
         typeof event.file === "string"
           ? toRepoRelative(event.file, realRoot)
@@ -253,7 +283,10 @@ export function parseNodeTestEvents(
           unknownFailed = true;
         }
       } else if (
-        event.type === "pass" &&
+        // Node sends the summary of a file only after the whole file ran. A
+        // passed test alone can come from a file that was interrupted.
+        event.type === "summary" &&
+        event.success === true &&
         expected.has(rel) &&
         !failed.has(rel)
       ) {
