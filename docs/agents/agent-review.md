@@ -116,8 +116,7 @@ a login. Its check fails until a maintainer reviews it
 
 ## Review scope
 
-Models read the title, description and commit messages. After a local pass on the same repository, text edits run automated checks only. The master comment tracks the latest commit each model
-read. Review searches subsequent commits for new issues, retaining earlier
+Models read the title, description and commit messages. After a local pass on the same repository, text edits run automated checks only. The master comment tracks the latest commit that a complete review read. Review searches subsequent commits for new issues, retaining earlier
 context. A new change can make earlier text wrong, so a finding on text that
 the new commits do not change still blocks under a new ID when it matches no
 earlier issue. After a failure, each model resumes from the last commit it read.
@@ -201,8 +200,7 @@ in `agent-review-local/model-outputs/<branch>.json`, with a hash of its input.
 The input is the head, merge base, earlier review, request number, title,
 description, `--full`, model settings, prompt, project rules and schema. While
 the state file is unchanged, the next run with the same `--full` value starts
-from the state before the failed run, without a pass or the open findings of
-that state. It runs only the models without an output for the same input. When
+from the state before the failed run and reviews its open findings again. It runs only the models without an output for the same input. When
 no model succeeded, it starts from the state of the failed run. A run in which each model succeeds deletes
 the file. A failed model still gives exit 2 and never a pass.
 
@@ -228,7 +226,7 @@ counting, so many small fixes go to both.
    and it posts, approves, pushes and merges nothing. It refuses a checkout that
    has commits of the pull request. The state is `agent-review-local/pr~<number>.json`.
 3. Edit the summary file that the command names, add your own points and post it
-   as one comment. An agent posts it only when a person asks for that. A later
+   as one comment. An agent posts it only on request. A later
    run writes a new file and keeps your edits.
 4. After the update of the contributor, run the command again. It reads the new
    commits and keeps the finding IDs.
