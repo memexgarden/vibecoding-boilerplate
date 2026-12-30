@@ -53,7 +53,8 @@ Compiler.
 ### Job selection
 
 Drafts without `remote-babysit` get lint on changed sources, formatting,
-Effect and migration checks. These give feedback only. Labeled drafts, ready
+types, affected script tests, Effect and migration checks. These give
+feedback only. Labeled drafts, ready
 requests, queue groups and pushes to `main` run `ci.yml`. It runs `Checks`,
 uncached tests and, on PRs, the [rendering benchmark](testing.md#rendering-benchmark).
 On `ready_for_review`, a passing `Draft CI` for the exact merge commit covers
