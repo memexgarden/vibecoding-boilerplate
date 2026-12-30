@@ -57,7 +57,10 @@ folder. The selector reads the source as text, so it can add unrelated tests.
 It cannot see a path that a script builds at runtime, or a file that a checker
 finds in this repository. Name those files at the top of the test, for example
 `// @reads .github/workflows docs/agents/ci.md`, or `// @reads .` for all files.
-`pnpm run test:scripts` without arguments runs the full suite on request.
+On a clean local tree, `--affected` skips script tests that already passed at an
+ancestor commit when nothing they depend on changed since that commit; failed
+files drop their old pass before running. Pass `--fresh` (or run
+`pnpm run test:scripts` without arguments) to ignore saved passes.
 
 Run application, browser and live-start tests separately.
 Drafts without `remote-babysit` get quick checks. Follow [CI](ci.md) for

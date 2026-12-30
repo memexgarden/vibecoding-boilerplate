@@ -49,9 +49,15 @@ import { fail, git } from "./template-files.ts";
 
 const resolveMessage =
   "Resolve the files, run git add on them, then git commit --no-edit. Run the merge step again.";
-function run(args: string[]) {
-  const result = spawnSync("pnpm", args, { stdio: "inherit" });
-  if (result.error || result.status !== 0) {
+function runStatus(
+  args: string[],
+  env: NodeJS.ProcessEnv = process.env,
+): number {
+  const result = spawnSync("pnpm", args, { stdio: "inherit", env });
+  return result.error ? 1 : (result.status ?? 1);
+}
+function run(args: string[], env: NodeJS.ProcessEnv = process.env) {
+  if (runStatus(args, env) !== 0) {
     fail(`pnpm ${args.join(" ")} failed.`);
   }
 }
@@ -93,7 +99,7 @@ function merge() {
   }
   console.log(result.stdout);
 }
-function check() {
+function check(forceFresh = false) {
   clean();
   const sourceHead = head();
   // A concurrent run gives the HEAD at which it started. The commands of the
@@ -106,9 +112,14 @@ function check() {
   const saved = readSavedRecord(recordFile());
   // An explicit rerun on a HEAD that already passed re-verifies against its
   // base; a new commit or retry after failure reuses earlier passes.
-  const reuse = saved && (saved.head !== sourceHead || !saved.checks.check);
-  const reusable: PassedInputs = reuse ? { ...saved.passedInputs } : {};
-  const reusableHeads: PassedHeads = reuse ? { ...saved.passedHeads } : {};
+  const explicitFresh = forceFresh || process.env.PR_READY_FRESH === "1";
+  const sameHeadRerun = Boolean(
+    saved && saved.head === sourceHead && saved.checks.check,
+  );
+  const fresh = explicitFresh || sameHeadRerun;
+  const reuse = !fresh && Boolean(saved);
+  const reusable: PassedInputs = reuse ? { ...saved!.passedInputs } : {};
+  const reusableHeads: PassedHeads = reuse ? { ...saved!.passedHeads } : {};
   const save = (
     result: CheckRecord["checks"]["check"],
     passedInputs: PassedInputs,
@@ -121,7 +132,9 @@ function check() {
     head: sourceHead,
     reusable,
     reusableHeads,
+    fresh,
     runPnpm: run,
+    runPnpmStatus: runStatus,
     onProgress: (passedInputs, passedHeads) => {
       requireUnchanged(sourceHead);
       save(null, passedInputs, passedHeads);
@@ -549,11 +562,16 @@ const others: Record<string, () => void | Promise<void>> = {
 };
 const [step = "all", flag, ...rest] = process.argv.slice(2);
 const publishes = step === "ship-all" || step === "push-all";
+const freshCheck = step === "check" && flag === "--fresh";
 if (
   rest.length > 0 ||
-  (flag && !(publishes && (flag === "--local" || flag === "--remote")))
+  (flag &&
+    !freshCheck &&
+    !(publishes && (flag === "--local" || flag === "--remote")))
 ) {
-  fail("Use one of --local or --remote, only with pr:ship or pr:push.");
+  fail(
+    "Use one of --local or --remote, only with pr:ship or pr:push (or --fresh with check).",
+  );
 }
 if (step === "mode") {
   console.log(mode());
@@ -580,6 +598,8 @@ if (step === "mode") {
   } else {
     await others[step]?.();
   }
+} else if (step === "check") {
+  check(freshCheck);
 } else if (step === "all") {
   Object.values(steps).forEach((runStep) => runStep());
 } else if (steps[step] ?? others[step]) {

@@ -15,6 +15,7 @@ import {
   type CiJobName,
   type ProjectCiInputs,
 } from "./ci-inputs.ts";
+import { runIncrementalAppTests } from "./incremental-tests.ts";
 import { fail, git } from "./template-files.ts";
 
 export type PassedInputs = Partial<CiInputHashes>;
@@ -234,14 +235,20 @@ export function runLocalCiCheck({
   head,
   reusable,
   reusableHeads = {},
+  fresh = false,
   runPnpm,
+  runPnpmStatus,
+  onFailure = fail,
   onProgress,
 }: {
   root: string;
   head: string;
   reusable: PassedInputs;
   reusableHeads?: PassedHeads;
-  runPnpm: (args: string[]) => void;
+  fresh?: boolean;
+  runPnpm: (args: string[], env?: NodeJS.ProcessEnv) => void;
+  runPnpmStatus?: (args: string[], env?: NodeJS.ProcessEnv) => number;
+  onFailure?: (message: string) => never;
   onProgress: (passedInputs: PassedInputs, passedHeads: PassedHeads) => void;
 }): {
   commands: string[];
@@ -275,13 +282,39 @@ export function runLocalCiCheck({
   if (hosted.length > 0) {
     onProgress(passedInputs, passedHeads);
   }
+  const executedCommands: string[] = [];
+  const skippedCommands = plan.skipped
+    .filter((entry) => !entry.hostedOnly)
+    .map((entry) => entry.command);
+
   for (const step of plan.commands) {
     if (step.job) {
       delete passedInputs[step.job];
       delete passedHeads[step.job];
       onProgress(passedInputs, passedHeads);
     }
-    runPnpm(step.args);
+    if (step.job === "appTests") {
+      const outcome = runIncrementalAppTests({
+        root,
+        head,
+        mergeBase: names(root, "merge-base", "HEAD", "origin/main")?.[0],
+        fresh,
+        runPnpm,
+        runPnpmStatus,
+        onFailure,
+      });
+      if (outcome.skipped) {
+        skippedCommands.push("pnpm run test:app");
+      } else {
+        executedCommands.push(outcome.command);
+      }
+    } else if (step.job === "scriptTests" && fresh) {
+      runPnpm(step.args, { ...process.env, PR_READY_FRESH: "1" });
+      executedCommands.push(`pnpm ${step.args.join(" ")}`);
+    } else {
+      runPnpm(step.args);
+      executedCommands.push(`pnpm ${step.args.join(" ")}`);
+    }
     if (step.job) {
       passedInputs[step.job] = plan.hashes[step.job];
       passedHeads[step.job] = head;
@@ -289,10 +322,8 @@ export function runLocalCiCheck({
     }
   }
   return {
-    commands: plan.commands.map((step) => `pnpm ${step.args.join(" ")}`),
-    skipped: plan.skipped
-      .filter((entry) => !entry.hostedOnly)
-      .map((entry) => entry.command),
+    commands: executedCommands,
+    skipped: skippedCommands,
     hostedOnly: hosted.map((entry) => entry.command),
     passedInputs,
     passedHeads,
