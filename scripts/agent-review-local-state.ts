@@ -11,8 +11,11 @@ export interface LocalState extends ReviewState {
   reviewed?: string | undefined;
   pull?: number | null | undefined;
   text?: string | null | undefined;
-  /** The newest commit that both models read, when only one read `reviewed`. */
-  bothRead?: Read | undefined;
+  /**
+   * The newest commit that both models read, when only one read `reviewed`,
+   * and the number of that review.
+   */
+  bothRead?: (Read & { review: number }) | undefined;
   /** True when each model of the run that wrote the state gave a result. */
   complete?: boolean | undefined;
 }

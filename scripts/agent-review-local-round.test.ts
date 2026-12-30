@@ -177,6 +177,47 @@ test("a small fix checks blocking findings and touched files again, and other no
   );
 });
 
+test("both models check a fix of a small round again, so a later revert of it does not pass", async (context) => {
+  const repo = await localRepository(context);
+  const plan = "docs/agents/plan.md";
+  const text = await readFile(path.join(repo.directory, plan), "utf8");
+  await localReview({ repo, codex: { findings: [overrideFinding] } });
+  await change(repo, plan, "# The plan\n");
+  const fixed = await localReview({ repo, codex: addressed });
+  assert.equal(fixed.status, 0, fixed.output);
+
+  await writeFile(path.join(repo.directory, plan), text);
+  await change(repo, "src/long.md", lines(SMALL_FIX.lines + 1));
+  const open = { findings: [], earlier: [{ id: "F1", status: "open" }] };
+  const reverted = await localReview({ repo, claude: open, codex: open });
+  assert.deepEqual(called(reverted), BOTH, reverted.output);
+  assert.match(await earlierIssues(repo), /## F1: /);
+  assert.equal(reverted.status, 1, reverted.output);
+});
+
+test("a note that stayed open without its quote stays open in a small round that does not check it", async (context) => {
+  const repo = await localRepository(context);
+  const setup = "docs/agents/setup.md";
+  await localReview({ repo, codex: { findings: [], notes: [setupNote] } });
+  await change(repo, setup, "# Setup\n");
+  const kept = await localReview({
+    repo,
+    codex: { findings: [], earlier: [{ id: "N1", status: "open" }] },
+  });
+  assert.equal(kept.status, 0, kept.output);
+
+  await change(repo, "src/more.md", "# More\n");
+  // A review of both models makes the setup guide an untouched file.
+  await change(repo, "src/long.md", lines(SMALL_FIX.lines + 1));
+  const both = { findings: [], earlier: [{ id: "N1", status: "open" }] };
+  await localReview({ repo, claude: both, codex: both });
+  await change(repo, "src/more.md", "# Still more\n");
+  const small = await localReview({ repo });
+  assert.equal(small.status, 0, small.output);
+  assert.match(small.output, /it checks 0 of 1 open issue again/);
+  assert.deepEqual(await issuesOf(repo), [["N1", "open"]]);
+});
+
 test("--full runs both models after a small fix", async (context) => {
   const repo = await localRepository(context);
   await localReview({ repo });

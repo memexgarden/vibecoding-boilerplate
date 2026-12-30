@@ -295,7 +295,7 @@ test("--pr reuses a pass after a text edit only for the same repository", async 
     pull: pullOf(fork, { body: BODY + " A fork." }),
   });
   assert.equal(outside.status, 0, outside.output);
-  assert.equal(modelCalls(outside).length, 2);
+  assert.equal(modelCalls(outside).length, 1);
 });
 
 test("the next review of a fork reads only its new commits, keeps the IDs, and gives a new summary", async (context) => {

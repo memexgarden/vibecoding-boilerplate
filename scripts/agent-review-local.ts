@@ -550,7 +550,7 @@ async function review({
   );
 
   const state: ReviewState = {
-    issues: saved?.issues ?? [],
+    issues: round.issues ?? saved?.issues ?? [],
     reviews: saved?.reviews ?? [],
   };
   const number = state.reviews.length + 1;

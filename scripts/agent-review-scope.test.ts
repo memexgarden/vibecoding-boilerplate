@@ -123,7 +123,7 @@ test("a merge of main that changes no file of the pull request keeps the review 
   assert.match(
     x.output,
     new RegExp(
-      `in the changes after ${x.reviewed}, because each model read each change up to ${x.reviewed.slice(0, 7)}, and ${FOCUSED}: its commits`,
+      `in the changes after ${x.reviewed}, because earlier reviews read each change up to ${x.reviewed.slice(0, 7)}, and ${FOCUSED}: its commits`,
     ),
   );
   assert.doesNotMatch(x.prompt, /\{\{/);
@@ -155,7 +155,7 @@ test("a merge of main that changes a document of the agents checks the new chang
   assert.match(
     x.output,
     new RegExp(
-      `in the changes after ${x.reviewed}, because each model read each change up to ${x.reviewed.slice(0, 7)}, and ${FOCUSED}: .*, and they change docs/agents/setup.md`,
+      `in the changes after ${x.reviewed}, because earlier reviews read each change up to ${x.reviewed.slice(0, 7)}, and ${FOCUSED}: .*, and they change docs/agents/setup.md`,
     ),
   );
   assert.doesNotMatch(x.prompt, /\{\{/);
@@ -221,7 +221,7 @@ test("a merge of main that changes a generated file of the pull request keeps th
   assert.match(
     x.output,
     new RegExp(
-      `in the changes after ${x.reviewed}, because each model read each change up to ${x.reviewed.slice(0, 7)}, and ${FOCUSED}: its commits change no file of the pull request that is not generated`,
+      `in the changes after ${x.reviewed}, because earlier reviews read each change up to ${x.reviewed.slice(0, 7)}, and ${FOCUSED}: its commits change no file of the pull request that is not generated`,
     ),
   );
 });
@@ -252,7 +252,7 @@ test("a merge of main that changes a file of the pull request reads the new chan
   assert.match(
     x.output,
     new RegExp(
-      `in the changes after ${x.reviewed}, because each model read each change up to ${x.reviewed.slice(0, 7)}, and ${FOCUSED}: its commits change ${SHARED}, which the pull request changes too`,
+      `in the changes after ${x.reviewed}, because earlier reviews read each change up to ${x.reviewed.slice(0, 7)}, and ${FOCUSED}: its commits change ${SHARED}, which the pull request changes too`,
     ),
   );
   assert.doesNotMatch(x.prompt, /\{\{/);
@@ -368,7 +368,7 @@ test("a changed title or description on the same head limits the review to that 
   const x = await sameHead(context, { textChanged: true });
   assert.ok(
     x.prompt.includes(
-      `Each model of an earlier review read each change from ${x.base} to ${x.head}, with another title or description`,
+      `Earlier reviews read each change from ${x.base} to ${x.head}, with another title or description`,
     ),
     x.prompt,
   );
@@ -379,7 +379,7 @@ test("a changed title or description on the same head limits the review to that 
   assert.doesNotMatch(x.prompt, /so this review looks for new problems/);
   assert.match(
     x.output,
-    /check only the title and the description, because each model read this head, and only the title or the description changed/,
+    /check only the title and the description, because an earlier review read this head, and only the title or the description changed/,
   );
   assert.doesNotMatch(x.prompt, /\{\{/);
 });
@@ -544,7 +544,7 @@ test("the local review stays incremental where CI reads each change again", asyn
   assert.match(
     local.output,
     new RegExp(
-      `in the changes after ${reviewed}, because each model read each change up to ${reviewed.slice(0, 7)}, and the list of review exceptions changed`,
+      `in the changes after ${reviewed}, because earlier reviews read each change up to ${reviewed.slice(0, 7)}, and the list of review exceptions changed`,
     ),
   );
   assert.ok(

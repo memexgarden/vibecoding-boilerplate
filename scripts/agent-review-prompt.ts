@@ -231,8 +231,8 @@ function changedRules(
 
 /**
  * Returns the range of the pull request, and `from`, the commit after which
- * the models look for new problems. `from` is the newest commit that each
- * model read in an earlier review, when the pull request only added commits
+ * the models look for new problems. `from` is the newest commit that
+ * earlier reviews read, when the pull request only added commits
  * after it, or merged commits of the base branch that `baseMove()` permits.
  * Then `files` are the files that the base branch changed too or that had
  * conflicts in the merge, `documents` the documents of the agents that the base
@@ -268,7 +268,7 @@ export function scopeOf(
         from: range.base,
         textOnly: true,
         reason:
-          "each model read this head, and only the title or the description changed",
+          "an earlier review read this head, and only the title or the description changed",
       };
     }
     // A local round at the reviewed head, for example after an approval,
@@ -326,7 +326,7 @@ export function scopeOf(
     ...(conflicts.length > 0 && { conflicts }),
     ...(documents.length > 0 && { documents }),
     ...(rules.length > 0 && { rules }),
-    reason: `each model read each change up to ${reviewed.slice(0, 7)}${moved ? mergeReason : ""}${rules.length > 0 ? `, and the rules ${rules.join(", ")} changed` : ""}${exceptionsChanged ? ", and the list of review exceptions changed" : ""}`,
+    reason: `earlier reviews read each change up to ${reviewed.slice(0, 7)}${moved ? mergeReason : ""}${rules.length > 0 ? `, and the rules ${rules.join(", ")} changed` : ""}${exceptionsChanged ? ", and the list of review exceptions changed" : ""}`,
   };
 }
 
@@ -369,7 +369,7 @@ function mergedFrom({ from, base }: Scope): string {
   ).trim();
 }
 
-const PARTIAL_SCOPE = `Each model of an earlier review read each change from {{BASE}} to
+const PARTIAL_SCOPE = `Earlier reviews read each change from {{BASE}} to
 {{FROM}}, so this review looks for new problems only after {{FROM}}. A new
 change can break a rule together with text that an earlier commit of the pull
 request added, for example when it makes a document wrong. When a rule needs
@@ -377,7 +377,7 @@ that text, read the other files, or \`git diff {{BASE}} {{HEAD}}\`. Do not
 report a problem in text that the changes from {{FROM}} to {{HEAD}} do not
 add, change, or make wrong.`;
 
-const TEXT_SCOPE = `Each model of an earlier review read each change from {{BASE}} to {{HEAD}}, with another title or description of the pull request. After that review, only the title or the description changed. Report only a problem that the new title or description causes or leaves: a rule that asks for text in the title, the description, or the commit messages, a rule that the description helps to decide, or a note about a change that does not do what the description says. Read the changes only as far as those rules need. Do not report other problems in the changes.`;
+const TEXT_SCOPE = `Earlier reviews read each change from {{BASE}} to {{HEAD}}, with another title or description of the pull request. After that review, only the title or the description changed. Report only a problem that the new title or description causes or leaves: a rule that asks for text in the title, the description, or the commit messages, a rule that the description helps to decide, or a note about a change that does not do what the description says. Read the changes only as far as those rules need. Do not report other problems in the changes.`;
 
 const MERGED_SCOPE = `After {{REVIEWED}}, the pull request merged the base
 branch up to {{BASE}}. This review does not read those commits. {{FROM}} is a
@@ -445,7 +445,7 @@ export function promptFor(
 
 function writeEarlierIssues(earlier: EarlierReview | undefined): string {
   // An issue that a maintainer accepted, or that a review addressed, needs no
-  // status from the models.
+  // status from the models. `planRound()` opens some addressed ones again.
   const open = (earlier?.issues ?? []).filter(
     (issue) => issue.status === "open",
   );
@@ -453,7 +453,7 @@ function writeEarlierIssues(earlier: EarlierReview | undefined): string {
     return "No earlier review of this pull request has an open finding or note. Return an empty list for `earlier`.";
   }
   const lines = [
-    `# Open findings and notes after the review of ${earlier.head}`,
+    `# Findings and notes to check after the review of ${earlier.head}`,
     "",
   ];
   for (const issue of open) {
@@ -491,5 +491,5 @@ function writeEarlierIssues(earlier: EarlierReview | undefined): string {
   writeFileSync(own, lines.join("\n"), { flag: "wx" });
   renameSync(own, file);
   const findings = open.filter((issue) => issue.id.startsWith("F")).length;
-  return `After the review of commit ${earlier.head}, ${count(findings, "finding")} and ${count(open.length - findings, "note")} are open. \`${EARLIER_FILE}\` has each one, with its ID.`;
+  return `After the review of commit ${earlier.head}, ${count(findings, "finding")} and ${count(open.length - findings, "note")} need a status. \`${EARLIER_FILE}\` has each one, with its ID.`;
 }

@@ -39,8 +39,8 @@ import type {
  *
  * An open issue is addressed when each model that gave it a status says it is
  * addressed. When its quote is not in its file now, it is also addressed with
- * no status from any model, unless a model failed and so could not check it. A
- * model that says it is open, or reports it again, keeps it open without the
+ * no status from any model, unless a model failed and so could not check it, or
+ * the issue is `unchecked`. A model that says it is open, or reports it again, keeps it open without the
  * quote, because an edit of the quoted line can leave the problem in place. A
  * finding of the script is addressed when the script does not report it again.
  * Otherwise an issue that a maintainer accepted is accepted. An addressed
@@ -170,7 +170,9 @@ export function followUp({
       return fix("The script does not report it now.");
     }
     const heldOpen =
-      again || statuses.some((vote) => vote.status !== "addressed");
+      again ||
+      unchecked.has(issue.id) ||
+      statuses.some((vote) => vote.status !== "addressed");
     if (quoteGone && !heldOpen && (statuses.length > 0 || !modelFailed)) {
       return fix("The quoted text is not in the file now.");
     }

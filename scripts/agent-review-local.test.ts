@@ -120,7 +120,7 @@ test("the second local review gives the open issues to the models, reads only th
   assert.match(
     argAfter(callOf(second, "claude").args, "-p"),
     new RegExp(
-      `After the review of commit ${repo.head}, 1 finding and 0 notes are open`,
+      `After the review of commit ${repo.head}, 1 finding and 0 notes need a status`,
     ),
   );
   const earlier = await readFile(
@@ -164,7 +164,7 @@ test("--full reads each change after an earlier run, and still gives the open is
   assert.match(full.output, /look for new problems in each change/);
   assert.match(
     argAfter(callOf(full, "claude").args, "-p"),
-    /1 finding and 0 notes are open/,
+    /1 finding and 0 notes need a status/,
   );
 });
 
@@ -297,7 +297,7 @@ test("a local review at the reviewed head after an approval reads no change agai
   assert.match(
     second.output,
     new RegExp(
-      `the changes after ${repo.head}, because each model read each change up to ${repo.head.slice(0, 7)}\\.`,
+      `the changes after ${repo.head}, because earlier reviews read each change up to ${repo.head.slice(0, 7)}\\.`,
     ),
   );
   assert.doesNotMatch(second.output, /read the same head/);

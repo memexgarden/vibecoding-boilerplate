@@ -13,7 +13,6 @@ import { count } from "./agent-review-shared.ts";
 import type {
   EarlierReview,
   Issue,
-  Read,
   ReviewEvent,
 } from "./agent-review-types.ts";
 
@@ -25,8 +24,10 @@ interface Round {
   earlier: EarlierReview | undefined;
   /** Open issues that this round does not check again. They stay open. */
   unchecked: Set<string>;
+  /** The saved issues, when a fix of a small round needs both models again. */
+  issues?: Issue[];
   /** The newest commit that both models read, when this round uses one. */
-  bothRead?: Read | undefined;
+  bothRead?: LocalState["bothRead"];
 }
 
 /** The files and lines that change, without generated files. */
@@ -73,15 +74,30 @@ export function planRound({
   saved: LocalState | undefined;
   event: ReviewEvent;
 }): Round {
-  const bothRead: Read = saved?.bothRead ?? {
+  const { review, ...read } = saved?.bothRead ?? {
     reviewed: earlier?.reviewed,
     base: earlier?.base,
+    review: saved?.reviews.length ?? 0,
   };
-  // The model that skipped the small rounds reads their changes here too.
+  const bothRead = { ...read, review };
+  const withFixes = (issues: Issue[]) =>
+    issues.map((issue): Issue =>
+      issue.status === "fixed" && (issue.fixedIn ?? 0) > review
+        ? { ...issue, status: "open" }
+        : issue,
+    );
+  // The model that skipped the small rounds reads their changes here too. The
+  // diff since `bothRead` cannot show that a later commit reverts a fix of a
+  // small round, so both models check these fixes again.
   const both: Round = {
     models: MODEL_NAMES,
-    earlier: earlier?.reviewed ? { ...earlier, ...bothRead } : earlier,
+    earlier: earlier && {
+      ...earlier,
+      ...(earlier.reviewed && read),
+      issues: withFixes(earlier.issues),
+    },
     unchecked: new Set(),
+    ...(saved && { issues: withFixes(saved.issues) }),
   };
   if (!earlier?.reviewed || !bothRead.reviewed) {
     return both;

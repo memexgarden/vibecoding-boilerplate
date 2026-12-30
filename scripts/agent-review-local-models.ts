@@ -44,7 +44,7 @@ export interface ModelRun {
   at: string;
 }
 
-/** The runs of the models that this round uses. */
+/** A small round has the run of one model only. */
 export type ModelRuns = Partial<Record<ModelName, ModelRun>>;
 
 /**
