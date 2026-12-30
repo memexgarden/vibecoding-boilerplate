@@ -86,7 +86,6 @@ test("refuses a commit until exactly this commit passed on a base on origin/main
   assert.equal(push(second).allow, false);
   assert.deepEqual(push(first), { allow: true });
 
-  // Case-insensitive match against own repository URL.
   assert.equal(
     push(second, { remoteUrl: "https://github.com/acmeorg/demoapp.git" }).allow,
     false,

@@ -19,9 +19,6 @@ async function queueCommand(context: TestContext) {
     "pr-ready-checks.ts",
     "pr-ready-state.ts",
     "ci-inputs.ts",
-    "check-app-test-inputs.ts",
-    "incremental-tests.ts",
-    "incremental-test-store.ts",
     "check-black-box-coverage.ts",
   ]) {
     cpSync(join(repoRoot, "scripts", file), join(directory, "scripts", file));

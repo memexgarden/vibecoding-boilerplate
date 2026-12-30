@@ -499,3 +499,26 @@ test("an explicitly skipped render benchmark is not cached as a project pass", (
   assert.equal(x.calls().match(/^run ci:local:project$/gm)?.length, 2);
   assert.equal(x.calls().match(/^run review:local$/gm)?.length, 1);
 });
+
+test("a project check that a reused pass lacks runs before anything reaches GitHub", (t) => {
+  const x = setup(t);
+  addProjectCheck(x.root);
+  const input = { ...draft(x.root), PULLS: pullRequest(true, "old") };
+  const reviewed = x.run("ship-all --remote", {
+    ...input,
+    REVIEW_STATUS: "1",
+    RENDER_BENCHMARK: "skip",
+  });
+  assert.equal(reviewed.status, 1, reviewed.output);
+  assert.equal(x.record().checks.check.status, "passed");
+  assert.equal(x.record().checks.project, undefined);
+
+  const retried = x.run("ship-all --remote", {
+    ...input,
+    FAIL_RUN: "run ci:local:project",
+  });
+  assert.equal(retried.status, 1, retried.output);
+  assert.match(retried.output, /Failure in run ci:local:project/);
+  assert.doesNotMatch(x.calls(), /remote-babysit|ci.yml\/runs|gh pr ready/);
+  assert.equal(git(x.origin, "branch", "--list", "feature/trial"), "");
+});

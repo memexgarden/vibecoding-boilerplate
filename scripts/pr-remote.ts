@@ -230,6 +230,11 @@ export async function remoteShip({
   // findings, failed checks, an unfinished review or a conflict must stop the
   // command before.
   const ranChecks = await reviewAndCheck(head);
+  // A reused pass can lack the project check, for example after
+  // RENDER_BENCHMARK=skip.
+  if (!ranChecks) {
+    await projectCheck(head);
+  }
   requireNoConflict();
   // The review and checks take minutes, so the pull request can have a new state.
   let pull = preparablePull();
@@ -276,14 +281,10 @@ export async function remoteShip({
     execute("git", "push", "origin", `${head}:refs/heads/${branch}`);
   }
   requireUnchanged(head);
-  if (!ranChecks) {
-    await projectCheck(head);
-  }
-  requireUnchanged(head);
   // The pull read before the push can still name the previous commit.
   const run = requireCI(pull.number, head);
   warnings();
-  // Main can move to a conflict during the project check.
+  // Main can move to a conflict during the calls to GitHub.
   requireNoConflict();
   const current = publishedPull();
   const passed = review();

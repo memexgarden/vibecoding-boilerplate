@@ -34,21 +34,17 @@ tests can use `vars.CI_RUNNER`.
 
 ## Decisions
 
-In November 2026 the organization used its 2,000 free minutes in seven days. The
-team estimated $15 per month on Railway and $50 to $80 on GitHub. Ubicloud and
+In November 2026 the organization used its 2,000 free minutes in seven days.
+The estimate was $15 per month on Railway and $50 to $80 on GitHub. Ubicloud and
 Blacksmith required repository admin access and could see secrets. A similarly
 priced VPS needed maintenance.
 
-pnpm installs pinned Node with project dependencies, saving about 10 seconds,
-and CI install steps set `SKIP_INSTALL_SIMPLE_GIT_HOOKS=1` to skip hook setup.
-Jobs without project installation (review and file protection) use
-`actions/setup-node` because the default runner version can be too old for
-TypeScript. Dependency and browser caches saved no time. Install only the
-required browser, without `--with-deps`. That option spent 21 seconds installing
-unused fonts. Downloading the browser took four seconds, about as long as cache
-restore. `check:coss-css` uses `@tailwindcss/node` and `@tailwindcss/oxide` in
-`client/build/utility-css.ts` without bundling JavaScript or running React
-Compiler.
+pnpm installs pinned Node with dependencies (~10s saved), and CI sets
+`SKIP_INSTALL_SIMPLE_GIT_HOOKS=1`. Jobs without install use `actions/setup-node`
+because runner Node can be too old for TypeScript. Caches saved no time. Install
+only the needed browser without `--with-deps` (4s vs 21s of unused fonts).
+`check:coss-css` uses `@tailwindcss/node` and `@tailwindcss/oxide` in
+`client/build/utility-css.ts` without bundling JS or React Compiler.
 
 ### Job selection
 
@@ -95,25 +91,20 @@ them changed since the merge base, as `pr:ship` does on the author's computer.
 
 ### Merge queue
 
-The branch of a pull request keeps its base when `main` moves, so another place
-must test the combination. The merge queue of GitHub does this without an agent
-review. It merges each request with the latest `main` and the requests ahead of
-it on a temporary branch, and `ci.yml` runs there on `merge_group`. A failed
-request leaves the queue, and the others continue. Jobs with the same input
-hash as a passed run skip.
+A pull request branch keeps its base when `main` moves, so GitHub's merge queue
+tests each request merged with `main` and entries ahead of it on `merge_group`
+without an agent review. A failed request leaves the queue; others continue.
+Jobs with unchanged input hashes skip.
 
-GitHub offers the queue for public repositories of an organization, and for
-private ones only on Enterprise Cloud. Without it, the push to `main` tests the
-combination, and the [alert](ci-slack.md#alert-for-failed-ci-on-the-default-branch) reports
-a failure.
+GitHub offers the queue for public organization repositories, and private ones
+on Enterprise Cloud. Without it, the push to `main` tests the combination and
+the [alert](#alert-for-failed-ci-on-the-default-branch) reports failures.
 
-Each required check must report on the merged commit. `merge-queue.yml` gives
-the checks that judge only the pull request a skipped job, which GitHub counts
-as passed. When a project requires another check, first add
-`merge_group: { types: [checks_requested] }` to the triggers of its workflow. A
-required check that does not report blocks the queue.
+Every required check must report on the merged commit. `merge-queue.yml` gives
+PR-only checks a skipped job, which GitHub counts as passed. Before requiring
+another check, add `merge_group: { types: [checks_requested] }` to its workflow.
 
-After both workflows are on `main`, an admin turns on the queue:
+After both workflows reach `main`, an admin enables the queue:
 
 ```sh
 ID=$(gh api repos/$R/rulesets --jq '.[] | select(.name == "Protect main") | .id')
@@ -126,7 +117,7 @@ gh api repos/$R/rulesets/$ID | jq '{name, target, enforcement, conditions,
   gh api --method PUT repos/$R/rulesets/$ID --input -
 ```
 
-To turn it off, remove that rule in the ruleset.
+Remove that rule to turn it off.
 
 By default `pr:ship` and `pr:push` do not request a merge. To queue shipped PRs
 automatically, set `{"mergeQueue": true}` in project-owned
@@ -178,6 +169,57 @@ repositories on that plan need a repository secret. Without the secret the job
 writes the summary and sends nothing. Pull request workflows never receive the
 secret.
 
+### Alert for failed CI on the default branch
+
+Without the [merge queue](#merge-queue), two pull requests that pass alone can
+break `main` together.
+`main-ci-alert.yml` finds this fast: after each CI run, `workflow_run` starts
+it, and `scripts/main-ci-alert.ts` posts to Slack when the run came from a
+push to the default branch (`main` or `master`) and ended in `failure`. A
+cancelled run sends nothing. The message has the commit title, the author, the attempt and links to
+the run and the commit. Commit text goes to Slack only as `plain_text`, so a
+commit cannot mention a channel or a person.
+
+`ci.yml` reads no secret, because pull requests run it, and
+`pr-ready-ci.test.ts` makes sure of this. So the alert is a separate workflow.
+`workflow_run` runs it from the default branch and it checks out no code of
+the CI run.
+
+Setup, once for all repositories of the organization:
+
+1. Create a Slack app from a manifest with the bot scope `incoming-webhook`.
+   A manifest cannot turn on incoming webhooks, so turn them on in the app
+   settings. Then add a webhook for `#main-branch-ci-alerts`. Slack binds each
+   webhook URL to the one channel picked there.
+2. Add the URL as the organization secret `MAIN_CI_WEBHOOK_URL` with access
+   for all repositories. The same plan limit applies as for
+   `BLACK_BOX_WEBHOOK_URL`. A repository outside the organization sets a
+   repository secret with that name.
+
+Without the secret, the job logs one line and passes.
+
+### Repository activity in Slack
+
+`repo-activity.yml` runs `scripts/repo-activity.ts`, which posts to the Slack
+channel of the repository for these events only:
+
+- A pull request opens, also as a draft, or reopens.
+- A pull request closes. The message tells a merge from a close without a
+  merge.
+- A release is published.
+
+The workflow uses `pull_request_target`, so a pull request from a fork also
+gets a message. That event gives the job the secret, so the job checks out
+only `scripts` and `.nvmrc` from the default branch. It never checks out the
+code of the pull request or the release tag. The script reads the standard
+`GITHUB_EVENT_NAME` and `GITHUB_EVENT_PATH`.
+
+Create a separate Slack app for each repository with the `incoming-webhook`
+bot scope. Enable incoming webhooks and select the project's activity
+channel. Save the URL in that repository's Actions secret
+`SLACK_REPO_ACTIVITY_WEBHOOK_URL`. Without the secret, the job logs one
+line and passes.
+
 ## Draft publication and readiness
 
 `pnpm run check` runs `ci:checks` during development and sync. Use
@@ -196,12 +238,6 @@ rechecks against the merge base.
 - For changed script inputs, `ci:checks` includes
   [affected script tests](agent-scripts.md#local-checks-and-shipping).
   Otherwise `ci:checks:fast` skips script tests.
-- Local `appTests` and `scriptTests` also track per-file passes with their pass
-  commit in `.git/pr-ready-test-passes.json`. Between fixes on a clean tree,
-  the selector runs on `<pass commit>..HEAD` and skips files whose dependencies
-  did not change. Failed tests drop any old pass before running. Any config,
-  lockfile, shared setup, unknown file, non-ancestor commit, dirty tree, or
-  `--fresh` runs the full selection. Hosted CI still runs its full selection.
 - Run `pnpm run test:app`, `pnpm run test:browser --forbid-only` and
   `pnpm run test:live-start` for their respective changed inputs. Install
   browsers with `test:browser:install` for Playwright or `test:e2e:install` for
@@ -235,8 +271,8 @@ for later ready updates.
 With local checks on `pr:ship` and `pr:push`, only the missing steps run
 (`pr:ready draft` always reruns both steps). A child process runs the
 checks with output in `git rev-parse --git-path pr-ready-check.log`. Only
-it writes `pr-ready.json` until it exits. Remote mode logs the project
-check to `git rev-parse --git-path pr-ready-project.log`. The command prints
+it writes `pr-ready.json` until it exits. A project check that
+runs alone logs to `git rev-parse --git-path pr-ready-project.log`. The command prints
 the last 80 lines on failure and the benchmark `REVIEW` lines on success.
 If one step fails, the next run reuses the other step if it passed.
 Each result belongs to the `HEAD` at which its step started. A commit or
@@ -279,18 +315,10 @@ prints the choice.
 
 `--local` or `--remote` on either command overrides the choice.
 
-In remote mode both commands run the local checks and the local review at the
-same time and check for conflicts before `pr:push` returns a ready request to
-draft or either command labels or pushes. When one fails, the other still
-finishes so its pass is saved for the next run. A local failure exits 1. Passes
+In remote mode both commands run the checks and the review locally and look for
+conflicts before `pr:push` returns a ready request to draft or either command
+labels or pushes. A local failure exits 1. Passes
 belong to the commit. Review reuse also needs the same request and merge base.
-
-`scripts/check-affected-push.ts` runs in the `pre-push` hook when the Draft CI
-workflow is present or `scripts/ci-inputs.project.json` sets `"pushGuard": true`
-(`false` disables it). It refuses branch pushes to the repository's own GitHub
-remote unless that exact commit has a saved `pr:ready check` pass on a base on
-`origin/main`. Forks, tags, deletions, commits on `origin/main` and
-`PR_READY_PUSH=1` are allowed. Failed lookups warn and allow.
 
 If Draft CI is pending, exit code 2 means wait and repeat the same command.
 Once "CI passed" succeeds for this commit, the command signs off and marks

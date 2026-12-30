@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { LocalApproval } from "./agent-review-local-pass.ts";
@@ -15,7 +15,6 @@ import {
   type CiJobName,
   type ProjectCiInputs,
 } from "./ci-inputs.ts";
-import { runIncrementalAppTests } from "./incremental-tests.ts";
 import { fail, git } from "./template-files.ts";
 
 export type PassedInputs = Partial<CiInputHashes>;
@@ -168,28 +167,20 @@ export function hasProjectLocalCiScript(root: string): boolean {
   return typeof parsed.scripts?.["ci:local:project"] === "string";
 }
 
-const interrupt = () => process.exit(130);
-const terminate = () => process.exit(143);
+export const GROUPED = process.platform !== "win32";
 
-// A remote ship exits on the first failure. Stop the other pnpm process
-// and its script together, including when the caller interrupts the command.
-export function runLocalStep(
-  script: "review:local" | "ci:local:project",
-  env: NodeJS.ProcessEnv,
-  output?: number,
-): Promise<number | null> {
-  const grouped = process.platform !== "win32";
-  const child = spawn("pnpm", ["run", script], {
-    env,
-    detached: grouped,
-    stdio: output === undefined ? "inherit" : ["ignore", output, output],
-  });
+/**
+ * Resolves with the exit code when the child ends. When this command ends
+ * first, for example on Ctrl-C, it stops the child and all that the child
+ * started. Start the child with `detached: GROUPED`, so that it has a group.
+ */
+export function closeOf(child: ChildProcess): Promise<number | null> {
   function stop() {
     if (!child.pid || child.exitCode !== null || child.signalCode !== null) {
       return;
     }
     try {
-      if (grouped) {
+      if (GROUPED) {
         process.kill(-child.pid, "SIGTERM");
       } else {
         child.kill();
@@ -200,18 +191,39 @@ export function runLocalStep(
       }
     }
   }
+  // Two children can run at the same time, so each has its own handlers.
+  const interrupt = () => process.exit(130);
+  const terminate = () => process.exit(143);
   process.once("exit", stop);
   process.once("SIGINT", interrupt);
   process.once("SIGTERM", terminate);
   return new Promise((resolve) => {
-    child.once("error", (error) => console.error(error.message));
-    child.once("close", (status) => {
+    const settle = (status: number | null) => {
       process.off("exit", stop);
       process.off("SIGINT", interrupt);
       process.off("SIGTERM", terminate);
       resolve(status);
+    };
+    child.once("error", (error) => {
+      console.error(error.message);
+      settle(null);
     });
+    child.once("close", settle);
   });
+}
+
+export function runLocalStep(
+  script: "review:local" | "ci:local:project",
+  env: NodeJS.ProcessEnv,
+  output?: number,
+): Promise<number | null> {
+  return closeOf(
+    spawn("pnpm", ["run", script], {
+      env,
+      detached: GROUPED,
+      stdio: output === undefined ? "inherit" : ["ignore", output, output],
+    }),
+  );
 }
 
 export function checkLogFailure(
@@ -235,20 +247,14 @@ export function runLocalCiCheck({
   head,
   reusable,
   reusableHeads = {},
-  fresh = false,
   runPnpm,
-  runPnpmStatus,
-  onFailure = fail,
   onProgress,
 }: {
   root: string;
   head: string;
   reusable: PassedInputs;
   reusableHeads?: PassedHeads;
-  fresh?: boolean;
-  runPnpm: (args: string[], env?: NodeJS.ProcessEnv) => void;
-  runPnpmStatus?: (args: string[], env?: NodeJS.ProcessEnv) => number;
-  onFailure?: (message: string) => never;
+  runPnpm: (args: string[]) => void;
   onProgress: (passedInputs: PassedInputs, passedHeads: PassedHeads) => void;
 }): {
   commands: string[];
@@ -282,39 +288,13 @@ export function runLocalCiCheck({
   if (hosted.length > 0) {
     onProgress(passedInputs, passedHeads);
   }
-  const executedCommands: string[] = [];
-  const skippedCommands = plan.skipped
-    .filter((entry) => !entry.hostedOnly)
-    .map((entry) => entry.command);
-
   for (const step of plan.commands) {
     if (step.job) {
       delete passedInputs[step.job];
       delete passedHeads[step.job];
       onProgress(passedInputs, passedHeads);
     }
-    if (step.job === "appTests") {
-      const outcome = runIncrementalAppTests({
-        root,
-        head,
-        mergeBase: names(root, "merge-base", "HEAD", "origin/main")?.[0],
-        fresh,
-        runPnpm,
-        runPnpmStatus,
-        onFailure,
-      });
-      if (outcome.skipped) {
-        skippedCommands.push("pnpm run test:app");
-      } else {
-        executedCommands.push(outcome.command);
-      }
-    } else if (step.job === "scriptTests" && fresh) {
-      runPnpm(step.args, { ...process.env, PR_READY_FRESH: "1" });
-      executedCommands.push(`pnpm ${step.args.join(" ")}`);
-    } else {
-      runPnpm(step.args);
-      executedCommands.push(`pnpm ${step.args.join(" ")}`);
-    }
+    runPnpm(step.args);
     if (step.job) {
       passedInputs[step.job] = plan.hashes[step.job];
       passedHeads[step.job] = head;
@@ -322,8 +302,10 @@ export function runLocalCiCheck({
     }
   }
   return {
-    commands: executedCommands,
-    skipped: skippedCommands,
+    commands: plan.commands.map((step) => `pnpm ${step.args.join(" ")}`),
+    skipped: plan.skipped
+      .filter((entry) => !entry.hostedOnly)
+      .map((entry) => entry.command),
     hostedOnly: hosted.map((entry) => entry.command),
     passedInputs,
     passedHeads,

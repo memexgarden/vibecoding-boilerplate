@@ -57,16 +57,22 @@ folder. The selector reads the source as text, so it can add unrelated tests.
 It cannot see a path that a script builds at runtime, or a file that a checker
 finds in this repository. Name those files at the top of the test, for example
 `// @reads .github/workflows docs/agents/ci.md`, or `// @reads .` for all files.
-On a clean local tree, `--affected` skips script tests that already passed at an
-ancestor commit when nothing they depend on changed since that commit; failed
-files drop their old pass before running. Pass `--fresh` (or run
-`pnpm run test:scripts` without arguments) to ignore saved passes.
+`pnpm run test:scripts` without arguments runs the full suite on request.
 
 Run application, browser and live-start tests separately.
 Drafts without `remote-babysit` get quick checks. Follow [CI](ci.md) for
 `pr:ship`, `pr:push` and `pr:ready evidence`. Enforce all configured CI gates for merges, including
 syncs. A local repository without a forge uses local verification. Keep evidence outside the source tree. New source commits invalidate it.
 Never commit just to record evidence.
+
+### Push guard
+
+`scripts/check-affected-push.ts` runs in the `pre-push` hook when the Draft CI
+workflow is present or `scripts/ci-inputs.project.json` sets `"pushGuard": true`
+(`false` disables it). It refuses branch pushes to the repository's own GitHub
+remote unless that exact commit has a saved `pr:ready check` pass on a base on
+`origin/main`. Forks, tags, deletions, commits on `origin/main` and
+`PR_READY_PUSH=1` are allowed. Failed lookups warn and allow.
 
 ## E2E commands
 
