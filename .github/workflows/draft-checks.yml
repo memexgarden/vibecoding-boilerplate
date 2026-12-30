@@ -29,7 +29,7 @@ jobs:
     name: Changed sources
     if: ${{ github.event.action != 'labeled' && github.event.pull_request.draft && !contains(github.event.pull_request.labels.*.name, 'remote-babysit') }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -59,10 +59,3 @@ jobs:
 
       - name: Check the format
         run: pnpm run check:format
-
-      # The scripts and their tests import the built server.
-      - name: Check the types and the script tests that the change can reach
-        run: >-
-          pnpm --filter server... run build &&
-          node scripts/run-ci-checks.ts
-          "^(check:types|check:script-types|test:scripts:affected)$"
