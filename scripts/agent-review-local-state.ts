@@ -3,7 +3,7 @@ import path from "node:path";
 import type { LocalApproval } from "./agent-review-local-pass.ts";
 import { permitsApproval } from "./agent-review-rules.ts";
 import { git, kindOf } from "./agent-review-shared.ts";
-import type { Issue, ReviewState } from "./agent-review-types.ts";
+import type { Issue, Read, ReviewState } from "./agent-review-types.ts";
 
 export interface LocalState extends ReviewState {
   head: string;
@@ -11,7 +11,9 @@ export interface LocalState extends ReviewState {
   reviewed?: string | undefined;
   pull?: number | null | undefined;
   text?: string | null | undefined;
-  /** True when each model gave a result in the run that wrote the state. */
+  /** The newest commit that both models read, when only one read `reviewed`. */
+  bothRead?: Read | undefined;
+  /** True when each model of the run that wrote the state gave a result. */
   complete?: boolean | undefined;
 }
 

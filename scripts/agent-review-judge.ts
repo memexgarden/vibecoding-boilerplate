@@ -38,6 +38,7 @@ export function judgeReview({
   state,
   accepted,
   approvedFindings = [],
+  unchecked,
   review,
   head,
   event,
@@ -49,6 +50,8 @@ export function judgeReview({
   state: ReviewState;
   accepted: Map<string, string | undefined>;
   approvedFindings?: ApprovedFinding[] | undefined;
+  /** Open issues that a small local round does not check again. */
+  unchecked?: Set<string> | undefined;
   review: number;
   head: string;
   event: ReviewEvent;
@@ -149,6 +152,7 @@ export function judgeReview({
     models,
     accepted,
     approvedFindings,
+    unchecked,
     review,
     head,
   });

@@ -34,8 +34,8 @@ const MODEL_VARIABLES = [
   "CODEX_EFFORT",
 ] as const;
 
-const MODEL_NAMES = ["claude", "codex"] as const;
-type ModelName = (typeof MODEL_NAMES)[number];
+export const MODEL_NAMES = ["claude", "codex"] as const;
+export type ModelName = (typeof MODEL_NAMES)[number];
 type Settings = Record<(typeof MODEL_VARIABLES)[number], string>;
 
 export interface ModelRun {
@@ -43,6 +43,9 @@ export interface ModelRun {
   outputs: Record<string, string>;
   at: string;
 }
+
+/** The runs of the models that this round uses. */
+export type ModelRuns = Partial<Record<ModelName, ModelRun>>;
 
 /**
  * The outputs of the models that succeeded in a run in which another model
@@ -170,32 +173,34 @@ export function reviewInputs({
 const succeeded = (run: ModelRun): boolean =>
   run.code === 0 && run.outputs.status === "ok";
 
-/** Runs each model whose saved output is not for the same input. */
+/** Runs each model of `names` whose saved output is not for the same input. */
 export async function runModels({
+  names,
   directory,
   environment,
   inputs,
   saved,
 }: {
+  names: readonly ModelName[];
   directory: string;
   environment: NodeJS.ProcessEnv;
   inputs: Record<ModelName, string>;
   saved: SavedOutputs | undefined;
-}): Promise<Record<ModelName, ModelRun>> {
-  const [claude, codex] = await Promise.all(
-    MODEL_NAMES.map(async (name): Promise<ModelRun> => {
+}): Promise<ModelRuns> {
+  const runs = await Promise.all(
+    names.map(async (name): Promise<[ModelName, ModelRun]> => {
       const kept = saved?.models[name];
       if (kept?.input === inputs[name]) {
         console.log(
           `${name === "claude" ? "Claude" : "Codex"}: reused the result for the same review input (from ${kept.at}).`,
         );
-        return { code: 0, outputs: kept.outputs, at: kept.at };
+        return [name, { code: 0, outputs: kept.outputs, at: kept.at }];
       }
       const run = await runModel({ name, directory, environment });
-      return { ...run, at: new Date().toISOString() };
+      return [name, { ...run, at: new Date().toISOString() }];
     }),
   );
-  return { claude: claude!, codex: codex! };
+  return Object.fromEntries(runs);
 }
 
 /**
@@ -216,11 +221,15 @@ export function keepOutputs({
   before: LocalState | undefined;
   full: boolean;
   inputs: Record<ModelName, string>;
-  runs: Record<ModelName, ModelRun>;
+  runs: ModelRuns;
 }): void {
-  const ok = MODEL_NAMES.filter((name) => succeeded(runs[name]));
+  const ran = MODEL_NAMES.flatMap((name) => {
+    const run = runs[name];
+    return run ? [{ name, run }] : [];
+  });
+  const ok = ran.filter(({ run }) => succeeded(run));
   const after = stateFileHash(stateFile);
-  if (ok.length === 0 || ok.length === MODEL_NAMES.length || !after) {
+  if (ok.length === 0 || ok.length === ran.length || !after) {
     rmSync(outputsFile, { force: true });
     return;
   }
@@ -229,9 +238,9 @@ export function keepOutputs({
     after,
     full,
     models: Object.fromEntries(
-      ok.map((name) => [
+      ok.map(({ name, run }) => [
         name,
-        { input: inputs[name], at: runs[name].at, outputs: runs[name].outputs },
+        { input: inputs[name], at: run.at, outputs: run.outputs },
       ]),
     ),
   };

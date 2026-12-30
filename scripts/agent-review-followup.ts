@@ -58,6 +58,7 @@ export function followUp({
   models,
   accepted,
   approvedFindings = [],
+  unchecked = new Set<string>(),
   review,
   head,
 }: {
@@ -69,6 +70,8 @@ export function followUp({
   models: ModelResult[];
   accepted: Map<string, string | undefined>;
   approvedFindings?: ApprovedFinding[] | undefined;
+  /** Open issues that no model of this review got. */
+  unchecked?: Set<string> | undefined;
   review: number;
   head: string;
 }): { issues: Issue[]; changes: Changes } {
@@ -203,6 +206,9 @@ export function followUp({
       };
       changes.reopened.push(item);
       return item;
+    }
+    if (unchecked.has(issue.id) && !again) {
+      return issue;
     }
     const item: Issue = {
       ...now(),
