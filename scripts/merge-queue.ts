@@ -65,7 +65,7 @@ export function shouldQueueOnShip(root: string): boolean {
 const POLL_MS = 5000;
 // After a passed Draft CI, the checks of a ready PR take about a minute. After
 // `--local` they take longer, so then the result is "waiting".
-const LIMIT_MS = 5 * 60 * 1000;
+const ATTEMPTS = 60;
 
 const queries = {
   read: `query($owner: String!, $name: String!, $number: Int!) {
@@ -135,7 +135,7 @@ const done = (message: string): QueueResult => ({ status: "done", message });
 export async function enterMergeQueue({
   head,
   api,
-  attempts = LIMIT_MS / POLL_MS,
+  attempts = ATTEMPTS,
 }: {
   head: string;
   api: QueueApi;
@@ -274,22 +274,23 @@ function githubApi(number: number, pollMs: number): QueueApi {
 }
 
 /** Whether GitHub merged this commit already, so no open pull request is left. */
-function isMerged(root: string) {
+function isMerged(root: string, commit?: string) {
   const [pull] = github<(Pull & { merged_at: string | null })[]>(
     pullsRoute("closed"),
   );
-  const { stdout: head } = git({ root, args: ["rev-parse", "HEAD"] });
+  const head = commit ?? git({ root, args: ["rev-parse", "HEAD"] }).stdout;
   return Boolean(pull?.merged_at) && pull?.head.sha === head;
 }
 
 /** `shippedHead` is the commit that the shipping command verified. */
 export async function queueShippedPull(shippedHead?: string) {
   const root = process.cwd();
-  if (!openPull() && isMerged(root)) {
+  const open = openPull();
+  if (!open && isMerged(root, shippedHead)) {
     console.log("The pull request is merged.");
     return;
   }
-  const pull = publishedPull();
+  const pull = open ?? publishedPull();
   const branch = git({ root, args: ["branch", "--show-current"] }).stdout;
   // The pushed commit. A later local commit is not part of the pull request.
   const [head = ""] = git({
@@ -303,11 +304,11 @@ export async function queueShippedPull(shippedHead?: string) {
   }
   if (shippedHead && head !== shippedHead) {
     fail(
-      `NOT IN THE MERGE QUEUE: ${pull.html_url} will not merge. Someone pushed ${head} after the check of ${shippedHead}.\nCheck and ship the new commit.`,
+      `NOT IN THE MERGE QUEUE: ${pull.html_url} will not merge. origin/${branch} is at ${head}, not at the shipped commit ${shippedHead}.\nCheck which commit you want to merge, then ship it.`,
     );
   }
   const pollMs = Number(process.env.PR_QUEUE_POLL_MS ?? POLL_MS);
-  const attempts = Number(process.env.PR_QUEUE_ATTEMPTS ?? LIMIT_MS / POLL_MS);
+  const attempts = Number(process.env.PR_QUEUE_ATTEMPTS ?? ATTEMPTS);
   console.log("Waiting until the pull request is in the merge queue.");
   let result: QueueResult;
   try {

@@ -509,6 +509,8 @@ if (step === "mode") {
   // The merge can change the workflow, so the choice comes after it.
   merge();
   const queueAfterShip = shouldQueueOnShip(root);
+  // A commit made while the ship step runs is not part of what it verifies.
+  const shippedHead = head();
   const selected = flag?.slice(2) ?? mode();
   if (!flag) {
     console.log(
@@ -529,7 +531,7 @@ if (step === "mode") {
     await others[step]?.();
   }
   if (queueAfterShip) {
-    await queueShippedPull(head());
+    await queueShippedPull(shippedHead);
   }
 } else if (step === "all") {
   Object.values(steps).forEach((runStep) => runStep());

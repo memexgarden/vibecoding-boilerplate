@@ -276,6 +276,12 @@ if (args[0] === "pr" && args[1] === "ready") {
   call = "GET " + args[args.length - 1];
 }
 fs.appendFileSync(process.env.FAKE_CALLS, JSON.stringify({ call, input }) + "\\n");
+if (call === process.env.FAKE_PUSH_AFTER) {
+  const { execFileSync } = require("node:child_process");
+  const git = (...rest) => execFileSync("git", rest, { encoding: "utf8" }).trim();
+  const other = git("-c", "user.name=Other", "-c", "user.email=other@example.com", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Other");
+  git("push", "--no-verify", "origin", other + ":refs/heads/" + git("branch", "--show-current"));
+}
 const table = JSON.parse(fs.readFileSync(process.env.FAKE_GH_ANSWERS, "utf8"));
 let answer = table[call];
 if (answer?.sequence) {
@@ -348,11 +354,14 @@ if (call.startsWith("GET ")) {
         { data: {} },
         queueState({ isInMergeQueue: true }),
       ],
+      pushAfter = "",
     }: {
       draft?: boolean;
       labels?: { name: string }[];
       draftCiStatus?: string;
       graphqlSequence?: object[];
+      /** The call to GitHub after which another commit arrives on origin. */
+      pushAfter?: string;
     } = {},
   ) => {
     writeFileSync(calls, "");
@@ -411,6 +420,7 @@ if (call.startsWith("GET ")) {
           PATH: [bin, gitEnv.PATH].join(delimiter),
           FAKE_CALLS: calls,
           FAKE_GH_ANSWERS: answers,
+          FAKE_PUSH_AFTER: pushAfter,
           PR_QUEUE_POLL_MS: "0",
           PR_QUEUE_ATTEMPTS: "4",
         },
@@ -498,4 +508,14 @@ test("pr:ship and pr:push enter the merge queue when enabled in scripts/pr-ship.
     e.input.includes("enqueuePullRequest"),
   );
   assert.ok(remoteReady >= 0 && remoteEnqueue > remoteReady);
+});
+
+test("a commit that arrives on origin after the shipping is not queued", (t) => {
+  const { runShip } = setupShipWithQueue(t, { mergeQueue: true });
+  const shipped = runShip("ship-all", { pushAfter: "pr ready 42" });
+  assert.equal(shipped.status, 1, shipped.output);
+  assert.ok(shipped.log.some((e) => e.call === "pr ready 42"));
+  assert.match(shipped.output, /NOT IN THE MERGE QUEUE/);
+  assert.match(shipped.output, /not at the shipped commit/);
+  assert.ok(!shipped.log.some((e) => e.call === "POST graphql"));
 });
