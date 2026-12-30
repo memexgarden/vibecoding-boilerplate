@@ -581,7 +581,9 @@ async function review({
     head,
     base: read.base,
     reviewed: read.reviewed,
-    bothRead: round.bothRead,
+    // A failed round of both models read nothing new.
+    bothRead:
+      round.bothRead ?? (failed.length > 0 ? saved?.bothRead : undefined),
     pull: failed.length === 0 ? currentPull : saved?.pull,
     text: failed.length === 0 ? currentText : saved?.text,
     complete: models.every((model) => model.state === "ok"),

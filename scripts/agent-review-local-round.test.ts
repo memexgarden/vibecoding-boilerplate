@@ -253,6 +253,29 @@ test("both models read each change when a small round is not in the history any 
   );
 });
 
+test("a failed round of both models does not lose the commit that both read", async (context) => {
+  const repo = await localRepository(context);
+  await localReview({ repo });
+  const small = await change(repo, "src/more.md", "# More\n");
+  await localReview({ repo });
+  git(repo.directory, "reset", "--quiet", "--hard", repo.head);
+  const failed = await localReview({
+    repo,
+    env: {
+      FAKE_CLAUDE_STATUS: "1",
+      FAKE_CLAUDE_OUTPUT: "",
+      FAKE_CODEX_MESSAGE: "",
+    },
+  });
+  assert.equal(failed.status, 2, failed.output);
+
+  git(repo.directory, "reset", "--quiet", "--hard", small);
+  await change(repo, "src/long.md", lines(SMALL_FIX.lines + 1));
+  const both = await localReview({ repo });
+  assert.deepEqual(called(both), BOTH, both.output);
+  assert.match(both.output, new RegExp(`the changes after ${repo.head}`));
+});
+
 test("--full runs both models after a small fix", async (context) => {
   const repo = await localRepository(context);
   await localReview({ repo });
