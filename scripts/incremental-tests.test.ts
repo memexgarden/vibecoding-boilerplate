@@ -271,7 +271,7 @@ test("incremental app tests reuse untouched passes across fix commits, drop fail
   }
   assert.equal(failed, true);
   assert.deepEqual(
-    readTestPasses(passesFile, testEnvironmentKey(root)).suites.appTests,
+    readTestPasses(passesFile, "appTests", testEnvironmentKey(root)),
     {
       "client/src/features/a/a.unit.test.ts": c1,
     },
@@ -291,7 +291,7 @@ test("incremental app tests reuse untouched passes across fix commits, drop fail
     ["src/features/b/b.test.ts"],
   );
   assert.deepEqual(
-    readTestPasses(passesFile, testEnvironmentKey(root)).suites.appTests,
+    readTestPasses(passesFile, "appTests", testEnvironmentKey(root)),
     {
       "client/src/features/a/a.unit.test.ts": c1,
       "client/src/features/b/b.test.ts": c2,
@@ -313,7 +313,7 @@ test("incremental app tests reuse untouched passes across fix commits, drop fail
     // expected
   }
   assert.deepEqual(
-    readTestPasses(passesFile, testEnvironmentKey(root)).suites.appTests,
+    readTestPasses(passesFile, "appTests", testEnvironmentKey(root)),
     {
       "client/src/features/b/b.test.ts": c2,
     },
@@ -436,7 +436,7 @@ test("corrupt or mismatched test pass records and unreliable reports never skip 
   const passesFile = path.join(dir, "passes.json");
 
   writeFileSync(passesFile, "{not json");
-  assert.deepEqual(readTestPasses(passesFile, "any").suites.appTests, {});
+  assert.deepEqual(readTestPasses(passesFile, "appTests", "any"), {});
 
   recordTestPasses(passesFile, "appTests", {
     passed: ["client/src/a.test.ts"],
@@ -444,10 +444,21 @@ test("corrupt or mismatched test pass records and unreliable reports never skip 
     head: "a".repeat(40),
     environment: "saved",
   });
-  assert.deepEqual(readTestPasses(passesFile, "other").suites.appTests, {});
+  assert.deepEqual(readTestPasses(passesFile, "appTests", "other"), {});
+
+  // The other suite can run in another environment and keeps its own passes.
+  recordTestPasses(passesFile, "scriptTests", {
+    passed: ["scripts/a.test.ts"],
+    failed: [],
+    head: "b".repeat(40),
+    environment: "other",
+  });
+  assert.deepEqual(readTestPasses(passesFile, "appTests", "saved"), {
+    "client/src/a.test.ts": "a".repeat(40),
+  });
 
   dropTestPasses(passesFile, "appTests", ["client/src/a.test.ts"], "saved");
-  assert.deepEqual(readTestPasses(passesFile, "saved").suites.appTests, {});
+  assert.deepEqual(readTestPasses(passesFile, "appTests", "saved"), {});
 
   // Non-zero exit with zero reported failed files (e.g. crash/unhandled error) is unreliable.
   const vitestFile = path.join(dir, "vitest.json");

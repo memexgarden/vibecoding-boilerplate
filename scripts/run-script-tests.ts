@@ -488,8 +488,11 @@ if (
       .map((entry) => `scripts/${entry}`);
     if (mergeBase && head) {
       passesFile = testPassesPath(root);
-      const savedPasses = readTestPasses(passesFile, environment).suites
-        .scriptTests;
+      const savedPasses = readTestPasses(
+        passesFile,
+        "scriptTests",
+        environment,
+      );
       const plan = planIncrementalSuite({
         root,
         head,

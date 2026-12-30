@@ -228,3 +228,25 @@ test("check leaves hosted-only jobs to CI and records no pass for them", (t) => 
   assert.equal(readFileSync(x.calls, "utf8"), all);
   assert.equal(x.record().checks.check.hostedOnly, undefined);
 });
+
+test("a passed job counts only in the environment that it ran in", (t) => {
+  const x = setup(t);
+  x.git(x.root, "push", "origin", "HEAD:refs/heads/main");
+  x.git(x.root, "fetch", "origin", "main");
+  x.commit(
+    x.root,
+    "server/src/features/demo/logic.ts",
+    "export const s = 1;\n",
+  );
+  assert.equal(x.run("check", { TZ: "UTC" }).status, 0);
+
+  const calls = (file: string, environment: Record<string, string>) => {
+    x.commit(x.root, file, "export const x = 1;\n");
+    writeFileSync(x.calls, "");
+    assert.equal(x.run("check", environment).status, 0);
+    return readFileSync(x.calls, "utf8");
+  };
+  const page = "client/src/features/demo";
+  assert.doesNotMatch(calls(`${page}/a.tsx`, { TZ: "UTC" }), /test:app/);
+  assert.match(calls(`${page}/b.tsx`, { TZ: "Asia/Tokyo" }), /test:app/);
+});

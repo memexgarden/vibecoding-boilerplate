@@ -588,7 +588,7 @@ export function runIncrementalAppTests({
   const cleanTree = isCleanWorkingTree(root);
   const passesFile = testPassesPath(root);
   const environment = testEnvironmentKey(root);
-  const savedPasses = readTestPasses(passesFile, environment).suites.appTests;
+  const savedPasses = readTestPasses(passesFile, "appTests", environment);
   const plan = planIncrementalSuite({
     root,
     head,

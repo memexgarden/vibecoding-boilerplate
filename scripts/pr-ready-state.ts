@@ -68,12 +68,14 @@ export function recordAt<Name extends keyof CheckRecord["checks"]>({
   result,
   passedInputs,
   passedHeads,
+  passedEnvironment,
 }: {
   sourceHead: string;
   name: Name;
   result: CheckRecord["checks"][Name];
   passedInputs?: PassedInputs;
   passedHeads?: PassedHeads;
+  passedEnvironment?: string;
 }) {
   writeSavedRecord({
     file: recordFile(),
@@ -82,6 +84,7 @@ export function recordAt<Name extends keyof CheckRecord["checks"]>({
     result,
     ...(passedInputs !== undefined ? { passedInputs } : {}),
     ...(passedHeads !== undefined ? { passedHeads } : {}),
+    ...(passedEnvironment !== undefined ? { passedEnvironment } : {}),
   });
 }
 export function record<Name extends keyof CheckRecord["checks"]>(

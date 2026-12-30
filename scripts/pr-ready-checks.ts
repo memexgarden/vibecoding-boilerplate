@@ -59,6 +59,8 @@ export interface CheckRecord {
   };
   passedInputs?: PassedInputs;
   passedHeads?: PassedHeads;
+  /** Where the passes above ran, from `testEnvironmentKey`. */
+  passedEnvironment?: string;
 }
 
 export function readSavedRecord(file: string): CheckRecord | undefined {
@@ -75,6 +77,7 @@ export function writeSavedRecord<Name extends keyof CheckRecord["checks"]>({
   result,
   passedInputs,
   passedHeads,
+  passedEnvironment,
 }: {
   file: string;
   head: string;
@@ -82,6 +85,7 @@ export function writeSavedRecord<Name extends keyof CheckRecord["checks"]>({
   result: CheckRecord["checks"][Name];
   passedInputs?: PassedInputs;
   passedHeads?: PassedHeads;
+  passedEnvironment?: string;
 }) {
   const saved = readSavedRecord(file);
   const base: CheckRecord =
@@ -92,6 +96,9 @@ export function writeSavedRecord<Name extends keyof CheckRecord["checks"]>({
           checks: {},
           ...(saved?.passedInputs ? { passedInputs: saved.passedInputs } : {}),
           ...(saved?.passedHeads ? { passedHeads: saved.passedHeads } : {}),
+          ...(saved?.passedEnvironment
+            ? { passedEnvironment: saved.passedEnvironment }
+            : {}),
         };
   base.checks[name] = result;
   if (passedInputs !== undefined) {
@@ -99,6 +106,9 @@ export function writeSavedRecord<Name extends keyof CheckRecord["checks"]>({
   }
   if (passedHeads !== undefined) {
     base.passedHeads = passedHeads;
+  }
+  if (passedEnvironment !== undefined) {
+    base.passedEnvironment = passedEnvironment;
   }
   writeFileSync(file, JSON.stringify(base, null, 2) + "\n");
 }

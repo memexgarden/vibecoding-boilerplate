@@ -24,7 +24,7 @@ const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 /** The saved passes, whatever the environment of the run that saved them. */
 const savedPasses = (file: string): Record<string, string> =>
   existsSync(file)
-    ? JSON.parse(readFileSync(file, "utf8")).suites.scriptTests
+    ? JSON.parse(readFileSync(file, "utf8")).suites.scriptTests.files
     : {};
 
 /** A repository where the last commit `c1` edits what both tests import. */
@@ -176,12 +176,20 @@ test("a pass counts only in the environment that it ran in", (t) => {
 });
 
 test("a run with another reporter drops the pass of a file that fails", (t) => {
-  const { root, runAffected } = makeScriptRepo(t);
+  const { root, write, commit, runAffected } = makeScriptRepo(t);
+  write(
+    "scripts/alpha.ts",
+    'export const alpha = process.env.TERM === "fail" ? 2 : 1;\n',
+  );
+  commit("read a variable that is not part of the environment key");
   assert.equal(runAffected().status, 0);
   const passesFile = testPassesPath(root);
   assert.equal(Object.keys(savedPasses(passesFile)).length, 2);
-  runAffected(["--fresh", "--test-reporter=spec"]);
-  assert.deepEqual(savedPasses(passesFile), {});
+  const failed = runAffected(["--fresh", "--test-reporter=spec"], {
+    TERM: "fail",
+  });
+  assert.equal(failed.status, 1, failed.stdout + failed.stderr);
+  assert.equal(savedPasses(passesFile)["scripts/alpha.test.ts"], undefined);
 });
 
 test("a commit during the run saves no pass", (t) => {

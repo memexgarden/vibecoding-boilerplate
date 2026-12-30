@@ -16,10 +16,15 @@ export const TEST_PASSES_VERSION = 2;
 
 export type IncrementalSuite = "appTests" | "scriptTests";
 
-export interface TestPassesRecord {
-  version: number;
+/** The commit of the pass of each test file, and the environment of the passes. */
+interface SuitePasses {
   environment: string;
-  suites: Record<IncrementalSuite, Record<string, string>>;
+  files: Record<string, string>;
+}
+
+interface TestPassesRecord {
+  version: number;
+  suites: Record<IncrementalSuite, SuitePasses>;
 }
 
 export interface ParsedTestOutcomes {
@@ -55,11 +60,13 @@ export function testEnvironmentKey(
   return createHash("sha256").update(JSON.stringify(inputs)).digest("hex");
 }
 
-function emptyRecord(environment: string): TestPassesRecord {
+function emptyRecord(): TestPassesRecord {
   return {
     version: TEST_PASSES_VERSION,
-    environment,
-    suites: { appTests: {}, scriptTests: {} },
+    suites: {
+      appTests: { environment: "", files: {} },
+      scriptTests: { environment: "", files: {} },
+    },
   };
 }
 
@@ -75,44 +82,62 @@ export function testPassesPath(root: string): string {
   return path.resolve(root, rel);
 }
 
-export function readTestPasses(
-  file: string,
-  environment: string,
-): TestPassesRecord {
+function readRecord(file: string): TestPassesRecord {
   if (!existsSync(file)) {
-    return emptyRecord(environment);
+    return emptyRecord();
   }
   try {
     const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
     if (
       !isPlainObject(parsed) ||
       parsed.version !== TEST_PASSES_VERSION ||
-      parsed.environment !== environment ||
       !isPlainObject(parsed.suites)
     ) {
-      return emptyRecord(environment);
+      return emptyRecord();
     }
-    const result = emptyRecord(environment);
+    const result = emptyRecord();
     for (const suite of ["appTests", "scriptTests"] as const) {
-      const entries = parsed.suites[suite];
-      if (!isPlainObject(entries)) {
-        return emptyRecord(environment);
+      const saved = parsed.suites[suite];
+      if (
+        !isPlainObject(saved) ||
+        typeof saved.environment !== "string" ||
+        !isPlainObject(saved.files)
+      ) {
+        return emptyRecord();
       }
-      for (const [testFile, sha] of Object.entries(entries)) {
+      result.suites[suite].environment = saved.environment;
+      for (const [testFile, sha] of Object.entries(saved.files)) {
         if (typeof sha === "string" && COMMIT_SHA.test(sha)) {
-          result.suites[suite][testFile] = sha;
+          result.suites[suite].files[testFile] = sha;
         } else {
-          return emptyRecord(environment);
+          return emptyRecord();
         }
       }
     }
     return result;
   } catch {
-    return emptyRecord(environment);
+    return emptyRecord();
   }
 }
 
-export function writeTestPasses(file: string, record: TestPassesRecord): void {
+/** The commit at which each file of the suite passed in this environment. */
+export function readTestPasses(
+  file: string,
+  suite: IncrementalSuite,
+  environment: string,
+): Record<string, string> {
+  const saved = readRecord(file).suites[suite];
+  return saved.environment === environment ? saved.files : {};
+}
+
+/** Replaces the passes of one suite and keeps those of the other one. */
+function writeTestPasses(
+  file: string,
+  suite: IncrementalSuite,
+  passes: SuitePasses,
+): void {
+  const record = readRecord(file);
+  record.suites[suite] = passes;
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
   writeFileSync(tmp, JSON.stringify(record, null, 2) + "\n");
   renameSync(tmp, file);
@@ -122,23 +147,17 @@ export function writeTestPasses(file: string, record: TestPassesRecord): void {
 export function dropTestPasses(
   file: string,
   suite: IncrementalSuite,
-  files: readonly string[],
+  dropped: readonly string[],
   environment: string,
 ): void {
-  if (files.length === 0) {
+  const files = readTestPasses(file, suite, environment);
+  if (!dropped.some((entry) => entry in files)) {
     return;
   }
-  const record = readTestPasses(file, environment);
-  let changed = false;
-  for (const entry of files) {
-    if (entry in record.suites[suite]) {
-      delete record.suites[suite][entry];
-      changed = true;
-    }
+  for (const entry of dropped) {
+    delete files[entry];
   }
-  if (changed) {
-    writeTestPasses(file, record);
-  }
+  writeTestPasses(file, suite, { environment, files });
 }
 
 export function recordTestPasses(
@@ -156,14 +175,14 @@ export function recordTestPasses(
     environment: string;
   },
 ): void {
-  const record = readTestPasses(file, environment);
+  const files = readTestPasses(file, suite, environment);
   for (const entry of passed) {
-    record.suites[suite][entry] = head;
+    files[entry] = head;
   }
   for (const entry of failed) {
-    delete record.suites[suite][entry];
+    delete files[entry];
   }
-  writeTestPasses(file, record);
+  writeTestPasses(file, suite, { environment, files });
 }
 
 function realPath(file: string): string {

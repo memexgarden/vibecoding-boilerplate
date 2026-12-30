@@ -24,6 +24,7 @@ import {
   type PassedInputs,
   type ReviewResult,
 } from "./pr-ready-checks.ts";
+import { testEnvironmentKey } from "./incremental-tests.ts";
 import { queueShippedPull, shouldQueueOnShip } from "./merge-queue.ts";
 import { evidence } from "./pr-ready-evidence.ts";
 import {
@@ -121,7 +122,9 @@ function check(forceFresh = false) {
     saved && saved.head === sourceHead && saved.checks.check,
   );
   const fresh = explicitFresh || sameHeadRerun;
-  const reuse = !fresh && Boolean(saved);
+  // A pass in another environment says nothing about this one.
+  const passedEnvironment = testEnvironmentKey(root);
+  const reuse = !fresh && saved?.passedEnvironment === passedEnvironment;
   const reusable: PassedInputs = reuse ? { ...saved!.passedInputs } : {};
   const reusableHeads: PassedHeads = reuse ? { ...saved!.passedHeads } : {};
   const save = (
@@ -129,7 +132,14 @@ function check(forceFresh = false) {
     passedInputs: PassedInputs,
     passedHeads: PassedHeads,
   ) =>
-    recordAt({ sourceHead, name: "check", result, passedInputs, passedHeads });
+    recordAt({
+      sourceHead,
+      name: "check",
+      result,
+      passedInputs,
+      passedHeads,
+      passedEnvironment,
+    });
   save(null, reusable, reusableHeads);
   const result = runLocalCiCheck({
     root,
