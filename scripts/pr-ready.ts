@@ -116,7 +116,8 @@ function check(forceFresh = false) {
   }
   const saved = readSavedRecord(recordFile());
   // An explicit rerun on a HEAD that already passed re-verifies against its
-  // base; a new commit or retry after failure reuses earlier passes.
+  // base; a new commit or retry after failure reuses earlier passes
+  // of the same environment.
   const explicitFresh = forceFresh || process.env.PR_READY_FRESH === "1";
   const sameHeadRerun = Boolean(
     saved && saved.head === sourceHead && saved.checks.check,
@@ -268,8 +269,10 @@ async function runReview(sourceHead: string): Promise<ReviewResult | string> {
     : { status: "passed" };
 }
 // `ship-all` and the Swamp workflow `pr-ship` run the review and the check
-// again only when no pass of them is for HEAD. A review that passed before the pull request existed, or
-// before an edit of its title or description, did not check the description.
+// again only when no pass of them is for HEAD. A check that passed in another
+// environment does not count. A review that passed before the pull request
+// existed, or before an edit of its title or description, did not check the
+// description.
 function reviewPassed() {
   const passed = recordOfHead()?.checks.review;
   const pull = passed?.pull ? openPull() : undefined;

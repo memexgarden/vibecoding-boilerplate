@@ -8,8 +8,9 @@
 # person asks. After a failure, read the message of the step, correct the
 # cause, commit, and run the workflow again from the start. The results of a
 # check are for one commit, so a new commit needs each check again. The review
-# and the check do not run again when they passed at HEAD, and the review also
-# needs the same pull request, title, and description. Before the push, the
+# and the check do not run again when they passed at HEAD. The check also needs
+# the same environment (Node, installed packages and variables such as TZ), and
+# the review the same pull request, title, and description. Before the push, the
 # last step posts the sign-off of the local review, which the agent review in
 # CI reads. After a
 # merge conflict, resolve it, commit, and retry with the command that Swamp

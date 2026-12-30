@@ -431,7 +431,7 @@ function planLocalCi({
   const hashes = computeRepoInputHashes(root);
   const baseHashes = baseInputHashes(root);
   const project = loadProjectCiInputs(root);
-  // After a merge of the base branch, a job that passed runs again only when
+  // After a merge of the base branch, a job that passed in this environment runs again only when
   // the branch's own changes since that pass reach its inputs.
   const onlyMergedSince = (job: CiJobName) => {
     const since = passedHeads?.[job];
