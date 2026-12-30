@@ -44,17 +44,19 @@ across all generated parts, including unbundled parts.
 ## Local checks and shipping
 
 `pnpm run check` keeps the fast checks, including the server import check.
-It also runs `pnpm run test:scripts:affected`, which selects no tests when
-nothing changed under `scripts/`. It compares the working tree with
-the merge base of `origin/main` or `main` and includes untracked files.
+It also runs `pnpm run test:scripts:affected`. It compares the working tree
+with the merge base of `origin/main` or `main` and includes untracked files.
 Without either branch it warns and checks uncommitted changes. Local publication
 uses its specified base.
 
 The selection includes changed tests, tests with the same base name, and tests
 that reach a changed script through imports, literal file names or exported path
-constants. The selector reads the source as text, so it can add unrelated tests.
-It cannot see a path that a script builds at runtime. Name those tests yourself,
-for example `pnpm run test:scripts scripts/pr-ship.test.ts`.
+constants. A changed file outside `scripts/` counts when CI also counts it as
+an input of the script tests. It selects the tests that name its path or its
+folder. The selector reads the source as text, so it can add unrelated tests.
+It cannot see a path that a script builds at runtime, or a file that a checker
+finds in this repository. Name those files at the top of the test, for example
+`// @reads .github/workflows docs/agents/ci.md`, or `// @reads .` for all files.
 `pnpm run test:scripts` without arguments runs the full suite on request.
 
 Run application, browser and live-start tests separately.

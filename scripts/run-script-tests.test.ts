@@ -191,3 +191,92 @@ test("local selection follows changed scripts through fixtures and skips unrelat
     assert.deepEqual(selected(), ["scripts/via-runner.test.ts"], file);
   }
 });
+
+test("local selection finds the tests that read a changed file outside scripts", (t) => {
+  const root = mkdtempSync(path.join(os.tmpdir(), "affected-files-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const git = (...args: string[]) =>
+    execFileSync("git", args, {
+      cwd: root,
+      env: {
+        ...process.env,
+        GIT_CONFIG_GLOBAL: os.devNull,
+        GIT_CONFIG_NOSYSTEM: "1",
+      },
+    });
+  const put = (file: string, text = "") => {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), text);
+  };
+  const files = [
+    ".github/workflows/ci.yml",
+    "docs/agents/ci.md",
+    "docs/other.md",
+    "lint/rule.ts",
+    "server/src/features/core/api.ts",
+    "server/src/features/notes/notes.ts",
+    "testing/data.json",
+    "scripts/data.txt",
+  ];
+  files.forEach((file) => put(file));
+  // CI does not count this test as an input, but still runs it.
+  put(
+    "scripts/ci-inputs.project.json",
+    JSON.stringify({
+      exclude: { scriptTests: ["scripts/excluded.test.ts"] },
+    }),
+  );
+  put("lint/plugin.ts", 'import "./rule.ts";');
+  put("scripts/checker.ts", 'read(path.join(root, "docs/agents/ci.md"));');
+  put("scripts/own.ts", 'new URL("../testing/data.json", import.meta.url);');
+  put("scripts/a-fixture.ts", 'write("docs"); copy("docs/agents/ci.md");');
+  const tests: Record<string, string> = {
+    all: "// @reads .",
+    built: 'import "../server/dist/features/core/api.js";',
+    checker: 'import "./checker.ts";',
+    excluded: 'read("testing/data.json");',
+    fixture: 'import "./a-fixture.ts";',
+    folder: 'readdirSync(path.join(root, "docs", "agents"));',
+    imports: 'import "../lint/plugin.ts";',
+    marked: "// @reads ./docs/other.md lint scripts/data.txt",
+    own: 'import "./own.ts";',
+    template: "new URL(`../.github/workflows/${name}.yml`, import.meta.url);",
+    unrelated: 'path.join(".", "..");',
+  };
+  for (const [name, text] of Object.entries(tests)) {
+    put(`scripts/${name}.test.ts`, text);
+  }
+  git("init", "-q", "-b", "main");
+  git("add", ".");
+  git(
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.com",
+    "commit",
+    "-qm",
+    "test",
+  );
+  const selected = Object.fromEntries(
+    files.map((file) => {
+      put(file, "changed");
+      const names = selectScriptTests({ root, affected: true })
+        .map((name) => path.basename(name, ".test.ts"))
+        .toSorted();
+      git("checkout", "-q", "--", ".");
+      return [file, names];
+    }),
+  );
+  assert.deepEqual(selected, {
+    ".github/workflows/ci.yml": ["all", "template"],
+    "docs/agents/ci.md": ["all", "fixture", "folder"],
+    // A path in parts also counts by its first folder.
+    "docs/other.md": ["all", "folder", "marked"],
+    "lint/rule.ts": ["all", "imports", "marked"],
+    "server/src/features/core/api.ts": ["all", "built"],
+    // Hosted CI does not count feature source as an input either.
+    "server/src/features/notes/notes.ts": [],
+    "testing/data.json": ["all", "excluded", "own"],
+    "scripts/data.txt": ["all", "marked"],
+  });
+});
