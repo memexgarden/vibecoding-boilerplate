@@ -37,7 +37,9 @@ concurrency:
   # Separate draft and ready groups so a late draft synchronize webhook from
   # `pr:ship` pushing right before `gh pr ready` never cancels the ready run.
   group: ${{ github.event.action == 'labeled' && (!github.event.pull_request.draft || github.event.label.name != 'remote-babysit') && github.run_id || 'ci' }}-${{ github.workflow }}-${{ github.ref }}-${{ github.event.pull_request.draft && (contains(github.event.pull_request.labels.*.name, 'remote-babysit') && 'draft-ci' || 'draft') || 'ready' }}
-  cancel-in-progress: true
+  # A stopped run on `main` proves nothing for its commit. With frequent merges
+  # no commit would get a complete run.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # Each job runs on GitHub's runners, or on the runners that the variable
 # CI_RUNNER names. A private memexgarden repository sets it to `railway`, the
