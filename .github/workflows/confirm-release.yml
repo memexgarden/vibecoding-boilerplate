@@ -1,0 +1,72 @@
+name: Confirm a release
+
+# Off until a release workflow of the project calls it. See
+# `docs/agents/recipes/confirm-releases.md`.
+#
+# A scheduled release goes on at once. Any other release waits until a person
+# approves it on their own device, so an agent with that person's GitHub login
+# cannot release alone.
+on:
+  workflow_call:
+    inputs:
+      approval_url:
+        # In the reviewed workflow file, because anyone with write access can
+        # change an Actions variable without a review.
+        description: The https address of the approval service
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  confirm:
+    name: Confirm a release that was started by hand
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    # Only the event counts. `github-actions[bot]` can also stand for a workflow
+    # that a person started. The job never skips, because a skipped job would
+    # also skip the jobs after it.
+    env:
+      SCHEDULED: ${{ github.event_name == 'schedule' }}
+    steps:
+      # Another branch can hold code that nobody reviewed.
+      - name: Refuse a release of another branch
+        if: ${{ env.SCHEDULED != 'true' && github.ref_name != github.event.repository.default_branch }}
+        run: |
+          echo "::error::Start a release on the default branch."
+          exit 1
+
+      - name: Refuse a second attempt
+        if: ${{ github.run_attempt > 1 }}
+        run: |
+          echo "::error::A release cannot run again. Start a new release instead."
+          exit 1
+
+      - name: Continue a scheduled release
+        if: ${{ env.SCHEDULED == 'true' }}
+        run: echo "The schedule started this release, so it needs no approval."
+
+      - name: Check out the release scripts
+        if: ${{ env.SCHEDULED != 'true' }}
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .nvmrc
+            scripts
+
+      - name: Set up the pinned Node
+        if: ${{ env.SCHEDULED != 'true' }}
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Wait for the approval
+        if: ${{ env.SCHEDULED != 'true' }}
+        env:
+          RELEASE_APPROVAL_URL: ${{ inputs.approval_url }}
+        run: node scripts/confirm-release.ts

@@ -14,6 +14,8 @@ Before each task, read the guides for the changes below.
 - [Testing](testing.md) covers test selection, fixtures and regression proof.
 - [Hosting](hosting.md) covers new hosts and multiple instances.
 - [Route classes](recipes/route-classes.md) covers public and token access.
+- [Confirm releases](recipes/confirm-releases.md) covers the approval of a
+  release that was started by hand. It is off by default.
 - [Error tracking](error-tracking.md) covers capture, private history and
   retries.
 - [Evals](evals.md) covers prompt measurement with live models.
