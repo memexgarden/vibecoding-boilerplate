@@ -123,11 +123,11 @@ By default `pr:ship` and `pr:push` do not request a merge. To queue shipped PRs
 automatically, set `{"mergeQueue": true}` in project-owned
 `scripts/pr-ship.project.json`. After sign-off and readiness, both commands
 request the merge with the person's `gh` login (replacing workflow requests),
-enqueue when checks pass, and wait up to five minutes. Exit codes: `0` queued,
-merged, no merge queue, or no merge permission; `3` merge requested while
-required checks still run; `1` `NOT IN THE MERGE QUEUE` with the cause. Without
-a merge queue on GitHub, nothing is merged directly. `pnpm run pr:queue` runs
-this step directly on explicit request.
+enqueue when checks pass, and look 60 times, five seconds apart. Exit codes: `0`
+queued, merged, no queue or no merge permission; `3` merge requested, but a
+check or approval is missing or failed; `1` not queued, with the cause. Nothing
+merges without a queue. `pnpm run pr:queue` runs only this step. It needs "Allow
+auto-merge" in the GitHub settings.
 
 ### Black box workflows
 

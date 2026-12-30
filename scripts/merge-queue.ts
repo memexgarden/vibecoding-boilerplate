@@ -12,7 +12,14 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { callApi, errorMessage, readOne } from "./agent-review-shared.ts";
 import type { PullRequest } from "./agent-review-types.ts";
-import { publishedPull, repository } from "./pr-remote.ts";
+import {
+  github,
+  openPull,
+  publishedPull,
+  pullsRoute,
+  repository,
+  type Pull,
+} from "./pr-remote.ts";
 import { hasSignOff } from "./queued-review.ts";
 import { fail, git } from "./template-files.ts";
 
@@ -222,7 +229,7 @@ export async function enterMergeQueue({
     return {
       status: "waiting",
       message:
-        "The merge is requested. GitHub adds the pull request to the queue after its required checks pass.",
+        "The merge is requested. GitHub adds the pull request to the queue after its required checks and approvals pass.",
     };
   }
   throw new Error(reason || "The required checks have not all passed.");
@@ -266,8 +273,22 @@ function githubApi(number: number, pollMs: number): QueueApi {
   };
 }
 
-export async function queueShippedPull() {
+/** Whether GitHub merged this commit already, so no open pull request is left. */
+function isMerged(root: string) {
+  const [pull] = github<(Pull & { merged_at: string | null })[]>(
+    pullsRoute("closed"),
+  );
+  const { stdout: head } = git({ root, args: ["rev-parse", "HEAD"] });
+  return Boolean(pull?.merged_at) && pull?.head.sha === head;
+}
+
+/** `shippedHead` is the commit that the shipping command verified. */
+export async function queueShippedPull(shippedHead?: string) {
   const root = process.cwd();
+  if (!openPull() && isMerged(root)) {
+    console.log("The pull request is merged.");
+    return;
+  }
   const pull = publishedPull();
   const branch = git({ root, args: ["branch", "--show-current"] }).stdout;
   // The pushed commit. A later local commit is not part of the pull request.
@@ -278,6 +299,11 @@ export async function queueShippedPull() {
   if (!head) {
     fail(
       `NOT IN THE MERGE QUEUE: ${pull.html_url} will not merge. The branch ${branch} is not on origin.\nPush it first, then run pnpm run pr:queue.`,
+    );
+  }
+  if (shippedHead && head !== shippedHead) {
+    fail(
+      `NOT IN THE MERGE QUEUE: ${pull.html_url} will not merge. Someone pushed ${head} after the check of ${shippedHead}.\nCheck and ship the new commit.`,
     );
   }
   const pollMs = Number(process.env.PR_QUEUE_POLL_MS ?? POLL_MS);
@@ -297,7 +323,7 @@ export async function queueShippedPull() {
   }
   if (result.status === "waiting") {
     console.log(
-      `NOT YET IN THE MERGE QUEUE: ${pull.html_url}. ${result.message}\nWait for any checks that still run, then confirm it with pnpm run pr:queue.`,
+      `NOT YET IN THE MERGE QUEUE: ${pull.html_url}. ${result.message}\nCheck for failed or running checks and missing approvals, then confirm it with pnpm run pr:queue.`,
     );
     process.exit(3);
   }

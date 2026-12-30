@@ -12,7 +12,11 @@ import test, { type TestContext } from "node:test";
 import { git, repository, repoRoot } from "./agent-review-fixtures.ts";
 import { localPassBody, pullTextHash } from "./agent-review-local-pass.ts";
 import { PR_SHIP_PROJECT_FILE } from "./merge-queue.ts";
-import { copyPullRepository, env as gitEnv } from "./pr-repository-fixture.ts";
+import {
+  copyPullRepository,
+  env as gitEnv,
+  git as strictGit,
+} from "./pr-repository-fixture.ts";
 
 const repo = "acme/project";
 const maintainer = "alice";
@@ -79,12 +83,17 @@ async function queueCommand(context: TestContext) {
     sequence: object[] = shown === pull
       ? [state(), { data: {} }, state({ isInMergeQueue: true })]
       : [state(), state({ isInMergeQueue: true })],
+    closed?: object[],
   ) => {
     writeFileSync(calls, "");
     writeFileSync(
       answers,
       JSON.stringify({
-        [`GET repos/${repo}/pulls?head=acme:${branch}&state=open`]: [pull],
+        [`GET repos/${repo}/pulls?head=acme:${branch}&state=open`]: closed
+          ? []
+          : [pull],
+        [`GET repos/${repo}/pulls?head=acme:${branch}&state=closed`]:
+          closed ?? [],
         [`GET repos/${repo}/pulls/42`]: shown,
         [`GET repos/${repo}/actions/variables/TEMPLATE_MAINTAINERS`]: {
           value: `${maintainer},bob`,
@@ -169,11 +178,19 @@ test("pr:queue sends no request without a sign-off that counts, and queues with 
   assert.equal(waiting.mutations.length, 1);
   assert.match(waiting.mutations[0]!, /enablePullRequestAutoMerge/);
 
-  // Without a merge queue on GitHub, exits 0 and makes no request.
   const noQueue = queue(signOff, pull, [state({ isMergeQueueEnabled: false })]);
   assert.equal(noQueue.status, 0, noQueue.output);
   assert.match(noQueue.output, /no merge queue/);
   assert.deepEqual(noQueue.mutations, []);
+
+  for (const [merged_at, status] of [
+    ["2026-12-28T15:00:00Z", 0],
+    [null, 1],
+  ] as const) {
+    const closed = queue(signOff, pull, [], [{ ...pull, merged_at }]);
+    assert.equal(closed.status, status, closed.output);
+    assert.deepEqual(closed.mutations, []);
+  }
 });
 
 function setupShipWithQueue(
@@ -220,8 +237,8 @@ function setupShipWithQueue(
       JSON.stringify(settings) + "\n",
     );
   }
-  git(root, "add", ".");
-  git(root, "commit", "-m", "Setup queue ship test");
+  strictGit(root, "add", ".");
+  strictGit(root, "commit", "-m", "Setup queue ship test");
 
   const bin = join(dir, "bin");
   mkdirSync(bin);

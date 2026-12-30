@@ -529,7 +529,7 @@ if (step === "mode") {
     await others[step]?.();
   }
   if (queueAfterShip) {
-    await queueShippedPull();
+    await queueShippedPull(head());
   }
 } else if (step === "all") {
   Object.values(steps).forEach((runStep) => runStep());

@@ -53,13 +53,13 @@ export function github<Result>(endpoint: string): Result {
     fail("Remote browser evidence blocked: gh returned invalid JSON.");
   }
 }
-export const pullsRoute = () => {
+export const pullsRoute = (state: "open" | "closed" = "open") => {
   const { owner, name } = repository();
   const branch = command("branch", "--show-current").stdout;
   if (!branch || branch === "main") {
     fail("Use a feature branch. HEAD must not be detached or on main.");
   }
-  return `repos/${owner}/${name}/pulls?head=${owner}:${encodeURIComponent(branch)}&state=open`;
+  return `repos/${owner}/${name}/pulls?head=${owner}:${encodeURIComponent(branch)}&state=${state}`;
 };
 // A failed read gives nothing, so that the caller runs its step again.
 export function openPull(): Pull | undefined {
