@@ -84,14 +84,16 @@ async function queueCommand(context: TestContext) {
       ? [state(), { data: {} }, state({ isInMergeQueue: true })]
       : [state(), state({ isInMergeQueue: true })],
     closed?: object[],
+    /** The answers to each search for the open pull request. */
+    open: object[][] = [closed ? [] : [pull]],
   ) => {
     writeFileSync(calls, "");
     writeFileSync(
       answers,
       JSON.stringify({
-        [`GET repos/${repo}/pulls?head=acme:${branch}&state=open`]: closed
-          ? []
-          : [pull],
+        [`GET repos/${repo}/pulls?head=acme:${branch}&state=open`]: {
+          sequence: open,
+        },
         [`GET repos/${repo}/pulls?head=acme:${branch}&state=closed`]:
           closed ?? [],
         [`GET repos/${repo}/pulls/42`]: shown,
@@ -276,11 +278,16 @@ if (args[0] === "pr" && args[1] === "ready") {
   call = "GET " + args[args.length - 1];
 }
 fs.appendFileSync(process.env.FAKE_CALLS, JSON.stringify({ call, input }) + "\\n");
-if (call === process.env.FAKE_PUSH_AFTER) {
+const [commitAt, commitTo] = JSON.parse(process.env.FAKE_COMMIT);
+if (call === commitAt) {
   const { execFileSync } = require("node:child_process");
   const git = (...rest) => execFileSync("git", rest, { encoding: "utf8" }).trim();
   const other = git("-c", "user.name=Other", "-c", "user.email=other@example.com", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Other");
-  git("push", "--no-verify", "origin", other + ":refs/heads/" + git("branch", "--show-current"));
+  if (commitTo === "local") {
+    git("reset", "--soft", other);
+  } else {
+    git("push", "--no-verify", "origin", other + ":refs/heads/" + git("branch", "--show-current"));
+  }
 }
 const table = JSON.parse(fs.readFileSync(process.env.FAKE_GH_ANSWERS, "utf8"));
 let answer = table[call];
@@ -354,14 +361,14 @@ if (call.startsWith("GET ")) {
         { data: {} },
         queueState({ isInMergeQueue: true }),
       ],
-      pushAfter = "",
+      commit = ["", "local"],
     }: {
       draft?: boolean;
       labels?: { name: string }[];
       draftCiStatus?: string;
       graphqlSequence?: object[];
-      /** The call to GitHub after which another commit arrives on origin. */
-      pushAfter?: string;
+      /** The call to GitHub during which another commit arrives, and where. */
+      commit?: [call: string, to: "local" | "origin"];
     } = {},
   ) => {
     writeFileSync(calls, "");
@@ -420,7 +427,7 @@ if (call.startsWith("GET ")) {
           PATH: [bin, gitEnv.PATH].join(delimiter),
           FAKE_CALLS: calls,
           FAKE_GH_ANSWERS: answers,
-          FAKE_PUSH_AFTER: pushAfter,
+          FAKE_COMMIT: JSON.stringify(commit),
           PR_QUEUE_POLL_MS: "0",
           PR_QUEUE_ATTEMPTS: "4",
         },
@@ -433,7 +440,7 @@ if (call.startsWith("GET ")) {
     return { status: res.status, log, output: res.stdout + res.stderr };
   };
 
-  return { runShip, queueState };
+  return { runShip, queueState, root, head };
 }
 
 test("pr:ship and pr:push do not queue by default when project setting is absent", (t) => {
@@ -511,11 +518,50 @@ test("pr:ship and pr:push enter the merge queue when enabled in scripts/pr-ship.
 });
 
 test("a commit that arrives on origin after the shipping is not queued", (t) => {
-  const { runShip } = setupShipWithQueue(t, { mergeQueue: true });
-  const shipped = runShip("ship-all", { pushAfter: "pr ready 42" });
+  const { runShip, queueState, head } = setupShipWithQueue(t, {
+    mergeQueue: true,
+  });
+  const other = "e".repeat(40);
+  const shipped = runShip("ship-all", {
+    commit: ["pr ready 42", "origin"],
+    graphqlSequence: [queueState({ headRefOid: other })],
+  });
   assert.equal(shipped.status, 1, shipped.output);
   assert.ok(shipped.log.some((e) => e.call === "pr ready 42"));
-  assert.match(shipped.output, /NOT IN THE MERGE QUEUE/);
-  assert.match(shipped.output, /not at the shipped commit/);
-  assert.ok(!shipped.log.some((e) => e.call === "POST graphql"));
+  assert.ok(
+    shipped.output.includes(
+      `GitHub shows ${other}, not the pushed commit ${head}`,
+    ),
+    shipped.output,
+  );
+  assert.ok(!shipped.log.some((e) => e.input.includes("mutation(")));
+});
+
+for (const step of ["ship-all", "ship-all --remote"] as const) {
+  test(`${step} queues the checked commit when a local commit arrives during the sign-off`, (t) => {
+    const { runShip, root, head } = setupShipWithQueue(t, {
+      mergeQueue: true,
+    });
+    const shipped = runShip(step, {
+      commit: [`POST repos/${repo}/issues/42/comments`, "local"],
+    });
+    assert.equal(shipped.status, 0, shipped.output);
+    assert.notEqual(git(root, "rev-parse", "HEAD"), head);
+    const enqueued = shipped.log.filter((e) =>
+      e.input.includes("enqueuePullRequest"),
+    );
+    assert.equal(enqueued.length, 1);
+    assert.ok(enqueued[0]!.input.includes(head));
+  });
+}
+
+test("pr:queue succeeds when the pull request merges after its first lookup", async (context) => {
+  const { signOff, pull, state, queue } = await queueCommand(context);
+  const merged = queue(signOff, pull, [state({ state: "MERGED" })], undefined, [
+    [pull],
+    [],
+  ]);
+  assert.equal(merged.status, 0, merged.output);
+  assert.match(merged.output, /is merged/);
+  assert.deepEqual(merged.mutations, []);
 });

@@ -194,6 +194,13 @@ async function projectCheck(sourceHead: string) {
   }
 }
 
+/** What a publication verified. HEAD and the branch can move after it. */
+export interface ShippedPull {
+  number: number;
+  html_url: string;
+  head: string;
+}
+
 export async function remoteShip({
   update,
   reviewIfNeeded,
@@ -210,7 +217,7 @@ export async function remoteShip({
     checkedHead: string;
   }) => boolean;
   warnings: () => void;
-}) {
+}): Promise<ShippedPull> {
   const { owner, name } = repository();
   const repo = `${owner}/${name}`;
   const branch = command("branch", "--show-current").stdout;
@@ -300,4 +307,5 @@ export async function remoteShip({
   }
   execute("gh", "pr", "ready", String(current.number), "--repo", repo);
   console.log(current.html_url);
+  return { number: current.number, html_url: current.html_url, head };
 }

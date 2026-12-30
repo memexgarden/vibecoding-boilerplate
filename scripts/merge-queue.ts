@@ -19,6 +19,7 @@ import {
   pullsRoute,
   repository,
   type Pull,
+  type ShippedPull,
 } from "./pr-remote.ts";
 import { hasSignOff } from "./queued-review.ts";
 import { fail, git } from "./template-files.ts";
@@ -274,38 +275,42 @@ function githubApi(number: number, pollMs: number): QueueApi {
 }
 
 /** Whether GitHub merged this commit already, so no open pull request is left. */
-function isMerged(root: string, commit?: string) {
+function isMerged(root: string) {
   const [pull] = github<(Pull & { merged_at: string | null })[]>(
     pullsRoute("closed"),
   );
-  const head = commit ?? git({ root, args: ["rev-parse", "HEAD"] }).stdout;
+  const { stdout: head } = git({ root, args: ["rev-parse", "HEAD"] });
   return Boolean(pull?.merged_at) && pull?.head.sha === head;
 }
 
-/** `shippedHead` is the commit that the shipping command verified. */
-export async function queueShippedPull(shippedHead?: string) {
+/** The pull request of this branch at its pushed commit, if it is not merged. */
+function pushedPull(): ShippedPull | undefined {
   const root = process.cwd();
   const open = openPull();
-  if (!open && isMerged(root, shippedHead)) {
-    console.log("The pull request is merged.");
-    return;
+  if (!open && isMerged(root)) {
+    return undefined;
   }
-  const pull = open ?? publishedPull();
+  const { number, html_url } = open ?? publishedPull();
   const branch = git({ root, args: ["branch", "--show-current"] }).stdout;
-  // The pushed commit. A later local commit is not part of the pull request.
+  // A later local commit is not part of the pull request.
   const [head = ""] = git({
     root,
     args: ["ls-remote", "origin", `refs/heads/${branch}`],
   }).stdout.split("\t");
   if (!head) {
     fail(
-      `NOT IN THE MERGE QUEUE: ${pull.html_url} will not merge. The branch ${branch} is not on origin.\nPush it first, then run pnpm run pr:queue.`,
+      `NOT IN THE MERGE QUEUE: ${html_url} will not merge. The branch ${branch} is not on origin.\nPush it first, then run pnpm run pr:queue.`,
     );
   }
-  if (shippedHead && head !== shippedHead) {
-    fail(
-      `NOT IN THE MERGE QUEUE: ${pull.html_url} will not merge. origin/${branch} is at ${head}, not at the shipped commit ${shippedHead}.\nCheck which commit you want to merge, then ship it.`,
-    );
+  return { number, html_url, head };
+}
+
+/** Without `shipped`, the pull request of the current branch gets queued. */
+export async function queueShippedPull(shipped?: ShippedPull) {
+  const pull = shipped ?? pushedPull();
+  if (!pull) {
+    console.log("The pull request is merged.");
+    return;
   }
   const pollMs = Number(process.env.PR_QUEUE_POLL_MS ?? POLL_MS);
   const attempts = Number(process.env.PR_QUEUE_ATTEMPTS ?? ATTEMPTS);
@@ -313,7 +318,7 @@ export async function queueShippedPull(shippedHead?: string) {
   let result: QueueResult;
   try {
     result = await enterMergeQueue({
-      head,
+      head: pull.head,
       api: githubApi(pull.number, pollMs),
       attempts,
     });
