@@ -21,6 +21,7 @@ import {
   type PassedInputs,
   type ReviewResult,
 } from "./pr-ready-checks.ts";
+import { queueShippedPull, shouldQueueOnShip } from "./merge-queue.ts";
 import { evidence } from "./pr-ready-evidence.ts";
 import {
   clean,
@@ -41,6 +42,7 @@ import {
   openPull,
   publishedPull,
   remoteShip,
+  type ShippedPull,
   mode,
   type Pull,
 } from "./pr-remote.ts";
@@ -330,7 +332,7 @@ function warnings() {
   }
   warnOpenBlackBoxFailure(`repos/${owner}/${name}`);
 }
-function ship() {
+function ship(): ShippedPull {
   clean();
   const branch = command("branch", "--show-current").stdout;
   if (!branch || branch === "main") {
@@ -375,6 +377,7 @@ function ship() {
     }
   }
   console.log(pull.html_url);
+  return { number: pull.number, html_url: pull.html_url, head: value.head };
 }
 // A full ref, with no -u, so that push.default cannot send the commits to
 // another branch. The commit is the checked one, because HEAD can move during
@@ -394,7 +397,7 @@ function pushCommit({ branch, commit }: { branch: string; commit: string }) {
 // A push to a pull request that is ready starts the agent review at once, so
 // the sign-off comes before the push. CI collects the browser evidence of the
 // pushed head, so the push needs none.
-function push() {
+function push(): ShippedPull {
   clean();
   const branch = command("branch", "--show-current").stdout;
   if (!branch || branch === "main") {
@@ -420,6 +423,7 @@ function push() {
   }
   pushCommit({ branch, commit: saved.head });
   console.log(pull.html_url);
+  return { number: pull.number, html_url: pull.html_url, head: saved.head };
 }
 // The marker tells the agent review in CI that the review of this head passed
 // on this computer. CI trusts it only from a login in TEMPLATE_MAINTAINERS,
@@ -483,16 +487,8 @@ const others: Record<string, () => void | Promise<void>> = {
   review,
   "review-if-needed": reviewIfNeeded,
   "check-if-needed": checkIfNeeded,
-  ship,
-  push,
-  "push-all": async () => {
-    await reviewAndCheck({ reuse: true });
-    push();
-  },
-  "ship-all": async () => {
-    await reviewAndCheck({ reuse: true });
-    ship();
-  },
+  ship: () => void ship(),
+  push: () => void push(),
 };
 const [step = "all", flag, ...rest] = process.argv.slice(2);
 const publishes = step === "ship-all" || step === "push-all";
@@ -507,6 +503,7 @@ if (step === "mode") {
 } else if (publishes) {
   // The merge can change the workflow, so the choice comes after it.
   merge();
+  const queueAfterShip = shouldQueueOnShip(root);
   const selected = flag?.slice(2) ?? mode();
   if (!flag) {
     console.log(
@@ -515,8 +512,9 @@ if (step === "mode") {
         : "The checks run on this computer.",
     );
   }
+  let shipped: ShippedPull;
   if (selected === "remote") {
-    await remoteShip({
+    shipped = await remoteShip({
       update: step === "push-all",
       reviewIfNeeded,
       review: () => recordOfHead()?.checks.review,
@@ -524,7 +522,11 @@ if (step === "mode") {
       warnings,
     });
   } else {
-    await others[step]?.();
+    await reviewAndCheck({ reuse: true });
+    shipped = step === "push-all" ? push() : ship();
+  }
+  if (queueAfterShip) {
+    await queueShippedPull(shipped);
   }
 } else if (step === "all") {
   Object.values(steps).forEach((runStep) => runStep());
