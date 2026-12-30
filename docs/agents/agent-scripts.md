@@ -65,6 +65,15 @@ Drafts without `remote-babysit` get quick checks. Follow [CI](ci.md) for
 syncs. A local repository without a forge uses local verification. Keep evidence outside the source tree. New source commits invalidate it.
 Never commit just to record evidence.
 
+### Push guard
+
+`scripts/check-affected-push.ts` runs in the `pre-push` hook when the Draft CI
+workflow is present or `scripts/ci-inputs.project.json` sets `"pushGuard": true`
+(`false` disables it). It refuses branch pushes to the repository's own GitHub
+remote unless that exact commit has a saved `pr:ready check` pass on a base on
+`origin/main`. Forks, tags, deletions, commits on `origin/main` and
+`PR_READY_PUSH=1` are allowed. Failed lookups warn and allow.
+
 ## E2E commands
 
 Root `e2e.config.ts` forwards to `testing/e2e/e2e.config.ts`.

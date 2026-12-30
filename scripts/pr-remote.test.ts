@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
-import test from "node:test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import test, { type TestContext } from "node:test";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { pullTextHash } from "./agent-review-local-pass.ts";
 import {
@@ -57,38 +64,44 @@ function firstPulls(root: string, ...pulls: string[]) {
   return { PULLS_SEQ: dir };
 }
 
-test("the review passes before draft CI starts, and both local steps are reused after the wait", (t) => {
+const meeting = (t: TestContext) => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "pr-remote-meet-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return { MEET: dir };
+};
+
+test("the review and local checks run in parallel before draft CI starts, and both are reused after the wait", (t) => {
   const x = setup(t);
   addProjectCheck(x.root);
   const input = draft(x.root);
   const old = pullRequest(true, "old");
   const result = x.run("ship-all --remote", {
     ...input,
+    ...meeting(t),
     ...firstPulls(x.root, old, old),
     BENCHMARK_FLAG: "slower",
     JOBS: input.JOBS.replace("completed", "in_progress"),
   });
   assert.equal(result.status, 2, result.output);
   assert.match(result.output, /\[render-benchmark\] REVIEW slower/);
-  assert.match(
-    x.calls(),
-    /run review:local[\s\S]*labels\[\]=remote-babysit[\s\S]*run ci:local:project[\s\S]*head_sha=/,
-  );
+  const calls = x.calls();
+  const labelAt = calls.indexOf("labels[]=remote-babysit");
+  assert.ok(labelAt > 0, calls);
+  assert.ok(calls.indexOf("run review:local") < labelAt, calls);
+  assert.ok(calls.indexOf("run ci:checks") < labelAt, calls);
+  assert.ok(calls.indexOf("run ci:local:project") < labelAt, calls);
   assert.equal(
     git(x.origin, "rev-parse", "feature/trial"),
     git(x.root, "rev-parse", "HEAD"),
   );
-  assert.doesNotMatch(x.calls(), /agent-review-local-pass|gh pr ready/);
-  assert.equal(x.record().checks.check, undefined);
+  assert.doesNotMatch(calls, /agent-review-local-pass|gh pr ready/);
+  assert.equal(x.record().checks.check.status, "passed");
+  assert.equal(x.record().checks.project.status, "passed");
   const done = x.run("ship-all --remote", input);
   assert.equal(done.status, 0, done.output);
-  assert.deepEqual(
-    x
-      .calls()
-      .match(/^run .*$/gm)
-      ?.toSorted(),
-    ["run ci:local:project", "run review:local"],
-  );
+  assert.equal(x.calls().match(/^run review:local$/gm)?.length, 1);
+  assert.equal(x.calls().match(/^run ci:checks/gm)?.length, 1);
+  assert.equal(x.calls().match(/^run ci:local:project$/gm)?.length, 1);
   assert.match(x.calls(), /agent-review-local-pass[\s\S]*gh pr ready 7/);
 
   git(x.root, "commit", "--allow-empty", "-m", "New head");
@@ -97,7 +110,7 @@ test("the review passes before draft CI starts, and both local steps are reused 
   assert.equal(x.calls().match(/^run review:local$/gm)?.length, 2);
 });
 
-test("open findings stop the command before it starts draft CI", (t) => {
+test("open findings stop the command before draft CI, while saving the passed local checks for retry", (t) => {
   for (const [step, isDraft] of [
     ["ship-all", true],
     ["push-all", false],
@@ -106,17 +119,46 @@ test("open findings stop the command before it starts draft CI", (t) => {
     addProjectCheck(x.root);
     const result = x.run(`${step} --remote`, {
       ...withPull,
+      ...meeting(t),
       PULLS: pullRequest(isDraft, "old"),
       REVIEW_STATUS: "1",
     });
     assert.equal(result.status, 1, result.output);
     assert.match(result.output, /open findings/);
+    assert.equal(x.record().checks.review, null);
+    assert.equal(x.record().checks.check.status, "passed");
     assert.doesNotMatch(
       x.calls(),
-      /--undo|remote-babysit|ci:local:project|ci.yml\/runs|agent-review-local-pass/,
+      /--undo|remote-babysit|ci.yml\/runs|agent-review-local-pass/,
     );
     assert.equal(git(x.origin, "branch", "--list", "feature/trial"), "");
   }
+});
+
+test("a failed local check in remote mode lets review finish and save, pushes nothing, and reuses review on retry", (t) => {
+  const x = setup(t);
+  const input = draft(x.root);
+  const failed = x.run("ship-all --remote", {
+    ...input,
+    ...meeting(t),
+    PULLS: pullRequest(true, "old"),
+    FAIL_CHECK: "1",
+  });
+  assert.equal(failed.status, 1, failed.output);
+  assert.match(failed.output, /local CI checks failed/);
+  assert.equal(x.record().checks.review.status, "passed");
+  assert.equal(x.record().checks.check, null);
+  assert.doesNotMatch(
+    x.calls(),
+    /remote-babysit|ci.yml\/runs|agent-review-local-pass|gh pr ready/,
+  );
+  assert.equal(git(x.origin, "branch", "--list", "feature/trial"), "");
+
+  const retried = x.run("ship-all --remote", input);
+  assert.equal(retried.status, 0, retried.output);
+  assert.equal(x.calls().match(/^run review:local$/gm)?.length, 1);
+  assert.equal(x.calls().match(/^run ci:checks$/gm)?.length, 2);
+  assert.match(x.calls(), /agent-review-local-pass[\s\S]*gh pr ready 7/);
 });
 
 test("a replacement pull request never receives the original request's push or label", (t) => {
@@ -150,15 +192,12 @@ test("a failed project check stops before the draft CI lookup and keeps the revi
   assert.match(result.output, /Failure in run ci:local:project/);
   assert.doesNotMatch(
     x.calls(),
-    /ci.yml\/runs|agent-review-local-pass|gh pr ready/,
+    /remote-babysit|ci.yml\/runs|agent-review-local-pass|gh pr ready/,
   );
   const done = x.run("ship-all --remote", input);
   assert.equal(done.status, 0, done.output);
-  assert.deepEqual(x.calls().match(/^run .*$/gm), [
-    "run review:local",
-    "run ci:local:project",
-    "run ci:local:project",
-  ]);
+  assert.equal(x.calls().match(/^run review:local$/gm)?.length, 1);
+  assert.equal(x.calls().match(/^run ci:local:project$/gm)?.length, 2);
 });
 
 test("a description edited while draft CI runs gets a new review before sign-off", (t) => {
@@ -233,7 +272,7 @@ test("remote publication reviews locally and requires sign-off before readiness"
     x.calls(),
     /run review:local[\s\S]*jobs\?[\s\S]*agent-review-local-pass[\s\S]*gh pr ready 7/,
   );
-  assert.doesNotMatch(x.calls(), /run ci:checks|run test:/);
+  assert.equal(x.calls().match(/^run ci:checks$/gm)?.length, 1);
 });
 
 test("remote publication never signs off a commit made during its GitHub calls", (t) => {
@@ -309,7 +348,8 @@ test("the first publication uses the selected checks", (t) => {
   assert.match(hosted.output, /Use --local/);
   assert.match(x.calls(), /labels\[\]=remote-babysit/);
   assert.match(x.calls(), /run review:local/);
-  assert.doesNotMatch(x.calls(), /run ci:checks|gh pr ready/);
+  assert.match(x.calls(), /run ci:checks/);
+  assert.doesNotMatch(x.calls(), /gh pr ready/);
   const again = x.run("ship-all", {
     PULLS: pullRequest(false, "old"),
     VISIBILITY: "PUBLIC",
@@ -319,7 +359,7 @@ test("the first publication uses the selected checks", (t) => {
   const done = x.run("ship-all", { ...draft(x.root), VISIBILITY: "PUBLIC" });
   assert.equal(done.status, 0, done.output);
   assert.match(x.calls(), /agent-review-local-pass[\s\S]*gh pr ready 7/);
-  assert.doesNotMatch(x.calls(), /run ci:checks/);
+  assert.equal(x.calls().match(/^run ci:checks$/gm)?.length, 1);
 });
 
 test("an update of a ready pull request uses the selected checks", (t) => {
@@ -402,10 +442,7 @@ test("remote publication stops only when main moves to a conflict during local w
       assert.equal(result.status, 1);
       assert.match(result.output, /conflicts with origin\/main:\nfile\.txt/);
       assert.doesNotMatch(x.calls(), /--method POST|gh pr ready/);
-      assert.equal(
-        x.calls().includes("ci.yml/runs"),
-        during === "run ci:local:project",
-      );
+      assert.equal(x.calls().includes("ci.yml/runs"), false);
     }
   }
 });
@@ -435,8 +472,9 @@ test("a ready fix returns to draft and completes in one call when draft CI passe
   assert.equal(result.status, 0, result.output);
   assert.match(
     x.calls(),
-    /run review:local[\s\S]*gh pr ready 7 --undo[\s\S]*run ci:local:project[\s\S]*agent-review-local-pass[\s\S]*gh pr ready 7/,
+    /run review:local[\s\S]*gh pr ready 7 --undo[\s\S]*agent-review-local-pass[\s\S]*gh pr ready 7/,
   );
+  assert.equal(x.calls().match(/^run ci:local:project$/gm)?.length, 1);
   assert.equal(
     git(x.origin, "rev-parse", "feature/trial"),
     git(x.root, "rev-parse", "HEAD"),
@@ -460,4 +498,27 @@ test("an explicitly skipped render benchmark is not cached as a project pass", (
   assert.equal(second.status, 0, second.output);
   assert.equal(x.calls().match(/^run ci:local:project$/gm)?.length, 2);
   assert.equal(x.calls().match(/^run review:local$/gm)?.length, 1);
+});
+
+test("a project check that a reused pass lacks runs before anything reaches GitHub", (t) => {
+  const x = setup(t);
+  addProjectCheck(x.root);
+  const input = { ...draft(x.root), PULLS: pullRequest(true, "old") };
+  const reviewed = x.run("ship-all --remote", {
+    ...input,
+    REVIEW_STATUS: "1",
+    RENDER_BENCHMARK: "skip",
+  });
+  assert.equal(reviewed.status, 1, reviewed.output);
+  assert.equal(x.record().checks.check.status, "passed");
+  assert.equal(x.record().checks.project, undefined);
+
+  const retried = x.run("ship-all --remote", {
+    ...input,
+    FAIL_RUN: "run ci:local:project",
+  });
+  assert.equal(retried.status, 1, retried.output);
+  assert.match(retried.output, /Failure in run ci:local:project/);
+  assert.doesNotMatch(x.calls(), /remote-babysit|ci.yml\/runs|gh pr ready/);
+  assert.equal(git(x.origin, "branch", "--list", "feature/trial"), "");
 });

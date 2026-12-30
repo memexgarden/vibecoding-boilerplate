@@ -270,8 +270,8 @@ for later ready updates.
 With local checks on `pr:ship` and `pr:push`, only the missing steps run
 (`pr:ready draft` always reruns both steps). A child process runs the
 checks with output in `git rev-parse --git-path pr-ready-check.log`. Only
-it writes `pr-ready.json` until it exits. Remote mode logs the project
-check to `git rev-parse --git-path pr-ready-project.log`. The command prints
+it writes `pr-ready.json` until it exits. A project check that
+runs alone logs to `git rev-parse --git-path pr-ready-project.log`. The command prints
 the last 80 lines on failure and the benchmark `REVIEW` lines on success.
 If one step fails, the next run reuses the other step if it passed.
 Each result belongs to the `HEAD` at which its step started. A commit or
@@ -314,9 +314,9 @@ prints the choice.
 
 `--local` or `--remote` on either command overrides the choice.
 
-In remote mode both commands review locally and check for conflicts before
-`pr:push` returns a ready request to draft or either command labels or pushes.
-`ci:local:project` runs alongside Draft CI. A local failure exits 1. Passes
+In remote mode both commands run the checks and the review locally and look for
+conflicts before `pr:push` returns a ready request to draft or either command
+labels or pushes. A local failure exits 1. Passes
 belong to the commit. Review reuse also needs the same request and merge base.
 
 If Draft CI is pending, exit code 2 means wait and repeat the same command.

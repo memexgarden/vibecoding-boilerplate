@@ -11,6 +11,9 @@ import {
   blackBoxCoverageLine,
   HOSTED_ONLY_REASON,
   checkLogFailure,
+  closeOf,
+  GROUPED,
+  hasProjectLocalCiScript,
   runLocalStep,
   readSavedRecord,
   runLocalCiCheck,
@@ -129,9 +132,16 @@ function check() {
     },
   });
   requireUnchanged(sourceHead);
+  const base =
+    git({
+      root,
+      args: ["merge-base", sourceHead, "origin/main"],
+      allowFailure: true,
+    }).stdout || undefined;
   save(
     {
       status: "passed",
+      ...(base && { base }),
       commands: result.commands,
       ...(result.skipped.length > 0 && { skipped: result.skipped }),
       ...(result.hostedOnly.length > 0 && { hostedOnly: result.hostedOnly }),
@@ -139,6 +149,12 @@ function check() {
     result.passedInputs,
     result.passedHeads,
   );
+  if (
+    hasProjectLocalCiScript(root) &&
+    process.env.RENDER_BENCHMARK !== "skip"
+  ) {
+    recordAt({ sourceHead, name: "project", result: { status: "passed" } });
+  }
 }
 function localRecord() {
   clean();
@@ -272,16 +288,29 @@ function checkIfNeeded() {
 }
 // The review waits for the models and the checks use this computer, so they
 // run at the same time: the checks in a child process, the review in this
-// one. Until the child exits, only it writes the record.
-async function reviewAndCheck({ reuse }: { reuse: boolean }) {
-  clean();
+// one. Until the child exits, only it writes the record. Returns true when
+// this call ran the local checks (including any `ci:local:project` script).
+async function reviewAndCheck({
+  reuse,
+  sourceHead: expectedHead,
+}: {
+  reuse: boolean;
+  sourceHead?: string;
+}): Promise<boolean> {
+  if (expectedHead === undefined) {
+    clean();
+  } else {
+    requireUnchanged(expectedHead);
+  }
   if (reuse && checkPassed()) {
-    return reviewIfNeeded();
+    await reviewIfNeeded(expectedHead);
+    return false;
   }
   if (reuse && reviewPassed()) {
-    return check();
+    check();
+    return true;
   }
-  const sourceHead = head();
+  const sourceHead = expectedHead ?? head();
   recordAt({ sourceHead, name: "review", result: null });
   const log = command("rev-parse", "--git-path", "pr-ready-check.log").stdout;
   console.log(
@@ -292,6 +321,7 @@ async function reviewAndCheck({ reuse }: { reuse: boolean }) {
     process.execPath,
     [fileURLToPath(import.meta.url), "check"],
     {
+      detached: GROUPED,
       stdio: ["ignore", output, output],
       // Without this, a git status of the checks locks the index for a moment,
       // and a commit of the person at that moment fails.
@@ -303,10 +333,7 @@ async function reviewAndCheck({ reuse }: { reuse: boolean }) {
     },
   );
   closeSync(output);
-  const checked = new Promise<number | null>((resolve) => {
-    child.on("error", () => resolve(null));
-    child.on("close", resolve);
-  });
+  const checked = closeOf(child);
   const reviewed = await runReview(sourceHead);
   const status = await checked;
   requireUnchanged(sourceHead);
@@ -323,6 +350,7 @@ async function reviewAndCheck({ reuse }: { reuse: boolean }) {
   if (failures.length > 0) {
     fail(failures.join("\n"));
   }
+  return true;
 }
 function warnings() {
   const { owner, name } = repository();
@@ -508,7 +536,7 @@ if (step === "mode") {
   if (!flag) {
     console.log(
       selected === "remote"
-        ? "The local review runs first. Then the checks run in draft CI on GitHub. Use --local to run them on this computer."
+        ? "The local review and checks run first. Then draft CI runs on GitHub. Use --local to skip draft CI."
         : "The checks run on this computer.",
     );
   }
@@ -516,7 +544,8 @@ if (step === "mode") {
   if (selected === "remote") {
     shipped = await remoteShip({
       update: step === "push-all",
-      reviewIfNeeded,
+      reviewAndCheck: (sourceHead) =>
+        reviewAndCheck({ reuse: true, sourceHead }),
       review: () => recordOfHead()?.checks.review,
       signOff,
       warnings,

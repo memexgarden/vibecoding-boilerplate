@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { LocalApproval } from "./agent-review-local-pass.ts";
@@ -47,6 +47,7 @@ export interface CheckRecord {
   checks: {
     check?: {
       status: "passed";
+      base?: string;
       commands?: string[];
       skipped?: string[];
       hostedOnly?: string[];
@@ -166,28 +167,22 @@ export function hasProjectLocalCiScript(root: string): boolean {
   return typeof parsed.scripts?.["ci:local:project"] === "string";
 }
 
+export const GROUPED = process.platform !== "win32";
 const interrupt = () => process.exit(130);
 const terminate = () => process.exit(143);
 
-// A remote ship exits on the first failure. Stop the other pnpm process
-// and its script together, including when the caller interrupts the command.
-export function runLocalStep(
-  script: "review:local" | "ci:local:project",
-  env: NodeJS.ProcessEnv,
-  output?: number,
-): Promise<number | null> {
-  const grouped = process.platform !== "win32";
-  const child = spawn("pnpm", ["run", script], {
-    env,
-    detached: grouped,
-    stdio: output === undefined ? "inherit" : ["ignore", output, output],
-  });
+/**
+ * Resolves with the exit code when the child ends. When this command ends
+ * first, for example on Ctrl-C, it stops the child and all that the child
+ * started. Start the child with `detached: GROUPED`, so that it has a group.
+ */
+export function closeOf(child: ChildProcess): Promise<number | null> {
   function stop() {
     if (!child.pid || child.exitCode !== null || child.signalCode !== null) {
       return;
     }
     try {
-      if (grouped) {
+      if (GROUPED) {
         process.kill(-child.pid, "SIGTERM");
       } else {
         child.kill();
@@ -202,14 +197,39 @@ export function runLocalStep(
   process.once("SIGINT", interrupt);
   process.once("SIGTERM", terminate);
   return new Promise((resolve) => {
-    child.once("error", (error) => console.error(error.message));
-    child.once("close", (status) => {
+    let settled = false;
+    // A child that cannot start gives both events. A second removal would take
+    // the handlers of another child.
+    const settle = (status: number | null) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
       process.off("exit", stop);
       process.off("SIGINT", interrupt);
       process.off("SIGTERM", terminate);
       resolve(status);
+    };
+    child.once("error", (error) => {
+      console.error(error.message);
+      settle(null);
     });
+    child.once("close", settle);
   });
+}
+
+export function runLocalStep(
+  script: "review:local" | "ci:local:project",
+  env: NodeJS.ProcessEnv,
+  output?: number,
+): Promise<number | null> {
+  return closeOf(
+    spawn("pnpm", ["run", script], {
+      env,
+      detached: GROUPED,
+      stdio: output === undefined ? "inherit" : ["ignore", output, output],
+    }),
+  );
 }
 
 export function checkLogFailure(
