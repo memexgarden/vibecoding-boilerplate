@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { approvalUrl, readAnswer, waitForApproval } from "./confirm-release.ts";
+import {
+  approvalUrl,
+  readAnswer,
+  RequestError,
+  waitForApproval,
+} from "./confirm-release.ts";
 
 // @reads .github/workflows
 
@@ -27,8 +32,17 @@ function needsOf(job: string): string[] {
   return needs.match(/[\w-]*\w[\w-]*/g) ?? [];
 }
 
-/** What is wrong with a workflow that asks for an approval. */
-function problems(workflow: string): string[] {
+/** The `if:` of a job, also over several lines. */
+const conditionOf = (job: string) =>
+  /^ {4}if:.*(?:\n {6}.*)*/m.exec(job)?.[0] ?? "";
+
+const refuses = (job: string) => {
+  const [, steps = ""] = job.split(/^ {4}steps:\n/m);
+  const first = steps.split(/^(?= {6}- )/m).find((step) => step.trim()) ?? "";
+  return first.includes("github.run_attempt > 1") && first.includes("exit 1");
+};
+
+function problems(workflow: string, read = readWorkflow): string[] {
   const jobs = jobsOf(workflow);
   const confirm = [...jobs].find(([, text]) =>
     text.includes(`\n    uses: ${CONFIRM}\n`),
@@ -50,13 +64,24 @@ function problems(workflow: string): string[] {
     if (!waits(id)) {
       found.push(`${id} does not wait for ${confirm}`);
     }
-    const [, steps] = text.split(/^ {4}steps:\n/m);
-    const first = steps?.split(/^(?= {6}- )/m).find((step) => step.trim());
     if (
-      first !== undefined &&
-      !(first.includes("github.run_attempt > 1") && first.includes("exit 1"))
+      /^ {4}if:[^]*?(?:always|cancelled|failure)\(/m.test(conditionOf(text))
     ) {
-      found.push(`${id} does not refuse a second attempt first`);
+      found.push(`${id} can run after a denied release`);
+    }
+    const called = /^ {4}uses: \.\/\.github\/workflows\/(\S+)$/m.exec(
+      text,
+    )?.[1];
+    // GitHub can run a single job of a called workflow again, too.
+    const parts = called
+      ? [...jobsOf(read(called))].map(
+          ([part, job]) => [`${id} / ${part}`, job] as const,
+        )
+      : [[id, text] as const];
+    for (const [name, job] of parts) {
+      if (!refuses(job)) {
+        found.push(`${name} does not refuse a second attempt first`);
+      }
     }
   }
   return found;
@@ -101,7 +126,8 @@ ${REFUSE}`),
     [],
   );
   assert.deepEqual(
-    problems(`on:
+    problems(
+      `on:
   workflow_dispatch:
 
 jobs:
@@ -115,27 +141,49 @@ ${REFUSE}
     needs: confirm
     steps:
       - run: publish
-`),
+
+  notes:
+    needs: confirm
+    if: >-
+      !cancelled() && inputs.notes
+${REFUSE}
+  store:
+    needs: confirm
+    uses: ./.github/workflows/store.yml
+`,
+      () => `on:
+  workflow_call:
+
+jobs:
+  safe:
+${REFUSE}
+  upload:
+    steps:
+      - run: upload
+`,
+    ),
     [
       "confirm has a condition",
       "build does not wait for confirm",
       "publish does not refuse a second attempt first",
+      "notes can run after a denied release",
+      "store / upload does not refuse a second attempt first",
     ],
   );
 });
 
-test("the workflow is off by itself and only GitHub Actions passes without a person", () => {
+test("the workflow is off by itself and only a schedule passes without a person", () => {
   const workflow = readWorkflow("confirm-release.yml");
-  assert.match(workflow, /^on:\n {2}workflow_call:\n\n/m);
+  assert.match(workflow, /^on:\n {2}workflow_call:\n(?: {4}.*\n)*\n/m);
   assert.match(
     workflow,
-    /AUTOMATIC: \$\{\{ github\.event_name == 'schedule' \|\| github\.triggering_actor == 'github-actions\[bot\]' \}\}/,
+    /SCHEDULED: \$\{\{ github\.event_name == 'schedule' \}\}/,
   );
   const steps = jobsOf(workflow)
     .get("confirm")!
     .split(/^(?= {6}- )/m);
   const ask = steps.at(-1)!;
-  assert.match(ask, /if: \$\{\{ env\.AUTOMATIC != 'true' \}\}/);
+  assert.match(ask, /if: \$\{\{ env\.SCHEDULED != 'true' \}\}/);
   assert.match(ask, /run: node scripts\/confirm-release\.ts/);
 });
 
@@ -163,7 +211,12 @@ async function answers(...list: (string | Error)[]) {
 
 test("waits for the approval, also when one request fails", async () => {
   assert.deepEqual(
-    await answers("pending", new Error("HTTP 502"), "pending", "approved"),
+    await answers(
+      "pending",
+      new RequestError("HTTP 502"),
+      "pending",
+      "approved",
+    ),
     {
       asked: 4,
       log: [
@@ -180,7 +233,16 @@ test("everything except an approval stops the release", async () => {
   await assert.rejects(answers("pending", "denied"), /denied/);
   await assert.rejects(answers("pending", "expired"), /in time/);
   await assert.rejects(answers("pending"), /in time/);
-  await assert.rejects(answers(new Error("HTTP 403")), /in time.*HTTP 403/);
+  await assert.rejects(
+    answers(new RequestError("HTTP 403")),
+    /in time.*HTTP 403/,
+  );
+  // Another error can hold a part of the response.
+  await assert.rejects(answers(new Error("private text")), (error: Error) => {
+    assert.match(error.message, /The request failed/);
+    assert.doesNotMatch(error.message, /private text/);
+    return true;
+  });
   for (const body of [
     undefined,
     null,
@@ -193,8 +255,23 @@ test("everything except an approval stops the release", async () => {
   assert.equal(readAnswer({ answer: "approved" }), "approved");
 });
 
+test("an approval after the time limit does not count", async () => {
+  let time = 0;
+  await assert.rejects(
+    waitForApproval({
+      ask: async () => {
+        time += 11 * 60_000;
+        return "approved";
+      },
+      now: () => time,
+      log: () => {},
+    }),
+    /in time/,
+  );
+});
+
 test("a missing or open address stops the release", () => {
-  assert.throws(() => approvalUrl(""), /RELEASE_APPROVAL_URL/);
+  assert.throws(() => approvalUrl(""), /approval_url/);
   assert.throws(() => approvalUrl("http://example.com"), /https/);
   assert.equal(
     approvalUrl("https://example.com/releases").origin,

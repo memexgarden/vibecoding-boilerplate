@@ -10,10 +10,10 @@ passkey with Touch ID or Face ID.
 
 ## Turn it on
 
-1. Set up an [approval service](#the-approval-service) and save its address as
-   the Actions variable `RELEASE_APPROVAL_URL`. It is no secret. Without the
-   variable a release that was started by hand fails.
-2. Call the workflow in the first job of each workflow that releases:
+1. Set up an [approval service](#the-approval-service).
+2. Call the workflow in the first job of each workflow that releases. Write the
+   address into the file and not into an Actions variable, so that a change of
+   the address needs a review:
 
    ```yaml
    jobs:
@@ -22,6 +22,8 @@ passkey with Touch ID or Face ID.
        permissions:
          contents: read
          id-token: write
+       with:
+         approval_url: https://approvals.example.com/releases
      publish:
        needs: confirm
        runs-on: ubuntu-latest
@@ -37,18 +39,18 @@ passkey with Touch ID or Face ID.
    unless the user asked for that release.
 
 `scripts/confirm-release.test.ts` reads each workflow that calls
-`confirm-release.yml`. It fails when a job does not wait for the approval or
-does not refuse a second attempt.
+`confirm-release.yml`. It fails when a job does not wait for the approval, can
+run after a denied one or does not refuse a second attempt.
 
 ## Ways around the question
 
 - **A second attempt.** GitHub does not run a passed job again, so "Re-run failed
   jobs" and the button of a single job skip the question. Each job refuses a
   second attempt for this reason.
-- **A workflow that starts the release.** A run that a workflow starts with
-  `GITHUB_TOKEN` counts as automatic. Add the question to each such workflow that
-  a person can start. Give a timer the condition `github.run_attempt == 1`,
-  because a person can run it again.
+- **A workflow that starts the release.** Only the event `schedule` passes
+  without a question. A run that a workflow starts with `GITHUB_TOKEN` asks,
+  because a person can start that workflow. Let a scheduled workflow call the
+  release with `uses:` instead, which keeps the event.
 - **A changed workflow on a branch.** Someone who can push can start a changed
   copy. Limit the deployment environment to the default branch and keep the
   release secrets in that environment.
@@ -75,4 +77,5 @@ answer changes. The response is `{ "answer": "pending" }`, or `approved`,
 - Let an unanswered request expire after less than 10 minutes.
 
 A service in a private network needs a step in `confirm-release.yml` that joins
-the network before the last step.
+the network before the last step. The template owns this file, so a person first
+takes it over with `template:sync own`, as [Sync](../sync.md) describes.

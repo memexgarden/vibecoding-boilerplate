@@ -17,6 +17,9 @@ const POLL_MS = 5_000;
 const TIME_LIMIT_MS = 10 * 60_000;
 const REQUEST_LIMIT_MS = 20_000;
 
+/** A failure whose text is safe in the public log of the run. */
+export class RequestError extends Error {}
+
 /** Asks until a person answered. Returns only when they approved. */
 export async function waitForApproval({
   ask,
@@ -36,20 +39,22 @@ export async function waitForApproval({
     try {
       answer = await ask();
     } catch (error) {
-      // The service can restart, and one request can fail.
-      answer = `No answer yet: ${error instanceof Error ? error.message : String(error)}`;
+      // The service can restart, and one request can fail. Another error can
+      // repeat a part of the response, so the log shows no more than this.
+      answer = `No answer yet: ${error instanceof RequestError ? error.message : "The request failed"}`;
     }
+    const late = now() >= deadline;
     if (answer !== last) {
       log(answer === "pending" ? "Waiting for the approval." : answer);
       last = answer;
     }
-    if (answer === "approved") {
+    if (answer === "approved" && !late) {
       return;
     }
     if (answer === "denied") {
       throw new Error("The release was denied.");
     }
-    if (answer === "expired" || now() >= deadline) {
+    if (answer === "expired" || late) {
       throw new Error(`Nobody approved the release in time. ${last}`);
     }
     await wait(POLL_MS);
@@ -68,21 +73,21 @@ export function readAnswer(body: unknown): string {
     answer !== "denied" &&
     answer !== "expired"
   ) {
-    throw new Error("The approval service sent no known answer");
+    throw new RequestError("The approval service sent no known answer");
   }
   return answer;
 }
 
-/** The address from the settings. Without one, no release by hand can go on. */
+/** Without an address, no release that was started by hand can go on. */
 export function approvalUrl(value: string | undefined): URL {
   if (!value) {
     throw new Error(
-      "Set the Actions variable RELEASE_APPROVAL_URL. Without it nobody can approve this release.",
+      "Pass approval_url to confirm-release.yml. Without it nobody can approve this release.",
     );
   }
   const url = new URL(value);
   if (url.protocol !== "https:") {
-    throw new Error("RELEASE_APPROVAL_URL must start with https://");
+    throw new Error("approval_url must start with https://");
   }
   return url;
 }
@@ -106,7 +111,7 @@ async function idToken(audience: string): Promise<string> {
     signal: AbortSignal.timeout(REQUEST_LIMIT_MS),
   });
   if (!response.ok) {
-    throw new Error(`GitHub sent no ID token (HTTP ${response.status})`);
+    throw new RequestError(`GitHub sent no ID token (HTTP ${response.status})`);
   }
   const { value } = (await response.json()) as { value: string };
   return value;
@@ -135,7 +140,9 @@ async function main(): Promise<void> {
         signal: AbortSignal.timeout(REQUEST_LIMIT_MS),
       });
       if (!response.ok) {
-        throw new Error(`The approval service sent HTTP ${response.status}`);
+        throw new RequestError(
+          `The approval service sent HTTP ${response.status}`,
+        );
       }
       return readAnswer(await response.json());
     },
