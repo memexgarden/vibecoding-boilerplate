@@ -312,9 +312,10 @@ prints the choice.
 
 `--local` or `--remote` on either command overrides the choice.
 
-In remote mode both commands review locally and check for conflicts before
-`pr:push` returns a ready request to draft or either command labels or pushes.
-`ci:local:project` runs alongside Draft CI. A local failure exits 1. Passes
+In remote mode both commands run the local checks and the local review at the
+same time and check for conflicts before `pr:push` returns a ready request to
+draft or either command labels or pushes. When one fails, the other still
+finishes so its pass is saved for the next run. A local failure exits 1. Passes
 belong to the commit. Review reuse also needs the same request and merge base.
 
 If Draft CI is pending, exit code 2 means wait and repeat the same command.

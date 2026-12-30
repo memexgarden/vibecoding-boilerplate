@@ -196,13 +196,13 @@ async function projectCheck(sourceHead: string) {
 
 export async function remoteShip({
   update,
-  reviewIfNeeded,
+  reviewAndCheck,
   review,
   signOff,
   warnings,
 }: {
   update: boolean;
-  reviewIfNeeded: (sourceHead: string) => Promise<void>;
+  reviewAndCheck: (sourceHead: string) => Promise<boolean>;
   review: () => ReviewResult | null | undefined;
   signOff: (input: {
     pull: Pull;
@@ -226,10 +226,11 @@ export async function remoteShip({
   };
   const original = preparablePull();
   // The label and a labeled push start the full CI on GitHub, so blocking
-  // findings, an unfinished review or a conflict must stop the command before.
-  await reviewIfNeeded(head);
+  // findings, failed checks, an unfinished review or a conflict must stop the
+  // command before.
+  const ranChecks = await reviewAndCheck(head);
   requireNoConflict();
-  // The review takes minutes, so the pull request can have a new state.
+  // The review and checks take minutes, so the pull request can have a new state.
   let pull = preparablePull();
   if (pull.number !== original.number) {
     fail("The pull request changed during review. Run the command again.");
@@ -274,7 +275,9 @@ export async function remoteShip({
     execute("git", "push", "origin", `${head}:refs/heads/${branch}`);
   }
   requireUnchanged(head);
-  await projectCheck(head);
+  if (!ranChecks) {
+    await projectCheck(head);
+  }
   requireUnchanged(head);
   // The pull read before the push can still name the previous commit.
   const run = requireCI(pull.number, head);
