@@ -35,6 +35,7 @@ import {
   type LocalState,
 } from "./agent-review-local-state.ts";
 import { printFollowUps, printIssue } from "./agent-review-local-output.ts";
+import { planRound } from "./agent-review-local-round.ts";
 import { Refusal } from "./agent-review-maintainer.ts";
 import {
   changeOf,
@@ -476,7 +477,7 @@ async function review({
       ? { ...issue, status: "accepted", acceptedBy: accepted.get(issue.id) }
       : issue,
   );
-  const earlier: EarlierReview | undefined = effectiveSaved && {
+  const lastReview: EarlierReview | undefined = effectiveSaved && {
     head: effectiveSaved.head,
     comment: 0,
     master: false,
@@ -493,6 +494,11 @@ async function review({
       text: currentText,
     }),
   };
+  const { earlier, ...round } = planRound({
+    earlier: lastReview,
+    saved: effectiveSaved,
+    event,
+  });
   const settings = localBase
     ? {
         CLAUDE_MODEL: "opus",
@@ -517,32 +523,34 @@ async function review({
   };
   const inputs = reviewInputs({ settings, event, range, earlier, full });
   const runs = await runModels({
+    names: round.models,
     directory,
     environment,
     inputs,
     saved: savedOutputs,
   });
-  const { claude, codex } = runs;
-  const job = (run: typeof claude) =>
-    JSON.stringify({
-      result: run?.code === 0 ? "success" : "failure",
-      outputs: run?.outputs ?? {},
-    });
-  const models = [
-    modelResult({
+  const labels = {
+    claude: {
       name: "Claude",
       model: `${settings.CLAUDE_MODEL}, ${settings.CLAUDE_EFFORT}`,
-      job: job(claude),
-    }),
-    modelResult({
+    },
+    codex: {
       name: "Codex",
       model: `${settings.CODEX_MODEL}, ${settings.CODEX_EFFORT}`,
-      job: job(codex),
+    },
+  };
+  const models = round.models.map((name) =>
+    modelResult({
+      ...labels[name],
+      job: JSON.stringify({
+        result: runs[name]?.code === 0 ? "success" : "failure",
+        outputs: runs[name]?.outputs ?? {},
+      }),
     }),
-  ];
+  );
 
   const state: ReviewState = {
-    issues: saved?.issues ?? [],
+    issues: round.issues ?? saved?.issues ?? [],
     reviews: saved?.reviews ?? [],
   };
   const number = state.reviews.length + 1;
@@ -553,6 +561,7 @@ async function review({
     state,
     accepted,
     approvedFindings,
+    unchecked: round.unchecked,
     review: number,
     head,
     event,
@@ -572,6 +581,9 @@ async function review({
     head,
     base: read.base,
     reviewed: read.reviewed,
+    // A failed round of both models read nothing new.
+    bothRead:
+      round.bothRead ?? (failed.length > 0 ? saved?.bothRead : undefined),
     pull: failed.length === 0 ? currentPull : saved?.pull,
     text: failed.length === 0 ? currentText : saved?.text,
     complete: models.every((model) => model.state === "ok"),

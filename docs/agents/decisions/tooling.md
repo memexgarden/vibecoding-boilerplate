@@ -154,7 +154,11 @@ second reviewer until December 2026. Then the maintainer chose GPT-6.3 Astra and
 accepted its higher price per token. No sample compares GPT-6.3 Astra with Sol
 yet. The model has a fixed version, because Codex has no alias for the newest
 model. Separate runs per rule almost doubled cost without improving totals. Each model checks all shared
-and project rules against changes, title, description and commits. After a
+and project rules against changes, title, description and commits. A
+[small follow-up](../agent-review.md#small-follow-ups) of a local review has one
+model since December 2026. In 41 follow-ups, 22 of up to 100 lines gave 11 new
+findings and 2 serious ones, and 7 above 400 lines gave 127 and 17. The limit
+counts what both models did not read, so the missing second reader stays small. After a
 pass on the same repository, text edits alone get automated checks. Keep
 change-specific reasons there to avoid filling guides with history. Findings
 fail CI because comments alone can go unread. A project can list the rules that

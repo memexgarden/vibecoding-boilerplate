@@ -98,7 +98,7 @@ test("claude gives the reviewer the open findings and notes in a file, and not t
   ]);
   assert.match(
     promptOf(withEarlier),
-    /After the review of commit abc1234, 1 finding and 1 note are open\. `\.agent-review\/earlier-issues\.md` has each one/,
+    /After the review of commit abc1234, 1 finding and 1 note need a status\. `\.agent-review\/earlier-issues\.md` has each one/,
   );
   assert.match(
     file,
@@ -113,7 +113,7 @@ test("claude gives the reviewer the open findings and notes in a file, and not t
   assert.doesNotMatch(file, /F2|F3|Another reason|A fixed reason/);
   assert.match(
     promptOf(withoutEarlier),
-    /No earlier review of this pull request has an open finding or note\. Return an empty list for `earlier`\./,
+    /No earlier finding or note needs a status\. Return an empty list for `earlier`\./,
   );
 });
 
@@ -206,7 +206,7 @@ test("claude looks for new problems only after the commit that each model read, 
   );
   assert.ok(
     partial.prompt.includes(
-      `Each model of an earlier review read each change from ${repo.base} to\n${repo.head}, so this review looks for new problems only after ${repo.head}.`,
+      `Earlier reviews read each change from ${repo.base} to\n${repo.head}, so this review looks for new problems only after ${repo.head}.`,
     ),
     partial.prompt,
   );
@@ -221,7 +221,9 @@ test("claude looks for new problems only after the commit that each model read, 
   assert.doesNotMatch(partial.prompt, /\{\{/);
   assert.match(
     partial.output,
-    new RegExp(`in the changes after ${repo.head}, because each model read`),
+    new RegExp(
+      `in the changes after ${repo.head}, because earlier reviews read`,
+    ),
   );
   assert.ok(readsEachChange(notStored), notStored.prompt);
   assert.ok(readsEachChange(sameHead, repo.head), sameHead.prompt);
@@ -241,7 +243,7 @@ test("claude looks for new problems only after the commit that each model read, 
   );
   assert.match(
     newRules.output,
-    /in the changes after \w+, because each model read each change up to \w+, and the rules patient-data changed\./,
+    /in the changes after \w+, because earlier reviews read each change up to \w+, and the rules patient-data changed\./,
   );
   assert.ok(
     readsEachChange(newExceptions, withExceptions),

@@ -273,15 +273,26 @@ test("text edits on a passed PR refresh the sign-off without models", async (con
   assert.deepEqual(called(failed), []);
 });
 
-const rerunChanges: [string, { body?: string; args?: string[] }, RegExp][] = [
-  ["--full", { args: ["--full"] }, /look for new problems in each change/],
+const rerunChanges: [
+  string,
+  { body?: string; args?: string[] },
+  string[],
+  RegExp,
+][] = [
+  [
+    "--full",
+    { args: ["--full"] },
+    ["claude", "codex"],
+    /look for new problems in each change/,
+  ],
   [
     "another description",
     { body: "Another description." },
+    ["claude"],
     /check only the title and the description/,
   ],
 ];
-for (const [name, options, scope] of rerunChanges) {
+for (const [name, options, models, scope] of rerunChanges) {
   test(`after a complete review with an open finding, ${name} runs the models`, async (context) => {
     const repo = await localRepository(context);
     const first = await localReview({
@@ -291,7 +302,7 @@ for (const [name, options, scope] of rerunChanges) {
     assert.equal(first.status, 1, first.output);
 
     const rerun = await localReview({ repo, ...options });
-    assert.deepEqual(called(rerun), ["claude", "codex"], rerun.output);
+    assert.deepEqual(called(rerun), models, rerun.output);
     assert.match(rerun.output, scope);
     assert.doesNotMatch(rerun.output, SAME_REVIEW);
   });
@@ -312,7 +323,7 @@ test("a state from a run with failed models does not count as a complete review"
   assert.equal(failed.status, 2, failed.output);
 
   const rerun = await localReview({ repo });
-  assert.deepEqual(called(rerun), ["claude", "codex"], rerun.output);
+  assert.deepEqual(called(rerun), ["claude"], rerun.output);
   assert.doesNotMatch(rerun.output, SAME_REVIEW);
 });
 
@@ -430,7 +441,7 @@ test("an accepted finding opens again when its rule starts to block", async (con
   // Another description starts the models, because a finding is open again.
   const body = "Another description.";
   const edited = await localReview({ ...review, body });
-  assert.deepEqual(called(edited), ["claude", "codex"]);
+  assert.deepEqual(called(edited), ["claude"]);
   assert.equal(edited.status, 1, edited.output);
   const earlier = await readFile(
     path.join(repo.directory, ".agent-review/earlier-issues.md"),

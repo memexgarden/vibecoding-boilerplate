@@ -116,8 +116,7 @@ a login. Its check fails until a maintainer reviews it
 
 ## Review scope
 
-Models read the title, description and commit messages. After a local pass on the same repository, text edits run automated checks only. The master comment tracks the latest commit each model
-read. Review searches subsequent commits for new issues, retaining earlier
+Models read the title, description and commit messages. After a local pass on the same repository, text edits run automated checks only. The master comment tracks the latest commit that a complete review read. Review searches subsequent commits for new issues, retaining earlier
 context. A new change can make earlier text wrong, so a finding on text that
 the new commits do not change still blocks under a new ID when it matches no
 earlier issue. After a failure, each model resumes from the last commit it read.
@@ -167,54 +166,55 @@ unauthorized logins cause refusal without writes.
 
 Commit first. `pnpm run review:local` fetches the open request's base. Without a
 request it uses `main` and the last subject, skipping description checks. Both
-models run in parallel using CI rules and settings with local logins. Codex uses
-your existing Codex home with `--ignore-user-config` to avoid copying refresh
-credentials. In CI and locally, Codex runs without subagents and without the
-apps and plugins of the account, because these load MCP servers that
-`--ignore-user-config` does not remove. Installed versions and global
-instructions can differ. Codex 0.179.0 runs the configured model, but 0.163.0
-refuses it, so update an old version when the review reports that the model is
-not supported. Findings,
-notes, fixes and approvals print locally without GitHub posts. CI still gates
-merging.
+models run in parallel, or one for a [small follow-up](#small-follow-ups), using
+CI rules and settings with local logins. Codex uses your existing Codex home
+with `--ignore-user-config` to avoid copying refresh credentials. In CI and
+locally, Codex runs without subagents, apps and plugins of the account, because
+these load MCP servers that `--ignore-user-config` does not remove. Versions
+and global instructions can differ. Update an old Codex that does
+not support the model. Findings, notes, fixes and approvals
+print locally without GitHub posts. CI still gates merging.
 
 The Git directory stores `agent-review-local/<branch>.json` (replace `/` with
 `__`), including progress, open issues and acceptances. Later runs follow CI
 scope, except that each round after an earlier review is incremental like a
 normal update: it reads the commits after the reviewed one, the files of the
 merge as above, and changed rules. A round at the reviewed head has no new
-commits to read. Only a head without the
-reviewed commit, after a rebase or a force push, reads each change again. A new
-base that does not follow the earlier one, conflicts that git cannot list, a change to the
-review exceptions and a change to `.agents/review/` outside its rules do not
-force a full local review. CI keeps its scope. Local review also reads CI
-maintainer approvals. A complete pass for the same pull request, head and
-merge base survives edits to the title or text. For a branch in
-this repository, the local command checks for a nonempty title and refreshes
-the text hash without running models. GitHub checks `## Intent` when enabled. Use `--full`
-if the edit changes the requested outcome and needs a new review. When a review with a result of
-each model left blocking findings open without approval, the same head, merge
-base, request and text do not run the models again. The run prints the open
-findings and notes and exits 1. A new commit, title, description or
-`--full` starts a new review. When `pnpm run review:approve`
-accepts each open blocking finding, the run passes without the models.
-Text edits rerun the rules of open blocking findings.
+commits to read. Only a head without the reviewed commit, after a rebase or a
+force push, reads each change again. The other reasons for a full CI review do
+not force a full local review. CI keeps its scope. Local review also reads CI
+maintainer approvals.
+
+A complete pass for the same pull request, head and merge base survives edits
+to the title or text. For a branch in this repository, the local command checks
+for a nonempty title and refreshes the text hash without running models. GitHub
+checks `## Intent` when enabled. Use `--full` if the edit changes the requested
+outcome. When a complete review left blocking findings open without approval,
+the same head, merge base, request and text do not run the models again. The run
+prints the open findings and notes and exits 1. When `pnpm run review:approve`
+accepts each open blocking finding, the run passes without the models. Text
+edits rerun the rules of open blocking findings.
 
 When one model fails, the review keeps the output of each model that succeeded
 in `agent-review-local/model-outputs/<branch>.json`, with a hash of its input.
-The input is the head, the merge base, the earlier review that the models get,
-the request number, title and description, `--full`, the model and effort
-settings, and the prompt, project rules and schema files. While the state file
-is unchanged, the next run with the same `--full` value starts from the state
-before the failed run and does not reuse a pass or the open findings of that
-state. It runs only the models without an output for the same input, and
-prints a line such as `Claude: reused the result for the same review input (from <time>)`. A
-different input runs the model again. A run in which each model succeeds
-deletes the file. A failed model still gives exit 2 and never a pass.
+The input is the head, merge base, earlier review, request number, title,
+description, `--full`, model settings, prompt, project rules and schema. While
+the state file is unchanged, the next run with the same `--full` value starts
+from the state before the failed run and reviews its open findings again. It runs only the models without an output for the same input. When
+no model succeeded, it starts from the state of the failed run. A run in which each model succeeds deletes
+the file. A failed model still gives exit 2 and never a pass.
 
 Exit 0 means success, 1 means open blocking findings and 2 indicates a dirty tree, model
-failure, invalid arguments, missing settings or a request that changed during
-the review.
+failure, invalid arguments, missing settings or a request that changed.
+
+### Small follow-ups
+
+One model reviews a follow-up when the branch changed at most 100 lines in 10
+files since both models last read it. A base merge, a changed rule and `--full`
+always use both. The model is the one that reported most open blocking findings,
+otherwise Codex. It rechecks blocking findings and issues in changed files.
+Other issues stay open without a recheck. Changes that only one model read keep
+counting, so many small fixes go to both.
 
 ## Pull requests from outside
 
@@ -226,7 +226,7 @@ the review.
    and it posts, approves, pushes and merges nothing. It refuses a checkout that
    has commits of the pull request. The state is `agent-review-local/pr~<number>.json`.
 3. Edit the summary file that the command names, add your own points and post it
-   as one comment. An agent posts it only when a person asks for that. A later
+   as one comment. An agent posts it only on request. A later
    run writes a new file and keeps your edits.
 4. After the update of the contributor, run the command again. It reads the new
    commits and keeps the finding IDs.
