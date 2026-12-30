@@ -133,7 +133,6 @@
     "docs/agents/testing.md",
     "docs/agents/database.md",
     "docs/agents/error-tracking.md",
-    "docs/agents/ci-slack.md",
     "docs/agents/ci.md",
     "docs/agents/agent-scripts.md",
     "docs/agents/project-hooks.md",
