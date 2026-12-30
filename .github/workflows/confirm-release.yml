@@ -21,8 +21,8 @@ jobs:
       contents: read
       id-token: write
     # GitHub sets both values itself. A schedule carries the account of the person
-    # who last changed it, so the event decides there. The job never skips, because a skipped job would also skip
-    # the jobs after it.
+    # who last changed it, so the event decides there. The job never skips,
+    # because a skipped job would also skip the jobs after it.
     env:
       AUTOMATIC: ${{ github.event_name == 'schedule' || github.triggering_actor == 'github-actions[bot]' }}
     steps:
