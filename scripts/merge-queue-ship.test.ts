@@ -25,6 +25,7 @@ const text = { title: "Ship feature", body: "## Intent\n\nAdd feature." };
 function setupShipWithQueue(
   t: TestContext,
   settings?: { mergeQueue: boolean },
+  { newHeadLater = false } = {},
 ) {
   const { dir, root } = copyPullRepository(
     t,
@@ -66,6 +67,14 @@ function setupShipWithQueue(
       JSON.stringify(settings) + "\n",
     );
   }
+  if (newHeadLater) {
+    // With this title, the choice of the mode reads the state from GitHub.
+    mkdirSync(join(root, ".github/workflows"), { recursive: true });
+    writeFileSync(
+      join(root, ".github/workflows/ci.yml"),
+      "run-name: ${{ contains(github.event.pull_request.labels.*.name, 'remote-babysit') && 'Draft CI' || 'CI' }}\n",
+    );
+  }
   strictGit(root, "add", ".");
   strictGit(root, "commit", "-m", "Setup queue ship test");
 
@@ -105,11 +114,11 @@ if (args[0] === "pr" && args[1] === "ready") {
   call = "GET " + args[args.length - 1];
 }
 fs.appendFileSync(process.env.FAKE_CALLS, JSON.stringify({ call, input }) + "\\n");
-const [commitAt, commitTo] = JSON.parse(process.env.FAKE_COMMIT);
+const [commitAt, commitTo, commitId] = JSON.parse(process.env.FAKE_COMMIT);
 if (call === commitAt) {
   const { execFileSync } = require("node:child_process");
   const git = (...rest) => execFileSync("git", rest, { encoding: "utf8" }).trim();
-  const other = git("-c", "user.name=Other", "-c", "user.email=other@example.com", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Other");
+  const other = commitId ?? git("-c", "user.name=Other", "-c", "user.email=other@example.com", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Other");
   if (commitTo === "local") {
     git("reset", "--soft", other);
   } else {
@@ -140,7 +149,11 @@ if (call.startsWith("GET ")) {
   );
   chmodSync(join(bin, "gh"), 0o755);
 
-  const head = git(root, "rev-parse", "HEAD");
+  // GitHub knows the pull request at this commit. With `newHeadLater`, it is
+  // not the local HEAD until `commit` of `runShip` brings it.
+  const head = newHeadLater
+    ? strictGit(root, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Later")
+    : git(root, "rev-parse", "HEAD");
   const base = git(root, "merge-base", "HEAD", "origin/main");
   const pull = (draft: boolean) => ({
     ...text,
@@ -195,7 +208,7 @@ if (call.startsWith("GET ")) {
       draftCiStatus?: string;
       graphqlSequence?: object[];
       /** The call to GitHub during which another commit arrives, and where. */
-      commit?: [call: string, to: "local" | "origin"];
+      commit?: [call: string, to: "local" | "origin", id?: string];
     } = {},
   ) => {
     writeFileSync(calls, "");
@@ -381,3 +394,22 @@ for (const step of ["ship-all", "ship-all --remote"] as const) {
     assert.ok(enqueued[0]!.input.includes(head));
   });
 }
+
+test("pr:ship queues a commit that arrives while it chooses the mode, because it checks that commit", (t) => {
+  const { runShip, root, head } = setupShipWithQueue(
+    t,
+    { mergeQueue: true },
+    { newHeadLater: true },
+  );
+  assert.notEqual(git(root, "rev-parse", "HEAD"), head);
+  const shipped = runShip("ship-all", {
+    commit: ["GET .visibility", "local", head],
+  });
+  assert.equal(shipped.status, 0, shipped.output);
+  assert.equal(git(root, "rev-parse", "HEAD"), head);
+  const enqueued = shipped.log.filter((e) =>
+    e.input.includes("enqueuePullRequest"),
+  );
+  assert.equal(enqueued.length, 1);
+  assert.ok(enqueued[0]!.input.includes(head));
+});
