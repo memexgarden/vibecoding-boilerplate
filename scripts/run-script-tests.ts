@@ -108,7 +108,9 @@ function readFiles(
 ) {
   const marked = [...source.matchAll(/^\/\/ @reads (.+)$/gm)]
     .flatMap(([, paths]) => paths!.trim().split(/\s+/))
-    .flatMap((name) => changed.all.get(name.replace(/\/$/, "")) ?? []);
+    .flatMap(
+      (name) => changed.all.get(name.replace(/^\.\/(?=.)|\/$/g, "")) ?? [],
+    );
   const names: string[] = [];
   const isTest = file.endsWith(".test.ts");
   const isFixture = /fixtures?\.ts$/.test(file);
