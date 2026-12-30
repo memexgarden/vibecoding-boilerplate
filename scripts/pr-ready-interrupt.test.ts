@@ -15,31 +15,37 @@ console.log(checks.pid);
 await checked;
 `;
 
-test("an interrupt after the review ended still stops the checks", async (t) => {
-  const command = spawn(
-    process.execPath,
-    ["--input-type=module", "-e", parent],
-    { stdio: ["ignore", "pipe", "inherit"] },
-  );
-  const closed = once(command, "close");
-  const [output] = (await once(command.stdout, "data")) as [Buffer];
-  const checks = Number(output);
-  assert.ok(checks > 0);
-  t.after(() => {
-    try {
-      process.kill(checks, "SIGKILL");
-    } catch {
-      // The checks ended, as they should.
+// On Windows, kill() ends a process at once, so no handler runs.
+const skip = process.platform === "win32";
+test(
+  "an interrupt after the review ended still stops the checks",
+  { skip },
+  async (t) => {
+    const command = spawn(
+      process.execPath,
+      ["--input-type=module", "-e", parent],
+      { stdio: ["ignore", "pipe", "inherit"] },
+    );
+    const closed = once(command, "close");
+    const [output] = (await once(command.stdout, "data")) as [Buffer];
+    const checks = Number(output);
+    assert.ok(checks > 0);
+    t.after(() => {
+      try {
+        process.kill(checks, "SIGKILL");
+      } catch {
+        // The checks ended, as they should.
+      }
+    });
+    command.kill("SIGINT");
+    assert.deepEqual(await closed, [130, null]);
+    // The process that adopts the checks removes them a moment after they end.
+    for (let i = 0; i < 100 && isRunning(checks); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
     }
-  });
-  command.kill("SIGINT");
-  assert.deepEqual(await closed, [130, null]);
-  // The process that adopts the checks removes them a moment after they end.
-  for (let i = 0; i < 100 && isRunning(checks); i += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  assert.equal(isRunning(checks), false);
-});
+    assert.equal(isRunning(checks), false);
+  },
+);
 
 function isRunning(pid: number) {
   try {
