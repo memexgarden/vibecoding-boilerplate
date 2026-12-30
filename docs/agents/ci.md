@@ -35,8 +35,9 @@ tests can use `vars.CI_RUNNER`.
 ## Decisions
 
 In November 2026 the organization used its 2,000 free minutes in seven days.
-Railway cost about $15 per month compared to $50 to $80 on GitHub. Ubicloud and
-Blacksmith required repository admin access, and a VPS needed maintenance.
+The estimate was $15 per month on Railway and $50 to $80 on GitHub. Ubicloud and
+Blacksmith required repository admin access and could see secrets. A similarly
+priced VPS needed maintenance.
 
 pnpm installs pinned Node with dependencies (~10s saved), and CI sets
 `SKIP_INSTALL_SIMPLE_GIT_HOOKS=1`. Jobs without install use `actions/setup-node`
