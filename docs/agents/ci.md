@@ -231,7 +231,8 @@ Fix failures locally to avoid repeated paid runs on ready pushes.
 After a merge of `origin/main`, a job that passed runs again only when the
 branch's own changes since that pass reach its inputs: its new commits and the
 files of the merge that it changes too, such as a resolved conflict. A file
-that only `main` changed does not count. An explicit rerun on a passing head
+that only `main` changed does not count. Another
+[environment](agent-scripts.md#passes-of-test-files) reruns all. An explicit rerun on a passing head
 rechecks against the merge base.
 
 - For changed script inputs, `ci:checks` includes
@@ -257,7 +258,7 @@ When authorized, open a draft. `pnpm run pr:ship` fetches `origin/main` and
 merges it only if the branch conflicts with it. With
 [local checks](#draft-ci-or-local-checks), it runs the checks and
 `pnpm run review:local` at the same time. Swamp `pr-ship` always uses local
-checks and runs them first. Both reuse same-head passes. For the same PR and merge
+checks and runs them first. Both reuse same-head, same-environment passes. For the same PR and merge
 base, edits to the title or description after a pass run automated text
 checks only. Forks still require the reviewed text.
 Report coverage and failure warnings without blocking. Shipping posts
@@ -273,7 +274,7 @@ checks with output in `git rev-parse --git-path pr-ready-check.log`. Only
 it writes `pr-ready.json` until it exits. A project check that
 runs alone logs to `git rev-parse --git-path pr-ready-project.log`. The command prints
 the last 80 lines on failure and the benchmark `REVIEW` lines on success.
-If one step fails, the next run reuses the other step if it passed.
+If one step fails, the next run reuses the other step if it passed in the same environment.
 Each result belongs to the `HEAD` at which its step started. A commit or
 an edit during the step records no pass for the new state and fails the step.
 The sign-off and the push name the commit that passed. If `HEAD` moved before the
