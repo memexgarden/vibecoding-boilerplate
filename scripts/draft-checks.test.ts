@@ -47,6 +47,12 @@ test("switching to full CI cancels draft checks and unrelated labels leave them 
     ),
   );
   assert.match(quick, /cancel-in-progress: true/);
+  // A later merge must not stop the run of an earlier commit of `main`.
+  assert.ok(
+    workflow("ci").includes(
+      "\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n",
+    ),
+  );
 });
 
 test("the quick checks cannot count as full CI and have no write access", () => {
