@@ -1,0 +1,65 @@
+name: Confirm a release
+
+# Off until a release workflow of the project calls it. See
+# `docs/agents/recipes/confirm-releases.md`.
+#
+# A release that GitHub Actions started itself, such as a scheduled one, goes on
+# at once. Any other release waits until a person approves it on their own
+# device, so an agent with that person's GitHub login cannot release alone.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  confirm:
+    name: Confirm a release that was started by hand
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    # GitHub sets both values itself. A schedule carries the account of the person
+    # who last changed it, so the event decides there. The job never skips, because a skipped job would also skip
+    # the jobs after it.
+    env:
+      AUTOMATIC: ${{ github.event_name == 'schedule' || github.triggering_actor == 'github-actions[bot]' }}
+    steps:
+      # Another branch can hold code that nobody reviewed.
+      - name: Refuse a release of another branch
+        if: ${{ env.AUTOMATIC != 'true' && github.ref_name != github.event.repository.default_branch }}
+        run: |
+          echo "::error::Start a release on the default branch."
+          exit 1
+
+      - name: Refuse a second attempt
+        if: ${{ github.run_attempt > 1 }}
+        run: |
+          echo "::error::A release cannot run again. Start a new release instead."
+          exit 1
+
+      - name: Continue an automatic release
+        if: ${{ env.AUTOMATIC == 'true' }}
+        run: echo "GitHub Actions started this release, so it needs no approval."
+
+      - name: Check out the release scripts
+        if: ${{ env.AUTOMATIC != 'true' }}
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .nvmrc
+            scripts
+
+      - name: Set up the pinned Node
+        if: ${{ env.AUTOMATIC != 'true' }}
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Wait for the approval
+        if: ${{ env.AUTOMATIC != 'true' }}
+        env:
+          RELEASE_APPROVAL_URL: ${{ vars.RELEASE_APPROVAL_URL }}
+        run: node scripts/confirm-release.ts
