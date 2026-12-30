@@ -34,7 +34,7 @@ test("a draft gets the quick checks or the full CI, never both", () => {
   );
   assert.match(
     quick,
-    /check:effect[\s\S]*check:migrations[\s\S]*scripts\/draft-checks\.ts[\s\S]*check:format/,
+    /check:effect[\s\S]*check:migrations[\s\S]*scripts\/draft-checks\.ts[\s\S]*check:format[\s\S]*check:types\|check:script-types\|test:scripts:affected/,
   );
 });
 
