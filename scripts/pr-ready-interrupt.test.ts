@@ -11,6 +11,8 @@ const start = (code) =>
 const checks = start("setInterval(() => {}, 1000)");
 const checked = closeOf(checks);
 await closeOf(start(""));
+await closeOf(spawn("./no-such-command", { detached: GROUPED, stdio: "ignore" }));
+await new Promise((resolve) => setTimeout(resolve, 100));
 console.log(checks.pid);
 await checked;
 `;
@@ -18,13 +20,13 @@ await checked;
 // On Windows, kill() ends a process at once, so no handler runs.
 const skip = process.platform === "win32";
 test(
-  "an interrupt after the review ended still stops the checks",
+  "an interrupt after the review ended or could not start still stops the checks",
   { skip },
   async (t) => {
     const command = spawn(
       process.execPath,
       ["--input-type=module", "-e", parent],
-      { stdio: ["ignore", "pipe", "inherit"] },
+      { stdio: ["ignore", "pipe", "ignore"] },
     );
     const closed = once(command, "close");
     const [output] = (await once(command.stdout, "data")) as [Buffer];
