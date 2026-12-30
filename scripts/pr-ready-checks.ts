@@ -169,6 +169,8 @@ export function hasProjectLocalCiScript(root: string): boolean {
 }
 
 export const GROUPED = process.platform !== "win32";
+const interrupt = () => process.exit(130);
+const terminate = () => process.exit(143);
 
 /**
  * Resolves with the exit code when the child ends. When this command ends
@@ -192,9 +194,6 @@ export function closeOf(child: ChildProcess): Promise<number | null> {
       }
     }
   }
-  // Two children can run at the same time, so each has its own handlers.
-  const interrupt = () => process.exit(130);
-  const terminate = () => process.exit(143);
   process.once("exit", stop);
   process.once("SIGINT", interrupt);
   process.once("SIGTERM", terminate);
