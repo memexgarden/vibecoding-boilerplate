@@ -69,7 +69,8 @@
     "scripts/baselines/",
     "scripts/coss-components.project.json",
     "scripts/vendor-components.project.json",
-    "scripts/ci-inputs.project.json"
+    "scripts/ci-inputs.project.json",
+    "scripts/pr-ship.project.json"
   ],
   "personOnly": [
     "docs/agents/project/reversals.md",
@@ -132,6 +133,7 @@
     "docs/agents/testing.md",
     "docs/agents/database.md",
     "docs/agents/error-tracking.md",
+    "docs/agents/ci-slack.md",
     "docs/agents/ci.md",
     "docs/agents/agent-scripts.md",
     "docs/agents/project-hooks.md",
@@ -256,6 +258,11 @@
     "scripts/pr-ready-checks.ts",
     "scripts/pr-ready-evidence.ts",
     "scripts/pr-ready-state.ts",
+    "scripts/merge-queue.ts",
+    "scripts/queued-review.ts",
+    "scripts/merge-queue.test.ts",
+    "scripts/merge-queue-command.test.ts",
+    "scripts/merge-queue-ship.test.ts",
     "scripts/github-repository.ts",
     "scripts/pr-ready.test.ts",
     "scripts/pr-ready-check.test.ts",

@@ -50,6 +50,8 @@ Before each task, read the guides for the changes below.
   guards.
 - Read [CI](ci.md) for workflows and [agent review](agent-review.md) before
   enabling review or changing its rules, workflows or secrets.
+  [Slack messages](ci-slack.md) covers the alerts for failed CI and repository
+  activity.
 - Read `docs/agents/template.md` in the template for project creation, adoption
   and dependency updates. [Sync](sync.md) covers protected files and updates.
   Only projects have `template-version.json`, which records the source and last

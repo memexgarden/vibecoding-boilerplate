@@ -1,4 +1,4 @@
-// @reads .agents/review/project-rules.md
+// @reads .agents/review
 import assert from "node:assert/strict";
 import test from "node:test";
 import {

@@ -216,8 +216,16 @@ test("local selection finds the tests that read a changed file outside scripts",
     "server/src/features/core/api.ts",
     "server/src/features/notes/notes.ts",
     "testing/data.json",
+    "scripts/data.txt",
   ];
   files.forEach((file) => put(file));
+  // CI does not count this test as an input, but still runs it.
+  put(
+    "scripts/ci-inputs.project.json",
+    JSON.stringify({
+      exclude: { scriptTests: ["scripts/excluded.test.ts"] },
+    }),
+  );
   put("lint/plugin.ts", 'import "./rule.ts";');
   put("scripts/checker.ts", 'read(path.join(root, "docs/agents/ci.md"));');
   put("scripts/own.ts", 'new URL("../testing/data.json", import.meta.url);');
@@ -226,10 +234,11 @@ test("local selection finds the tests that read a changed file outside scripts",
     all: "// @reads .",
     built: 'import "../server/dist/features/core/api.js";',
     checker: 'import "./checker.ts";',
+    excluded: 'read("testing/data.json");',
     fixture: 'import "./a-fixture.ts";',
     folder: 'readdirSync(path.join(root, "docs", "agents"));',
     imports: 'import "../lint/plugin.ts";',
-    marked: "// @reads docs/other.md lint",
+    marked: "// @reads ./docs/other.md lint scripts/data.txt",
     own: 'import "./own.ts";',
     template: "new URL(`../.github/workflows/${name}.yml`, import.meta.url);",
     unrelated: 'path.join(".", "..");',
@@ -267,6 +276,7 @@ test("local selection finds the tests that read a changed file outside scripts",
     "server/src/features/core/api.ts": ["all", "built"],
     // Hosted CI does not count feature source as an input either.
     "server/src/features/notes/notes.ts": [],
-    "testing/data.json": ["all", "own"],
+    "testing/data.json": ["all", "excluded", "own"],
+    "scripts/data.txt": ["all", "marked"],
   });
 });

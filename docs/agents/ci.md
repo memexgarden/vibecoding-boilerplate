@@ -35,26 +35,30 @@ tests can use `vars.CI_RUNNER`.
 ## Decisions
 
 In November 2026 the organization used its 2,000 free minutes in seven days.
-Railway cost about $15 per month compared to $50 to $80 on GitHub. Ubicloud and
-Blacksmith required repository admin access, and a VPS needed maintenance.
+The estimate was $15 per month on Railway and $50 to $80 on GitHub. Ubicloud and
+Blacksmith required repository admin access and could see secrets. A similarly
+priced VPS needed maintenance.
 
-pnpm installs pinned Node with dependencies (about 10s saved), and CI sets
+pnpm installs pinned Node with dependencies (~10s saved), and CI sets
 `SKIP_INSTALL_SIMPLE_GIT_HOOKS=1`. Jobs without install use `actions/setup-node`
 because runner Node can be too old for TypeScript. Caches saved no time. Install
-only the needed browser without `--with-deps` (4s instead of 21s of unused
-fonts). `check:coss-css` uses `@tailwindcss/node` and `@tailwindcss/oxide` in
+only the needed browser without `--with-deps` (4s vs 21s of unused fonts).
+`check:coss-css` uses `@tailwindcss/node` and `@tailwindcss/oxide` in
 `client/build/utility-css.ts` without bundling JS or React Compiler.
 
 ### Job selection
 
 Drafts without `remote-babysit` get lint on changed sources, formatting,
-Effect and migration checks. These give feedback only. Labeled drafts, ready
+types, affected script tests, Effect and migration checks. These give
+feedback only. Labeled drafts, ready
 requests, queue groups and pushes to `main` run `ci.yml`. It runs `Checks`,
 uncached tests and, on PRs, the [rendering benchmark](testing.md#rendering-benchmark).
 On `ready_for_review`, a passing `Draft CI` for the exact merge commit covers
 Checks and the benchmark. Require only "CI passed". It rejects unintended
 skips, failures and cancellations. Reruns ignore markers and draft evidence.
-Successful `main` pushes save all five markers.
+Successful `main` pushes save all five markers. A new push cancels the older
+run of a pull request, never a running one of `main`, so commits there keep a
+complete result. If several pushes wait, GitHub tests only the newest.
 
 `scripts/ci-inputs.ts` hashes Git entries with SHA-256. Extend `include` and
 `exclude` in `scripts/ci-inputs.project.json`. `ci.yml` and `pnpm-lock.yaml` always count.
@@ -87,25 +91,20 @@ them changed since the merge base, as `pr:ship` does on the author's computer.
 
 ### Merge queue
 
-The branch of a pull request keeps its base when `main` moves, so another place
-must test the combination. The merge queue of GitHub does this without an agent
-review. It merges each request with the latest `main` and the requests ahead of
-it on a temporary branch, and `ci.yml` runs there on `merge_group`. A failed
-request leaves the queue, and the others continue. Jobs with the same input
-hash as a passed run skip.
+A pull request branch keeps its base when `main` moves, so GitHub's merge queue
+tests each request merged with `main` and entries ahead of it on `merge_group`
+without an agent review. A failed request leaves the queue; others continue.
+Jobs with unchanged input hashes skip.
 
-GitHub offers the queue for public repositories of an organization, and for
-private ones only on Enterprise Cloud. Without it, the push to `main` tests the
-combination, and the [alert](#alert-for-failed-ci-on-the-default-branch) reports
-a failure.
+GitHub offers the queue for public organization repositories, and private ones
+on Enterprise Cloud. Without it, the push to `main` tests the combination and
+the [alert](ci-slack.md#alert-for-failed-ci-on-the-default-branch) reports failures.
 
-Each required check must report on the merged commit. `merge-queue.yml` gives
-the checks that judge only the pull request a skipped job, which GitHub counts
-as passed. When a project requires another check, first add
-`merge_group: { types: [checks_requested] }` to the triggers of its workflow. A
-required check that does not report blocks the queue.
+Every required check must report on the merged commit. `merge-queue.yml` gives
+PR-only checks a skipped job, which GitHub counts as passed. Before requiring
+another check, add `merge_group: { types: [checks_requested] }` to its workflow.
 
-After both workflows are on `main`, an admin turns on the queue:
+After both workflows reach `main`, an admin enables the queue:
 
 ```sh
 ID=$(gh api repos/$R/rulesets --jq '.[] | select(.name == "Protect main") | .id')
@@ -118,7 +117,17 @@ gh api repos/$R/rulesets/$ID | jq '{name, target, enforcement, conditions,
   gh api --method PUT repos/$R/rulesets/$ID --input -
 ```
 
-To turn it off, remove that rule in the ruleset.
+Remove that rule to turn it off.
+
+By default `pr:ship` and `pr:push` do not request a merge. To queue shipped PRs
+automatically, set `{"mergeQueue": true}` in project-owned
+`scripts/pr-ship.project.json`. After sign-off and readiness, both commands
+request the merge with the person's `gh` login (replacing workflow requests),
+enqueue when checks pass, and look 60 times, five seconds apart. Exit codes: `0`
+queued, merged, no queue or no merge permission; `3` merge requested, but a
+check or approval is missing or failed; `1` not queued, with the cause. Nothing
+merges without a queue. `pnpm run pr:queue` runs only this step. It needs "Allow
+auto-merge" in the GitHub settings.
 
 ### Black box workflows
 
@@ -159,29 +168,6 @@ GitHub Free gives organization secrets to public repositories only. Private
 repositories on that plan need a repository secret. Without the secret the job
 writes the summary and sends nothing. Pull request workflows never receive the
 secret.
-
-### Alert for failed CI on the default branch
-
-Without the [merge queue](#merge-queue), two pull requests that pass alone can
-break `main` together. `main-ci-alert.yml` runs on `workflow_run` from the
-default branch without checking out the CI commit, and `scripts/main-ci-alert.ts`
-posts a `plain_text` Slack alert when a default-branch push fails (cancelled
-runs send nothing). `ci.yml` reads no secrets (`pr-ready-ci.test.ts` checks
-this).
-
-Setup once for the organization: create a Slack app with `incoming-webhook` for
-`#main-branch-ci-alerts` and save the URL as the `MAIN_CI_WEBHOOK_URL` secret
-(organization secret for public repos, repository secret on GitHub Free private
-repos). Without the secret, the job logs one line and passes.
-
-### Repository activity in Slack
-
-`repo-activity.yml` runs `scripts/repo-activity.ts` on `pull_request_target`
-(checking out only `scripts` and `.nvmrc` from the default branch) and posts to
-Slack when a pull request opens, reopens or closes (distinguishing merges), or
-when a release is published. Create a Slack app with `incoming-webhook` and save
-the URL as `SLACK_REPO_ACTIVITY_WEBHOOK_URL`. Without it, the job logs one line
-and passes.
 
 ## Draft publication and readiness
 

@@ -96,18 +96,20 @@ function changedInputs(root: string, explicitBase?: string): Set<string> {
       "No main branch found. Checking uncommitted changes against HEAD.",
     );
   }
-  return new Set([
-    ...inputPaths(root, "diff", "--name-only", "--no-renames", base ?? "HEAD"),
-    ...inputPaths(root, "ls-files", "--others", "--exclude-standard"),
-  ]);
+  // Hosted CI counts the same files as inputs of the script tests.
+  const project = loadProjectCiInputs(root);
+  return new Set(
+    [
+      ...gitPaths(root, "diff", "--name-only", "--no-renames", base ?? "HEAD"),
+      ...gitPaths(root, "ls-files", "--others", "--exclude-standard"),
+    ].filter((file) => matchesJobInput("scriptTests", file, project)),
+  );
 }
 
-/** Files that hosted CI also counts as inputs of the script tests. */
-function inputPaths(root: string, ...args: string[]) {
-  const project = loadProjectCiInputs(root);
+function gitPaths(root: string, ...args: string[]) {
   return git({ root, args: [...args, "-z"] })
     .stdout.split("\0")
-    .filter((file) => file && matchesJobInput("scriptTests", file, project));
+    .filter(Boolean);
 }
 
 /**
@@ -117,15 +119,18 @@ function inputPaths(root: string, ...args: string[]) {
  * own temporary repository, so there only a whole file path counts. Other
  * scripts get their root as an argument, so only `../` paths count. A test
  * that finds its files at runtime names them in a `// @reads` comment, with
- * `.` for all files.
+ * `.` for all files. The comment can name files in `scripts/` too.
  */
 function readFiles(
   { file, source, text }: { file: string; source: string; text: string },
-  changed: ReadonlyMap<string, string[]>,
+  changed: Record<"all" | "outside", ReadonlyMap<string, string[]>>,
 ) {
-  const names = [...source.matchAll(/^\/\/ @reads (.+)$/gm)].flatMap(
-    ([, paths]) => paths!.split(" "),
-  );
+  const marked = [...source.matchAll(/^\/\/ @reads (.+)$/gm)]
+    .flatMap(([, paths]) => paths!.trim().split(/\s+/))
+    .flatMap(
+      (name) => changed.all.get(name.replace(/^\.\/(?=.)|\/$/g, "")) ?? [],
+    );
+  const names: string[] = [];
   const isTest = file.endsWith(".test.ts");
   const isFixture = /fixtures?\.ts$/.test(file);
   const joined = text.replace(/["'`]\s*,\s*["'`]/g, "/");
@@ -140,8 +145,8 @@ function readFiles(
       names.push(literal!);
     }
   }
-  return names.flatMap((name) => {
-    const found = changed.get(
+  const named = names.flatMap((name) => {
+    const found = changed.outside.get(
       name
         .replace(/^(?:\.{0,2}\/)+/, "")
         .replace(/\/dist\/(.+)\.js$/, "/src/$1.ts")
@@ -149,6 +154,7 @@ function readFiles(
     );
     return (found ?? []).filter((match) => !isFixture || name.endsWith(match));
   });
+  return [...marked, ...named];
 }
 
 /** Maps each changed file and each folder above it to the files it means. */
@@ -214,10 +220,14 @@ function affectedTests(
   if (!changed.size) {
     return [];
   }
-  const sources = inputPaths(root, "ls-files", "--cached");
+  // A project can leave a test out of the inputs of CI, but CI still runs it.
+  const sources = gitPaths(root, "ls-files", "--cached");
   const paths = new Set([...sources, ...changed]);
   addOutsideImporters(root, changed, paths);
-  const outside = filesByName([...changed].filter((file) => !isScript(file)));
+  const byName = {
+    all: filesByName([...changed]),
+    outside: filesByName([...changed].filter((file) => !isScript(file))),
+  };
   const texts = new Map<string, { full: string; source: string }>();
   const constants = new Map<string, string>();
   for (const file of sources) {
@@ -256,7 +266,7 @@ function affectedTests(
         refs.add(ref.startsWith("scripts/") ? ref : "./" + ref);
       }
     }
-    for (const read of readFiles({ file, source: full, text }, outside)) {
+    for (const read of readFiles({ file, source: full, text }, byName)) {
       refs.add(read);
     }
     for (const [word] of text.matchAll(/\b\w+\b/g)) {

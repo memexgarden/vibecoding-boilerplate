@@ -185,7 +185,9 @@ closure was authorized.
 Stop on successful `pr-wait` completion or a passing latest-head merge gate
 in T3. Report readiness unless explicitly asked to merge. Never merge BEHIND or
 DIRTY. After an update repeat the selected publication command and wait for
-green again. With a [merge queue](ci.md#merge-queue), `gh pr merge <n>` adds the
-pull request to the queue. It needs "Allow auto-merge" in the GitHub settings of
-the repository. Wait until it is merged. When the queue removes it,
-read the failed run of the queue, fix the branch and add it again.
+green again. With a [merge queue](ci.md#merge-queue), `pnpm run pr:queue`
+verifies the maintainer sign-off, requests the merge with your `gh` login, and
+adds the pull request to the queue once checks pass (projects can enable this
+after `pr:ship` and `pr:push` in `scripts/pr-ship.project.json`). Wait until it
+is merged. When the queue removes it, read the failed run of the queue, fix the
+branch and add it again.
