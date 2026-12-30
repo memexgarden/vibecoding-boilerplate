@@ -17,6 +17,7 @@ import {
   extractRuntimeSpecifiers,
   resolveSpecifier,
 } from "./check-app-test-inputs.ts";
+import { loadProjectCiInputs, matchesJobInput } from "./ci-inputs.ts";
 import { git } from "./template-files.ts";
 import {
   resolveLocalWorkers,
@@ -56,7 +57,7 @@ export function estimateScriptTestWeight(filePath: string): number {
   return tests * 2 + Math.ceil(Buffer.byteLength(source, "utf8") / 2000);
 }
 
-function changedScripts(root: string): Set<string> {
+function changedInputs(root: string): Set<string> {
   const target =
     process.env.PROJECT_PUBLISH_ROOT === path.resolve(root) &&
     process.env.PROJECT_PUBLISH_BASE;
@@ -73,39 +74,141 @@ function changedScripts(root: string): Set<string> {
       );
     }
     console.warn(
-      "No main branch found. Checking uncommitted script changes against HEAD.",
+      "No main branch found. Checking uncommitted changes against HEAD.",
     );
   }
   return new Set([
-    ...scriptPaths(root, "diff", "--name-only", "--no-renames", base ?? "HEAD"),
-    ...scriptPaths(root, "ls-files", "--others", "--exclude-standard"),
+    ...inputPaths(root, "diff", "--name-only", "--no-renames", base ?? "HEAD"),
+    ...inputPaths(root, "ls-files", "--others", "--exclude-standard"),
   ]);
 }
 
-function scriptPaths(root: string, ...args: string[]) {
-  return git({ root, args: [...args, "-z", "--", "scripts/"] })
+/** Files that hosted CI also counts as inputs of the script tests. */
+function inputPaths(root: string, ...args: string[]) {
+  const project = loadProjectCiInputs(root);
+  return git({ root, args: [...args, "-z"] })
     .stdout.split("\0")
-    .filter(Boolean);
+    .filter((file) => file && matchesJobInput("scriptTests", file, project));
+}
+
+/**
+ * The changed files outside `scripts/` that a script source reads in this
+ * repository. A test counts by each path or folder it names, also in parts as
+ * in `path.join(root, "docs", "agents")`. A fixture often names folders of its
+ * own temporary repository, so there only a whole file path counts. Other
+ * scripts get their root as an argument, so only `../` paths count. A test
+ * that finds its files at runtime names them in a `// @reads` comment, with
+ * `.` for all files.
+ */
+function readFiles(
+  { file, source, text }: { file: string; source: string; text: string },
+  changed: ReadonlyMap<string, string[]>,
+) {
+  const names = [...source.matchAll(/^\/\/ @reads (.+)$/gm)].flatMap(
+    ([, paths]) => paths!.split(" "),
+  );
+  const isTest = file.endsWith(".test.ts");
+  const isFixture = /fixtures?\.ts$/.test(file);
+  const joined = text.replace(/["'`]\s*,\s*["'`]/g, "/");
+  for (const [, literal] of `${text}\n${joined}`.matchAll(
+    /["'` ]([\w@./*${}-]+)["'` ]/g,
+  )) {
+    // A bare "." or ".." is a part of a longer path, not the whole repository.
+    if (
+      /\w/.test(literal!) &&
+      (isTest || isFixture || literal!.startsWith("../"))
+    ) {
+      names.push(literal!);
+    }
+  }
+  return names.flatMap((name) => {
+    const found = changed.get(
+      name
+        .replace(/^(?:\.{0,2}\/)+/, "")
+        .replace(/\/dist\/(.+)\.js$/, "/src/$1.ts")
+        .replace(/\/?[^/]*[*$].*$|\/$/, ""),
+    );
+    return (found ?? []).filter((match) => !isFixture || name.endsWith(match));
+  });
+}
+
+/** Maps each changed file and each folder above it to the files it means. */
+function filesByName(changed: readonly string[]) {
+  const result = new Map([[".", [...changed]]]);
+  for (const file of changed) {
+    const parts = file.split("/");
+    for (const index of parts.keys()) {
+      const name = parts.slice(0, index + 1).join("/");
+      result.set(name, [...(result.get(name) ?? []), file]);
+    }
+  }
+  return result;
+}
+
+const CODE = /\.[cm]?[jt]sx?$/;
+const isScript = (file: string) => file.startsWith("scripts/");
+
+/** Adds the files outside `scripts/` that import a changed one. */
+function addOutsideImporters(
+  root: string,
+  changed: Set<string>,
+  paths: ReadonlySet<string>,
+) {
+  const outside = [...changed].filter((file) => !isScript(file));
+  if (!outside.some((file) => paths.has(file))) {
+    return;
+  }
+  const importers = new Map<string, string[]>();
+  for (const file of paths) {
+    const fullPath = path.join(root, file);
+    if (isScript(file) || !CODE.test(file) || !isFile(fullPath)) {
+      continue;
+    }
+    for (const ref of extractRuntimeSpecifiers(
+      readFileSync(fullPath, "utf8"),
+    )) {
+      const target = resolveSpecifier(file, ref, paths);
+      if (target) {
+        importers.set(target, [...(importers.get(target) ?? []), file]);
+      }
+    }
+  }
+  const reached = new Set(outside);
+  for (const file of reached) {
+    for (const importer of importers.get(file) ?? []) {
+      reached.add(importer);
+      changed.add(importer);
+    }
+  }
+}
+
+function isFile(fullPath: string) {
+  return lstatSync(fullPath, { throwIfNoEntry: false })?.isFile() ?? false;
 }
 
 function affectedTests(root: string, tests: readonly string[]): string[] {
-  const changed = changedScripts(root);
+  const changed = changedInputs(root);
   if (!changed.size) {
     return [];
   }
-  const sources = scriptPaths(root, "ls-files", "--cached");
+  const sources = inputPaths(root, "ls-files", "--cached");
   const paths = new Set([...sources, ...changed]);
-  const texts = new Map<string, string>();
+  addOutsideImporters(root, changed, paths);
+  const outside = filesByName([...changed].filter((file) => !isScript(file)));
+  const texts = new Map<string, { full: string; source: string }>();
   const constants = new Map<string, string>();
   for (const file of sources) {
-    if (!/\.[cm]?[jt]s$/.test(file) || changed.has(file)) {
-      continue;
-    }
     const fullPath = path.join(root, file);
-    if (!lstatSync(fullPath, { throwIfNoEntry: false })?.isFile()) {
+    if (
+      !isScript(file) ||
+      !CODE.test(file) ||
+      changed.has(file) ||
+      !isFile(fullPath)
+    ) {
       continue;
     }
-    const source = readFileSync(fullPath, "utf8")
+    const full = readFileSync(fullPath, "utf8");
+    const source = full
       .replace(/^\s*(?:\/\/|\/?\*).*$/gm, "")
       // Only the users of a shared path constant depend on its file.
       .replace(
@@ -115,10 +218,10 @@ function affectedTests(root: string, tests: readonly string[]): string[] {
           return "";
         },
       );
-    texts.set(file, source);
+    texts.set(file, { full, source });
   }
   const consumers = new Map<string, Set<string>>();
-  for (const [file, source] of texts) {
+  for (const [file, { full, source }] of texts) {
     const refs = new Set(extractRuntimeSpecifiers(source));
     // Top-level lists name files as data, but fixtures copy what they list.
     const text = /(?:\.test|fixtures?)\.ts$/.test(file)
@@ -129,6 +232,9 @@ function affectedTests(root: string, tests: readonly string[]): string[] {
       if (ref) {
         refs.add(ref.startsWith("scripts/") ? ref : "./" + ref);
       }
+    }
+    for (const read of readFiles({ file, source: full, text }, outside)) {
+      refs.add(read);
     }
     for (const [word] of text.matchAll(/\b\w+\b/g)) {
       const ref = constants.get(word);
