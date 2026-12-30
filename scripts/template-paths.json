@@ -255,6 +255,7 @@
     "scripts/queued-review.ts",
     "scripts/merge-queue.test.ts",
     "scripts/merge-queue-command.test.ts",
+    "scripts/merge-queue-ship.test.ts",
     "scripts/github-repository.ts",
     "scripts/pr-ready.test.ts",
     "scripts/pr-ready-check.test.ts",

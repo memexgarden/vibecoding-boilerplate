@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { delimiter, join } from "node:path";
 import test, { type TestContext } from "node:test";
-import { git, repository, repoRoot } from "./agent-review-fixtures.ts";
+import { git, repoRoot } from "./agent-review-fixtures.ts";
 import { localPassBody, pullTextHash } from "./agent-review-local-pass.ts";
 import { PR_SHIP_PROJECT_FILE } from "./merge-queue.ts";
 import {
