@@ -201,14 +201,13 @@ in `agent-review-local/model-outputs/<branch>.json`, with a hash of its input.
 The input is the head, merge base, earlier review, request number, title,
 description, `--full`, model settings, prompt, project rules and schema. While
 the state file is unchanged, the next run with the same `--full` value starts
-from the state before the failed run and does not reuse a pass or the open
-findings of that state. It runs only the models without an output for the same
-input and names each reused result. A run in which each model succeeds deletes
+from the state before the failed run, without a pass or the open findings of
+that state. It runs only the models without an output for the same input. When
+no model succeeded, it starts from the state of the failed run. A run in which each model succeeds deletes
 the file. A failed model still gives exit 2 and never a pass.
 
 Exit 0 means success, 1 means open blocking findings and 2 indicates a dirty tree, model
-failure, invalid arguments, missing settings or a request that changed during
-the review.
+failure, invalid arguments, missing settings or a request that changed.
 
 ### Small follow-ups
 
@@ -217,7 +216,7 @@ files since both models last read it. A base merge, a changed rule and `--full`
 always use both. The model is the one that reported most open blocking findings,
 otherwise Codex. It rechecks blocking findings and issues in changed files.
 Other issues stay open without a recheck. Changes that only one model read keep
-counting, so many small fixes also go to both.
+counting, so many small fixes go to both.
 
 ## Pull requests from outside
 

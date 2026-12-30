@@ -218,6 +218,41 @@ test("a note that stayed open without its quote stays open in a small round that
   assert.deepEqual(await issuesOf(repo), [["N1", "open"]]);
 });
 
+test("a small round checks a note again when it removes the file that the round before it added", async (context) => {
+  const repo = await localRepository(context);
+  await localReview({ repo });
+  await change(repo, "src/more.md", "# More\n");
+  await localReview({
+    repo,
+    codex: {
+      findings: [],
+      notes: [note({ file: "src/more.md", quote: "# More" })],
+    },
+  });
+  assert.deepEqual(await issuesOf(repo), [["N1", "open"]]);
+  git(repo.directory, "rm", "--quiet", "src/more.md");
+  commitAll(repo.directory, "Remove it");
+  const removed = await localReview({ repo });
+  assert.equal(removed.status, 0, removed.output);
+  assert.match(removed.output, /it checks 1 of 1 open issue again/);
+  assert.deepEqual(await issuesOf(repo), [["N1", "fixed"]]);
+});
+
+test("both models read each change when a small round is not in the history any more", async (context) => {
+  const repo = await localRepository(context);
+  await localReview({ repo });
+  await change(repo, "src/more.md", "# More\n");
+  await localReview({ repo });
+  git(repo.directory, "reset", "--quiet", "--hard", repo.head);
+  const rewound = await localReview({ repo });
+  assert.equal(rewound.status, 0, rewound.output);
+  assert.deepEqual(called(rewound), BOTH);
+  assert.match(
+    rewound.output,
+    /each change, because \w+ is not in the history/,
+  );
+});
+
 test("--full runs both models after a small fix", async (context) => {
   const repo = await localRepository(context);
   await localReview({ repo });

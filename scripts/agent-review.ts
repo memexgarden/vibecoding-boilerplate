@@ -32,7 +32,8 @@
 // that require a fix and failed review jobs still block it. A draft gets its
 // review when it is ready, and a dependency update gets none.
 //
-// The master comment also stores the newest commit that each model read. When
+// The master comment also stores the newest commit that a complete review
+// read, also a local one that a maintainer signed off. When
 // the pull request only added commits after it, the next review looks for new
 // problems only in those commits, so a small push costs a small review.
 //

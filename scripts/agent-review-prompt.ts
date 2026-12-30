@@ -450,7 +450,7 @@ function writeEarlierIssues(earlier: EarlierReview | undefined): string {
     (issue) => issue.status === "open",
   );
   if (earlier === undefined || open.length === 0) {
-    return "No earlier review of this pull request has an open finding or note. Return an empty list for `earlier`.";
+    return "No earlier finding or note needs a status. Return an empty list for `earlier`.";
   }
   const lines = [
     `# Findings and notes to check after the review of ${earlier.head}`,

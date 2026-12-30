@@ -86,14 +86,17 @@ export function planRound({
         ? { ...issue, status: "open" }
         : issue,
     );
-  // The model that skipped the small rounds reads their changes here too. The
+  const scope = scopeOf(event, earlier, { local: true });
+  const incremental = scope.from === earlier?.reviewed;
+  // The model that skipped the small rounds reads their changes here too. A
+  // review of each change, for example after a rebase, has them already. The
   // diff since `bothRead` cannot show that a later commit reverts a fix of a
   // small round, so both models check these fixes again.
   const both: Round = {
     models: MODEL_NAMES,
     earlier: earlier && {
       ...earlier,
-      ...(earlier.reviewed && read),
+      ...(incremental && read),
       issues: withFixes(earlier.issues),
     },
     unchecked: new Set(),
@@ -102,10 +105,8 @@ export function planRound({
   if (!earlier?.reviewed || !bothRead.reviewed) {
     return both;
   }
-  const scope = scopeOf(event, earlier, { local: true });
   const followUp =
-    scope.textOnly ||
-    (scope.from === earlier.reviewed && !scope.merged && !scope.rules);
+    scope.textOnly || (incremental && !scope.merged && !scope.rules);
   const size = followUp && changeSize(bothRead.reviewed, scope.head);
   if (
     !size ||
@@ -114,11 +115,16 @@ export function planRound({
   ) {
     return both;
   }
+  // Together, small rounds can leave a file as it was before them.
+  const changed = new Set([
+    ...size.files,
+    ...(changeSize(earlier.reviewed, scope.head)?.files ?? []),
+  ]);
   const open = earlier.issues.filter((issue) => issue.status === "open");
   const blocking = open.filter(isBlocking);
   const unchecked = new Set(
     open
-      .filter((issue) => !isBlocking(issue) && !size.files.has(issue.file))
+      .filter((issue) => !isBlocking(issue) && !changed.has(issue.file))
       .map((issue) => issue.id),
   );
   const model = modelFor(blocking);

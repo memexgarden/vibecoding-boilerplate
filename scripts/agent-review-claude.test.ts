@@ -113,7 +113,7 @@ test("claude gives the reviewer the open findings and notes in a file, and not t
   assert.doesNotMatch(file, /F2|F3|Another reason|A fixed reason/);
   assert.match(
     promptOf(withoutEarlier),
-    /No earlier review of this pull request has an open finding or note\. Return an empty list for `earlier`\./,
+    /No earlier finding or note needs a status\. Return an empty list for `earlier`\./,
   );
 });
 

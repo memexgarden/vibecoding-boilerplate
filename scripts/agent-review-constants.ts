@@ -9,8 +9,9 @@ export const MASTER_MARKER = "<!-- agent-review-master ";
 export const SUMMARY_MARKER = "<!-- agent-review-summary ";
 // Before the master comment, each review posted one comment with this marker.
 export const OLD_MARKER = "<!-- agent-review head=";
-// `reviewed` is the newest commit that each model read, and `base` is the
-// merge base of that review. A comment from before they were stored has
+// `reviewed` is the newest commit that a complete review read, and `base` is
+// the merge base of that review. A signed-off small round of the local review
+// has one model. A comment from before they were stored has
 // neither.
 export const MARKER_FIELDS =
   /^<!-- agent-review(?:-master)? head=(\w+) blockers=(\d+)(?: reviewed=(\w+) base=(\w+))? -->/;
