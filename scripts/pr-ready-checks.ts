@@ -198,7 +198,14 @@ export function closeOf(child: ChildProcess): Promise<number | null> {
   process.once("SIGINT", interrupt);
   process.once("SIGTERM", terminate);
   return new Promise((resolve) => {
+    let settled = false;
+    // A child that cannot start gives both events. A second removal would take
+    // the handlers of another child.
     const settle = (status: number | null) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
       process.off("exit", stop);
       process.off("SIGINT", interrupt);
       process.off("SIGTERM", terminate);
