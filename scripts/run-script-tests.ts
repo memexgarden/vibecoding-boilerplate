@@ -18,6 +18,16 @@ import {
   resolveSpecifier,
 } from "./check-app-test-inputs.ts";
 import { loadProjectCiInputs, matchesJobInput } from "./ci-inputs.ts";
+import {
+  dropTestPasses,
+  isCleanWorkingTree,
+  parseNodeTestEvents,
+  planIncrementalSuite,
+  readTestPasses,
+  recordTestPasses,
+  selectAffectedScriptTests,
+  testPassesPath,
+} from "./incremental-tests.ts";
 import { git } from "./template-files.ts";
 import {
   resolveLocalWorkers,
@@ -57,7 +67,13 @@ export function estimateScriptTestWeight(filePath: string): number {
   return tests * 2 + Math.ceil(Buffer.byteLength(source, "utf8") / 2000);
 }
 
-function changedInputs(root: string): Set<string> {
+function resolveScriptBase(
+  root: string,
+  explicitBase?: string,
+): string | undefined {
+  if (explicitBase) {
+    return explicitBase;
+  }
   const target =
     process.env.PROJECT_PUBLISH_ROOT === path.resolve(root) &&
     process.env.PROJECT_PUBLISH_BASE;
@@ -67,12 +83,15 @@ function changedInputs(root: string): Set<string> {
       git({ root, args: ["merge-base", "HEAD", ref], allowFailure: true }),
     )
     .find((result) => result.status === 0)?.stdout;
+  if (!base && target) {
+    throw new Error(`Cannot compare scripts with publication base ${target}.`);
+  }
+  return base;
+}
+
+function changedInputs(root: string, explicitBase?: string): Set<string> {
+  const base = resolveScriptBase(root, explicitBase);
   if (!base) {
-    if (target) {
-      throw new Error(
-        `Cannot compare scripts with publication base ${target}.`,
-      );
-    }
     console.warn(
       "No main branch found. Checking uncommitted changes against HEAD.",
     );
@@ -192,8 +211,12 @@ function isFile(fullPath: string) {
   return lstatSync(fullPath, { throwIfNoEntry: false })?.isFile() ?? false;
 }
 
-function affectedTests(root: string, tests: readonly string[]): string[] {
-  const changed = changedInputs(root);
+function affectedTests(
+  root: string,
+  tests: readonly string[],
+  base?: string,
+): string[] {
+  const changed = changedInputs(root, base);
   if (!changed.size) {
     return [];
   }
@@ -279,11 +302,13 @@ export function selectScriptTests({
   root,
   files,
   affected = false,
+  base,
   shard,
 }: {
   root: string;
   files?: readonly string[];
   affected?: boolean;
+  base?: string;
   shard?: ShardSpec;
 }): string[] {
   const discovered =
@@ -293,7 +318,9 @@ export function selectScriptTests({
       .toSorted()
       .map((entry) => `scripts/${entry}`);
 
-  const selected = affected ? affectedTests(root, discovered) : discovered;
+  const selected = affected
+    ? affectedTests(root, discovered, base)
+    : discovered;
   const ranked = selected
     .map((file) => ({
       file,
@@ -322,7 +349,12 @@ export function selectScriptTests({
 // On macOS /usr/bin/git starts the Xcode tool selector on every call.
 // Resolve it once. Keep custom Git installations and all other tools intact.
 function testEnvironment() {
-  const env = process.env;
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  // A test that invokes run-script-tests.ts inherits NODE_TEST_CONTEXT from
+  // the outer node --test runner, which suppresses custom test reporters.
+  delete env.NODE_TEST_CONTEXT;
+  // It is for this run, not for a check that one of the tests starts.
+  delete env.PR_READY_FRESH;
   if (
     process.platform !== "darwin" ||
     execFileSync("/bin/sh", ["-c", "command -v git"], {
@@ -342,12 +374,14 @@ function testEnvironment() {
 
 function parseCli(argv: readonly string[]): {
   affected: boolean;
+  fresh: boolean;
   shard: ShardSpec | undefined;
   extraArgs: string[];
   explicitFiles: string[];
 } {
   let shard: ShardSpec | undefined;
   let affected = false;
+  let fresh = false;
   const extraArgs: string[] = [];
   const explicitFiles: string[] = [];
   const args = argv[0] === "--" ? argv.slice(1) : argv;
@@ -356,6 +390,10 @@ function parseCli(argv: readonly string[]): {
     const arg = args[index]!;
     if (arg === "--affected") {
       affected = true;
+      continue;
+    }
+    if (arg === "--fresh") {
+      fresh = true;
       continue;
     }
     if (arg === "--shard") {
@@ -382,7 +420,17 @@ function parseCli(argv: readonly string[]): {
       "--affected cannot be combined with a shard or explicit files.",
     );
   }
-  return { affected, shard, extraArgs, explicitFiles };
+  return { affected, fresh, shard, extraArgs, explicitFiles };
+}
+
+function rankByWeight(root: string, files: readonly string[]): string[] {
+  return files
+    .map((file) => ({
+      file,
+      weight: estimateScriptTestWeight(path.join(root, file)),
+    }))
+    .toSorted((a, b) => b.weight - a.weight || (a.file < b.file ? -1 : 1))
+    .map((item) => item.file);
 }
 
 if (
@@ -408,15 +456,83 @@ if (
         .map((entry) => `lint/${entry}`),
     );
   }
-  const selected = selectScriptTests({
-    root,
-    affected: parsed.affected,
-    ...(parsed.explicitFiles.length > 0 ? { files: parsed.explicitFiles } : {}),
-    ...(parsed.shard ? { shard: parsed.shard } : {}),
-  });
-  if (parsed.affected) {
-    console.log("Affected script tests:", selected.join(", ") || "none");
+
+  let selected: string[];
+  let incrementalHead: string | undefined;
+  let passesFile: string | undefined;
+  const useIncremental =
+    parsed.affected &&
+    process.env.CI !== "true" &&
+    !parsed.shard &&
+    // Other options, such as --test-name-pattern, can leave out tests of a file.
+    parsed.extraArgs.every((arg) =>
+      /^--test-(?:concurrency|reporter)(?:=|$)/.test(arg),
+    );
+
+  if (useIncremental) {
+    const mergeBase = resolveScriptBase(root);
+    const cleanTree = isCleanWorkingTree(root);
+    const headResult = git({
+      root,
+      args: ["rev-parse", "HEAD"],
+      allowFailure: true,
+    });
+    const head = headResult.status === 0 ? headResult.stdout : "";
+    const fresh = parsed.fresh || process.env.PR_READY_FRESH === "1";
+    const allTests = readdirSync(path.join(root, "scripts"))
+      .filter((entry) => entry.endsWith(".test.ts"))
+      .toSorted()
+      .map((entry) => `scripts/${entry}`);
+    if (mergeBase && head) {
+      passesFile = testPassesPath(root);
+      const savedPasses = readTestPasses(passesFile).suites.scriptTests;
+      const plan = planIncrementalSuite({
+        root,
+        head,
+        mergeBase,
+        fresh,
+        cleanTree,
+        savedPasses,
+        selectSince: (fromRef) =>
+          selectAffectedScriptTests({
+            root,
+            fromRef,
+            ...(cleanTree ? { toRef: head } : {}),
+            allTests,
+            selectScripts: (base) =>
+              selectScriptTests({ root, affected: true, base }),
+          }),
+      });
+      selected = rankByWeight(root, plan.toRun);
+      if (cleanTree) {
+        incrementalHead = head;
+      }
+      const skipNote =
+        plan.skipped.length > 0
+          ? ` (${plan.skipped.length} passed already)`
+          : "";
+      console.log(
+        `Affected script tests${skipNote}:`,
+        selected.join(", ") || "none",
+      );
+    } else {
+      selected = selectScriptTests({ root, affected: true });
+      console.log("Affected script tests:", selected.join(", ") || "none");
+    }
+  } else {
+    selected = selectScriptTests({
+      root,
+      affected: parsed.affected,
+      ...(parsed.explicitFiles.length > 0
+        ? { files: parsed.explicitFiles }
+        : {}),
+      ...(parsed.shard ? { shard: parsed.shard } : {}),
+    });
+    if (parsed.affected) {
+      console.log("Affected script tests:", selected.join(", ") || "none");
+    }
   }
+
   if (selected.length === 0) {
     process.exit(0);
   }
@@ -429,10 +545,39 @@ if (
     !hasExplicitConcurrency && localWorkers !== undefined
       ? [`--test-concurrency=${localWorkers}`]
       : [];
+  const hasExplicitReporter = parsed.extraArgs.some(
+    (arg) => arg === "--test-reporter" || arg.startsWith("--test-reporter="),
+  );
+  const recordResults = Boolean(
+    incrementalHead && passesFile && !hasExplicitReporter,
+  );
+  let eventsDir: string | undefined;
+  let eventsFile: string | undefined;
+  const reporterArgs: string[] = [];
+  if (recordResults && passesFile) {
+    dropTestPasses(passesFile, "scriptTests", selected);
+    eventsDir = mkdtempSync(path.join(os.tmpdir(), "script-test-events-"));
+    eventsFile = path.join(eventsDir, "events.jsonl");
+    const reporter = fileURLToPath(
+      new URL("./node-test-results-reporter.mjs", import.meta.url),
+    );
+    reporterArgs.push(
+      "--test-reporter=spec",
+      "--test-reporter-destination=stdout",
+      `--test-reporter=${reporter}`,
+      `--test-reporter-destination=${eventsFile}`,
+    );
+  }
   const exitCode = await withStallWatch(() => {
     const result = spawnSync(
       process.execPath,
-      ["--test", ...concurrencyArgs, ...parsed.extraArgs, ...selected],
+      [
+        "--test",
+        ...concurrencyArgs,
+        ...reporterArgs,
+        ...parsed.extraArgs,
+        ...selected,
+      ],
       { cwd: root, stdio: "inherit", env: testEnvironment() },
     );
     if (result.error) {
@@ -441,5 +586,25 @@ if (
     }
     return result.status ?? 1;
   }, "run-script-tests");
+  if (recordResults && passesFile && incrementalHead && eventsFile) {
+    try {
+      const outcomes = parseNodeTestEvents(eventsFile, {
+        root,
+        expectedFiles: selected,
+        exitCode,
+      });
+      if (outcomes.reliable && isCleanWorkingTree(root)) {
+        recordTestPasses(passesFile, "scriptTests", {
+          passed: outcomes.passed,
+          failed: outcomes.failed,
+          head: incrementalHead,
+        });
+      }
+    } finally {
+      if (eventsDir) {
+        rmSync(eventsDir, { recursive: true, force: true });
+      }
+    }
+  }
   process.exit(exitCode);
 }

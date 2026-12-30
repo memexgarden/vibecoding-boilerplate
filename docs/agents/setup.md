@@ -247,7 +247,9 @@ project references directly.
 
 [Ripsaw](https://github.com/shreeve/ripsaw) decides when a heavy job starts and
 [Turborepo](https://turborepo.dev) reuses the results of local checks. Do not add
-another queue, lock or result cache for the same purpose.
+another queue, lock or result cache for the same purpose. Only the tests of a
+publication also remember [each file that passed](agent-scripts.md#passes-of-test-files),
+because Turborepo reuses only a whole test task.
 
 Install the Ripsaw CLI on your PATH, on macOS or Linux. All projects and
 worktrees then share one CPU budget. Use the usual pnpm commands, because
