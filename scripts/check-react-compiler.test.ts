@@ -1,3 +1,4 @@
+// @reads package.json
 import assert from "node:assert/strict";
 import {
   mkdirSync,

@@ -34,7 +34,7 @@ test("a draft gets the quick checks or the full CI, never both", () => {
   );
   assert.match(
     quick,
-    /check:effect[\s\S]*check:migrations[\s\S]*scripts\/draft-checks\.ts[\s\S]*check:format/,
+    /check:effect[\s\S]*check:migrations[\s\S]*scripts\/draft-checks\.ts[\s\S]*check:format[\s\S]*check:types\|check:script-types\|test:scripts:affected/,
   );
 });
 
@@ -47,6 +47,12 @@ test("switching to full CI cancels draft checks and unrelated labels leave them 
     ),
   );
   assert.match(quick, /cancel-in-progress: true/);
+  // A later merge must not stop the run of an earlier commit of `main`.
+  assert.ok(
+    workflow("ci").includes(
+      "\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n",
+    ),
+  );
 });
 
 test("the quick checks cannot count as full CI and have no write access", () => {

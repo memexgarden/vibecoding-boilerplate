@@ -49,13 +49,16 @@ only the needed browser without `--with-deps` (4s vs 21s of unused fonts).
 ### Job selection
 
 Drafts without `remote-babysit` get lint on changed sources, formatting,
-Effect and migration checks. These give feedback only. Labeled drafts, ready
+types, affected script tests, Effect and migration checks. These give
+feedback only. Labeled drafts, ready
 requests, queue groups and pushes to `main` run `ci.yml`. It runs `Checks`,
 uncached tests and, on PRs, the [rendering benchmark](testing.md#rendering-benchmark).
 On `ready_for_review`, a passing `Draft CI` for the exact merge commit covers
 Checks and the benchmark. Require only "CI passed". It rejects unintended
 skips, failures and cancellations. Reruns ignore markers and draft evidence.
-Successful `main` pushes save all five markers.
+Successful `main` pushes save all five markers. A new push cancels the older
+run of a pull request, never a running one of `main`, so commits there keep a
+complete result. If several pushes wait, GitHub tests only the newest.
 
 `scripts/ci-inputs.ts` hashes Git entries with SHA-256. Extend `include` and
 `exclude` in `scripts/ci-inputs.project.json`. `ci.yml` and `pnpm-lock.yaml` always count.
@@ -173,8 +176,7 @@ break `main` together.
 `main-ci-alert.yml` finds this fast: after each CI run, `workflow_run` starts
 it, and `scripts/main-ci-alert.ts` posts to Slack when the run came from a
 push to the default branch (`main` or `master`) and ended in `failure`. A
-cancelled run sends nothing, because the run of the later push tests the same
-code. The message has the commit title, the author, the attempt and links to
+cancelled run sends nothing. The message has the commit title, the author, the attempt and links to
 the run and the commit. Commit text goes to Slack only as `plain_text`, so a
 commit cannot mention a channel or a person.
 

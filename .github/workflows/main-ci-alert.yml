@@ -4,8 +4,7 @@ name: Main CI alert
 # `master`. A separate workflow, because `ci.yml` must not read secrets: pull
 # requests run it. `workflow_run` always runs this file from the default
 # branch, and the job checks out no code of the CI run. A cancelled CI run
-# ends as `cancelled`, not `failure`, so a later push that cancels an earlier
-# run sends no alert.
+# ends as `cancelled`, not `failure`, so it sends no alert.
 on:
   workflow_run:
     workflows: [CI]
