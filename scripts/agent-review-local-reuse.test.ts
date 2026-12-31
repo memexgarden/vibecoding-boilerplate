@@ -282,7 +282,7 @@ test("an exception added after a pass runs the review of the description", async
     repo,
     body: `${body}\n\n## Regression test\nException: No printer.`,
   });
-  assert.deepEqual(called(edited), ["claude"], edited.output);
+  assert.deepEqual(called(edited), ["codex"], edited.output);
   assert.match(edited.output, /check only the title and the description/);
 });
 
