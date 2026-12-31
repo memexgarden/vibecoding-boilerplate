@@ -43,6 +43,8 @@ export function setup(t: TestContext) {
         {
           number: 1,
           draft: true,
+          title: "Add a file",
+          body: "",
           html_url: "https://github.com/example/project/pull/1",
           head: { sha: sourceHead },
         },

@@ -34,8 +34,8 @@ that starts with "Release note:". Quote the changed text.
 ```
 
 `Resolution: maintainer-approval` allows exceptions. Invalid or missing policies
-require fixes. Project rules cannot override general rules. Of the general rules
-that block, only `new-document` and `decision-change` allow approval. Rule files determine
+require fixes. Project rules cannot override general rules. Of the blocking general
+rules, `new-document`, `decision-change` and `regression-exception` allow it. Rule files determine
 policy. Required fixes of blocking rules
 have no checkbox. Revoking permission reopens acceptances.
 

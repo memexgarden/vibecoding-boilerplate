@@ -121,6 +121,31 @@ Require no file pairing, percentage quota, universal intermediate assertions
 or local full browser suite. Ready pull requests run `Browser tests and live
 start` in CI. Only drafts labeled `remote-babysit` run full CI.
 
+### regression-test
+
+Resolution: fix-required
+
+Apply `.agents/core/development/fix-bug.md` when the change corrects wrong
+existing behavior, whatever the title or description calls it. Quote a changed
+line of the fix. Report only:
+
+- A functional bug fix without a regression test in the change or an
+  `Existing test:` that covers it.
+- A named test that would also pass without the fix, or that asserts something
+  other than the reported failure. Explain why.
+- A `Cosmetic:` claim for a functional bug.
+
+Do not report a fault that exists only in this pull request, a fix of a test
+itself, a template sync, or an `Exception:`, which the next rule covers.
+
+### regression-exception
+
+Resolution: maintainer-approval
+
+Report each `Exception:` under `## Regression test`. Quote a changed line of the
+fix, and give the stated reason in the explanation. Only a maintainer can
+confirm that a fix needs no test.
+
 ### decision-change
 
 Resolution: maintainer-approval

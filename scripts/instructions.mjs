@@ -62,7 +62,7 @@ function checkIndex(external) {
         (file === ".agents/core/example/remove-example.md" ||
           (initializing && file === ".agents/core/setup/start-project.md"))
       ) &&
-      /^(AGENTS\.md$|\.agents\/core\/|\.agents\/skills\/(?:add-feature|sync-template)\/|scripts\/instructions\.mjs$)/i.test(
+      /^(AGENTS\.md$|\.agents\/core\/|\.agents\/skills\/(?:add-feature|fix-bug|sync-template)\/|scripts\/instructions\.mjs$)/i.test(
         file,
       ),
   );

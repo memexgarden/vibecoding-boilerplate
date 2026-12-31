@@ -26,6 +26,8 @@ Skip upstream checks when maintaining the template itself.
   follow [template sync](.agents/core/development/sync-source.md).
 - To add a feature, follow [the change guide](.agents/core/development/change.md)
   and [Add a feature](.agents/core/development/add-feature.md).
+- To fix a bug, follow [Fix a bug](.agents/core/development/fix-bug.md). Each fix
+  of a functional bug keeps a regression test.
 - Use [the change guide](.agents/core/development/change.md) for changes,
   standing instructions and publication. Start every new change or sync
   in a dedicated linked worktree. Resume that worktree for revisions.

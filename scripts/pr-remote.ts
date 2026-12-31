@@ -5,6 +5,7 @@ import {
   githubRepository,
   type GithubRepository,
 } from "./github-repository.ts";
+import { requireRegressionTest } from "./regression-test.ts";
 import { fail, git } from "./template-files.ts";
 import {
   checkLogFailure,
@@ -79,6 +80,12 @@ export function publishedPull() {
   if (!pull) {
     fail("No open pull request exists for this branch. Open one first.");
   }
+  return pull;
+}
+/** The pull request to publish. A bug fix must name its regression test. */
+export function shippablePull() {
+  const pull = publishedPull();
+  requireRegressionTest(root, pull);
   return pull;
 }
 
@@ -217,7 +224,7 @@ export async function remoteShip({
   const branch = command("branch", "--show-current").stdout;
   const head = command("rev-parse", "HEAD").stdout;
   const preparablePull = () => {
-    const found = publishedPull();
+    const found = shippablePull();
     if (!found.draft && (!update || found.head.sha === head)) {
       fail(
         "Remote preparation requires a draft or a new commit for pr:push. Use --local to publish this commit with local checks.",

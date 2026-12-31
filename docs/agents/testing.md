@@ -64,7 +64,8 @@ browser, black box and native tests, and to the backend that they start.
 ## Functional bug fixes
 
 Questions alone are read-only. A requested functional fix includes a focused
-regression without further permission. For a fault in a
+regression without further permission
+([Fix a bug](../../.agents/core/development/fix-bug.md)). For a fault in a
 [fast mode](../../.agents/core/development/fast-mode.md) prototype, hardening adds it.
 
 1. Reproduce at the cheapest sufficient layer. Reuse an existing case when

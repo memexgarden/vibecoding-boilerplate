@@ -179,10 +179,14 @@ test("ship-all reviews again when the review had no pull request or another desc
   assert.equal(x.record().checks.review.pull, null);
   assert.equal(x.run("check").status, 0);
   assert.equal(x.run("ship-all", withPull).status, 0);
-  assert.match(
-    x.calls(),
-    /run review:local\nrun ci:checks\nrun test:app\nrun test:browser --forbid-only\nrun test:live-start\nrun review:local\n/,
-  );
+  assert.deepEqual(x.calls().match(/^run .*$/gm), [
+    "run review:local",
+    "run ci:checks",
+    "run test:app",
+    "run test:browser --forbid-only",
+    "run test:live-start",
+    "run review:local",
+  ]);
   assert.equal(x.record().checks.review.pull, 7);
 
   const edited = setup(t);

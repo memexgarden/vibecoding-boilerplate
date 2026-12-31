@@ -27,7 +27,8 @@
 ## Task guides
 
 Start with [the change guide](change.md) for product changes and standing
-rules. For new functionality read [Add a feature](add-feature.md). For UI
+rules. For new functionality read [Add a feature](add-feature.md). For
+wrong existing behavior read [Fix a bug](fix-bug.md). For UI
 read [UI design](ui-design.md) and [performance](../review/ui-performance-checklist.md).
 For optional modules read [optional features](optional-feature.md).
 To remove the example use `.agents/core/example/remove-example.md` while

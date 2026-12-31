@@ -44,7 +44,7 @@ import {
   repository,
   pullsRoute,
   openPull,
-  publishedPull,
+  shippablePull,
   remoteShip,
   type ShippedPull,
   mode,
@@ -411,7 +411,7 @@ function ship(): ShippedPull {
     }
   }
   const { owner, name } = repository();
-  const pull = publishedPull();
+  const pull = shippablePull();
   warnings();
   // Before the push and readiness change, because a ready push starts the
   // agent review at once.
@@ -466,7 +466,7 @@ function push(): ShippedPull {
   if (!saved?.checks.review || !saved.checks.check) {
     fail("Run the review and the check first. They have no pass for HEAD.");
   }
-  const pull = publishedPull();
+  const pull = shippablePull();
   if (pull.draft) {
     fail(
       "The pull request is a draft. A draft push starts no agent review, so push it with git push, or ship it with pnpm run pr:ship.",
@@ -586,6 +586,7 @@ if (step === "mode") {
       warnings,
     });
   } else {
+    shippablePull();
     await reviewAndCheck({ reuse: true });
     shipped = step === "push-all" ? push() : ship();
   }
