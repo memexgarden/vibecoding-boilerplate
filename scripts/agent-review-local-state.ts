@@ -21,15 +21,15 @@ export interface LocalState extends ReviewState {
   complete?: boolean | undefined;
 }
 
+/** A changed claim about a regression test needs the review, also after a pass. */
+export const readsBody = (body: string): boolean =>
+  sectionLines(body, "Regression test").length > 0;
+
 /**
  * True when the earlier local review read this head and merge base, and only
  * the title or the description differs. A review before the pull request
  * existed (`pull` null) checked no description, so it counts too.
  */
-/** A changed claim about a regression test needs the review, also after a pass. */
-export const readsBody = (body: string): boolean =>
-  sectionLines(body, "Regression test").length > 0;
-
 export function textChangedSince({
   saved,
   full,

@@ -117,7 +117,8 @@ a login. Its check fails until a maintainer reviews it
 
 ## Review scope
 
-Models read the title, description and commit messages. After a local pass on the same repository, text edits run automated checks only. The master comment tracks the latest commit that a complete review read. Review searches subsequent commits for new issues, retaining earlier
+Models read the title, description and commit messages. After a local pass
+on the same repository, most text edits run [automated checks only](#local-review). The master comment tracks the latest commit that a complete review read. Review searches subsequent commits for new issues, retaining earlier
 context. A new change can make earlier text wrong, so a finding on text that
 the new commits do not change still blocks under a new ID when it matches no
 earlier issue. After a failure, each model resumes from the last commit it read.

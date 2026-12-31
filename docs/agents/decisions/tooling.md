@@ -159,7 +159,8 @@ and project rules against changes, title, description and commits. A
 model since December 2026. In 41 follow-ups, 22 of up to 100 lines gave 11 new
 findings and 2 serious ones, and 7 above 400 lines gave 127 and 17. The limit
 counts what both models did not read, so the missing second reader stays small. After a
-pass on the same repository, text edits alone get automated checks. Keep
+pass on the same repository, text edits alone get automated checks. A `## Regression
+test` section is reviewed again, so that no exception skips its approval. Keep
 change-specific reasons there to avoid filling guides with history. Findings
 fail CI because comments alone can go unread. A project can list the rules that
 block when many small findings delay changes. The others become issues. Up to three notes per model can
