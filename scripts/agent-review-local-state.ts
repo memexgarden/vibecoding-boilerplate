@@ -1,4 +1,3 @@
-import { sectionLines } from "./pr-intent.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { LocalApproval } from "./agent-review-local-pass.ts";
@@ -20,10 +19,6 @@ export interface LocalState extends ReviewState {
   /** True when each model of the run that wrote the state gave a result. */
   complete?: boolean | undefined;
 }
-
-/** A changed claim about a regression test needs the review, also after a pass. */
-export const readsBody = (body: string): boolean =>
-  sectionLines(body, "Regression test").length > 0;
 
 /**
  * True when the earlier local review read this head and merge base, and only

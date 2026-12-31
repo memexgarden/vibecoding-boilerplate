@@ -56,7 +56,9 @@ when the fix changes only styles, such as a button that nobody can press.
 
 Ask the person before you use an exception. Explain why each layer fails and
 what else proves the fix. Time, a small diff or a difficult setup is not a
-reason. The review also asks a maintainer to approve it.
+reason. Write the exception in the description before
+the local review, which asks a maintainer to approve it. A later edit of the
+description does not start another review.
 
 ## Handoff
 

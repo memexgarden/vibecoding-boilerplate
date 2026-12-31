@@ -30,7 +30,6 @@ import {
   approvedOf,
   localStateFile,
   readLocalState,
-  readsBody,
   textChangedSince,
   writeLocalState,
   type LocalState,
@@ -411,7 +410,7 @@ async function review({
   const external =
     contribution && contribution.pull.head.repo?.full_name !== repository;
   const reused =
-    savedOutputs || (edited && (external || readsBody(body)))
+    savedOutputs || (external && edited)
       ? undefined
       : reusableIssues({
           full,

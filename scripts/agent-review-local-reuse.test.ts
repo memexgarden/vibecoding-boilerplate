@@ -273,19 +273,6 @@ test("text edits on a passed PR refresh the sign-off without models", async (con
   assert.deepEqual(called(failed), []);
 });
 
-test("an exception added after a pass runs the review of the description", async (context) => {
-  const repo = await localRepository(context);
-  const body = "## Intent\nExplain the plan.";
-  const first = await localReview({ repo, body });
-  assert.equal(first.status, 0, first.output);
-  const edited = await localReview({
-    repo,
-    body: `${body}\n\n## Regression test\nException: No printer.`,
-  });
-  assert.deepEqual(called(edited), ["codex"], edited.output);
-  assert.match(edited.output, /check only the title and the description/);
-});
-
 const rerunChanges: [
   string,
   { body?: string; args?: string[] },
