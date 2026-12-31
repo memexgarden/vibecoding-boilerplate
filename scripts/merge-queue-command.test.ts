@@ -18,6 +18,8 @@ async function queueCommand(context: TestContext) {
     "pr-remote.ts",
     "pr-ready-checks.ts",
     "pr-ready-state.ts",
+    "pr-intent.ts",
+    "regression-test.ts",
     "ci-inputs.ts",
     "check-app-test-inputs.ts",
     "incremental-tests.ts",

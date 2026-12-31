@@ -1,0 +1,4 @@
+interface:
+    display_name: 'Fix Bug'
+    short_description: 'Fix a bug and keep a regression test for it'
+    default_prompt: 'Use $fix-bug to fix this bug and add its regression test.'

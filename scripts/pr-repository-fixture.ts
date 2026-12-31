@@ -49,6 +49,8 @@ function createSeed(dir: string) {
     "pr-ready-checks.ts",
     "pr-ready-evidence.ts",
     "pr-ready-state.ts",
+    "pr-intent.ts",
+    "regression-test.ts",
     "merge-queue.ts",
     "queued-review.ts",
     "ci-inputs.ts",

@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 
-export function pullRequestIntent(body: string | null): string {
+/** The text lines below a level two heading, without comments and code blocks. */
+export function sectionLines(body: string | null, heading: string): string[] {
   const lines = (body ?? "")
     .replace(/<!--[\s\S]*?(?:-->|$)/g, "")
     .split(/\r?\n/);
-  const intent: string[] = [];
-  let inIntent = false;
+  const section: string[] = [];
+  let inSection = false;
   let fence = "";
   for (const line of lines) {
     const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
@@ -19,19 +20,25 @@ export function pullRequestIntent(body: string | null): string {
       fence = marker;
       continue;
     }
-    if (inIntent) {
+    if (inSection) {
       if (/^ {0,3}#{1,6}(?:\s|$)/.test(line)) {
         break;
       }
       if (line.trim()) {
-        intent.push(line.trim());
+        section.push(line.trim());
       }
-    } else if (/^ {0,3}##[ \t]+Intent\s*$/i.test(line)) {
-      inIntent = true;
+    } else if (
+      /^ {0,3}##[ \t]+(.*?)\s*$/.exec(line)?.[1]?.toLowerCase() ===
+      heading.toLowerCase()
+    ) {
+      inSection = true;
     }
   }
-  return intent.join(" ");
+  return section;
 }
+
+export const pullRequestIntent = (body: string | null): string =>
+  sectionLines(body, "Intent").join(" ");
 
 if (import.meta.main) {
   const file = process.env.GITHUB_EVENT_PATH;
