@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-/** The text lines below a level two heading, without comments and code blocks. */
+/** The text lines below a level two heading, without comments and fenced code. */
 export function sectionLines(body: string | null, heading: string): string[] {
   const lines = (body ?? "")
     .replace(/<!--[\s\S]*?(?:-->|$)/g, "")

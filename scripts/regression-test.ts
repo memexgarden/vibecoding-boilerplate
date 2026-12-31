@@ -1,12 +1,10 @@
-import { existsSync } from "node:fs";
-import path from "node:path";
 import { sectionLines } from "./pr-intent.ts";
 import { fail, git } from "./template-files.ts";
 
 const FIX_TITLE = /^(?:bug|hot)?fix(?:e[sd])?\b/i;
 const FIX_BRANCH = /^(?:bug|hot)?fix\//i;
 const TEST_FILE =
-  /\.(?:test|spec|e2e)\.[cm]?[jt]sx?$|(?:^|\/)(?:test_[^/]+|[^/]+_test)\.py$/;
+  /\.(?:test|(?:\w+-)?spec|e2e)\.[cm]?[jt]sx?$|(?:^|\/)(?:test_[^/]+|[^/]+_test)\.py$/;
 const ENTRY =
   /^(?:[-*] )?(Test|Existing test|Before|Cosmetic|Exception):[ \t]*(.*)$/i;
 const GUIDE = "See .agents/core/development/fix-bug.md#record-the-proof.";
@@ -55,6 +53,9 @@ export function regressionProblem({
     if (!TEST_FILE.test(value) || !exists(value)) {
       return `"${value}" under "## Regression test" is not a test file of this commit. ${GUIDE}`;
     }
+    if (name !== "test" && changed.includes(value)) {
+      return `This pull request changes ${value}, so write "Test:" instead of "Existing test:". ${GUIDE}`;
+    }
     if (name === "test" && !changed.includes(value)) {
       return `This pull request does not change ${value}. Add the regression test, or write "Existing test:" if it already failed without the fix. ${GUIDE}`;
     }
@@ -74,6 +75,7 @@ export function requireRegressionTest(
   pull: { title: string; body: string | null },
 ) {
   const command = (...args: string[]) => git({ root, args }).stdout;
+  const tracked = new Set(command("ls-files", "-z").split("\0"));
   const problem = regressionProblem({
     ...pull,
     branch: command("branch", "--show-current"),
@@ -83,7 +85,7 @@ export function requireRegressionTest(
       "--no-renames",
       "origin/main...HEAD",
     ).split("\n"),
-    exists: (file) => existsSync(path.join(root, file)),
+    exists: (file) => tracked.has(file),
   });
   if (problem) {
     fail(problem);

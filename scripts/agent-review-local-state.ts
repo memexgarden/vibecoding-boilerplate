@@ -1,3 +1,4 @@
+import { sectionLines } from "./pr-intent.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { LocalApproval } from "./agent-review-local-pass.ts";
@@ -25,6 +26,10 @@ export interface LocalState extends ReviewState {
  * the title or the description differs. A review before the pull request
  * existed (`pull` null) checked no description, so it counts too.
  */
+/** A changed claim about a regression test needs the review, also after a pass. */
+export const readsBody = (body: string): boolean =>
+  sectionLines(body, "Regression test").length > 0;
+
 export function textChangedSince({
   saved,
   full,

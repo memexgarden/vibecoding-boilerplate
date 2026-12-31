@@ -51,6 +51,14 @@ test("a named test must exist, belong to the change and have failed before", () 
   const old = "src/old.test.ts";
   assert.match(problem([`Test: ${old}`, before]) ?? "", /does not change/);
   assert.equal(problem([`Existing test: ${old}`, before]), undefined);
+  assert.match(
+    problem(["Existing test: src/a.test.ts", before]) ?? "",
+    /write "Test:"/,
+  );
+  assert.equal(
+    problem(["Existing test: src/export.api-spec.ts", before]),
+    undefined,
+  );
 });
 
 test("a cosmetic fix and an exception need a reason", () => {

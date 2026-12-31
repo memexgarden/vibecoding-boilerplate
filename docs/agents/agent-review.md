@@ -35,7 +35,8 @@ that starts with "Release note:". Quote the changed text.
 
 `Resolution: maintainer-approval` allows exceptions. Invalid or missing policies
 require fixes. Project rules cannot override general rules. Of the general rules
-that block, only `new-document` and `decision-change` allow approval. Rule files determine
+that block, only `new-document`, `decision-change` and
+`regression-exception` allow approval. Rule files determine
 policy. Required fixes of blocking rules
 have no checkbox. Revoking permission reopens acceptances.
 
@@ -186,12 +187,12 @@ not force a full local review. CI keeps its scope. Local review also reads CI
 maintainer approvals.
 
 A complete pass for the same pull request, head and merge base survives edits
-to the title or text. For a branch in this repository, the local command checks
-for a nonempty title and refreshes the text hash without running models. GitHub
+to the title or text, unless the text has `## Regression test`. In this
+repository, the local command checks for a title and refreshes the text hash. GitHub
 checks `## Intent` when enabled. Use `--full` if the edit changes the requested
 outcome. When a complete review left blocking findings open without approval,
 the same head, merge base, request and text do not run the models again. The run
-prints the open findings and notes and exits 1. When `pnpm run review:approve`
+prints them and exits 1. When `pnpm run review:approve`
 accepts each open blocking finding, the run passes without the models. Text
 edits rerun the rules of open blocking findings.
 

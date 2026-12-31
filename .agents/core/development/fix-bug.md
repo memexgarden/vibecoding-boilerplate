@@ -40,8 +40,9 @@ wrong result, an error, lost data, wrong access or a broken workflow.
 
 A pull request that fixes a bug has a `## Regression test` section with one of
 these forms. `pr:ship` and `pr:push` refuse a fix without it. They
-know a fix by a title that starts with "Fix" or a `fix/` branch. The review finds
-other fixes and judges the test.
+know a fix by a title that starts with "Fix", "Bugfix" or "Hotfix", or by a
+`fix/`, `bugfix/` or `hotfix/` branch. A change of only Markdown files needs no
+section. The review finds other fixes and judges the test.
 
 | Case                                                            | Lines                                                               |
 | --------------------------------------------------------------- | ------------------------------------------------------------------- |
